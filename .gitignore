@@ -1,0 +1,35 @@
+# Yerel çalışma
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+# Saha kayıtları ve üretilen raporlar
+data/
+captures/
+RAPORLAR/
+outputs/
+upload/
+test_set_manifest.json
+pilot_gorsel_notlari.json
+*.is2
+*.IS2
+*.is3
+*.IS3
+*.zip
+*.7z
+*.xlsx
+*.xls
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.JPG
+*.JPEG
+*.PNG
+*.TIF
+*.TIFF
