@@ -16,6 +16,18 @@ Linux için `python -m pip install -r requirements.txt` sonrasında `python term
 
 ## Proje durumu
 
-Bu sürüm mevcut raporlama pilotunu çalıştırır. Sabit etiketleme seti arşiv ve SHA-256 manifestiyle yerelde yönetilir. Görsel etiketler kullanıcı onayından sonra değerlendirme başvurusu olarak kullanılır. Saha verileri, yerel etiketler ve üretilen çıktılar Git dışında tutulur.
+Bu sürüm raporlama pilotunu ve görsel hizalamayı çalıştırır. Görsel işaretler inceleme içindir. Sabit test seti dışındaki saha kayıtları ve üretilen çıktılar Git dışında tutulur.
 
 [İşaretleme kuralları](docs/isaretleme.md)
+
+## Sabit test seti ve otomatik hizalama
+
+`tests/fixtures/thermal/v1/` altında 24 IS2, SHA-256 manifesti ve görsel inceleme işaretleri bulunur. Çekim dosyaları orijinal göreli yollarıyla saklanır.
+
+```powershell
+.\Baslat.cmd "tests/fixtures/thermal/v1" --limit 24 --annotations "tests/fixtures/thermal/v1/annotations.json" --output "outputs/test-v1"
+```
+
+Hizalama görünür fotoğraf ile gömülü Fluke önizlemesindeki kenarları karşılaştırır. İnceleme işaretleri SHA-256 üzerinden çekime bağlanır. Yetersiz benzerlik, arama sınırına düşme veya kutu örtüşmemesi durumunda ilgili sonuç incelemeye bırakılır. Benzerlik eşiği pilot ayarıdır.
+
+Dikey PDF'de görünür ve termal görüntüler alt alta, sıcak alan ile eleman kodları yanında gösterilir. Excel'de ayrıca **Sıcak Alanlar** sekmesi bulunur. Hizalamada önizleme koordinatları kullanıldığı için işaretler farklı kadrajlı temiz PNG'ye otomatik taşınmaz. Radyometrik sıcaklık ve anomali doğrulaması saha referansı gerektirir.

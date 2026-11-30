@@ -10,7 +10,7 @@ if not errorlevel 1 goto install
 python -m venv .venv
 if errorlevel 1 goto fail
 :install
-".venv\Scripts\python.exe" -c "import PIL, openpyxl, reportlab" >nul 2>nul
+".venv\Scripts\python.exe" -c "import PIL, openpyxl, reportlab, cv2" >nul 2>nul
 if not errorlevel 1 goto run
 echo Installing required Python packages...
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt

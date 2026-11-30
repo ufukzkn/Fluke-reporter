@@ -32,7 +32,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 
-VERSION = '0.3.0'
+VERSION = '0.4.0'
 DRIVE_DEFERRED = 'Drive bağlantılı kayıt ertelendi'
 GROUPS = {
     '02': 'ADP–Kompanzasyon', '03': 'Üretim 1', '04': 'Üretim 2',
@@ -336,97 +336,100 @@ def make_pdf(path, rows):
         raise SystemExit('PDF için fonts klasörüne DejaVuSans.ttf ve DejaVuSans-Bold.ttf ekleyin.')
     dark, faint = HexColor('#20262C'), HexColor('#545B62')
     width, height = A4
-    margin, gap = 35, 12
-    image_width = (width - 2 * margin - gap) / 2
+    margin = 35
+    image_width, image_height = 328, 246
     deck = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
-    deck.setTitle('Termal pano kontrolü | Pilot örneklem')
-    page_count = len(rows)
+    deck.setTitle('Termal pano kontrol raporu')
 
-    def text(x, y, value, size=9, bold=False, color=dark, max_width=width - 70):
+    def text(x, y, value, size=9, bold=False, color=dark, max_width=None):
         font = 'Bold' if bold else 'Main'
         value = ' '.join(str(value).split())
-        while pdfmetrics.stringWidth(value, font, size) > max_width:
+        limit = width - margin - x if max_width is None else max_width
+        while pdfmetrics.stringWidth(value, font, size) > limit and len(value) > 1:
             value = value[:-2].rstrip('…') + '…'
         deck.setFillColor(color)
         deck.setFont(font, size)
         deck.drawString(x, y, value)
 
-    def rule(y):
-        deck.setStrokeColor(HexColor('#CDCFD1'))
-        deck.setLineWidth(.55)
-        deck.line(margin, y, width - margin, y)
+    def draw_image(data, top):
+        if not data:
+            text(margin, top - 28, 'Görüntü bulunamadı', 9, color=faint)
+            return None
+        reader = ImageReader(io.BytesIO(data))
+        original_w, original_h = reader.getSize()
+        scale = min(image_width / original_w, image_height / original_h)
+        w, h = original_w * scale, original_h * scale
+        x, y = margin + (image_width - w) / 2, top - h
+        deck.drawImage(reader, x, y, w, h)
+        return x, y, w / 640, h / 480
+
+    def marker(frame, geometry, label, thermal):
+        x, y, sx, sy = frame
+        x1, y1, x2, y2 = geometry
+        left, bottom = x + x1 * sx, y + (480 - y2) * sy
+        right, top = x + x2 * sx, y + (480 - y1) * sy
+        color = HexColor('#FFDC59' if thermal else '#71DBF1')
+        deck.setLineWidth(1.45)
+        deck.setStrokeColor(color)
+        if thermal:
+            deck.ellipse(left, bottom, right, top, fill=0)
+        else:
+            deck.rect(left, bottom, right-left, top-bottom, fill=0)
+        text(left + 2, top - 9, label, 7, True, color)
 
     for page, record in enumerate(rows, 1):
-        text(margin, height - 50, 'Termal pano kontrol raporu', 19, True)
-        rule(height - 68)
-        date = record['date'].strftime('%d.%m.%Y  %H:%M:%S') if record['date'] else 'Okunamadı'
+        text(margin, height - 45, 'Termal pano kontrol raporu', 19, True)
+        date = record['date'].strftime('%d.%m.%Y %H:%M:%S') if record['date'] else 'Okunamadı'
         fields = [
-            ('Fabrika / grup', record['group']),
-            ('Bölge / alan', record['section']),
-            ('Pano', f"{record['panel']}  /  {record['title'] or record['match']}"),
-            ('Çekim', f"{date}  /  {record['filename']}"),
+            ('Fabrika / grup', record['group']), ('Bölge / alan', record['section']),
+            ('Pano', f"{record['panel']} / {record['title'] or record['match']}"),
+            ('Çekim', f"{date} / {record['filename']}"),
         ]
-        for index, (label, value) in enumerate(fields):
-            line_y = height - 93 - index * 20
-            text(margin, line_y, label, 9, True, faint)
-            text(margin + 104, line_y, value, 10, max_width=width - 2 * margin - 104)
-        rule(height - 173)
-
-        labels = [
-            ('Termal görüntü' if record['thermal_export'] else 'Fluke kamera önizlemesi',
-             record['thermal_export'] or record['thumbnail']),
-            ('Görünür ışık fotoğrafı', record['visible']),
-        ]
-        for column, (label, data) in enumerate(labels):
-            x = margin + column * (image_width + gap)
-            text(x, height - 202, label, 9, True)
-            if data:
-                reader = ImageReader(io.BytesIO(data))
-                source_width, source_height = reader.getSize()
-                scale = min(image_width / source_width, 198 / source_height)
-                fitted_width, fitted_height = source_width * scale, source_height * scale
-                frame_x = x + (image_width - fitted_width) / 2
-                frame_y = height - 412 + (198 - fitted_height) / 2
-                deck.drawImage(reader, frame_x, frame_y, fitted_width, fitted_height)
-                if column == 1:
-                    for roi in record.get('visible_rois', ()):
-                        x1, y1, x2, y2 = roi['box']
-                        left, bottom = frame_x + x1 * fitted_width, frame_y + (1 - y2) * fitted_height
-                        top = frame_y + (1 - y1) * fitted_height
-                        deck.setStrokeColor(HexColor('#FFFFFF'))
-                        deck.setFillColor(HexColor('#1E5964'))
-                        deck.setLineWidth(1.2)
-                        deck.rect(left, bottom, (x2 - x1) * fitted_width, top - bottom, fill=0, stroke=1)
-                        deck.rect(left, top - 13, 13, 13, fill=1, stroke=1)
-                        text(left + 4, top - 9.5, roi['id'], 7, True, HexColor('#FFFFFF'))
-            else:
-                text(x, height - 232, 'Görüntü bulunamadı', 9, color=faint)
-        if not record['thermal_export'] and record['thumbnail']:
-            text(margin, height - 432, 'Fluke önizlemesindeki ekran yazıları çekime gömülüdür.', 8, color=faint)
-        cursor = height - 452
+        for i, (label, value) in enumerate(fields):
+            y = height - 69 - i*15
+            text(margin, y, label, 8.5, True, faint)
+            text(margin + 97, y, value, 9)
+        side = margin + image_width + 15
+        alignment = record.get('alignment', {})
+        regions = alignment.get('regions', [])
+        visible_parts = {p['id']: p for r in regions for p in r['candidates']}
+        # Mapping coordinates refer to the embedded preview. Clean exports may have a different framing.
+        use_preview = bool(regions and record['thumbnail']) or not record['thermal_export']
+        text(margin, 707, 'Görünür ışık fotoğrafı', 9, True)
+        visible_frame = draw_image(record['visible'], 696)
+        if visible_frame:
+            for p in visible_parts.values():
+                marker(visible_frame, p['xyxy'], p['id'], False)
+        text(side, 681, 'Pano elemanları', 9, True)
+        for i, region in enumerate(visible_parts.values()):
+            text(side, 664-i*13, f"{region['id']}  {region['label']}" +
+                 (' (?)' if region['status']=='needs_confirmation' else ''), 7.8)
+        if not visible_parts:
+            text(side, 664, 'Eşleşme bekliyor', 8, color=faint)
+        text(margin, 435, 'Fluke termal önizlemesi' if use_preview else 'Termal görüntü', 9, True)
+        thermal_frame = draw_image(record['thumbnail'] if use_preview else record['thermal_export'], 424)
+        if thermal_frame:
+            for region in regions:
+                cx, cy, rx, ry = region['thermal']
+                marker(thermal_frame, (cx-rx, cy-ry, cx+rx, cy+ry), region['id'], True)
+        text(side, 411, 'Sıcak alan eşleşmeleri', 9, True)
+        for i, region in enumerate(regions):
+            targets = ', '.join(p['id'] for p in region['candidates']) or 'İnceleme gerekli'
+            text(side, 394-i*14, f"{region['id']} → {targets}", 8)
+        text(side, 389-14*max(1,len(regions)), alignment.get('status', 'Görsel eşleşme yapılmadı'), 8, color=faint)
         if record.get('visual_note'):
             deck.setFillColor(HexColor('#FFF2C2'))
-            deck.roundRect(margin, cursor - 35, width - 2 * margin, 35, 4, fill=1, stroke=0)
-            text(margin + 8, cursor - 12, 'Görüntü notu', 8, True, HexColor('#594000'))
-            text(margin + 8, cursor - 26, record['visual_note'], 8, color=HexColor('#594000'),
-                 max_width=width - 2 * margin - 16)
-            cursor -= 49
-        if record['visible'] and record.get('visible_rois'):
-            text(margin, cursor - 2, 'Görünür fotoğraf · ROI taslağı', 8, True, faint)
-            legend = '   /   '.join(f"{roi['id']} {roi['label']}" for roi in record['visible_rois'])
-            text(margin, cursor - 16, legend, 8, color=faint)
-            text(margin, cursor - 30, 'Termal hizalama doğrulaması bekleniyor.', 8, color=faint)
-            cursor -= 43
-        rule(cursor)
-        text(margin, cursor - 27, 'Anomaliler ve gözlemler', 12, True)
-        text(margin, cursor - 51, 'Henüz değerlendirilmedi.', 10, color=faint)
+            deck.roundRect(margin, 130, width-2*margin, 31, 3, fill=1, stroke=0)
+            text(margin+8, 148, 'Görüntü notu', 8, True)
+            text(margin+8, 136, record['visual_note'], 8, color=faint)
+        text(margin, 111, 'Anomaliler ve gözlemler', 10.5, True)
+        text(margin, 94, 'Eleman bazında sıcaklık ve anomali doğrulanmadı.', 8.5, color=faint)
         if record['note']:
-            text(margin, cursor - 76, 'Kayıt notu', 8, True, faint)
-            text(margin, cursor - 93, record['note'], 8, color=faint)
-
-        rule(48)
+            text(margin, 76, record['note'], 7.5, color=faint)
+        deck.setStrokeColor(HexColor('#CDCFD1'))
+        deck.line(margin, 48, width-margin, 48)
         text(margin, 29, 'Pilot örneklem', 8, color=faint)
-        text(width - margin - 44, 29, f'{page} / {page_count}', 8, color=faint, max_width=44)
+        text(width - margin - 44, 29, f'{page} / {len(rows)}', 8, color=faint, max_width=44)
         deck.showPage()
     deck.save()
 
@@ -471,6 +474,17 @@ def make_excel(path, rows, strata_summary, issues):
               [[r['grup'], r['tabaka'], r['klasör'], r['aday'], r['seçilen']] for r in strata_summary], [23, 47, 16, 16, 16])
     add_table(workbook.create_sheet('Kontrol'), 'Kontrol', ['Durum', 'Göreli yol', 'Ayrıntı'],
               [[r['durum'], r.get('yol', ''), r.get('ayrıntı', '')] for r in issues], [40, 85, 75])
+    matches = []
+    for record in rows:
+        alignment = record.get('alignment', {})
+        for region in alignment.get('regions', []):
+            labels = ' / '.join(f"{p['id']} {p['label']}" + (' (?)' if p['status']=='needs_confirmation' else '')
+                                for p in region['candidates'])
+            matches.append([record['filename'], record['panel'], region['id'], labels, alignment['status']])
+    if matches:
+        add_table(workbook.create_sheet('Sıcak Alanlar'), 'SicakAlanlar',
+                  ['Dosya', 'Pano', 'Sıcak alan', 'Aday elemanlar', 'Hizalama durumu'],
+                  matches, [22,23,14,78,36])
     workbook.save(path)
 
 
@@ -482,7 +496,16 @@ def main():
     parser.add_argument('--output', type=Path, help='Çıktı klasörü. Varsayılan kaynak altında RAPORLAR.')
     parser.add_argument('--thermal-exports', type=Path,
                         help='İsteğe bağlı temiz termal görüntüler. IS2 ile aynı göreli yol ve dosya adı.')
+    parser.add_argument('--annotations', type=Path, help='İsteğe bağlı sabit test seti görsel işaretleri.')
     args = parser.parse_args()
+    annotations = {}
+    if args.annotations is not None:
+        from thermal_alignment import map_regions
+        import cv2
+        cv2.setNumThreads(2)
+        raw = json.loads(args.annotations.read_text(encoding='utf-8'))
+        annotations = {item['sha256']: {**item, 'frame_reference': raw['frame_reference']}
+                       for item in raw['captures']}
     if args.thermal_exports is not None:
         args.thermal_exports = args.thermal_exports.resolve()
         if not args.thermal_exports.is_dir():
@@ -533,6 +556,10 @@ def main():
             issues.append({'durum': 'Seçimde karşılaşılan bire bir kopya', 'yol': relative, 'ayrıntı': duplicate})
             continue
         add_visual_review(record, reviewed)
+        if record['digest'] in annotations:
+            annotation = annotations[record['digest']]
+            record['visual_note'] = annotation.get('note') or record['visual_note']
+            record['alignment'] = map_regions(record['visible'], record['thumbnail'], annotation)
         rows.append(record)
         per_stratum[candidate.group, candidate.stratum] += 1
         if record['match'] != 'Excel eşleşti' or record['note']:

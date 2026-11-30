@@ -1,0 +1,127 @@
+{
+    "version":  1,
+    "seed":  20261130,
+    "strategy":  "Her üretimden 8 farklı bölge ve pano",
+    "samples":  [
+                    {
+                        "path":  "04-ÜRETIM 2/06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ/Ü2-06001/IR_00777.IS2",
+                        "sha256":  "8bfafda53fa3c5ee8a8e9f1e409a827adbb3b84ee43d28b7c792ed0c9faa9556",
+                        "size_bytes":  542936
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/07- PRES VE KURUTMALAR BÖLGESİ/Ü2-07015/IR_01114.IS2",
+                        "sha256":  "c743a26884693e335dbdf331395483b61d769c668a234f009ebbe237634ffdab",
+                        "size_bytes":  477164
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ/Ü2-08129/IR_01018.IS2",
+                        "sha256":  "585a4d537c32799506ef358549030a19a39cd990e493b3d957306c05e7b98539",
+                        "size_bytes":  483860
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/09- FIRINLAR BÖLGESİ/Ü2-09017/IR_00889.IS2",
+                        "sha256":  "08eac61593d3fb400c01443b6df3f998cf6768515195747f5f7b14a51f9c83ae",
+                        "size_bytes":  506559
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12021/IR_01435.IS2",
+                        "sha256":  "c536c20f7735524aa49cae73449553752d9ae32452cabc5b2de94992afbb66e7",
+                        "size_bytes":  502607
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ/Ü2-13003/IR_01459.IS2",
+                        "sha256":  "f1333b937d142646f639d53709d7697335204669259e5b141a0f52884d180fe1",
+                        "size_bytes":  565967
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ/Ü2-16020/IR_01288.IS2",
+                        "sha256":  "fe53eeca2e6a2a623dd3656cea2db5a8de60ccd260248dfd86c2307e74829b54",
+                        "size_bytes":  475698
+                    },
+                    {
+                        "path":  "04-ÜRETIM 2/17- BİNALAR BÖLGESİ/Ü2-17002/IR_01346.IS2",
+                        "sha256":  "699d16834957b7175d35763374cc01db64d94d87ee335f651632221aeee5e6d9",
+                        "size_bytes":  494961
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/2- DEĞİRMENLER BÖLGESİ/U3-02010/IR_02019.IS2",
+                        "sha256":  "af5cd702b2ae4df5f6511e1ada4abfdbbdc06aa364bbb00b739722531007e6b9",
+                        "size_bytes":  402897
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/6- PRES ARKASI YÜKLEME BANTLARI/U3-06001/IR_01532.IS2",
+                        "sha256":  "aa1e5e29f67c930d909cd7b91aa1bffa07e7d534eb63fa27e57eda8a303a528d",
+                        "size_bytes":  502028
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/8- SIRLAMA BANTLARI BÖLGESİ/U3-08134/IR_01708.IS2",
+                        "sha256":  "c97bd064037b9a5a7562d714cd6de2248c1ef2829528f96746d93408c6f22eca",
+                        "size_bytes":  456027
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/9- FIRINLAR BÖLGESİ/U3-09007/IR_02006.IS2",
+                        "sha256":  "3ba05798bc8ed169141d5bfe44cd04c7feaa25fc2bbff036a2c2749ee56c57f8",
+                        "size_bytes":  501947
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/10- PAKETLEME BÖLGESİ/U3-10002/IR_01768.IS2",
+                        "sha256":  "a6388a7939be989741f7a70eceba3b8ec65bac972fe94af5c3184aa239ab5d8e",
+                        "size_bytes":  508083
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/11- SHRİNK MAKİNESİ BÖLGESİ/U3-11001/IR_01811.IS2",
+                        "sha256":  "5ca9a4b0ee63979c04d36ee5a699045ba00746e1206ac76d3556a95bc220638f",
+                        "size_bytes":  541266
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/12- TAŞLAMA BÖLGESİ/U3-12010/IR_01856.IS2",
+                        "sha256":  "70f2f0c6fbc5c29cf6cf70b20e969367d09b561cd42d04649c5266127fb8b546",
+                        "size_bytes":  537427
+                    },
+                    {
+                        "path":  "05-ÜRETİM 3/15- ARITMA BÖLGESİ/U3-15004/IR_02013.IS2",
+                        "sha256":  "97b0c51745f00e73530d977d2d5520d5e0f4d503b6b0e1e2e246ddb61ab0959c",
+                        "size_bytes":  481724
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/1- HAMMADDE SAHASI/OCT-01001/IR_02080.IS2",
+                        "sha256":  "defec9d5d28beb94c17a4b455662f2688089cd178abc0e3437a1b0ba63d7eed1",
+                        "size_bytes":  459806
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/3- HAVUZLAR BÖLGESİ/OCT-03006/IR_02572.IS2",
+                        "sha256":  "003cb4fe0f9aa13c3bcea077e48f4edbfae20888a2a197cbec48f9c420722bff",
+                        "size_bytes":  667167
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04041/IR_02211.IS2",
+                        "sha256":  "dcf5a9553ecb2d25aede42c9aa00252f40a10ae299e21db68f8c1a0dd343880b",
+                        "size_bytes":  429390
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/7- PRES VE KURUTMALAR BÖLGESİ/U4-07018/IR_02515.IS2",
+                        "sha256":  "a22b6b34963fbf989ef5e29fc119b98ba1237f743cb4e039e916c3cd33c0c3e4",
+                        "size_bytes":  415015
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/8- SIRLAMA BANTLARI BÖLGESİ/U4-08035/IR_02534.IS2",
+                        "sha256":  "008435e6319d93dc5c5debf6b01f50eff50e3423aac7fc18da9b93efc05635ff",
+                        "size_bytes":  374684
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/10- PAKETLEME BÖLGESİ/U4-10001/IR_02387.IS2",
+                        "sha256":  "acb1ecef8e2c26a29d6a880e54f16a056b673f23cbb7d7300d2eb0ec2b574d2c",
+                        "size_bytes":  402340
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/15- ARITMA BÖLGESİ/OCT-15015/IR_02078.IS2",
+                        "sha256":  "59f0a39795af256995e84aa2fea00c3e435f48d103d94d45e7ec4d1aa51d645f",
+                        "size_bytes":  533444
+                    },
+                    {
+                        "path":  "06-ÜRETİM 4/17- BİNALAR BÖLGESİ/OCT-17003/IR_02431.IS2",
+                        "sha256":  "3466ae597507ec60595a40471ef4d5c816d1a61572957ec5068066e789fe3535",
+                        "size_bytes":  521970
+                    }
+                ]
+}
