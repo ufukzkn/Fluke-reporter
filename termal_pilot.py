@@ -1,0 +1,587 @@
+"""Yerel Fluke IS2 pilotu. Kaynak kayıtları salt okunur olarak işler."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import random
+import re
+import struct
+import tempfile
+import time
+import unicodedata
+from collections import Counter, defaultdict, deque
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+
+from PIL import Image, ImageOps
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.table import Table, TableStyleInfo
+from reportlab.lib.colors import HexColor
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas
+
+
+VERSION = '0.3.0'
+DRIVE_DEFERRED = 'Drive bağlantılı kayıt ertelendi'
+GROUPS = {
+    '02': 'ADP–Kompanzasyon', '03': 'Üretim 1', '04': 'Üretim 2',
+    '05': 'Üretim 3', '06': 'Üretim 4',
+}
+CATALOGUES = {
+    '02': 'ADPKOMPANSAZYON', '03': 'U1PANOKODLARI', '04': 'U2PANOKODLARI',
+    '05': 'U3PANOKODLARI', '06': 'U4PANOKODLARI',
+}
+PANEL_CODE = re.compile(r'(?<![A-Z0-9])(?:OCT|[UÜ][1-4])[- +]*\d{2}[- +]*\d{3}(?!\d)', re.I)
+ADP_CODE = re.compile(r'^(.*?)(ADP|KOMP|KMP)(?:[- ]*)\d+$', re.I)
+UNCLASSIFIED = 'Bölge eşleşmedi'
+
+
+@dataclass(frozen=True)
+class Capture:
+    path: Path
+    group: str
+    stratum: str
+    panel: str
+
+
+def token(value):
+    plain = unicodedata.normalize('NFKD', str(value).upper()).encode('ascii', 'ignore').decode()
+    return re.sub('[^A-Z0-9]', '', plain)
+
+
+def short_code(value, group):
+    value = str(value).strip()
+    if group == '02':
+        return value.upper() if re.fullmatch(r'[A-Za-z0-9Üü-]+', value) else ''
+    match = PANEL_CODE.match(value)
+    if not match:
+        return ''
+    prefix, digits = re.fullmatch(r'(OCT|[UÜ][1-4])([- +]*\d{2}[- +]*\d{3})', match[0], re.I).groups()
+    return prefix.upper() + '-' + re.sub(r'[^0-9]', '', digits)
+
+
+class DeferredDriveCapture(ValueError):
+    """The asset identity is a Drive URL and needs separate review."""
+
+
+def is_drive_link(value):
+    decoded = unquote(str(value)).strip()
+    if not decoded.lower().startswith(('https://', 'http://')):
+        return False
+    try:
+        return urlsplit(decoded).hostname in {'drive.google.com', 'docs.google.com'}
+    except ValueError:
+        return False
+
+
+def inventory(root, diagnostics, output_dir):
+    strata = defaultdict(lambda: defaultdict(list))
+    groups_found = set()
+    for current, folders, files in os.walk(root, onerror=lambda exc: diagnostics.append(
+            {'durum': 'Klasör okunamadı', 'yol': Path(exc.filename).name, 'ayrıntı': exc.strerror})):
+        folder = Path(current)
+        folders[:] = sorted(name for name in folders if token(name) != 'RAPORLAR'
+                            and (folder / name) != output_dir)
+        parts = folder.relative_to(root).parts
+        if not parts:
+            continue
+        prefix = parts[0][:2]
+        if prefix not in GROUPS:
+            for name in sorted(files):
+                if name.lower().endswith('.is2'):
+                    diagnostics.append({'durum': 'Grup eşleşmedi', 'yol': (folder / name).relative_to(root).as_posix()})
+            continue
+        groups_found.add(prefix)
+        if prefix == '02':
+            adp = ADP_CODE.fullmatch(parts[-1]) if len(parts) >= 2 else None
+            section = adp[1].rstrip('- ') if adp and adp[1] else 'Diğer ADP / kompanzasyon'
+        else:
+            section = parts[1] if len(parts) >= 3 and re.match(r'^\d+[- .]', parts[1]) else UNCLASSIFIED
+        for name in sorted(files):
+            if not name.lower().endswith('.is2'):
+                continue
+            path = folder / name
+            if any(is_drive_link(part) for part in parts):
+                diagnostics.append({'durum': DRIVE_DEFERRED, 'yol': path.relative_to(root).as_posix(),
+                                    'ayrıntı': 'Klasör adı Google Drive bağlantısı.'})
+                continue
+            strata[prefix, section][folder].append(Capture(path, prefix, section, folder.name))
+    return strata, groups_found
+
+
+def load_catalogues(root, diagnostics):
+    books = {}
+    directories = [p for p in root.iterdir() if p.is_dir() and p.name.startswith('01')]
+    for folder in sorted(directories):
+        for file in sorted(folder.glob('*.xlsx')):
+            name = token(file.stem)
+            if name not in CATALOGUES.values() or name in books:
+                continue
+            try:
+                book = load_workbook(file, read_only=True, data_only=True)
+                try:
+                    index = defaultdict(set)
+                    for sheet in book:
+                        if name == CATALOGUES['05'] and token(sheet.title) != 'U3PANOLARI':
+                            continue
+                        rows = iter(sheet.values)
+                        for header_row, header in enumerate(rows, start=1):
+                            headings = [token(v or '') for v in header]
+                            if 'PANOADI' in headings and any(h.startswith('PANOKISAKOD') for h in headings):
+                                break
+                            if header_row >= 10:
+                                headings = []
+                                break
+                        else:
+                            headings = []
+                        if not headings:
+                            continue
+                        code_index = next(i for i, h in enumerate(headings) if h.startswith('PANOKISAKOD'))
+                        name_index = headings.index('PANOADI')
+                        for row in rows:
+                            if row[code_index] and row[name_index]:
+                                index[token(row[code_index])].add(' '.join(str(row[name_index]).split()))
+                    if index:
+                        books[name] = index
+                finally:
+                    book.close()
+            except (OSError, BadZipFile, KeyError, ValueError) as exc:
+                diagnostics.append({'durum': 'Pano listesi okunamadı', 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
+    for name in sorted(set(CATALOGUES.values()) - books.keys()):
+        diagnostics.append({'durum': 'Pano listesi eksik veya boş', 'yol': name})
+    return books
+
+
+def iter_shuffled(values, rng):
+    items = sorted(values)
+    rng.shuffle(items)
+    return items
+
+
+def sample_order(strata, rng):
+    by_group = defaultdict(deque)
+    for group, section in iter_shuffled(strata, rng):
+        panels = strata[group, section]
+        turns = deque()
+        for pano in iter_shuffled(panels, rng):
+            captures = sorted(panels[pano], key=lambda item: item.path)
+            rng.shuffle(captures)
+            turns.append(deque(captures))
+        by_group[group].append(turns)
+    groups = deque(iter_shuffled(by_group, rng))
+    while groups:
+        group = groups.popleft()
+        sections = by_group[group]
+        panels = sections.popleft()
+        captures = panels.popleft()
+        yield captures.popleft()
+        if captures:
+            panels.append(captures)
+        if panels:
+            sections.append(panels)
+        if sections:
+            groups.append(group)
+
+
+def read_image(archive, member):
+    if member is None:
+        return None, None
+    info = archive.getinfo(member)
+    if info.file_size > 20 * 1024 * 1024:
+        raise ValueError('Gömülü görüntü boyutu sınırı aşıldı')
+    with Image.open(io.BytesIO(archive.read(info))) as image:
+        if image.width * image.height > 24_000_000:
+            raise ValueError('Gömülü görüntü piksel sınırı aşıldı')
+        exif = image.getexif()
+        timestamp = exif.get_ifd(34665).get(36867) or exif.get(306)
+        view = ImageOps.exif_transpose(image).convert('RGB')
+        view.thumbnail((800, 600), Image.Resampling.LANCZOS)
+        data = io.BytesIO()
+        view.save(data, format='JPEG', quality=87, optimize=True)
+        try:
+            date = datetime.strptime(timestamp, '%Y:%m:%d %H:%M:%S')
+        except (ValueError, TypeError):
+            date = None
+        return data.getvalue(), date
+
+
+def read_thermal_export(directory, relative, notes):
+    if directory is None:
+        return None
+    relative = Path(relative)
+    for extension in ('.png', '.jpg', '.jpeg'):
+        candidate = directory / relative.with_suffix(extension)
+        if not candidate.is_file():
+            continue
+        try:
+            with Image.open(candidate) as image:
+                if image.width * image.height > 24_000_000:
+                    raise ValueError('Görüntü boyutu sınırı aşıldı')
+                rendered = ImageOps.exif_transpose(image).convert('RGB')
+                rendered.thumbnail((1024, 768), Image.Resampling.LANCZOS)
+                data = io.BytesIO()
+                rendered.save(data, format='PNG', optimize=True)
+                return data.getvalue()
+        except (OSError, ValueError, Image.DecompressionBombError):
+            notes.append('Haricî termal çıktı okunamadı, varsa kamera önizlemesi kullanıldı')
+    return None
+
+
+def read_capture(capture, root, books, seen, exports=None):
+    if capture.path.stat().st_size > 64 * 1024 * 1024:
+        raise ValueError('IS2 dosya boyutu sınırı aşıldı')
+    content = capture.path.read_bytes()
+    digest = hashlib.sha256(content).hexdigest()
+    if digest in seen:
+        return None, seen[digest]
+    with ZipFile(io.BytesIO(content)) as archive:
+        names = archive.namelist()
+        jpeg = [n for n in names if n.lower().endswith(('.jpg', '.jpeg'))]
+        main = [n for n in jpeg if n.lower().startswith('images/main/')]
+        preview = [n for n in jpeg if n.lower().startswith('thumbnails/')]
+        visible, date = read_image(archive, max(main, key=lambda n: archive.getinfo(n).file_size, default=None))
+        thumbnail, _ = read_image(archive, max(preview, key=lambda n: archive.getinfo(n).file_size, default=None))
+        if not visible and not thumbnail:
+            raise ValueError('Bilinen bölümlerde JPEG bulunamadı')
+        metadata = {}
+        notes = []
+        if 'metadata.json' in names:
+            try:
+                if archive.getinfo('metadata.json').file_size <= 1024 * 1024:
+                    metadata = json.loads(archive.read('metadata.json'))
+            except (UnicodeError, ValueError):
+                notes.append('Pano kimliği üstverisi okunamadı')
+        asset_meta = metadata.get('assetInfo') if isinstance(metadata, dict) else None
+        asset = str(asset_meta.get('assetID') or '').strip() if isinstance(asset_meta, dict) else ''
+        if is_drive_link(asset):
+            raise DeferredDriveCapture('Gömülü pano kimliği Google Drive bağlantısı.')
+        has_radiometry = 'CalTempDataRex.gpbenc' in names or 'Images/Main/IR.data' in names
+    if not visible:
+        notes.append('Görünür fotoğraf yok')
+    source = capture.path.relative_to(root).as_posix()
+    clean_thermal = read_thermal_export(exports, source, notes)
+    if not thumbnail and not clean_thermal:
+        notes.append('Termal görüntü bulunamadı')
+    if not date:
+        notes.append('EXIF çekim zamanı yok')
+    if not has_radiometry:
+        notes.append('Bilinen radyometrik veri bulunamadı')
+    if not asset:
+        notes.append('Gömülü pano kimliği yok')
+    folder_code = short_code(capture.panel, capture.group)
+    asset_code = short_code(asset, capture.group)
+    code = folder_code or asset_code
+    entries = sorted(books.get(CATALOGUES[capture.group], {}).get(token(code), ()))
+    if folder_code and asset_code and token(folder_code) != token(asset_code):
+        match = 'Klasör ve dosya kimliği farklı'
+        panel_name = ''
+    elif len(entries) == 1:
+        panel_name = entries[0]
+        match = 'Excel eşleşti' if folder_code else 'Gömülü kimlik Excel ile eşleşti'
+    else:
+        panel_name = ''
+        match = 'Birden fazla pano adı' if entries else 'Pano adı eşleşmedi'
+        if entries:
+            notes.append('Excel adayları / ' + ' | '.join(entries))
+    if capture.stratum == UNCLASSIFIED:
+        notes.append('Bölge klasörü eşleşmedi')
+    info = dict(group=GROUPS[capture.group], section=capture.stratum, panel=code or capture.panel,
+                title=panel_name, asset=asset, date=date, source=source, filename=capture.path.name,
+                match=match, note='; '.join(notes), has_radiometry=has_radiometry,
+                visible=visible, thumbnail=thumbnail, thermal_export=clean_thermal, digest=digest)
+    seen[digest] = source
+    return info, None
+
+
+def add_visual_review(record, reviewed):
+    review = reviewed.get(record['digest'], {})
+    notes = []
+    if review.get('note'):
+        notes.append(review['note'])
+    missing = []
+    if not record['visible']:
+        missing.append('Görünür fotoğraf yok')
+    if not (record['thumbnail'] or record['thermal_export']):
+        missing.append('Termal görüntü yok')
+    if missing:
+        notes.append('. '.join(missing) + '.')
+    record['visual_note'] = ' '.join(notes)
+    record['visible_rois'] = review.get('visible_rois', [])
+
+
+
+def make_pdf(path, rows):
+    candidates = [
+        (Path(__file__).parent / 'fonts', 'DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'),
+        (Path(os.environ.get('WINDIR', r'C:\Windows')) / 'Fonts', 'arial.ttf', 'arialbd.ttf'),
+        (Path('/usr/share/fonts/truetype/dejavu'), 'DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'),
+    ]
+    for folder, regular, bold in candidates:
+        if (folder / regular).is_file() and (folder / bold).is_file():
+            pdfmetrics.registerFont(TTFont('Main', str(folder / regular)))
+            pdfmetrics.registerFont(TTFont('Bold', str(folder / bold)))
+            break
+    else:
+        raise SystemExit('PDF için fonts klasörüne DejaVuSans.ttf ve DejaVuSans-Bold.ttf ekleyin.')
+    dark, faint = HexColor('#20262C'), HexColor('#545B62')
+    width, height = A4
+    margin, gap = 35, 12
+    image_width = (width - 2 * margin - gap) / 2
+    deck = canvas.Canvas(str(path), pagesize=A4, pageCompression=1)
+    deck.setTitle('Termal pano kontrolü | Pilot örneklem')
+    page_count = len(rows)
+
+    def text(x, y, value, size=9, bold=False, color=dark, max_width=width - 70):
+        font = 'Bold' if bold else 'Main'
+        value = ' '.join(str(value).split())
+        while pdfmetrics.stringWidth(value, font, size) > max_width:
+            value = value[:-2].rstrip('…') + '…'
+        deck.setFillColor(color)
+        deck.setFont(font, size)
+        deck.drawString(x, y, value)
+
+    def rule(y):
+        deck.setStrokeColor(HexColor('#CDCFD1'))
+        deck.setLineWidth(.55)
+        deck.line(margin, y, width - margin, y)
+
+    for page, record in enumerate(rows, 1):
+        text(margin, height - 50, 'Termal pano kontrol raporu', 19, True)
+        rule(height - 68)
+        date = record['date'].strftime('%d.%m.%Y  %H:%M:%S') if record['date'] else 'Okunamadı'
+        fields = [
+            ('Fabrika / grup', record['group']),
+            ('Bölge / alan', record['section']),
+            ('Pano', f"{record['panel']}  /  {record['title'] or record['match']}"),
+            ('Çekim', f"{date}  /  {record['filename']}"),
+        ]
+        for index, (label, value) in enumerate(fields):
+            line_y = height - 93 - index * 20
+            text(margin, line_y, label, 9, True, faint)
+            text(margin + 104, line_y, value, 10, max_width=width - 2 * margin - 104)
+        rule(height - 173)
+
+        labels = [
+            ('Termal görüntü' if record['thermal_export'] else 'Fluke kamera önizlemesi',
+             record['thermal_export'] or record['thumbnail']),
+            ('Görünür ışık fotoğrafı', record['visible']),
+        ]
+        for column, (label, data) in enumerate(labels):
+            x = margin + column * (image_width + gap)
+            text(x, height - 202, label, 9, True)
+            if data:
+                reader = ImageReader(io.BytesIO(data))
+                source_width, source_height = reader.getSize()
+                scale = min(image_width / source_width, 198 / source_height)
+                fitted_width, fitted_height = source_width * scale, source_height * scale
+                frame_x = x + (image_width - fitted_width) / 2
+                frame_y = height - 412 + (198 - fitted_height) / 2
+                deck.drawImage(reader, frame_x, frame_y, fitted_width, fitted_height)
+                if column == 1:
+                    for roi in record.get('visible_rois', ()):
+                        x1, y1, x2, y2 = roi['box']
+                        left, bottom = frame_x + x1 * fitted_width, frame_y + (1 - y2) * fitted_height
+                        top = frame_y + (1 - y1) * fitted_height
+                        deck.setStrokeColor(HexColor('#FFFFFF'))
+                        deck.setFillColor(HexColor('#1E5964'))
+                        deck.setLineWidth(1.2)
+                        deck.rect(left, bottom, (x2 - x1) * fitted_width, top - bottom, fill=0, stroke=1)
+                        deck.rect(left, top - 13, 13, 13, fill=1, stroke=1)
+                        text(left + 4, top - 9.5, roi['id'], 7, True, HexColor('#FFFFFF'))
+            else:
+                text(x, height - 232, 'Görüntü bulunamadı', 9, color=faint)
+        if not record['thermal_export'] and record['thumbnail']:
+            text(margin, height - 432, 'Fluke önizlemesindeki ekran yazıları çekime gömülüdür.', 8, color=faint)
+        cursor = height - 452
+        if record.get('visual_note'):
+            deck.setFillColor(HexColor('#FFF2C2'))
+            deck.roundRect(margin, cursor - 35, width - 2 * margin, 35, 4, fill=1, stroke=0)
+            text(margin + 8, cursor - 12, 'Görüntü notu', 8, True, HexColor('#594000'))
+            text(margin + 8, cursor - 26, record['visual_note'], 8, color=HexColor('#594000'),
+                 max_width=width - 2 * margin - 16)
+            cursor -= 49
+        if record['visible'] and record.get('visible_rois'):
+            text(margin, cursor - 2, 'Görünür fotoğraf · ROI taslağı', 8, True, faint)
+            legend = '   /   '.join(f"{roi['id']} {roi['label']}" for roi in record['visible_rois'])
+            text(margin, cursor - 16, legend, 8, color=faint)
+            text(margin, cursor - 30, 'Termal hizalama doğrulaması bekleniyor.', 8, color=faint)
+            cursor -= 43
+        rule(cursor)
+        text(margin, cursor - 27, 'Anomaliler ve gözlemler', 12, True)
+        text(margin, cursor - 51, 'Henüz değerlendirilmedi.', 10, color=faint)
+        if record['note']:
+            text(margin, cursor - 76, 'Kayıt notu', 8, True, faint)
+            text(margin, cursor - 93, record['note'], 8, color=faint)
+
+        rule(48)
+        text(margin, 29, 'Pilot örneklem', 8, color=faint)
+        text(width - margin - 44, 29, f'{page} / {page_count}', 8, color=faint, max_width=44)
+        deck.showPage()
+    deck.save()
+
+
+def make_excel(path, rows, strata_summary, issues):
+    workbook = Workbook()
+    shots = workbook.active
+    shots.title = 'Çekimler'
+
+    def add_table(sheet, name, headers, data, widths):
+        for row in [headers, *data]:
+            sheet.append(row)
+            for cell in sheet[sheet.max_row]:
+                if isinstance(cell.value, str):
+                    cell.data_type = 's'
+        for i, width in enumerate(widths, 1):
+            sheet.column_dimensions[get_column_letter(i)].width = width
+        sheet.freeze_panes = 'A2'
+        sheet.sheet_view.showGridLines = False
+        for cell in sheet[1]:
+            cell.fill = PatternFill('solid', fgColor='354450')
+            cell.font = Font(bold=True, color='FFFFFF')
+            cell.alignment = Alignment(vertical='center')
+        sheet.row_dimensions[1].height = 23
+        if data:
+            table = Table(displayName=name, ref=sheet.dimensions)
+            table.tableStyleInfo = TableStyleInfo(name='TableStyleMedium2', showRowStripes=True)
+            sheet.add_table(table)
+
+    add_table(shots, 'Cekimler', ['Grup', 'Bölge / ADP alt grubu', 'Pano kodu', 'Pano adı', 'Çekim zamanı',
+              'Dosya', 'PDF sayfası', 'Pano eşleşmesi', 'Gömülü kimlik', 'Termal görüntü kaynağı', 'Görünür fotoğraf',
+              'Piksel sıcaklığı', 'Bulgu durumu', 'Göreli kaynak yolu', 'Kayıt notu', 'Görüntü notu'],
+              [[r['group'], r['section'], r['panel'], r['title'], r['date'], r['filename'], i + 1,
+                r['match'], r['asset'], 'Haricî çıktı' if r['thermal_export'] else 'Fluke önizlemesi' if r['thumbnail'] else 'Yok',
+                'Var' if r['visible'] else 'Yok',
+                'Ham veri var, doğrulanmadı' if r['has_radiometry'] else 'Bilinen ham veri bulunamadı',
+                'Henüz değerlendirilmedi', r['source'], r['note'], r.get('visual_note', '')] for i, r in enumerate(rows)],
+              [23, 44, 25, 53, 23, 22, 15, 35, 34, 26, 19, 31, 27, 83, 75, 75])
+    for cell in list(shots['E'])[1:]:
+        cell.number_format = 'dd.mm.yyyy hh:mm:ss'
+    add_table(workbook.create_sheet('Örneklem'), 'Orneklem', ['Grup', 'Tabaka', 'Aday klasör', 'Aday .is2', 'Seçilen'],
+              [[r['grup'], r['tabaka'], r['klasör'], r['aday'], r['seçilen']] for r in strata_summary], [23, 47, 16, 16, 16])
+    add_table(workbook.create_sheet('Kontrol'), 'Kontrol', ['Durum', 'Göreli yol', 'Ayrıntı'],
+              [[r['durum'], r.get('yol', ''), r.get('ayrıntı', '')] for r in issues], [40, 85, 75])
+    workbook.save(path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='2026 termal arşivinden tabakalı bir pilot üretir.')
+    parser.add_argument('root', nargs='?', type=Path, help='2026 KAYITLARI klasörü')
+    parser.add_argument('--limit', type=int, default=16, choices=range(1, 41), metavar='1–40')
+    parser.add_argument('--seed', type=int, default=2026)
+    parser.add_argument('--output', type=Path, help='Çıktı klasörü. Varsayılan kaynak altında RAPORLAR.')
+    parser.add_argument('--thermal-exports', type=Path,
+                        help='İsteğe bağlı temiz termal görüntüler. IS2 ile aynı göreli yol ve dosya adı.')
+    args = parser.parse_args()
+    if args.thermal_exports is not None:
+        args.thermal_exports = args.thermal_exports.resolve()
+        if not args.thermal_exports.is_dir():
+            parser.error('Haricî termal çıktı klasörü bulunamadı.')
+    if args.root is None:
+        from tkinter import Tk, filedialog
+        window = Tk()
+        window.withdraw()
+        try:
+            selected = filedialog.askdirectory(title='2026 KAYITLARI klasörünü seçin', mustexist=True)
+        finally:
+            window.destroy()
+        if not selected:
+            return
+        args.root = Path(selected)
+    root = args.root.resolve()
+    if not root.is_dir():
+        parser.error('2026 KAYITLARI klasörü bulunamadı.')
+    output_dir = args.output.resolve() if args.output else root / 'RAPORLAR'
+    start = time.monotonic()
+    issues = []
+    strata, groups_found = inventory(root, issues, output_dir)
+    if not strata:
+        parser.error('02–06 klasörlerinin altında .is2 kaydı bulunamadı. Arşivin kök klasörünü seçin.')
+    books = load_catalogues(root, issues)
+    review_path = Path(__file__).parent / 'pilot_gorsel_notlari.json'
+    reviewed = json.loads(review_path.read_text(encoding='utf-8')) if review_path.is_file() else {}
+    per_stratum = Counter()
+    rows = []
+    seen = {}
+    attempted = 0
+    duplicate_count = 0
+    unreadable_count = 0
+    for candidate in sample_order(strata, random.Random(args.seed)):
+        attempted += 1
+        relative = candidate.path.relative_to(root).as_posix()
+        try:
+            record, duplicate = read_capture(candidate, root, books, seen, args.thermal_exports)
+        except DeferredDriveCapture as exc:
+            issues.append({'durum': DRIVE_DEFERRED, 'yol': relative, 'ayrıntı': str(exc)})
+            continue
+        except (OSError, BadZipFile, KeyError, ValueError, SyntaxError, struct.error, Image.DecompressionBombError) as exc:
+            unreadable_count += 1
+            issues.append({'durum': 'IS2 okunamadı', 'yol': relative, 'ayrıntı': str(exc).replace(str(root), '')})
+            continue
+        if duplicate:
+            duplicate_count += 1
+            issues.append({'durum': 'Seçimde karşılaşılan bire bir kopya', 'yol': relative, 'ayrıntı': duplicate})
+            continue
+        add_visual_review(record, reviewed)
+        rows.append(record)
+        per_stratum[candidate.group, candidate.stratum] += 1
+        if record['match'] != 'Excel eşleşti' or record['note']:
+            issues.append({'durum': record['match'], 'yol': relative, 'ayrıntı': record['note']})
+        if len(rows) >= args.limit:
+            break
+    if not rows:
+        parser.error('Aday IS2 dosyalarında bilinen biçimde okunabilir görüntü bulunamadı.')
+    rows.sort(key=lambda r: (r['group'], r['section'], r['panel'], r['date'] or datetime.min, r['source']))
+    coverage = [
+        {'grup': GROUPS[group], 'tabaka': section, 'klasör': len(panels),
+         'aday': sum(len(files) for files in panels.values()), 'seçilen': per_stratum[group, section]}
+        for (group, section), panels in sorted(strata.items())
+    ]
+    for group, label in GROUPS.items():
+        if not any(g == group for g, _ in strata):
+            coverage.append({'grup': label, 'tabaka': 'Çekim bulunamadı' if group in groups_found else 'Grup klasörü bulunamadı',
+                             'klasör': 0, 'aday': 0, 'seçilen': 0})
+    coverage.sort(key=lambda r: (r['grup'], r['tabaka']))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+    target = output_dir / f'Termal_Pilot_{stamp}.zip'
+    with tempfile.TemporaryDirectory(prefix='.termal_', dir=output_dir) as temp:
+        stage = Path(temp)
+        pdf = stage / 'Termal_Pilot_Raporu.pdf'
+        excel = stage / 'Termal_Pilot_Listesi.xlsx'
+        diag = stage / 'Pilot_Kontrol.json'
+        make_pdf(pdf, rows)
+        make_excel(excel, rows, coverage, issues)
+        serial_rows = [{**{k: v for k, v in r.items() if k not in {'thumbnail', 'visible', 'thermal_export'}},
+                        'has_thumbnail': bool(r['thumbnail']), 'has_visible': bool(r['visible']),
+                        'has_thermal_export': bool(r['thermal_export']), 'pdf_page': i + 1} for i, r in enumerate(rows)]
+        run = dict(version=VERSION, seed=args.seed, target_count=args.limit,
+                   inventory_count=sum(r['aday'] for r in coverage),
+                   deferred_drive_count=sum(r['durum'] == DRIVE_DEFERRED for r in issues),
+                   attempted=attempted, selected_count=len(rows),
+                   selected_unique_panels=len({(r['group'], r['section'], str(Path(r['source']).parent)) for r in rows}),
+                   duplicate_candidates_skipped=duplicate_count, invalid_candidates_skipped=unreadable_count,
+                   scope='Kapsama odaklı grup ve bölge örneklemi. Oransal prevalans tahmini için tasarlanmadı.',
+                   seconds=round(time.monotonic() - start, 2), strata=coverage, captures=serial_rows, issues=issues)
+        diag.write_text(json.dumps(run, indent=2, ensure_ascii=False, default=str), encoding='utf-8')
+        zip_temp = stage / 'pilot.zip'
+        with ZipFile(zip_temp, 'w', compression=ZIP_DEFLATED) as archive:
+            for item in (pdf, excel, diag):
+                archive.write(item, item.name)
+        zip_temp.replace(target)
+    print(f'{len(rows)} / {args.limit} benzersiz çekim | {target.stat().st_size / (1024 * 1024):.2f} MB')
+    print(target)
+
+
+if __name__ == '__main__':
+    main()
