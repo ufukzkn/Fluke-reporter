@@ -1,0 +1,102 @@
+# Devir notu — 30.11.2026
+
+Bu not, claude.ai'deki bir oturumda (bulut) yapılan incelemenin özetidir. Yerel Claude Code buradan devam eder.
+
+## 1. Kullanıcının başlangıç promptları (aynen)
+
+> tamamdır. bazı şeyler daha netleşti. şimdi ilk adım için şunu söyleyebilirim: 4 tane üretim fabrikası var ve hepsinin kendi içinde yer olarak kategorileştirilmiş is2 görüntüleri var. biz bunları toplu şekilde raporlamak istiyoruz. bunun yöntemini beraber seçebiliriz, lighweight hızlı bir yöntem olursa hoş olur tabi ki. elimde 2026 kayıtlarını içeren bir klasör var fakat boyutu yüksek bu yüzden tree komutu ile içeriğini içeriğindeki dosyaları uzantılarını görmeni isteyeceğim. ve rapor script/uygulamamızı buna göre yazacağız. 01 pano listeleri'ndeki tüm excelleri attım sana. fakat bana önce uygun tree komutunu ver ki tüm alt klasörleri vs de gör ve gerekirse txt word excel dosyalarını da atayım sana. bundan sonra da istersen tüm is2 dosyalarını yerini koruyarak zipleyip sana atabilirim de. bunun nedeni de şu: kategorik isme göre raporlama işin kolay kısmı. RAPORLAR klasörü ekleyip unun içine pdf veya excel hangisi daha uygun olursa koyacağız. hatta iki çıktıyı da üretme seçeneğimiz de olabilir. raporlar görselleri de içereceği için duruma göre sayfa sınırı ve part1 part2 muhabbeti ekleyebiliriz. raporların içeriği kabaaca şöyle: başlık, altında bölge ve alan gibi pano ismi gibi bilgiler, bunları tree üzerinden alabilirsin emin olamadığın olursa sor. alan kısmı mesela pres - paket vs gibi. ondan sonra da görüntü/görüntüleri sunup sonra da anomalileri sunacağız. anomali kısmı için araştırma da yapmamız gerekecek şimdilik şablonu oturtsak yeter. hatta bu zipi halledebilirsen senden şunu isteyeceğim: bu is2 görselleri yanlış değilsem infrared, bunların bir de normal görüntüleri de var kendi içlerinde flukeconnect görebiliyor ama is2 dosyası üzerinden görebiliyor musun sen bilmiyorum. eğer görebiliyorsan normal görüntüleri ileriki adımlardan birinde tek tek bakıp yorumlamanı isteyeceğim çünkü pano içi elemanları ben çok iyi tanımıyorum. bunun için model de kullanabiliriz ama pano içi çoğunlukla sabit olduğu için placeholder roi daha mantıklı olabilir gibi de geldi bana. bundan sonra da o eleman için atıyorum kontaktör, o bölgedeki sıcaklığı da yorumlayacağız, rapordaki görüntünün altında da anomalileri sunacağız böylece. bunu aynı görüntüyü highlight ederek ve alt kısmına kritikliğe göre sınıflandırıp ona göre bir renkle yazmayı açıklamayı elemanın adını söylemeyi mantıklı buluyorum. senin fikirlerine de açığım. şimdi ilk adım için gerekli tree komutunu ver ilerleyelim. bu yazdıklarımdan edinebileceğin bilgileri de md'ler halinde kaydet lütfen ki sonra unutma
+
+> al yorumla sonraki adımı düşünelim. görüntülü pdf + filtrelenebilir excel mantıklı aslında. benim kafamda full fonksiyonel html de iş görür gibi canlandı ama paylaşım açısından çok ergonomik mantıklı olmayabilir html kısmı. neyse bu yanda dursun belki fikri olarak.
+
+## 2. Bu oturumun kısa geçmişi
+1. `2026_tree.txt` (arşivin `tree /f` çıktısı) ve 5 pano Excel'i incelendi.
+2. Repo (`termal_pilot.py` v0.3.0) okundu; pano eşleştirmesi gerçek Excel'lerle test edildi.
+3. Kullanıcı 18 IS2'lik örnek seti gönderdi (`is2_ornekler.zip`, aşağıdaki listede) — IS2 iç yapısı incelendi.
+4. Rapor tasarımı önerildi (bölüm 6). Çalışmanın yerel Claude Code'a taşınmasına karar verildi.
+
+## 3. Arşiv yapısı ve veri tuhaflıkları (tree'den)
+- ~1.500 benzersiz IS2. `03-ÜRETİM 1` altındaki tüm alan klasörleri **boş**; diğer fabrikalarda da boş alanlar var → raporda "ölçüm yapılmadı" diye görünmeli.
+- `02-ADP-KOMPANZASYON`: pano klasörleri `U1-TR11ADP1`, `OCT-TR23ADP16`, `U2-TR21ADP24`, `U3-TR27ADP6` … Çoğu dosyanın `IR_xxxxx (2).IS2` kopyası var → **örnekte bayt bayt aynı çıktı (SHA-256 eşit)**; SHA ile ayıklama yeterli.
+- Alan klasörü önekleri tutarsız: `06-` / `6-`, `PAKETLEMELER` / `PAKETLEME`, `TOZEMMELLER` / `TOZEMME PANOLARI`.
+- Büyük/küçük harf: `oct-` / `OCT-`, `u4-` / `U4-`.
+- `06-ÜRETİM 4` içinde hem `OCT-` hem `U4-` önekli panolar var (OCT = Ü4 tesisindeki ayrı kod serisi; Ü4 Excel'i ikisini de içeriyor).
+- Klasör adı olarak QR içeriği girilmiş:
+  - URL-kodlu JSON (`EQUNR 109617`) → bölge bilgisi yok; IS2 içi `metadata.json` assetID'ye bakılmalı.
+  - Google Drive linki klasörü (3 dosya) → kod şimdilik erteliyor.
+  - `u4-10002+firin+cikis+vakum+pano`, `oct-+04073+kaynak+atolyesi+kombinasyon`, `oct-04035+eski+36+aydinlatma+panosu`, `oct-04037+k2+dijital+dagitim+pano`.
+
+## 4. Pano Excel'leri (`01-PANO LİSTELERİ`)
+Sütunlar: `PANO ADI`, `PANO KISA KOD(U)`, `QR KOD` (#VALUE!).
+- ADP-KOMPANSAZYON: 172 kod (U1/U2/U3-TR..ADP, OCT-TR23ADP, FRIT/GES ADP)
+- Ü1: 355, Ü2: 600 (`Ü2-07001` biçimi), Ü4: 358 (OCT- ve U4-)
+- Ü3 dosyası: asıl veri `Ü3. PANOLARI` sayfası (314 kod). Dosyada ayrıca **Ü2 sayfaları** var, kodları boşluklu (`Ü2 08 000`) ve `TOZ EMME` sayfası Taşlama kodlarıyla çakışıyor (`Ü2 12 001`). Kod bu sayfaları atlıyor; Excel'in kendisi düzeltilmeli.
+- **Veri hataları:**
+  - `U3-09028` Ü3 Excel'inde iki adla: "2. FIRIN ÇIKIŞ VAKUMLU ROBOT PANO" ve "5. HAT TAŞLAMA PALETDİZER PANO".
+  - `U4-10002` iki farklı klasöre gidiyor: `U4-10002` (Excel: "10*10 FIRIN ÇIKIŞI YÜKLEME PANOSU") ve `u4-10002+firin+cikis+vakum+pano` → ikincisi muhtemelen başka pano; kod bunu yakalamıyor. Kullanıcıya sorulmalı.
+- `termal_pilot.py` eşleştirme testi: denenen ~50 örnek kodun tamamı doğru pano adına bağlandı (ADP, Ü2 `Ü`, oct/OCT, `+`'lı klasörler dahil).
+
+## 5. IS2 dosya yapısı (örnek IR_00376.IS2)
+IS2 = ZIP. İçerik:
+```
+CalTempDataRex.gpbenc        886149  ← büyük olasılıkla piksel sıcaklık verisi (protobuf)
+CalibrationData.gpbenc           75
+CameraInfo.gpbenc               123
+Images/Main/050003C0.jpg     137296  ← görünür ışık fotoğrafı
+Images/Main/IRImageInfo.gpbenc  110
+Images/Main/VLImageInfo.gpbenc   47
+Thumbnails/014000F0.jpg      239544  ← kamera ekran önizlemesi (üzerinde yazılar)
+Markers/Standard/{Hotpoint,Coldpoint,Centerpoint}.gpbenc
+metadata.json                    ← {"assetInfo":{"assetID":"U1-TR11ADP1"}, ...}
+logo.png
+```
+- `.gpbenc` = protobuf (ilk baytlar `08 ..`, `0a ..` alan etiketleri).
+- `IRImageInfo` içinde `0x300=768` ve `0x240=576` görülüyor → IR çözünürlüğü muhtemelen 768×576 (doğrulanmadı).
+- `Centerpoint` koordinatı (384, 288) = görüntü merkezi → koordinat sistemi tutarlı. Hotpoint (436, 512), Coldpoint (136, 570) gibi.
+- `CalibrationData` içinde `00 00 80 bf` (= -1.0 float) dolguları.
+- **Henüz çözülmedi.** Hedef: `CalTempDataRex` → 768×576 sıcaklık matrisi (°C).
+- **Doğrulama referansı:** kullanıcı Fluke Connect'te IR_00376 için max/min/merkez sıcaklığını ve ekran görüntüsünü verecek. Çözülen matristen Hotpoint/Coldpoint/Centerpoint koordinatlarındaki değerler bunlarla eşleşmeli.
+- Çözülemezse yedek: Fluke Connect'ten sıcaklık CSV / temiz termal görüntü dışa aktarımı (`--thermal-exports` genişletilir).
+
+Örnek set (`is2_ornekler.zip`, 18 dosya):
+| Dosya | Neden |
+|---|---|
+| IR_00376 + (2), IR_00539 + (2) | ADP "(2)" kopya çiftleri |
+| IR_00624 | ADP U3, kopyasız |
+| IR_00028, IR_00029 | Ü2-07001 pres ana pano, aynı panoda ardışık |
+| IR_00755 | Ü2-08000 sırlama ana pano |
+| IR_01839, IR_01961 | Ü3 taşlama, fırın |
+| IR_01790 | U3-09028 (Excel'de çift ad) |
+| IR_02087, IR_02315 | Ü4 OCT değirmen, pres |
+| IR_02372, IR_02517 | U4-10002 çakışması |
+| IR_01753 | JSON/QR adlı klasör |
+| IR_02071 | Google Drive adlı klasör |
+
+## 6. Mevcut kodun değerlendirmesi
+**İyi:** pano kodu çıkarma ve Excel eşleştirmesi; SHA-256 ile kopya ayıklama; Drive klasörünü ayırma; `metadata.json` assetID yedeği; Kontrol sayfalı filtrelenebilir Excel.
+
+**Eksik / değişmeli:**
+1. **Radyometrik veri çözülmüyor** → anomali, ΔT, eleman sıcaklığı yok. En öncelikli iş.
+2. ROI'ler dosya özetine (digest) bağlı → her yeni çekimde kaybolur. **Pano koduna bağlı şablon** olmalı (pano içi sabit; 2027'de de kullanılır).
+3. Pilot `--limit` ≤ 40 → tam arşiv modu yok. Tam mod + fabrika/alan bazında bölünmüş PDF (Part 1/2) + taranan verinin önbelleği (manifest JSON/SQLite) gerekli.
+4. PDF'te notlar tek satıra kesiliyor ("…") → sarılmalı.
+5. Aynı kodun iki klasöre gitmesi (U4-10002) ve Excel'de çift ad tespiti Kontrol sayfasına eklenmeli.
+
+## 7. Önerilen rapor tasarımı
+Okuyucunun sorusu: "nereye, ne zaman müdahale etmeliyim?" → özet önce, detay sonra.
+1. **Özet sayfası:** fabrika bazında taranan pano / çekim / kritikliğe göre bulgu sayısı; ölçüm yapılmayan alanlar.
+2. **Aksiyon listesi:** tüm bulgular kritiklik sırasıyla (pano kodu, ad, eleman, ΔT, sınıf, öneri); her satır pano sayfasına bağlantılı.
+3. **Pano sayfaları (panoya göre gruplu):**
+   - Üst bant: Fabrika › Alan › Pano kodu + adı, tarih
+   - Termal + görünür yan yana, eşit boy, ikisinde de aynı numaralı ROI kutuları, termal yanında sıcaklık skalası. Ekran yazılı önizleme sadece temiz termal yoksa.
+   - Ölçüm tablosu: No, eleman, Tmax, referans, ΔT, sınıf (satır ve kutu rengi sınıfa göre)
+   - Kısa yorum + öneri (sarılan metin)
+4. **Sayfa ekonomisi:** bulgusuz pano yarım sayfa (sayfa başına 2), bulgulu tam sayfa; fabrika bazında ayrı PDF; içindekiler + PDF yer imleri.
+5. **Kritiklik:** gri Normal / sarı İzle / turuncu Planla / kırmızı Acil. Eşik adayı NETA MTS ΔT tablosu (benzer elemanlar arası 1–3 °C olası, 4–15 °C muhtemel eksiklik, >15 °C acil — **kaynaktan doğrulanacak**). Ek sayfa: kriterler + ölçüm koşulları (emisivite, ortam sıcaklığı, yük durumu; ΔT yük altında anlamlı).
+6. **Excel:** çekim başına ve bulgu başına iki sayfa; PDF dosya/sayfa sütunu; kritiklik renkleri PDF ile aynı.
+
+## 8. Sıradaki adımlar
+1. `CalTempDataRex.gpbenc` protobuf'unu çöz → sıcaklık matrisi; Hotpoint/Coldpoint/Centerpoint ve kullanıcının Fluke Connect değerleriyle doğrula.
+2. Bir pano sayfası + özet sayfası örnek görünümü (gerçek örnek verisiyle).
+3. Pano kodu bazlı ROI şablonu biçimi (JSON/YAML: pano kodu → [{id, eleman, kutu, referans grubu}]).
+4. Tam arşiv modu, önbellek, bölünmüş PDF.
+5. Kullanıcıya sorulacaklar: U4-10002 vakum pano gerçek kodu; U3-09028 doğru adı; OCT vs U4 önek anlamı; Drive ve JSON klasörlerinin gerçek pano kodları.

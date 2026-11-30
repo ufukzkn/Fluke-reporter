@@ -1,0 +1,26 @@
+# Fluke Reporter — proje bağlamı
+
+Kullanıcıyla Türkçe konuş. Kullanıcı elektrik panolarındaki elemanları (kontaktör, sigorta, klemens vb.) çok iyi tanımıyor; görsel yorum ve eleman adlandırmada yardım bekliyor.
+
+## Amaç
+4 üretim fabrikası + ADP/Kompanzasyon panolarının Fluke termal kamera çekimlerini (.IS2) toplu raporlamak:
+- Görüntülü PDF (başlık → fabrika/bölge/alan/pano künyesi → termal + görünür görüntü → anomaliler)
+- Filtrelenebilir Excel
+- (Fikir olarak duruyor: tam fonksiyonel HTML; paylaşım açısından ikincil.)
+- Hafif ve hızlı olsun. Çıktılar arşivdeki `RAPORLAR/` klasörüne.
+
+## Veri
+- Arşiv kökü (kullanıcının PC'si): `C:\Users\ufuk.ozkan\Downloads\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI`
+- `01-PANO LİSTELERİ/` → pano kod–ad Excel'leri (Ü1–Ü4 + ADP-KOMPANSAZYON)
+- `02-ADP-KOMPANZASYON/`, `03-ÜRETİM 1/` … `06-ÜRETİM 4/` → `<alan klasörü>/<pano kodu>/IR_xxxxx.IS2`
+- Saha verisi, Excel'ler ve çıktılar Git dışında kalır (`.gitignore`). Örnek seti: `is2_ornekler.zip` (repo dışında).
+
+## Mevcut durum
+`termal_pilot.py` v0.3.0: örneklem pilotu (≤40 çekim), pano eşleştirme sağlam, IS2'den görünür foto + kamera önizlemesi alıyor, **sıcaklık verisini çözmüyor**.
+
+Ayrıntılar, kararlar, veri tuhaflıkları ve sıradaki adımlar: **[docs/devir_notu.md](docs/devir_notu.md)** — işe başlamadan oku.
+
+## Kurallar
+- Kaynak IS2/Excel dosyalarına asla yazma; salt okunur.
+- Sıcaklık/anomali iddialarını doğrulanmış radyometrik veriye dayandır; doğrulanmamışsa raporda açıkça "doğrulanmadı" de.
+- Emin olmadığın bölge/alan/pano eşleşmelerini kullanıcıya sor.
