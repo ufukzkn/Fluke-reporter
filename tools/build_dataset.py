@@ -99,12 +99,32 @@ def build_ours():
     return stats
 
 
+# Kalite filtresi (01.12.2026 örnek incelemesi sonrası):
+# - lions: etiketler seyrek; 3'ten az kutulu görüntülerde işaretsiz cihazlar arka plan sayılırdı. Gri olanlar da dışarıda.
+# - electrical_devices: tümü gri ve augmentasyonlu; yalnız 3+ kutulu (pano sahnesine yakın) görüntüler.
+# - merge_components: masa/ray üstünde tek ürün, pano bağlamı yok → kullanılmıyor.
+FILTER = {'lions': {'min_boxes': 3, 'color_only': True},
+          'electrical_devices': {'min_boxes': 3, 'color_only': False},
+          'merge_components': None}
+
+
+def is_gray(image_path):
+    from PIL import ImageStat
+    with Image.open(image_path) as im:
+        r, g, b = ImageStat.Stat(im.convert('RGB').resize((64, 64))).mean
+    return max(abs(r - g), abs(g - b), abs(r - b)) < 4
+
+
 def build_public():
     root = OUT / 'public'
     if root.exists():
         shutil.rmtree(root)
     stats = {}
     for set_name, mapping in PUBLIC.items():
+        rule = FILTER.get(set_name)
+        if rule is None:
+            stats[set_name] = {'images': 0, 'boxes': 0, 'note': 'filtre: kullanılmıyor'}
+            continue
         src = pathlib.Path('data/public') / set_name
         if not (src / 'data.yaml').exists():
             continue
@@ -129,6 +149,8 @@ def build_public():
                     ign.append([(x - bw / 2) * w, (y - bh / 2) * h, (x + bw / 2) * w, (y + bh / 2) * h])
                 else:
                     keep.append((IDX[target], x, y, bw, bh))
+            if len(keep) < rule['min_boxes'] or (rule['color_only'] and is_gray(img)):
+                continue
             stem = f'{set_name}_{n_img:05d}'
             masked_copy(img, root / 'train' / 'images' / f'{stem}.jpg', ign)
             write_labels(root / 'train' / 'labels' / f'{stem}.txt', keep)
@@ -143,7 +165,9 @@ def build_public():
 
 
 if __name__ == '__main__':
-    ours = build_ours()
+    # 'public' argümanıyla yalnız açık set yeniden kurulur (eğitim sürerken bizim sete dokunmamak için)
+    only_public = 'public' in sys.argv[1:]
+    ours = json.loads((OUT / 'build_report.json').read_text(encoding='utf-8'))['ours'] if only_public else build_ours()
     public = build_public()
     report = {'classes': CLASSES, 'ours': ours, 'public': public}
     (OUT / 'build_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')

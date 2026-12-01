@@ -14,6 +14,7 @@ keep = [b for i, b in enumerate(boxes, 1) if i not in set(p.get('delete', []))]
 keep += p.get('add', [])
 d[name]['boxes'] = keep
 d[name]['note'] = p.get('note', d[name]['note'])
+d[name]['status'] = p.get('status', 'done')
 lines = [f' {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}' for k, v in sorted(d.items())]
 f.write_text('{\n' + ',\n'.join(lines) + '\n}\n', encoding='utf-8')
 print(name, len(keep))

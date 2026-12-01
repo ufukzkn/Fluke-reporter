@@ -14,7 +14,8 @@ OURS = ['mcb', 'rcd', 'mccb', 'acb', 'contactor', 'overload_relay', 'mpcb', 'rel
 PUBLIC = {
     'electrical_devices': {
         'Active-Harmonic-Filters': 'ignore', 'Air-Circuit-Breakers': 'acb', 'Bus-Bar': 'busbar',
-        'Capacitors': 'capacitor', 'Contactors': 'contactor', 'Fuses': 'fuse', 'MCB': 'mcb',
+        # Contactors: kutular sıra halinde grup (medyan kenar %26, bizde %7) → ignore
+        'Capacitors': 'capacitor', 'Contactors': 'ignore', 'Fuses': 'fuse', 'MCB': 'mcb',
         'Panel-Fans': 'fan', 'Phase-Reactor': 'ignore', 'Power-Cable': None,
     },
     'lions': {

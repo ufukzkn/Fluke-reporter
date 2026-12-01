@@ -100,3 +100,89 @@ Bu yüzden ilk tur, önceki oturumun görsel işaretleri (`tools/annotations_to_
   - **B:** COCO ağırlıklarıyla başlayıp sadece bizim veriyle eğitim (960 px, 150 epoch, erken durdurma 40).
   - **A:** Önce açık setlerle ön-eğitim (640 px, 25 epoch), sonra bizim veriyle ince ayar (B ile aynı ayarlar).
   - İki model de test setinde ölçülüyor. Özet: `models/runs/summary.json`, log: `models/train.log`.
+
+## Açık veri kalite filtresi (01.12.2026)
+Her setten 4, toplam 12 örnek görsel incelendi; ardından setlerin tamamı sayısal olarak tarandı.
+- **lions:** Gerçek panolar ama etiketler seyrek; görüntülerin %60'ında yalnız 1–2 kutu var. İşaretsiz cihazlar model için "arka plan" olurdu. Bazı görüntüler bara kanalı ya da kablo tavası gösteriyor.
+- **electrical_devices:** 3.061 görüntünün tamamı gri tonlu ve augmentasyonlu. Bazı "contactor" kutuları aslında otomat sırası; katalog görselleri de var.
+- **merge_components:** Masa ya da ray üstünde tek ürün; pano bağlamı yok.
+
+**Filtre (`build_dataset.py` FILTER):**
+- lions: yalnız renkli ve 3+ kutulu görüntüler.
+- electrical_devices: yalnız 3+ kutulu görüntüler.
+- merge_components: kullanılmıyor.
+
+**Sonuç:** 6.034 → 1.184 görüntü, 9.997 kutu (mcb 2.438, bara 1.746, sigorta 761, kontaktör 719, kondansatör 686, klemens 292, MCCB 217, ACB 205, fan 201, kaçak akım 194). Ön-eğitim 50 epoch, erken durdurma 15.
+
+**Arka planı bulanıklaştırma** düşünüldü ama uygulanmadı. Model "keskin cihaz + bulanık çevre" kısayolunu öğrenebilir; bizim fotoğraflarda böyle bir desen yok.
+
+## Veri riskleri taraması (01.12.2026)
+| # | Risk | Kontrol sonucu | Aksiyon |
+|---|---|---|---|
+| 1 | Açık setle bizim setin kutu tanımı farklı | electrical_devices "Contactors" kutuları sıra halinde gruplanmış: medyan kenar %26, bizde %7. lions MCCB kutuları da bizimkinden büyük (%26 / %14) | electrical_devices Contactors → `ignore` yapıldı; açık set 1.030 görüntüye indi. lions MCCB izleniyor |
+| 2 | Test/eğitim sızıntısı | Test panoları eğitimde yok; doğrulama da pano bazında ayrı | Yok |
+| 3 | Örneği olmayan sınıflar | Eğitimde 0 örnek: termik röle, yumuşak yolverici, fren direnci | Model bunları öğrenemez; sonraki sürümde sınıf listesinden çıkarılacak ya da birleştirilecek |
+| 4 | Test seti ADP'yi ölçmüyor | Testte ACB, bara, kondansatör, enerji analizörü ve akım trafosu sıfır | Test v2'ye 4–6 ADP çekimi eklenmeli |
+| 5 | Doğrulamada eksik sınıflar | Doğrulamada röle, sigorta, kondansatör ve akım trafosu sıfır | En iyi ağırlık seçimi bu sınıflara kör; bilerek kabul edildi |
+| 6 | Tek etiketleyici yanlılığı | Eğitim ve test etiketlerinin hepsi Claude'dan. Test skoru gerçeğe değil, Claude'la tutarlılığa bakar | Bir elektrikçiye 10 test fotoğrafı kontrol ettirilmeli |
+| 7 | Kendi setimizde de seyrek etiket | 16 fotoğrafta yalnız 1–2 kutu var (çoğu karanlık) | İzleniyor; sonuç kötüyse bu fotoğraflar çıkarılacak |
+| 8 | Küçük nesne | 960 px'te 24 px'ten küçük MCB/kontaktör kutusu yok | Yok |
+| 9 | Marka baskınlığı | Sürücülerin %34'ü Yaskawa; ABB ve Delta az | Hata analizinde marka bazlı bakılacak |
+| 10 | Tespit → termal taşıma | Görünür kamera ile termal kamera aynı noktadan bakmıyor (paralaks); hizalama tutmazsa kutu yanlış yere düşer | Hizalama güveni düşük çekimler raporda "incelemeye" işaretlenecek |
+
+## Risk aksiyonları ve 2. tur hazırlığı (01.12.2026)
+- **Etiketleyici:** Kullanıcının görev tanımında etiketlemenin bir yapay zekâ modeliyle yapılması öngörülmüş. Tek etiketleyici olarak Claude kabul edildi.
+- **Seyrek etiket:** Seyrek etiketli 16 fotoğraf incelendi.
+  - 6'sı (karanlık/bulanık; 103, 115, 135, 260, 271, 314) eğitimden çıkarıldı.
+  - 282 ve 307'ye eksik priz kutuları eklendi.
+  - Kalan 8 fotoğraf gerçekten tek-iki cihazlı sahneler (büyük şalter/ACB yakın çekimi).
+- **Test v2 (ADP):** Eğitimde kullanılmayan 12 ADP panosundan bir çekim alındı (`prelabels/test-v2/adp_candidates.json`, SHA-256'lı). 8'i etiketlendi, 4'ü bulanık/karanlık olduğu için atlandı.
+  - Kutu sayıları: kondansatör 10, bara 9, MCCB 8, kontaktör 7, sigorta 4, ACB 2, enerji analizörü 1.
+  - Dosya: `labels/test-v2/claude_labels.json`.
+- **2. tur veri seti (`tools/build_v2.py` → `data/yolo/ours_v2`, `public_v2`):**
+  - Sınıf listesi 21'e indi. Termik röle, yumuşak yolverici ve fren direnci çıkarıldı; böyle kutular eğitimde örtülüyor.
+  - Doğrulama ayrımı pano bazında ve sınıf dengeli (seed 863). 21 sınıfın hepsi doğrulamada en az 2 örnekle var.
+  - Test = test-v1 + test-v2.
+- **2. tur eğitimi:** `ROUND=_v2 python tools/train.py B A`. 1. tur bitince otomatik başlar; log `models/train_v2.log`.
+
+## 1. tur sonuçları ve hata analizi (01.12.2026)
+| Model | Test mAP50 | mAP50-95 | Precision | Recall |
+|---|---|---|---|---|
+| B (sadece bizim veri) | 0,342 | 0,177 | 0,461 | 0,305 |
+| A (açık ön-eğitim + ince ayar) | 0,336 | 0,150 | 0,459 | 0,362 |
+
+- A ile B arasında anlamlı fark yok. Açık veri recall'ü biraz artırdı, kutu hassasiyetini (mAP50-95) biraz düşürdü.
+- `tools/analyze.py` ile B'nin hataları sayıldı (conf 0,25, IoU 0,5). 73 doğru, 127 kaçırılan, 27 arka plan FP, 24 sınıf karışıklığı, 10 konum hatası. **Asıl sorun recall.**
+- **Kök nedenler:**
+  1. **Klemens tanımı farklıydı.** Test etiketleri klemensleri tek tek çizmiş, eğitim etiketleri sıra halinde. Klemenste 12 FN çıktı. Test-v1'de bitişik klemensler sıra halinde birleştirildi (11 birleştirme); 2. tur test bölümü yeniden yazıldı.
+  2. **Grup kutuları.** Eğitimdeki 550 grup kutusu maskelendiği için tek tek röle, otomat ve kontaktör örneği az kaldı. Test bunları tek tek istiyor: röle 15/15 FN, otomat ve kontaktörlerde de yüksek FN.
+  3. **Benzer sınıflar karışıyor:** motor koruma ↔ otomat ↔ kontaktör (14 karışıklık).
+  4. **Karanlık çekimler** (U4-07018, OCT-15015) neredeyse hiç tespit edilmiyor.
+  5. **U3-15004'teki 12 "sigorta"** kutusu da kaçırıldı; bu etiket zaten şüpheliydi.
+- **3. tur planı** (2. tur sonucuna göre):
+  - (a) Grup kutularını en iyi modelin tahminleriyle tek tek kutulara bölmek (pseudo-label + Claude görsel kontrolü).
+  - (b) Karanlık görüntüler için parlaklık augmentasyonunu artırmak.
+  - (c) Daha büyük model (YOLO11m) ve 1280 px denemesi.
+
+## 2. tur sonuçları ve 3. tur (01.12.2026)
+| Model | Test mAP50 | mAP50-95 | Precision | Recall |
+|---|---|---|---|---|
+| B_v2 (sadece bizim veri) | 0,437 | 0,241 | 0,452 | 0,478 |
+| **A_v2 (açık ön-eğitim + ince ayar)** | **0,459** | 0,237 | **0,616** | 0,440 |
+
+Test seti: test-v1 (24 üretim) + test-v2 (8 ADP). 2. turda açık veri ön-eğitimi az da olsa fark yarattı; özellikle kaçak akım, kompakt şalter ve kondansatörde.
+
+**Ek etiketleme (train-v2):**
+- `tools/select_more.py` ile daha önce kullanılmamış panolardan 200 net çekim seçildi. Netlik Laplace varyansı ≥ 60, parlaklık ≥ 35; 61 bulanık çekim elendi.
+- `tools/prelabel_model.py` ile B_v2 ön-etiketledi. Aynı yere farklı sınıfta binen kutular agnostik NMS ile tekleştirildi.
+- Claude 200 görselin hepsini kontrol etti (`tools/rv.py` → `lab_patch.py`). 182'si etiketlendi, 18'i atlandı. 1.497 kutu, 131'i grup kutusu.
+- Modelin sık hataları:
+  - Priz kutusu kapaklarını, tabelaları ve dış nesneleri sürücü sanıyor.
+  - Motor koruma ↔ kontaktör ↔ otomat karışıyor.
+  - Kondansatörleri ve akım trafolarını kaçırıyor.
+  - Brülör kontrol cihazlarını sınıflayamıyor; bunlar `unknown` yapıldı.
+
+**3. tur (`tools/build_v3.py`, `tools/train_v3.py`):**
+- Veri: train-v1 + train-v2. 394 eğitim / 69 doğrulama görüntüsü (dengeli; 21 sınıfın hepsi doğrulamada en az 3 örnekle var).
+- Başlangıç ağırlığı A_pretrain_v2. Karanlık çekimler için hsv_v 0,6.
+- Log: `models/train_v3.log`. Sonuç `models/runs/summary.json` içinde `A_v3` anahtarına yazılır.
