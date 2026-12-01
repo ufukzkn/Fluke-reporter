@@ -114,7 +114,7 @@ Kod: `tools/is2_temp.py` (`temperature(path)` → °C matrisi 768×576 + bilgi),
 - Doğrulama: ilk 12 ile uydur → son 12'de maks 0,80 / ort 0,24 °C; dosya bazında birini-dışarıda-bırak: maks 0,70 / ort 0,20 °C (70 nokta). Kamera doğruluğu ±2 °C olduğundan yeterli.
 - 1 nokta dışarıda: IR_02019 maks. Ekrandaki HI işareti kaydedilen sıcak noktadan farklı yerde → küçük resim (canlı ekran) radyometrik kareyle aynı an değil (el kamerası). Bu yüzden küçük resim referansı yaklaşık kabul edilmeli.
 - Arşivde yalnız 1 dosyada `ImageProperties.json` var (SmartView ile kaydedilmiş, IR_00777): min 18,5 / maks 49,7 / merkez 30,6 / ort 29,9 → model 18,5 / 49,7 / 30,7 / 29,97.
-- Sınırlar: model emisivite 0,95 / BG 19 °C ayarlı çekimlerden uyduruldu (arşivin tamamı bu ayarda görünüyor — bkz. tarama sonucu). s aralığı 2,46–5,21 dışındaki çekimler `extrapolated=True` döner, raporda "doğrulanmadı" işaretlenmeli.
+- Sınırlar: model emisivite 0,95 / BG 19 °C ayarlı çekimlerden uyduruldu (arşiv taraması 01.12.2026: 2.947/2.948 dosya okundu, hepsi emisivite 0,95; 1 dosya bozuk zip (Ü2-08211/IR_01095)). s aralığı 2,46–5,21 dışındaki çekimler `extrapolated=True` döner, raporda "doğrulanmadı" işaretlenmeli. Arşivde 45 çekim böyle (s 2,09–2,46, soğuk kamera); 4 çekimde LUT sınırına dayanan (doymuş) piksel var.
 
 ## 10. Yeni bilgi: kameralar el tipi (30.11.2026)
 Termal kameralar sabit değil, el tipi. Aynı panonun her çekimi farklı kadraj/açıdan olur → pano koduna bağlı sabit ROI şablonu (bölüm 6/2, 8/3) **yeterli değil**. Pano elemanlarını görünür fotoğraftan tanıyan bir nesne tespit modeli gerekiyor. Araştırma ve envanter: `docs/eleman_envanteri.md`.

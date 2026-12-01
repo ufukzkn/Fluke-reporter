@@ -94,6 +94,12 @@
 "133_U3-09020_IR_01827.jpg": {
 "19": {
 "keep": "belirsiz"
+},
+"18": {
+"accept": [
+3
+],
+"keep": "sinir_belirsiz"
 }
 },
 "146_U4-08063_IR_02410.jpg": {
@@ -127,16 +133,28 @@
 },
 "6": {
 "keep": "karanlik"
+},
+"5": {
+"keep": "kucuk_yogun"
 }
 },
 "032_U2-09025_IR_00963.jpg": {
 "11": {
 "keep": "iki_sira"
+},
+"12": {
+"n": 2,
+"cls": "contactor"
 }
 },
 "038_U2-07056_IR_00823.jpg": {
 "10": {
 "keep": "karanlik"
+},
+"9": {
+"accept": [
+1
+]
 }
 },
 "047_U2-08023_IR_00754.jpg": {
@@ -147,6 +165,9 @@
 3
 ],
 "keep": "sinir_belirsiz"
+},
+"8": {
+"keep": "karanlik"
 }
 },
 "058_U2-09034_IR_01183.jpg": {
@@ -172,6 +193,15 @@
 5
 ],
 "keep": "sinir_belirsiz"
+},
+"14": {
+"accept": [
+1,
+2,
+3,
+4,
+5
+]
 }
 },
 "071_U2-12004_IR_01411.jpg": {
@@ -239,6 +269,9 @@
 "accept": [
 "1:mcb"
 ]
+},
+"9": {
+"keep": "karisik"
 }
 },
 "118_U3-04022_IR_01530.jpg": {
@@ -257,6 +290,9 @@
 "accept": [
 "1:mcb"
 ]
+},
+"7": {
+"keep": "karisik"
 }
 },
 "125_U3-08146_IR_01715.jpg": {
@@ -278,6 +314,82 @@
 "138_U3-08051_IR_01921.jpg": {
 "9": {
 "keep": "iki_sira"
+}
+},
+"006_U1-TR11ADP14_IR_00344__2_.jpg": {
+"8": {
+"keep": "karanlik"
+}
+},
+"011_U2-TR21ADP4_IR_00228.jpg": {
+"10": {
+"n": 2,
+"cls": "contactor",
+"dir": "v"
+}
+},
+"019_U2-08048_IR_00893.jpg": {
+"8": {
+"keep": "sinir_belirsiz"
+}
+},
+"027_U2-08155_IR_01090.jpg": {
+"8": {
+"keep": "bulanik"
+}
+},
+"034_U2-07107_IR_00849.jpg": {
+"18": {
+"accept": [
+1
+],
+"keep": "karisik"
+}
+},
+"126_U3-08103_IR_01674.jpg": {
+"9": {
+"keep": "bulanik"
+}
+},
+"130_U3-08068_IR_01645.jpg": {
+"10": {
+"keep": "karisik"
+}
+},
+"116_U3-09016_IR_01875.jpg": {
+"3": {
+"keep": "sinir_belirsiz"
+},
+"5": {
+"keep": "sinir_belirsiz"
+},
+"6": {
+"n": 2,
+"cls": "vfd"
+}
+},
+"008_OCT-TR23ADP10_IR_00595__2_.jpg": {
+"11": {
+"keep": "karisik"
+}
+},
+"145_OCT-08007_IR_02336.jpg": {
+"8": {
+"keep": "belirsiz"
+}
+},
+"151_U4-08039_IR_02567.jpg": {
+"4": {
+"keep": "egik"
+},
+"7": {
+"n": 1,
+"cls": "rcd"
+}
+},
+"154_U4-08033_IR_02557.jpg": {
+"8": {
+"keep": "egik"
 }
 }
 }
