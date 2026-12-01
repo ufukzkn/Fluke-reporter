@@ -1,6 +1,6 @@
 """Etiket dosyasına elle düzeltme uygular (Claude görsel incelemesi sonrası).
 
-stdin JSON: {"<görüntü öneki>": {"set": {"<idx>": {"cls"?, "xyxy"?, "group"?, "uncertain"?}}, "del": [idx], "add": [{"cls","xyxy"}]}}
+stdin JSON: {"<görüntü öneki>": {"set": {"<idx>": {"cls"?, "xyxy"?, "group"?, "uncertain"?}}, "del": [idx], "add": [{"cls","xyxy"}], "status"?, "note"?}}
 idx 1 tabanlı, dosyadaki MEVCUT sıraya göre. Sıra: set → del → add (eklenenler sona).
 Değişen/eklenen kutulara note'a " | Claude düzeltme (<tarih>)" eklenir. Önce <labels>.bak yedeği alınır (yoksa).
 Kullanım: python tools/edit_labels.py <labels.json> < edits.json
@@ -39,6 +39,9 @@ def main():
                         b.pop(f, None)
             b['note'] = b.get('note', '') + TAG
             n['set'] += 1
+        for f in ('status', 'note'):
+            if f in k:
+                e[f] = k[f]
         dels = {int(i) for i in k.get('del', [])}
         e['boxes'] = [b for j, b in enumerate(boxes, 1) if j not in dels]
         n['del'] += len(dels)
