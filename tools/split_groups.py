@@ -26,7 +26,7 @@ def main():
         for gi, k in groups.items():
             gi_i = int(gi)
             g = boxes[gi_i - 1]
-            assert g.get('group'), f'{name} #{gi} grup değil'
+            assert g.get('group') or g['cls'] == 'device_row', f'{name} #{gi} grup değil'
             stats['gruplar'] += 1
             plist = prop.get(name, {}).get(gi, [])
             for a in k.get('accept', []):

@@ -35,7 +35,7 @@ def main():
     for name, e in sorted(d.items()):
         if e['status'] != 'done':
             continue
-        groups = [(i, b) for i, b in enumerate(e['boxes'], 1) if b.get('group')]
+        groups = [(i, b) for i, b in enumerate(e['boxes'], 1) if b.get('group') or b['cls'] == 'device_row']
         if not groups:
             continue
         im = Image.open(pathlib.Path(img_dir) / name).convert('RGB')
