@@ -2,6 +2,10 @@
 "023_U2-09036_IR_01160.jpg": {
 "21": {
 "keep": "karanlik"
+},
+"19": {
+"n": 3,
+"cls": "mcb"
 }
 },
 "025_U2-08147_IR_01056.jpg": {
@@ -14,6 +18,9 @@
 "20": {
 "n": 12,
 "cls": "relay"
+},
+"19": {
+"keep": "kucuk_yogun"
 }
 },
 "047_U2-08120_IR_01138.jpg": {
@@ -29,6 +36,9 @@
 0,
 0.95
 ]
+},
+"16": {
+"keep": "egik"
 }
 },
 "063_U2-10017_IR_01038.jpg": {
@@ -39,12 +49,18 @@
 "076_U2-09018_IR_00888.jpg": {
 "17": {
 "keep": "karanlik"
+},
+"18": {
+"keep": "karanlik"
 }
 },
 "090_U2-10020_IR_01027.jpg": {
 "22": {
 "n": 6,
 "cls": "relay"
+},
+"1": {
+"keep": "sinir_belirsiz"
 }
 },
 "100_U3-08008_IR_01639.jpg": {
@@ -78,6 +94,176 @@
 "181_OCT-04054_IR_02263.jpg": {
 "6": {
 "keep": "kucuk_yogun"
+}
+},
+"002_U2-TR21ADP13_IR_00276__2_.jpg": {
+"12": {
+"keep": "sinir_belirsiz"
+}
+},
+"080_U2-07045_IR_00778.jpg": {
+"5": {
+"accept": [
+3
+],
+"keep": "karisik"
+}
+},
+"085_U2-08176_IR_01053.jpg": {
+"4": {
+"n": 1,
+"cls": "mcb"
+}
+},
+"089_U2-07060_IR_01143.jpg": {
+"1": {
+"keep": "karanlik"
+}
+},
+"096_U2-08107_IR_00946.jpg": {
+"3": {
+"n": 2,
+"cls": "mcb"
+}
+},
+"099_U3-10006_IR_01779.jpg": {
+"11": {
+"keep": "belirsiz"
+}
+},
+"107_U3-08053_IR_01939.jpg": {
+"10": {
+"keep": "karisik"
+}
+},
+"111_U3-08029_IR_01930.jpg": {
+"3": {
+"accept": [
+1,
+2
+]
+}
+},
+"112_U3-08019_IR_01925.jpg": {
+"8": {
+"accept": [
+1,
+2
+],
+"keep": "sinir_belirsiz"
+}
+},
+"116_U3-09025_IR_01816.jpg": {
+"9": {
+"keep": "kucuk_yogun"
+}
+},
+"121_U3-08107_IR_01711.jpg": {
+"4": {
+"accept": [
+1,
+2
+]
+},
+"5": {
+"accept": [
+1,
+2,
+3,
+4
+],
+"keep": "karisik"
+},
+"6": {
+"accept": [
+2,
+3
+],
+"keep": "sinir_belirsiz"
+},
+"7": {
+"accept": [
+1
+],
+"keep": "sinir_belirsiz"
+}
+},
+"126_U3-08070_IR_01652.jpg": {
+"7": {
+"keep": "sinir_belirsiz"
+}
+},
+"128_U3-07027_IR_01589.jpg": {
+"6": {
+"keep": "karanlik"
+}
+},
+"143_U3-08021_IR_01926.jpg": {
+"4": {
+"accept": [
+1,
+2
+]
+}
+},
+"149_OCT-04032_IR_02252.jpg": {
+"1": {
+"accept": [
+2
+],
+"keep": "sinir_belirsiz"
+}
+},
+"151_OCT-04033_IR_02251.jpg": {
+"8": {
+"accept": [
+1,
+2
+]
+}
+},
+"163_OCT-04074_IR_02448.jpg": {
+"2": {
+"keep": "sinir_belirsiz"
+},
+"7": {
+"keep": "kucuk_yogun"
+}
+},
+"166_OCT-09007_IR_02311.jpg": {
+"14": {
+"keep": "karanlik"
+}
+},
+"182_OCT-04068_IR_02289.jpg": {
+"3": {
+"keep": "karanlik"
+}
+},
+"188_U4-07008_IR_02504.jpg": {
+"3": {
+"keep": "belirsiz"
+}
+},
+"192_OCT-07004_IR_02313.jpg": {
+"4": {
+"keep": "belirsiz"
+},
+"5": {
+"keep": "belirsiz"
+}
+},
+"193_OCT-04065_IR_02284.jpg": {
+"2": {
+"keep": "belirsiz"
+}
+},
+"199_U4-08026_IR_02497.jpg": {
+"7": {
+"keep": "belirsiz"
+},
+"8": {
+"keep": "belirsiz"
 }
 }
 }
