@@ -121,7 +121,7 @@ def main():
     print(json.dumps(out['overall'], ensure_ascii=False), 'yok sayılan tahmin:', ignored_preds)
     stem = pathlib.Path(weights).parent.parent.name
     pathlib.Path('models/eval').mkdir(parents=True, exist_ok=True)
-    pathlib.Path(f'models/eval/{stem}_unmasked_{imgsz}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+    pathlib.Path(f'models/eval/{stem}_unmasked_{imgsz}{os.environ.get("EVAL_TAG", "")}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 if __name__ == '__main__':

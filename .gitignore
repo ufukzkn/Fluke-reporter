@@ -39,3 +39,4 @@ pilot_gorsel_notlari.json
 models/
 labelstudio_data/
 prelabels/
+*.json.bak
