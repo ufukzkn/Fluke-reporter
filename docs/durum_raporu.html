@@ -13,11 +13,11 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 .flex{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.flex>*{flex:1 1 300px}
 </style></head><body><main>
 <h1>Fluke Reporter — durum ve eğitim planı</h1>
-<p class="sub">01.12.2026 · dal <code>claude/devir-notu</code> · son commit 4608054 (pushlandı)</p>
+<p class="sub">01.12.2026 · dal <code>claude/devir-notu</code> · son commit f971397 (pushlandı)</p>
 <div class="grid">
 <div class="card kpi"><b class="ok">Çözüldü</b><span>Piksel başına sıcaklık (IS2 → °C)</span></div>
 <div class="card kpi"><b>0,20 °C</b><span>Ortalama hata, birini-dışarıda-bırak (maks 0,70 °C, 70 nokta)</span></div>
-<div class="card kpi"><b>~01:40</b><span>A_v6 eğitimi ve değerlendirmesi için tahmini bitiş</span></div>
+<div class="card kpi"><b>~00:00</b><span>A_v6 eğitimi ve değerlendirmesi için tahmini bitiş</span></div>
 </div>
 
 <h2>1. Sıcaklık çözümü</h2>
@@ -55,19 +55,20 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 </ul>
 <p>Gri kalanlar yalnızca 113 karanlık/bilinmeyen grup ve 259 belirsiz kutu.</p>
 <ul>
-<li><b>Tamamlanan:</b> röle satırları (150) ve ilk otomat satırları (id 0–163).</li>
-<li><b>Sırada:</b> otomat, kontaktör ve diğerleri (~510).</li>
+<li><b>Tamamlandı:</b> 676 satırın hepsi gözden geçirildi (röle, otomat, kontaktör, motor koruma, sigorta, PLC, gri/bilinmeyen).</li>
+<li><b>Sonuç:</b> eğitimde 7.170 tekil kutu + 377 <code>device_row</code>. Gri/yok sayılan 361 kutu kaldı; bunların 259'u sınıfından emin olmadığım tekil kutular.</li>
+<li>Ayrıca 4 endüstriyel priz sırası (12 priz) ve birkaç sigorta sırası tek tek ayrıldı; bunlar nadir sınıflar.</li>
 <li><b>Gözlem:</b> Uzaktan çekilmiş otomat sıralarının çoğu bu çözünürlükte tek tek ayrılamıyor; bunlar <code>device_row</code> kalıyor.</li>
 </ul></div>
 
 <h2>3. Eğitim takvimi (otomatik)</h2>
 <div class="card tl">
-<div><b>şu an → ~22:50</b>A_v5 eğitimi sürüyor (otomatik bölünmüş etiketler, 2 saat sınırı). Bitince sonucunu <code>models/train_v5.log</code>'a yazar.</div>
-<div><b>~22:50 → ~23:00</b>Arka planda bekleyen <code>tools/train_v6.py</code>, veriyi o anki elle bölünmüş etiketlerle yeniden kurar (<code>data/yolo/ours_v6</code>).</div>
-<div><b>~23:00 → ~01:30</b>A_v6 eğitimi: A_pretrain_v2'den başlar, 960 px, en çok 2,5 saat.</div>
-<div><b>~01:30 → ~01:40</b>İki test etiketiyle maskesiz değerlendirme. Sonuç <code>models/train_v6.log</code>'a yazılır, son satır <code>bitti</code> olur.</div>
+<div><b>şu an → ~22:10</b>A_v5 eğitimi sürüyor (otomatik bölünmüş etiketler; epok başına ~32 sn, en çok 150 epok). Bitince sonucunu <code>models/train_v5.log</code>'a yazar.</div>
+<div><b>~22:10 → ~22:15</b>Arka planda bekleyen <code>tools/train_v6.py</code>, veriyi o anki elle bölünmüş etiketlerle yeniden kurar (<code>data/yolo/ours_v6</code>).</div>
+<div><b>~22:15 → ~23:50</b>A_v6 eğitimi: A_pretrain_v2'den başlar, 960 px, en çok 150 epok / 2,5 saat.</div>
+<div><b>~23:50 → ~00:00</b>İki test etiketiyle maskesiz değerlendirme. Sonuç <code>models/train_v6.log</code>'a yazılır, son satır <code>bitti</code> olur.</div>
 </div>
-<p class="sub">Bilgisayar prizde ve açık kalmalı. Betik uykuyu kendisi engelliyor, ama kapak kapatma ya da güç ayarı yine de uyutabilir. 22:50'den sonra yapacağım etiket düzeltmeleri A_v6'ya girmez; bir sonraki turda kullanılır.</p>
+<p class="sub">Bilgisayar prizde ve açık kalmalı. Betik uykuyu kendisi engelliyor, ama kapak kapatma ya da güç ayarı yine de uyutabilir. Etiketleme A_v5 bitmeden tamamlandığı için A_v6 bütün elle bölme kararlarını içerecek.</p>
 
 <h2>4. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
 <div class="card">
