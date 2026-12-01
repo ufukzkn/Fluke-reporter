@@ -1,0 +1,92 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fluke Reporter Durum</title><style>
+:root{--bg:#f7f7f5;--card:#fff;--fg:#1d1d1b;--mut:#6b6b66;--line:#e2e1dc;--acc:#2f6fb2;--ok:#2e7d4f;--warn:#a86a00;--bad:#b3261e;--code:#f0efea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--card:#1e1e1c;--fg:#ecebe6;--mut:#a3a29b;--line:#34332f;--acc:#7fb0e6;--ok:#6cc08b;--warn:#e0a63a;--bad:#ef7a72;--code:#2a2a27}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:960px;margin:0 auto;padding:28px 16px 60px}h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:34px 0 10px}
+.sub{color:var(--mut);margin:0 0 20px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+.tw{overflow-x:auto}.mono,code,pre{font-family:ui-monospace,Consolas,monospace}pre{background:var(--code);padding:10px 12px;border-radius:8px;overflow-x:auto;font-size:13px;margin:6px 0 12px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad);font-weight:600}
+.chart{width:100%;max-width:380px}.diag{stroke:var(--mut);stroke-dasharray:4 4}.dot{fill:var(--acc)}.dotbad{fill:var(--bad)}.tick{fill:var(--mut);font-size:10px}.axl{fill:var(--mut);font-size:11px;text-anchor:middle}
+.tl{border-left:3px solid var(--acc)}.tl div{margin:0 0 12px}.tl b{display:inline-block;min-width:130px}
+.flex{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.flex>*{flex:1 1 300px}
+</style></head><body><main>
+<h1>Fluke Reporter — durum ve eğitim planı</h1>
+<p class="sub">01.12.2026 · dal <code>claude/devir-notu</code> · son commit 4608054 (pushlandı)</p>
+<div class="grid">
+<div class="card kpi"><b class="ok">Çözüldü</b><span>Piksel başına sıcaklık (IS2 → °C)</span></div>
+<div class="card kpi"><b>0,20 °C</b><span>Ortalama hata, birini-dışarıda-bırak (maks 0,70 °C, 70 nokta)</span></div>
+<div class="card kpi"><b>~01:40</b><span>A_v6 eğitimi ve değerlendirmesi için tahmini bitiş</span></div>
+</div>
+
+<h2>1. Sıcaklık çözümü</h2>
+<div class="card"><p>IS2 içindeki <code>CalTempDataRex.gpbenc</code> şunları taşıyor:</p>
+<ul>
+<li>384×288 ham piksel. IR kare 768×576, yani bunun 2 katı.</li>
+<li>16.384 girişlik sıcaklık tablosu (LUT).</li>
+<li>Kameranın iç sıcaklık alanları (7.23 / 7.26).</li>
+</ul>
+<p>Ham değer, kameranın iç sıcaklığıyla birlikte kayıyor. Model bu iki alanı hesaba katarak tablodan sıcaklığı okuyor.</p>
+<p>Doğrulama iki yoldan yapıldı:</p>
+<ul>
+<li><b>Konum:</b> Kameranın kaydettiği sıcak/soğuk nokta işaretleri, 24/24 dosyada ham verinin maks/min pikseliyle birebir aynı yerde.</li>
+<li><b>Değer:</b> Her çekimde kamera ekranının kopyası (küçük resim) var. Oradaki MAKS / MİN / merkez değerleri, çözülen değerlerle karşılaştırıldı.</li>
+</ul>
+<p>Kod <code>tools/is2_temp.py</code> içinde; <code>temperature(yol)</code> °C matrisini döndürür.</p></div>
+<div class="flex"><div class="card"><svg viewBox="0 0 360 360" class="chart" role="img" aria-label="Kamera ekranı ile çözülen sıcaklık"><line x1="30.0" y1="330.0" x2="350.0" y2="10.0" class="diag"/><circle cx="255.8" cy="103.7" r="3.5" class="dot"/><circle cx="114.6" cy="246.8" r="3.5" class="dot"/><circle cx="169.4" cy="191.0" r="3.5" class="dot"/><circle cx="282.8" cy="77.2" r="3.5" class="dot"/><circle cx="213.8" cy="145.3" r="3.5" class="dot"/><circle cx="260.4" cy="99.1" r="3.5" class="dot"/><circle cx="336.7" cy="24.6" r="3.5" class="dot"/><circle cx="196.4" cy="163.1" r="3.5" class="dot"/><circle cx="260.4" cy="100.1" r="3.5" class="dot"/><circle cx="234.8" cy="125.7" r="3.5" class="dot"/><circle cx="152.5" cy="207.0" r="3.5" class="dot"/><circle cx="195.5" cy="164.5" r="3.5" class="dot"/><circle cx="140.2" cy="219.4" r="3.5" class="dot"/><circle cx="112.7" cy="246.3" r="3.5" class="dot"/><circle cx="126.9" cy="232.2" r="3.5" class="dot"/><circle cx="213.3" cy="145.3" r="3.5" class="dot"/><circle cx="128.7" cy="230.3" r="3.5" class="dot"/><circle cx="160.3" cy="199.3" r="3.5" class="dot"/><circle cx="138.3" cy="221.2" r="3.5" class="dot"/><circle cx="119.6" cy="240.4" r="3.5" class="dot"/><circle cx="123.3" cy="236.3" r="3.5" class="dot"/><circle cx="289.2" cy="69.0" r="3.5" class="dot"/><circle cx="132.9" cy="227.1" r="3.5" class="dot"/><circle cx="203.3" cy="156.3" r="3.5" class="dot"/><circle cx="127.4" cy="231.3" r="3.5" class="dot"/><circle cx="142.9" cy="216.2" r="3.5" class="dot"/><circle cx="186.3" cy="173.2" r="3.5" class="dot"/><circle cx="162.6" cy="197.9" r="3.5" class="dot"/><circle cx="168.5" cy="191.0" r="3.5" class="dot"/><circle cx="278.2" cy="82.2" r="3.5" class="dot"/><circle cx="132.4" cy="226.2" r="3.5" class="dot"/><circle cx="202.3" cy="157.2" r="3.5" class="dot"/><circle cx="234.8" cy="125.7" r="3.5" class="dot"/><circle cx="110.5" cy="250.5" r="3.5" class="dot"/><circle cx="124.6" cy="236.3" r="3.5" class="dot"/><circle cx="251.7" cy="107.4" r="3.5" class="dot"/><circle cx="136.1" cy="223.5" r="3.5" class="dot"/><circle cx="151.1" cy="209.3" r="3.5" class="dot"/><circle cx="175.4" cy="184.2" r="3.5" class="dot"/><circle cx="108.2" cy="250.5" r="3.5" class="dot"/><circle cx="148.4" cy="211.1" r="3.5" class="dot"/><circle cx="133.3" cy="226.2" r="3.5" class="dot"/><circle cx="62.0" cy="298.5" r="3.5" class="dot"/><circle cx="105.0" cy="255.0" r="3.5" class="dot"/><circle cx="164.9" cy="165.0" r="5" class="dotbad"/><circle cx="68.9" cy="291.1" r="3.5" class="dot"/><circle cx="88.1" cy="271.9" r="3.5" class="dot"/><circle cx="177.2" cy="185.1" r="3.5" class="dot"/><circle cx="94.9" cy="267.4" r="3.5" class="dot"/><circle cx="128.7" cy="234.0" r="3.5" class="dot"/><circle cx="113.2" cy="248.2" r="3.5" class="dot"/><circle cx="83.9" cy="277.9" r="3.5" class="dot"/><circle cx="105.0" cy="256.9" r="3.5" class="dot"/><circle cx="171.7" cy="187.8" r="3.5" class="dot"/><circle cx="123.3" cy="235.8" r="3.5" class="dot"/><circle cx="154.8" cy="204.7" r="3.5" class="dot"/><circle cx="220.2" cy="139.4" r="3.5" class="dot"/><circle cx="169.4" cy="190.1" r="3.5" class="dot"/><circle cx="176.7" cy="182.8" r="3.5" class="dot"/><circle cx="184.5" cy="175.0" r="3.5" class="dot"/><circle cx="104.5" cy="254.1" r="3.5" class="dot"/><circle cx="136.5" cy="222.1" r="3.5" class="dot"/><circle cx="249.4" cy="109.7" r="3.5" class="dot"/><circle cx="147.5" cy="212.5" r="3.5" class="dot"/><circle cx="174.5" cy="186.0" r="3.5" class="dot"/><circle cx="196.4" cy="163.1" r="3.5" class="dot"/><circle cx="179.5" cy="180.1" r="3.5" class="dot"/><circle cx="182.2" cy="177.3" r="3.5" class="dot"/><circle cx="313.0" cy="47.5" r="3.5" class="dot"/><circle cx="125.1" cy="233.1" r="3.5" class="dot"/><circle cx="153.0" cy="205.2" r="3.5" class="dot"/><text x="76" y="352" class="tick">10</text><text x="4" y="288" class="tick">10</text><text x="167" y="352" class="tick">30</text><text x="4" y="197" class="tick">30</text><text x="259" y="352" class="tick">50</text><text x="4" y="105" class="tick">50</text><text x="350" y="352" class="tick">70</text><text x="4" y="14" class="tick">70</text><text x="180.0" y="338" class="axl">kamera ekranı (°C)</text><text x="40" y="20" class="axl">çözülen (°C)</text></svg><p class="sub" style="margin:6px 0 0">Kesikli çizgi = birebir doğru. Kırmızı nokta: IR_02019 maks.</p></div>
+<div class="card"><b>IR_02019 neden sapıyor?</b>
+<p>O çekimde ekrandaki "HI" işareti, dosyaya kaydedilen sıcak noktadan farklı yerde duruyor. Yani küçük resim, radyometrik kareyle aynı anı göstermiyor; el kamerası kayıttan bir an önce ekranı yakalamış olabilir. Bu nokta modelden çıkarıldı.</p>
+<p>Görünür ↔ termal hizalaması ayrı bir konu (<code>thermal_alignment.py</code>); sıcaklık çözümünü etkilemiyor.</p>
+<p><b>Sınırlar:</b></p>
+<ul>
+<li>Model, emisivite 0,95 / BG 19 °C ayarlı çekimlerden uyduruldu.</li>
+<li>İç sıcaklığı uydurma aralığının dışında kalan çekimler <code>extrapolated=True</code> döner. Raporda bunlara "doğrulanmadı" yazılmalı.</li>
+<li>Henüz pilot rapora bağlanmadı.</li>
+</ul></div></div>
+<div class="card tw"><table><thead><tr><th>Çekim</th><th>Maks kamera</th><th>çözülen</th><th>fark</th><th>Min kamera</th><th>çözülen</th><th>fark</th><th>Merkez kamera</th><th>çözülen</th><th>fark</th></tr></thead><tbody><tr><td class="mono">IR_00777</td><td>49.4</td><td>49.5</td><td class="ok">+0.1</td><td>18.5</td><td>18.2</td><td class="ok">-0.3</td><td>30.5</td><td>30.4</td><td class="ok">-0.1</td></tr><tr><td class="mono">IR_00889</td><td>55.3</td><td>55.3</td><td class="ok">+0.0</td><td>40.2</td><td>40.4</td><td class="ok">+0.2</td><td>50.4</td><td>50.5</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_01018</td><td>67.1</td><td>66.8</td><td class="ok">-0.3</td><td>36.4</td><td>36.5</td><td class="ok">+0.1</td><td>50.4</td><td>50.3</td><td class="ok">-0.1</td></tr><tr><td class="mono">IR_01114</td><td>44.8</td><td>44.7</td><td class="ok">-0.1</td><td>26.8</td><td>26.9</td><td class="ok">+0.1</td><td>36.2</td><td>36.2</td><td class="ok">+0.0</td></tr><tr><td class="mono">IR_01288</td><td>24.1</td><td>24.2</td><td class="ok">+0.1</td><td>18.1</td><td>18.3</td><td class="ok">+0.2</td><td>21.2</td><td>21.4</td><td class="ok">+0.2</td></tr><tr><td class="mono">IR_01346</td><td>40.1</td><td>40.4</td><td class="ok">+0.3</td><td>21.6</td><td>21.8</td><td class="ok">+0.2</td><td>28.5</td><td>28.6</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_01435</td><td>23.7</td><td>23.8</td><td class="ok">+0.1</td><td>19.6</td><td>19.6</td><td class="ok">+0.0</td><td>20.4</td><td>20.5</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_01459</td><td>56.7</td><td>57.1</td><td class="ok">+0.4</td><td>22.5</td><td>22.5</td><td class="ok">+0.0</td><td>—</td><td>34.0</td><td></td></tr><tr><td class="mono">IR_01532</td><td>37.9</td><td>38.0</td><td class="ok">+0.1</td><td>21.3</td><td>21.6</td><td class="ok">+0.3</td><td>24.7</td><td>24.9</td><td class="ok">+0.2</td></tr><tr><td class="mono">IR_01708</td><td>34.2</td><td>34.3</td><td class="ok">+0.1</td><td>29.0</td><td>28.9</td><td class="ok">-0.1</td><td>30.3</td><td>30.4</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_01768</td><td>54.3</td><td>54.2</td><td class="ok">-0.1</td><td>22.4</td><td>22.7</td><td class="ok">+0.3</td><td>37.7</td><td>37.8</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_01811</td><td>44.8</td><td>44.7</td><td class="ok">-0.1</td><td>17.6</td><td>17.4</td><td class="ok">-0.2</td><td>20.7</td><td>20.5</td><td class="ok">-0.2</td></tr><tr><td class="mono">IR_01856</td><td>48.5</td><td>48.7</td><td class="ok">+0.2</td><td>23.2</td><td>23.3</td><td class="ok">+0.1</td><td>26.5</td><td>26.4</td><td class="ok">-0.1</td></tr><tr><td class="mono">IR_02006</td><td>31.8</td><td>31.9</td><td class="ok">+0.1</td><td>17.1</td><td>17.4</td><td class="ok">+0.3</td><td>25.9</td><td>26.0</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_02013</td><td>22.6</td><td>22.7</td><td class="ok">+0.1</td><td>7.0</td><td>6.9</td><td class="ok">-0.1</td><td>16.4</td><td>16.4</td><td class="ok">+0.0</td></tr><tr><td class="mono">IR_02019</td><td>29.5</td><td>36.1</td><td class="bad">+6.6</td><td>8.5</td><td>8.5</td><td class="ok">+0.0</td><td>12.7</td><td>12.7</td><td class="ok">+0.0</td></tr><tr><td class="mono">IR_02078</td><td>32.2</td><td>31.7</td><td class="warn">-0.5</td><td>14.2</td><td>13.7</td><td class="warn">-0.5</td><td>21.6</td><td>21.0</td><td class="warn">-0.6</td></tr><tr><td class="mono">IR_02080</td><td>18.2</td><td>17.9</td><td class="ok">-0.3</td><td>11.8</td><td>11.4</td><td class="warn">-0.4</td><td>16.4</td><td>16.0</td><td class="ok">-0.4</td></tr><tr><td class="mono">IR_02211</td><td>31.0</td><td>31.1</td><td class="ok">+0.1</td><td>20.4</td><td>20.6</td><td class="ok">+0.2</td><td>27.3</td><td>27.4</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_02387</td><td>41.6</td><td>41.7</td><td class="ok">+0.1</td><td>30.5</td><td>30.6</td><td class="ok">+0.1</td><td>32.1</td><td>32.2</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_02431</td><td>33.8</td><td>33.9</td><td class="ok">+0.1</td><td>16.3</td><td>16.6</td><td class="ok">+0.3</td><td>23.3</td><td>23.6</td><td class="ok">+0.3</td></tr><tr><td class="mono">IR_02515</td><td>48.0</td><td>48.2</td><td class="ok">+0.2</td><td>25.7</td><td>25.7</td><td class="ok">+0.0</td><td>31.6</td><td>31.5</td><td class="ok">-0.1</td></tr><tr><td class="mono">IR_02534</td><td>36.4</td><td>36.5</td><td class="ok">+0.1</td><td>32.7</td><td>32.8</td><td class="ok">+0.1</td><td>33.3</td><td>33.4</td><td class="ok">+0.1</td></tr><tr><td class="mono">IR_02572</td><td>61.9</td><td>61.8</td><td class="ok">-0.1</td><td>20.8</td><td>21.2</td><td class="ok">+0.4</td><td>26.9</td><td>27.3</td><td class="warn">+0.4</td></tr></tbody></table></div>
+
+<h2>2. Etiketleme</h2>
+<div class="card"><p>Eğitim setindeki grup satırlarına tek tek bakıyorum. Her satır için üç karardan biri veriliyor:</p>
+<ul>
+<li>Satır eşit cihazlara bölünüyor.</li>
+<li>Modelin önerdiği kutular onaylanıyor.</li>
+<li>Cihazlar ayrılamıyorsa satır <code>device_row</code> olarak tutuluyor (gri değil).</li>
+</ul>
+<p>Gri kalanlar yalnızca 113 karanlık/bilinmeyen grup ve 259 belirsiz kutu.</p>
+<ul>
+<li><b>Tamamlanan:</b> röle satırları (150) ve ilk otomat satırları (id 0–163).</li>
+<li><b>Sırada:</b> otomat, kontaktör ve diğerleri (~510).</li>
+<li><b>Gözlem:</b> Uzaktan çekilmiş otomat sıralarının çoğu bu çözünürlükte tek tek ayrılamıyor; bunlar <code>device_row</code> kalıyor.</li>
+</ul></div>
+
+<h2>3. Eğitim takvimi (otomatik)</h2>
+<div class="card tl">
+<div><b>şu an → ~22:50</b>A_v5 eğitimi sürüyor (otomatik bölünmüş etiketler, 2 saat sınırı). Bitince sonucunu <code>models/train_v5.log</code>'a yazar.</div>
+<div><b>~22:50 → ~23:00</b>Arka planda bekleyen <code>tools/train_v6.py</code>, veriyi o anki elle bölünmüş etiketlerle yeniden kurar (<code>data/yolo/ours_v6</code>).</div>
+<div><b>~23:00 → ~01:30</b>A_v6 eğitimi: A_pretrain_v2'den başlar, 960 px, en çok 2,5 saat.</div>
+<div><b>~01:30 → ~01:40</b>İki test etiketiyle maskesiz değerlendirme. Sonuç <code>models/train_v6.log</code>'a yazılır, son satır <code>bitti</code> olur.</div>
+</div>
+<p class="sub">Bilgisayar prizde ve açık kalmalı. Betik uykuyu kendisi engelliyor, ama kapak kapatma ya da güç ayarı yine de uyutabilir. 22:50'den sonra yapacağım etiket düzeltmeleri A_v6'ya girmez; bir sonraki turda kullanılır.</p>
+
+<h2>4. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
+<div class="card">
+<p><b>Günlüğün sonu.</b> Başarılıysa "A_v6 maskesiz [...]" satırları ve en sonda <code>bitti</code> görünür.</p>
+<pre>Get-Content models\train_v6.log -Tail 8</pre>
+<p><b>Hâlâ çalışıyor mu?</b> Çıktı boşsa süreç yok demektir.</p>
+<pre>Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object CommandLine -match 'train_v6' | Select-Object ProcessId</pre>
+<p><b>Eğitim hangi epokta?</b></p>
+<pre>Import-Csv models\runs\A_v6_train\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
+<p><b>A_v5 sonucu:</b></p>
+<pre>Get-Content models\train_v5.log -Tail 3</pre>
+<p><b>Çalışmadıysa:</b> Bunu iki durumdan anlarsın:</p>
+<ul>
+<li>Günlükte <code>HATA</code> satırı var.</li>
+<li>Günlük "A_v6 eğitimi başlıyor" satırında kalmış ve süreç yok.</li>
+</ul>
+<p>Bu durumda elle başlat. A_v5 bittiyse beklemeden hemen başlar:</p>
+<pre>.venv-ml\Scripts\python.exe -X utf8 tools\train_v6.py</pre>
+<p>Hata ayrıntısı için:</p>
+<pre>Get-Content models\train_v6.stderr.txt -Tail 30</pre>
+</div>
+</main></body></html>

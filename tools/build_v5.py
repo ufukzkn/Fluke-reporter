@@ -9,7 +9,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import build_dataset as bd  # noqa: E402
 import build_v2 as v2  # noqa: E402
 
-v2.ROOT = pathlib.Path('data/yolo/ours_v5')
+import os
+v2.ROOT = pathlib.Path(os.environ.get('DATA_OUT', 'data/yolo/ours_v5'))
 ROOT = v2.ROOT
 SOURCES = [(f'labels/train-v{i}/split_labels.json', f'prelabels/train-v{i}/images') for i in (1, 2, 3, 4)]
 v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
