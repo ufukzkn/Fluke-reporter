@@ -186,3 +186,37 @@ Test seti: test-v1 (24 üretim) + test-v2 (8 ADP). 2. turda açık veri ön-eği
 - Veri: train-v1 + train-v2. 394 eğitim / 69 doğrulama görüntüsü (dengeli; 21 sınıfın hepsi doğrulamada en az 3 örnekle var).
 - Başlangıç ağırlığı A_pretrain_v2. Karanlık çekimler için hsv_v 0,6.
 - Log: `models/train_v3.log`. Sonuç `models/runs/summary.json` içinde `A_v3` anahtarına yazılır.
+
+## 4. parti etiketleme: train-v4 (01.12.2026, yeni oturum)
+- `tools/select_more.py` okunamayan (bozuk zip) IS2'leri atlayacak şekilde düzeltildi. Seed 20261204; daha önce kullanılmış tüm panolar (train-v1..v3, test) hariç.
+- Net ve kullanılmamış pano kalmadığı için 200 yerine 163 fotoğraf çıktı (ADP 17, Ü2 81, Ü3 46, Ü4 19). 135 bulanık, 4 karanlık, 1 okunamayan kare elendi.
+- Ön-etiket: 3. turun o anki en iyi ağırlığı (`models/prelabel_v3_snapshot.pt`, eşik 0,3).
+- Claude 163 fotoğrafın hepsini tek tek kontrol edip düzeltti: 144 fotoğraf kullanıldı (~1.170 kutu), 19 atlandı (bulanık/uzak/karanlık/pano yok).
+- Modelin bu partideki tipik hataları: kapak ızgaralarını ve havalandırma panjurlarını fan sanması; kapaktaki buton kontak bloklarını kontaktör sanması; priz panolarındaki kaçak akım+otomat çiftlerini motor koruma sanması; çekmeceli hava devre kesiciyi sürücü sanması; sıkışık sürücü sıralarında tekrarlı kutular.
+- 3. parti (train-v3) de bu oturumda tamamlandı: 179 kullanıldı (~1.480 kutu), 21 atlandı.
+
+## Durum ve dış öneri değerlendirmesi (01.12.2026 akşam)
+**Test sonuçları:**
+
+| Model | Maskeli test mAP50 (Ultralytics) | Maskesiz test mAP50 (`tools/eval_unmasked.py`) | P / R (conf 0,25, maskesiz) |
+|---|---|---|---|
+| A_v2 | 0,459 | 0,440 | 0,47 / 0,47 |
+| A_v3 | 0,481 | 0,484 | 0,63 / 0,51 |
+| A_v4 (960) | 0,525 | 0,488 | 0,59 / 0,51 |
+| A_v4_1280 (yalnız 17 epoch, kesildi) | — | 0,466 | 0,50 / **0,55** |
+
+- **Maskesiz değerlendirme yöntemi:** Model orijinal fotoğrafta çalışır. Grup, belirsiz ve unknown bölgelere ≥%50 düşen tahminler sayılmaz.
+- **Okuma:** Maskeli test v3→v4 arasında artış gösteriyordu, ama maskesizde iki model aynı (0,484 / 0,488). Yani v4 partisinin katkısı küçük; aynı tür veri eklemek doygunluğa yaklaştı.
+- **Zayıf sınıflar** (A_v4, maskesiz): röle 0/15, sigorta 4/17, kompakt şalter 3/13, bara 2/9, klemens 0/3 (17 FP; test klemensleri büyük ölçüde grup).
+- **Grup kutularının dağılımı** (train-v1..v4, toplam 930): otomat 283, röle 168, klemens 148, kontaktör 146. Zayıf sınıfların tam olarak bunlar olması tesadüf değil.
+
+**Astra önerilerinden alınanlar:**
+1. **Saha başarısı maskesiz ölçülecek.** `tools/eval_unmasked.py` ana metrik oldu; eski maskeli puanlar karşılaştırma için tutuluyor.
+2. **Grup kutuları yakın kesitte tekrar incelenecek.** Gövdeleri seçilebilen cihazlar tekil kutulara bölünecek; ayrılamıyorsa grup kalacak ve gerekçe kodu yazılacak. Önce test seti (ölçümün doğru olması için), sonra eğitimde zayıf sınıfların grupları. Sonra A/B denemesi: aynı tarif, tek değişken etiketler.
+3. Grup ve belirsiz kutulara kısa neden kodu eklenecek: `group_reason` (`sikisik`, `bulanik`, `karanlik`, `kesik`), `uncertain_reason`.
+
+**Ertelenenler:**
+- Anoop seti (34 görüntü, çok küçük).
+- SDB ve ETC-IRT termal setleri: Lisanslar ticari dışı (NC), bunlar ancak termal tarafta yöntem denemesi için kullanılır.
+- Kör uzman denetimi: Uzman kaynağı yok; kullanıcının görev tanımı yapay zekâ etiketini kabul ediyor.
+- **Not:** Gri maske kayıp fonksiyonunda gerçek bir "yok say" değildir. Yöntemin bu sınırı kabul edildi; grup bölme bu sınırın etkisini zaten azaltır.

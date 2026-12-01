@@ -41,12 +41,15 @@ def main():
     ap.add_argument('--out', type=pathlib.Path, required=True)
     ap.add_argument('--n', type=int, default=200)
     ap.add_argument('--seed', type=int, default=20261202)
+    ap.add_argument('--min-sharp', type=float, default=60)
     a = ap.parse_args()
     used = set()
     m = json.load(open('prelabels/train-v1/train_manifest.json', encoding='utf-8'))
     used |= {norm(s['pano']) for s in m['samples']}
     used |= set(m['excluded_test_panos'])
     used |= {norm(c['pano']) for c in json.load(open('prelabels/test-v2/adp_candidates.json', encoding='utf-8'))}
+    for prev in sorted(pathlib.Path('prelabels').glob('train-v*/manifest.json')):
+        used |= {norm(c['pano']) for c in json.load(open(prev, encoding='utf-8'))['samples']}
     per_pano = {}
     for p in sorted(a.root.rglob('*.IS2'), key=lambda p: (str(p.parent), ' (' in p.name, p.name)):
         parts = p.relative_to(a.root).parts
@@ -67,10 +70,14 @@ def main():
         for pano, path in items:
             if taken >= quota[g]:
                 break
-            img = visible(path)
+            try:
+                img = visible(path)
+            except (zipfile.BadZipFile, StopIteration, OSError):
+                rejected['okunamadı'] += 1
+                continue
             sharp, bright = quality(img)
-            if sharp < 60 or bright < 35:
-                rejected['bulanık' if sharp < 60 else 'karanlık'] += 1
+            if sharp < a.min_sharp or bright < 35:
+                rejected['bulanık' if sharp < a.min_sharp else 'karanlık'] += 1
                 continue
             name = f'{len(chosen):03d}_{pano}_{path.stem}.jpg'
             name = ''.join(ch if ch.isalnum() or ch in '._-' else '_' for ch in name)

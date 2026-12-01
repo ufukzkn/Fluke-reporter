@@ -1,0 +1,123 @@
+"""Maskesiz (orijinal) test değerlendirmesi.
+
+Model orijinal görünür fotoğrafta çalışır (gri maske yok). Grup / belirsiz / unknown /
+sınıf dışı kutular "yok sayılacak bölge" olur: bu bölgeyle >=%50 örtüşen tahminler
+ne doğru ne yanlış sayılır. Kalan tahminler, kalan referans kutularıyla aynı sınıf ve
+IoU>=0.5 koşuluyla güven sırasına göre bire bir eşleşir.
+
+Çıktı: genel ve sınıf bazında P/R/F1 + AP50 (VOC tarzı, tüm nokta). Kullanım:
+  python tools/eval_unmasked.py <weights> [imgsz] [conf]
+"""
+import collections
+import json
+import pathlib
+import sys
+
+import numpy as np
+from ultralytics import YOLO
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import build_v2 as v2  # noqa: E402
+
+TESTS = [('labels/test-v1/claude_labels.json', 'prelabels/test-v1/images'),
+         ('labels/test-v2/claude_labels.json', 'prelabels/test-v2/images')]
+
+
+def iou(a, b):
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    u = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / u if u else 0
+
+
+def cover(p, region):
+    ix = max(0, min(p[2], region[2]) - max(p[0], region[0]))
+    iy = max(0, min(p[3], region[3]) - max(p[1], region[1]))
+    area = (p[2] - p[0]) * (p[3] - p[1])
+    return ix * iy / area if area else 0
+
+
+def ap(scores_tp, n_gt):
+    if n_gt == 0:
+        return None
+    s = sorted(scores_tp, key=lambda t: -t[0])
+    tp = np.cumsum([t[1] for t in s]) if s else np.array([0])
+    fp = np.cumsum([1 - t[1] for t in s]) if s else np.array([0])
+    rec = tp / n_gt
+    prec = tp / np.maximum(tp + fp, 1e-9)
+    mrec = np.concatenate([[0], rec, [1]])
+    mpre = np.concatenate([[1], prec, [0]])
+    for i in range(len(mpre) - 2, -1, -1):
+        mpre[i] = max(mpre[i], mpre[i + 1])
+    idx = np.where(mrec[1:] != mrec[:-1])[0]
+    return float(np.sum((mrec[idx + 1] - mrec[idx]) * mpre[idx + 1]))
+
+
+def main():
+    weights = sys.argv[1]
+    imgsz = int(sys.argv[2]) if len(sys.argv) > 2 else 960
+    conf_thr = float(sys.argv[3]) if len(sys.argv) > 3 else 0.25
+    model = YOLO(weights)
+    names = model.names
+    per_cls = collections.defaultdict(list)   # cls -> [(score, is_tp)] (tüm güvenler, AP için)
+    n_gt = collections.Counter()
+    at_thr = collections.defaultdict(collections.Counter)
+    ignored_preds = 0
+    for lab, img_dir in TESTS:
+        d = json.loads(pathlib.Path(lab).read_text(encoding='utf-8'))
+        for name, e in d.items():
+            if e['status'] != 'done':
+                continue
+            gt = [(b['cls'], b['xyxy']) for b in e['boxes'] if v2.kind(b) == 'keep']
+            ign = [b['xyxy'] for b in e['boxes'] if v2.kind(b) != 'keep']
+            for c, _ in gt:
+                n_gt[c] += 1
+            r = model.predict(str(pathlib.Path(img_dir) / name), imgsz=imgsz, conf=0.01, verbose=False)[0]
+            preds = sorted(((names[int(c)], b, float(s)) for c, b, s in
+                            zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())),
+                           key=lambda t: -t[2])
+            used = set()
+            for pc, pb, ps in preds:
+                best, bi = 0, None
+                for i, (gc, gb) in enumerate(gt):
+                    if i in used or gc != pc:
+                        continue
+                    v = iou(pb, gb)
+                    if v > best:
+                        best, bi = v, i
+                if best >= 0.5:
+                    used.add(bi)
+                    per_cls[pc].append((ps, 1))
+                    if ps >= conf_thr:
+                        at_thr[pc]['tp'] += 1
+                    continue
+                if any(cover(pb, rg) >= 0.5 for rg in ign):
+                    if ps >= conf_thr:
+                        ignored_preds += 1
+                    continue
+                per_cls[pc].append((ps, 0))
+                if ps >= conf_thr:
+                    at_thr[pc]['fp'] += 1
+    out = {'weights': weights, 'imgsz': imgsz, 'conf': conf_thr, 'ignored_preds_at_conf': ignored_preds, 'classes': {}}
+    aps = []
+    TP = FP = 0
+    for c in sorted(n_gt):
+        a = ap(per_cls[c], n_gt[c])
+        tp, fp = at_thr[c]['tp'], at_thr[c]['fp']
+        TP += tp
+        FP += fp
+        out['classes'][c] = {'gt': n_gt[c], 'tp': tp, 'fp': fp, 'recall': round(tp / n_gt[c], 3),
+                             'precision': round(tp / (tp + fp), 3) if tp + fp else None, 'AP50': round(a, 3)}
+        aps.append(a)
+    G = sum(n_gt.values())
+    out['overall'] = {'mAP50': round(float(np.mean(aps)), 3), 'precision': round(TP / max(TP + FP, 1), 3),
+                      'recall': round(TP / G, 3), 'tp': TP, 'fp': FP, 'gt': G}
+    print(json.dumps(out['overall'], ensure_ascii=False), 'yok sayılan tahmin:', ignored_preds)
+    stem = pathlib.Path(weights).parent.parent.name
+    pathlib.Path('models/eval').mkdir(parents=True, exist_ok=True)
+    pathlib.Path(f'models/eval/{stem}_unmasked_{imgsz}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()
