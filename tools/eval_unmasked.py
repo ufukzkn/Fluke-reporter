@@ -19,8 +19,11 @@ from ultralytics import YOLO
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import build_v2 as v2  # noqa: E402
 
-TESTS = [('labels/test-v1/claude_labels.json', 'prelabels/test-v1/images'),
+import os
+LABEL_FILE = os.environ.get('TEST_LABELS', 'claude_labels.json')
+TESTS = [(f'labels/test-v1/{LABEL_FILE}', 'prelabels/test-v1/images'),
          ('labels/test-v2/claude_labels.json', 'prelabels/test-v2/images')]
+IGNORE_CLS = {'device_row'}
 
 
 def iou(a, b):
@@ -69,8 +72,8 @@ def main():
         for name, e in d.items():
             if e['status'] != 'done':
                 continue
-            gt = [(b['cls'], b['xyxy']) for b in e['boxes'] if v2.kind(b) == 'keep']
-            ign = [b['xyxy'] for b in e['boxes'] if v2.kind(b) != 'keep']
+            gt = [(b['cls'], b['xyxy']) for b in e['boxes'] if v2.kind(b) == 'keep' and b['cls'] not in IGNORE_CLS]
+            ign = [b['xyxy'] for b in e['boxes'] if v2.kind(b) != 'keep' or b['cls'] in IGNORE_CLS]
             for c, _ in gt:
                 n_gt[c] += 1
             r = model.predict(str(pathlib.Path(img_dir) / name), imgsz=imgsz, conf=0.01, verbose=False)[0]
@@ -86,6 +89,8 @@ def main():
                     v = iou(pb, gb)
                     if v > best:
                         best, bi = v, i
+                if pc in IGNORE_CLS:
+                    continue
                 if best >= 0.5:
                     used.add(bi)
                     per_cls[pc].append((ps, 1))

@@ -220,3 +220,29 @@ Test seti: test-v1 (24 üretim) + test-v2 (8 ADP). 2. turda açık veri ön-eği
 - SDB ve ETC-IRT termal setleri: Lisanslar ticari dışı (NC), bunlar ancak termal tarafta yöntem denemesi için kullanılır.
 - Kör uzman denetimi: Uzman kaynağı yok; kullanıcının görev tanımı yapay zekâ etiketini kabul ediyor.
 - **Not:** Gri maske kayıp fonksiyonunda gerçek bir "yok say" değildir. Yöntemin bu sınırı kabul edildi; grup bölme bu sınırın etkisini zaten azaltır.
+
+## Gri maskeden çıkış: 5. tur (01.12.2026 gece)
+**Gri maske neden kullanılmıştı?** Tek tek ayrılamayan bir cihaz sırası için iki kötü seçenek vardı:
+- Sırayı tek bir "kontaktör" olarak etiketlemek → model yanlış tanım öğrenir.
+- Etiketsiz bırakmak → model gerçek cihazları "arka plan" sanmayı öğrenir.
+
+Gri maske bu ikisinden kaçınmak için geçici bir çözümdü. Bedeli şu oldu: model gerçek hayatta her panoda göreceği sıraları eğitimde hiç görmedi. Kullanıcının itirazı haklı.
+
+**Yeni kural (`tools/auto_split.py`, çıktı `labels/*/split_labels.json`, orijinaller korunur):**
+1. Klemens grubu → normal `terminal_block` (eğitimdeki tanım zaten "klemens sırası").
+2. Modelin grup içinde, sırayı kaplamayan ve birbirine binmeyen önerileri sıranın ≥%60'ını kaplıyorsa → tekil kutular.
+3. Ayrılamayan sıralar → yeni sınıf `device_row` ("modüler cihaz sırası"). Termal raporda "otomat/kontaktör sırası" olarak kullanılabilir.
+4. Gri yalnız unknown ve karanlık/bulanık notlu gruplarda kaldı.
+
+**Sonuç (train-v1..v4, 930 grup):**
+- 106 grup bölündü → 494 tekil kutu.
+- 563 grup `device_row` oldu.
+- 148 grup klemens sırası oldu.
+- 113 grup gri kaldı.
+
+Örneklem kontrolünde, sırayı tek kutuyla kaplayan "satır" tahminleri yanlış bölmeye yol açıyordu. Bu öneriler kurala eklenen filtreyle elendi.
+
+**Eğitim ve ölçüm:**
+- 5. tur: `tools/build_v5.py` → `data/yolo/ours_v5` (22 sınıf).
+- `tools/train_v5.py`: A_v4 ile aynı tarif, tek değişken etiketler. Claude'dan bağımsız süreç olarak çalışıyor. Log: `models/train_v5.log`, `train_v5_stderr.log`.
+- Bitince maskesiz testle A_v4'e (0,488) karşılaştırılır. `device_row` ölçümde yok sayılır, böylece sınıf seti A_v4 ile aynı kalır.

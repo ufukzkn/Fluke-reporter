@@ -1,0 +1,68 @@
+"""5. tur: train-v1..v4 grup kutuları auto_split ile gerçek etikete çevrilmiş hali (split_labels.json) + device_row sınıfı.
+
+build_v2 ile aynı kurallar (21 sınıf, grup/belirsiz/unknown örtülür, pano bazlı val, test = test-v1 + test-v2).
+Kullanım: python tools/build_v3.py
+"""
+import collections, json, pathlib, random, shutil, sys
+import yaml
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import build_dataset as bd  # noqa: E402
+import build_v2 as v2  # noqa: E402
+
+v2.ROOT = pathlib.Path('data/yolo/ours_v5')
+ROOT = v2.ROOT
+SOURCES = [(f'labels/train-v{i}/split_labels.json', f'prelabels/train-v{i}/images') for i in (1, 2, 3, 4)]
+v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
+
+
+def main():
+    if ROOT.exists():
+        shutil.rmtree(ROOT)
+    items = []
+    for lab, img in SOURCES:
+        d = json.loads(pathlib.Path(lab).read_text(encoding='utf-8'))
+        items += [(n, e, img) for n, e in d.items() if e['status'] == 'done']
+    by_pano = collections.defaultdict(collections.Counter)
+    for n, e, _ in items:
+        by_pano[bd.pano_of(n)]
+        for b in e['boxes']:
+            if v2.kind(b) == 'keep':
+                by_pano[bd.pano_of(n)][b['cls']] += 1
+    panos = sorted(by_pano)
+    total = collections.Counter()
+    for c in by_pano.values():
+        total.update(c)
+    k = round(len(panos) * 0.15)
+    best = None
+    for seed in range(3000):
+        pick = random.Random(seed).sample(panos, k)
+        val = collections.Counter()
+        for p in pick:
+            val.update(by_pano[p])
+        covered = sum(1 for c in v2.CLASSES if total[c] >= 8 and val[c] >= 3)
+        share = sum(val.values()) / max(1, sum(total.values()))
+        score = covered - abs(share - 0.15) * 10
+        if best is None or score > best[0]:
+            best = (score, seed, set(pick), covered)
+    counts = {'train': collections.Counter(), 'val': collections.Counter(), 'test': collections.Counter()}
+    for n, e, img in items:
+        part = 'val' if bd.pano_of(n) in best[2] else 'train'
+        counts[part].update(v2.write(e, pathlib.Path(img) / n, part, v2.ascii_stem(n)))
+    for t, img in (('test-v1', 'prelabels/test-v1/images'), ('test-v2', 'prelabels/test-v2/images')):
+        d = json.loads((pathlib.Path(f'labels/{t}/split_labels.json') if pathlib.Path(f'labels/{t}/split_labels.json').exists() else pathlib.Path(f'labels/{t}/claude_labels.json')).read_text(encoding='utf-8'))
+        for n, e in d.items():
+            if e['status'] == 'done':
+                counts['test'].update(v2.write(e, pathlib.Path(img) / n, 'test', v2.ascii_stem(n)))
+    yaml.safe_dump({'path': str(ROOT.resolve()), 'train': 'train/images', 'val': 'val/images', 'test': 'test/images',
+                    'names': dict(enumerate(v2.CLASSES))}, open(ROOT / 'data.yaml', 'w', encoding='utf-8'),
+                   allow_unicode=True, sort_keys=False)
+    (ROOT / 'build_report.json').write_text(json.dumps({'seed': best[1], 'covered': best[3],
+        'counts': {p: dict(c) for p, c in counts.items()}}, ensure_ascii=False, indent=1), encoding='utf-8')
+    imgs = {p: len(list((ROOT / p / 'images').glob('*.jpg'))) for p in counts}
+    print('görüntü', imgs, 'seed', best[1], 'val kapsadığı sınıf', best[3])
+    for c in v2.CLASSES:
+        print(f'  {c:20s}{counts["train"][c]:5d}{counts["val"][c]:5d}{counts["test"][c]:5d}')
+
+
+if __name__ == '__main__':
+    main()
