@@ -13,11 +13,11 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 .flex{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.flex>*{flex:1 1 300px}
 </style></head><body><main>
 <h1>Fluke Reporter — durum ve eğitim planı</h1>
-<p class="sub">01.12.2026 · dal <code>claude/devir-notu</code> · son commit f971397 (pushlandı)</p>
+<p class="sub">02.12.2026 · dal <code>claude/devir-notu</code> · pushlandı</p>
 <div class="grid">
 <div class="card kpi"><b class="ok">Çözüldü</b><span>Piksel başına sıcaklık (IS2 → °C)</span></div>
 <div class="card kpi"><b>0,20 °C</b><span>Ortalama hata, birini-dışarıda-bırak (maks 0,70 °C, 70 nokta)</span></div>
-<div class="card kpi"><b>~00:00</b><span>A_v6 eğitimi ve değerlendirmesi için tahmini bitiş</span></div>
+<div class="card kpi"><b>~07:30</b><span>A_v7 (960 px + 1280 px) eğitimleri için en geç bitiş</span></div>
 </div>
 
 <h2>1. Sıcaklık çözümü</h2>
@@ -61,33 +61,49 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 <li><b>Gözlem:</b> Uzaktan çekilmiş otomat sıralarının çoğu bu çözünürlükte tek tek ayrılamıyor; bunlar <code>device_row</code> kalıyor.</li>
 </ul></div>
 
-<h2>3. Eğitim takvimi (otomatik)</h2>
-<div class="card tl">
-<div><b>şu an → ~22:10</b>A_v5 eğitimi sürüyor (otomatik bölünmüş etiketler; epok başına ~32 sn, en çok 150 epok). Bitince sonucunu <code>models/train_v5.log</code>'a yazar.</div>
-<div><b>~22:10 → ~22:15</b>Arka planda bekleyen <code>tools/train_v6.py</code>, veriyi o anki elle bölünmüş etiketlerle yeniden kurar (<code>data/yolo/ours_v6</code>).</div>
-<div><b>~22:15 → ~23:50</b>A_v6 eğitimi: A_pretrain_v2'den başlar, 960 px, en çok 150 epok / 2,5 saat.</div>
-<div><b>~23:50 → ~00:00</b>İki test etiketiyle maskesiz değerlendirme. Sonuç <code>models/train_v6.log</code>'a yazılır, son satır <code>bitti</code> olur.</div>
-</div>
-<p class="sub">Bilgisayar prizde ve açık kalmalı. Betik uykuyu kendisi engelliyor, ama kapak kapatma ya da güç ayarı yine de uyutabilir. Etiketleme A_v5 bitmeden tamamlandığı için A_v6 bütün elle bölme kararlarını içerecek.</p>
-
-<h2>4. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
+<h2>3. Gece yapılanlar (A_v6 sonucu ve test etiketi düzeltmesi)</h2>
 <div class="card">
-<p><b>Günlüğün sonu.</b> Başarılıysa "A_v6 maskesiz [...]" satırları ve en sonda <code>bitti</code> görünür.</p>
-<pre>Get-Content models\train_v6.log -Tail 8</pre>
+<ul>
+<li><b>A_v6 bitti (22:20).</b> Eski test etiketleriyle mAP50 0,51, yani A_v4 ile aynı. Röle neredeyse hiç bulunmuyordu (AP 0,07).</li>
+<li><b>Sebep:</b> Model ile test etiketleri arasındaki uyuşmazlıkları 28 test görüntüsünde tek tek inceledim. Hataların çoğu test etiketindeydi:
+<ul>
+<li>Kapı arkasındaki buton ve lambalar "sigorta" etiketliydi.</li>
+<li>Röle soket sırası "klemens" sayılmıştı.</li>
+<li>Eşit bölünmüş röle kutuları cihazlara oturmuyordu.</li>
+<li>Karanlık ya da bulanık bölgeler kesin etiket almıştı.</li>
+</ul></li>
+<li><b>Düzeltilmiş etiketlerle</b> aynı A_v6 modeli <b>mAP50 0,744</b> (precision 0,76, recall 0,70). Aynı ölçüde A_v4 0,69, A_v5 0,71.</li>
+<li><b>Hâlâ zayıf:</b> röle (AP 0,27), MCCB, bara.</li>
+<li><b>train-v5:</b> Bekleyen 82 görüntünün hepsi tek tek etiketlendi (16'sı bulanık/pano yok, atlandı). 691 yeni kutu eklendi; priz, sigorta ve motor koruma sayıları arttı.</li>
+<li>Priz kutularındaki kırmızı/siyah butonlu Schneider GV2ME'ler motor koruma şalteri (mpcb) olarak düzeltildi; daha önce kaçak akım rölesi sanılıyordu.</li>
+</ul></div>
+
+<h2>4. Eğitim takvimi (otomatik, 01:34'te başladı)</h2>
+<div class="card tl">
+<div><b>01:34 → ~01:45</b>Veri kurulur (<code>data/yolo/ours_v7</code> = train-v1..v4 + train-v5). A_v6 düzeltilmiş testle yeniden ölçülür (karşılaştırma için).</div>
+<div><b>~01:45 → ~03:00</b>A_v7: 960 px, A_pretrain_v2'den, en çok 2,5 saat.</div>
+<div><b>~03:00 → ~06:00</b>A_v7_1280: 1280 px, batch 4 (küçük röle/otomat için), en çok 3 saat.</div>
+<div><b>en geç ~07:30</b>Değerlendirmeler <code>models/train_v7.log</code>'a yazılır, son satır <code>bitti</code> olur.</div>
+</div>
+<p class="sub">Bilgisayar prizde ve açık kalmalı. Betik uykuyu kendisi engelliyor, ama kapak kapatma ya da güç ayarı yine de uyutabilir.</p>
+
+<h2>5. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
+<div class="card">
+<p><b>Günlüğün sonu.</b> Başarılıysa üç "maskesiz (düzeltilmiş test ...)" satırı ve en sonda <code>bitti</code> görünür. Kıyas ölçütü: A_v6 = 0,744.</p>
+<pre>Get-Content models\train_v7.log -Tail 8</pre>
 <p><b>Hâlâ çalışıyor mu?</b> Çıktı boşsa süreç yok demektir.</p>
-<pre>Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object CommandLine -match 'train_v6' | Select-Object ProcessId</pre>
+<pre>Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object CommandLine -match 'train_v7' | Select-Object ProcessId</pre>
 <p><b>Eğitim hangi epokta?</b></p>
-<pre>Import-Csv models\runs\A_v6_train\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
-<p><b>A_v5 sonucu:</b></p>
-<pre>Get-Content models\train_v5.log -Tail 3</pre>
+<pre>Import-Csv models\runs\A_v7_train\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
+<pre>Import-Csv models\runs\A_v7_1280_train\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
 <p><b>Çalışmadıysa:</b> Bunu iki durumdan anlarsın:</p>
 <ul>
 <li>Günlükte <code>HATA</code> satırı var.</li>
-<li>Günlük "A_v6 eğitimi başlıyor" satırında kalmış ve süreç yok.</li>
+<li>Günlük "eğitimi başlıyor" satırında kalmış ve süreç yok.</li>
 </ul>
-<p>Bu durumda elle başlat. A_v5 bittiyse beklemeden hemen başlar:</p>
-<pre>.venv-ml\Scripts\python.exe -X utf8 tools\train_v6.py</pre>
+<p>Bu durumda elle baştan başlat:</p>
+<pre>.venv-ml\Scripts\python.exe -X utf8 tools\train_v7.py</pre>
 <p>Hata ayrıntısı için:</p>
-<pre>Get-Content models\train_v6.stderr.txt -Tail 30</pre>
+<pre>Get-Content models\train_v7.stderr.txt -Tail 30</pre>
 </div>
 </main></body></html>
