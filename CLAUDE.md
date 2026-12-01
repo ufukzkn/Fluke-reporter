@@ -16,7 +16,7 @@ Kullanıcıyla Türkçe konuş. Kullanıcı elektrik panolarındaki elemanları 
 - Saha verisi, Excel'ler ve çıktılar Git dışında kalır (`.gitignore`). Örnek seti: `is2_ornekler.zip` (repo dışında).
 
 ## Mevcut durum
-`termal_pilot.py` v0.4.0: örneklem pilotu (≤40 çekim), pano eşleştirme sağlam, IS2'den görünür foto + kamera önizlemesi alıyor, `thermal_alignment.py` ile görünür–önizleme hizalaması yapıyor, **sıcaklık verisini henüz çözmüyor** (ara durum: devir notu §9).
+`termal_pilot.py` v0.4.0: örneklem pilotu (≤40 çekim), pano eşleştirme sağlam, IS2'den görünür foto + kamera önizlemesi alıyor, `thermal_alignment.py` ile görünür–önizleme hizalaması yapıyor, sıcaklık verisi `tools/is2_temp.py` ile çözüldü (piksel başına °C, doğrulama ort. 0,2 °C; devir notu §9) — pilota henüz bağlanmadı.
 - Sabit test seti: `tests/fixtures/thermal/v1/` (24 IS2, Ü2/Ü3/Ü4'ten 8'er, SHA-256 manifestli; ADP yok).
 - Kameralar **el tipi** → sabit ROI yerine görünür fotoğrafta eleman tespiti gerekli. Sınıf listesi ve model planı: [docs/eleman_envanteri.md](docs/eleman_envanteri.md).
 

@@ -53,9 +53,9 @@ def main():
             inside.sort(key=lambda p: (p[1][0], p[1][1]))
             props[name][str(gi)] = [{'cls': c, 'xyxy': b, 'score': s} for c, b, s in inside]
             crop = im.crop((cx0, cy0, cx1, cy1))
-            scale = 1100 / max(1, cx1 - cx0)
-            if (cy1 - cy0) * scale > 900:
-                scale = 900 / (cy1 - cy0)
+            scale = int(__import__('os').environ.get('CROP_W', '1100')) / max(1, cx1 - cx0)
+            if (cy1 - cy0) * scale > int(__import__('os').environ.get('CROP_H', '900')):
+                scale = int(__import__('os').environ.get('CROP_H', '900')) / (cy1 - cy0)
             crop = crop.resize((int((cx1 - cx0) * scale), int((cy1 - cy0) * scale)), Image.Resampling.LANCZOS)
             step = 20 if (cx1 - cx0) < 400 else 40
             draw_grid(crop, step, (cx0, cy0), scale)

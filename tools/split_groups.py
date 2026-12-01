@@ -34,6 +34,18 @@ def main():
                 p = plist[int(idx) - 1]
                 new.append({'cls': cls or p['cls'], 'xyxy': p['xyxy'], 'conf': 'low',
                             'note': f'grup bölme (model {p["score"]}) | Claude onayı'})
+            if k.get('n'):
+                n_parts = int(k['n'])
+                horiz = (g['xyxy'][2] - g['xyxy'][0]) >= (g['xyxy'][3] - g['xyxy'][1]) if k.get('dir') is None else k['dir'] == 'h'
+                fr = k.get('span', [0, 1])
+                gx0, gy0, gx1, gy1 = g['xyxy']
+                for j in range(n_parts):
+                    a = fr[0] + (fr[1] - fr[0]) * j / n_parts
+                    b2 = fr[0] + (fr[1] - fr[0]) * (j + 1) / n_parts
+                    xy = ([round(gx0 + (gx1 - gx0) * a), gy0, round(gx0 + (gx1 - gx0) * b2), gy1] if horiz else
+                          [gx0, round(gy0 + (gy1 - gy0) * a), gx1, round(gy0 + (gy1 - gy0) * b2)])
+                    new.append({'cls': k['cls'], 'xyxy': xy, 'conf': 'low', 'note': f'grup bölme eşit {n_parts} | Claude'})
+                stats['tekil'] += n_parts
             for b in k.get('add', []):
                 new.append({'cls': b['cls'], 'xyxy': b['xyxy'], 'conf': 'low', 'note': 'grup bölme | Claude elle'})
             stats['tekil'] += len(k.get('accept', [])) + len(k.get('add', []))

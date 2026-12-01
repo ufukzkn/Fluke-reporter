@@ -101,12 +101,20 @@ Okuyucunun sorusu: "nereye, ne zaman müdahale etmeliyim?" → özet önce, deta
 4. Tam arşiv modu, önbellek, bölünmüş PDF.
 5. Kullanıcıya sorulacaklar: U4-10002 vakum pano gerçek kodu; U3-09028 doğru adı; OCT vs U4 önek anlamı; Drive ve JSON klasörlerinin gerçek pano kodları.
 
-## 9. CalTempDataRex çözümü — ara durum (30.11.2026, yerel Claude Code)
-- Üst mesaj: alan 1 `{1:95, 3:30, 4:22, 5:100}`, alan 2 `{4:-107, 5:95, 6:-600, 9:93}`, alan 4 = piksel verisi, alan 7 = kalibrasyon katsayısına benzeyen ~40 tamsayı.
-- Alan 4 içi: `1:1`, `3:16384`, ardından çok sayıda **işaretli varint** (int64, ör. -300, -205, -201 …) alan 4 ve alan 11 olarak tekrar ediyor. Komşu değerler birbirine yakın → ham sayım değeri veya fark kodlaması (delta) olabilir. **Henüz doğrulanmadı.**
-- IRImageInfo'da f32 `95` ve `22` → büyük olasılıkla ekrandaki skala üst/alt sınırı (°C); CameraInfo IR 768×576, görünür 1280×960, model dizesi "TiS75+".
-- Sıradaki: alan 4/11 değer sayısını 768×576 ile karşılaştır, delta kodlamayı dene, Hotpoint (436,512) / Coldpoint (136,570) noktalarında en yüksek/en düşük çıkıyor mu bak.
-- Dumper betikleri repo dışında (oturum scratchpad'i); kalıcı hale getirilecek.
+## 9. CalTempDataRex çözümü — ÇÖZÜLDÜ (01.12.2026)
+Kod: `tools/is2_temp.py` (`temperature(path)` → °C matrisi 768×576 + bilgi), model `tools/temp_model.json`, uydurma/doğrulama `tools/fit_temp.py`, şemasız protobuf dökümü `tools/pb_dump.py`.
+
+**Yapı (TiS75+):**
+- Üst alan 4 içinde: `1:1`, `3:16384`, sonra **16.384 × alan 4** = sıcaklık LUT'u (0,1 °C; -300…1550, monoton, tüm dosyalarda aynı), **110.592 × alan 11** = ham piksel (384×288 sensör, satır sıralı; IR kare 768×576 bunun 2× büyütmesi), **256 × alan 12** = renk paleti (ARGB).
+- Üst alan 1 `{1:95 emisivite %, 4:19 BG °C, 5:100 iletim %}`; üst alan 7 = kalibrasyon/iç sıcaklıklar. Alan 7.23 ve 7.26 her çekimde değişiyor (×100 °C, iç/sensör sıcaklığı sanılıyor) ve ham değerin kaymasını belirliyor.
+- Uzamsal doğrulama: Hotpoint/Coldpoint işaretleri 24/24 dosyada ham verinin maks/min pikseli × 2 ile birebir aynı.
+
+**Sıcaklık modeli:** `idx = w0·px + w1·s + w2·u + w3·px·s + w4`, `T = LUT[idx]/10` (s = 7.23/1000, u = 7.26/1000).
+- Referans: 24 test çekiminin kamera ekran görüntüsündeki (Thumbnails/*.jpg) MAKS/MİN/merkez değerleri elle okundu (`fit_temp.py` içindeki REF).
+- Doğrulama: ilk 12 ile uydur → son 12'de maks 0,80 / ort 0,24 °C; dosya bazında birini-dışarıda-bırak: maks 0,70 / ort 0,20 °C (70 nokta). Kamera doğruluğu ±2 °C olduğundan yeterli.
+- 1 nokta dışarıda: IR_02019 maks. Ekrandaki HI işareti kaydedilen sıcak noktadan farklı yerde → küçük resim (canlı ekran) radyometrik kareyle aynı an değil (el kamerası). Bu yüzden küçük resim referansı yaklaşık kabul edilmeli.
+- Arşivde yalnız 1 dosyada `ImageProperties.json` var (SmartView ile kaydedilmiş, IR_00777): min 18,5 / maks 49,7 / merkez 30,6 / ort 29,9 → model 18,5 / 49,7 / 30,7 / 29,97.
+- Sınırlar: model emisivite 0,95 / BG 19 °C ayarlı çekimlerden uyduruldu (arşivin tamamı bu ayarda görünüyor — bkz. tarama sonucu). s aralığı 2,46–5,21 dışındaki çekimler `extrapolated=True` döner, raporda "doğrulanmadı" işaretlenmeli.
 
 ## 10. Yeni bilgi: kameralar el tipi (30.11.2026)
 Termal kameralar sabit değil, el tipi. Aynı panonun her çekimi farklı kadraj/açıdan olur → pano koduna bağlı sabit ROI şablonu (bölüm 6/2, 8/3) **yeterli değil**. Pano elemanlarını görünür fotoğraftan tanıyan bir nesne tespit modeli gerekiyor. Araştırma ve envanter: `docs/eleman_envanteri.md`.
