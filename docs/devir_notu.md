@@ -100,3 +100,13 @@ Okuyucunun sorusu: "nereye, ne zaman müdahale etmeliyim?" → özet önce, deta
 3. Pano kodu bazlı ROI şablonu biçimi (JSON/YAML: pano kodu → [{id, eleman, kutu, referans grubu}]).
 4. Tam arşiv modu, önbellek, bölünmüş PDF.
 5. Kullanıcıya sorulacaklar: U4-10002 vakum pano gerçek kodu; U3-09028 doğru adı; OCT vs U4 önek anlamı; Drive ve JSON klasörlerinin gerçek pano kodları.
+
+## 9. CalTempDataRex çözümü — ara durum (30.11.2026, yerel Claude Code)
+- Üst mesaj: alan 1 `{1:95, 3:30, 4:22, 5:100}`, alan 2 `{4:-107, 5:95, 6:-600, 9:93}`, alan 4 = piksel verisi, alan 7 = kalibrasyon katsayısına benzeyen ~40 tamsayı.
+- Alan 4 içi: `1:1`, `3:16384`, ardından çok sayıda **işaretli varint** (int64, ör. -300, -205, -201 …) alan 4 ve alan 11 olarak tekrar ediyor. Komşu değerler birbirine yakın → ham sayım değeri veya fark kodlaması (delta) olabilir. **Henüz doğrulanmadı.**
+- IRImageInfo'da f32 `95` ve `22` → büyük olasılıkla ekrandaki skala üst/alt sınırı (°C); CameraInfo IR 768×576, görünür 1280×960, model dizesi "TiS75+".
+- Sıradaki: alan 4/11 değer sayısını 768×576 ile karşılaştır, delta kodlamayı dene, Hotpoint (436,512) / Coldpoint (136,570) noktalarında en yüksek/en düşük çıkıyor mu bak.
+- Dumper betikleri repo dışında (oturum scratchpad'i); kalıcı hale getirilecek.
+
+## 10. Yeni bilgi: kameralar el tipi (30.11.2026)
+Termal kameralar sabit değil, el tipi. Aynı panonun her çekimi farklı kadraj/açıdan olur → pano koduna bağlı sabit ROI şablonu (bölüm 6/2, 8/3) **yeterli değil**. Pano elemanlarını görünür fotoğraftan tanıyan bir nesne tespit modeli gerekiyor. Araştırma ve envanter: `docs/eleman_envanteri.md`.

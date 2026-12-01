@@ -10,13 +10,15 @@ Kullanıcıyla Türkçe konuş. Kullanıcı elektrik panolarındaki elemanları 
 - Hafif ve hızlı olsun. Çıktılar arşivdeki `RAPORLAR/` klasörüne.
 
 ## Veri
-- Arşiv kökü (kullanıcının PC'si): `C:\Users\ufuk.ozkan\Downloads\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI`
+- Arşiv kökü: şirket PC'sinde `C:\Users\ufuk.ozkan\Downloads\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI`; kişisel dizüstündeki kopya `C:\Users\ufuk_\Downloads\fluke-report\2026 KAYITLARI` (2.474 benzersiz IS2, 1.218 pano)
 - `01-PANO LİSTELERİ/` → pano kod–ad Excel'leri (Ü1–Ü4 + ADP-KOMPANSAZYON)
 - `02-ADP-KOMPANZASYON/`, `03-ÜRETİM 1/` … `06-ÜRETİM 4/` → `<alan klasörü>/<pano kodu>/IR_xxxxx.IS2`
 - Saha verisi, Excel'ler ve çıktılar Git dışında kalır (`.gitignore`). Örnek seti: `is2_ornekler.zip` (repo dışında).
 
 ## Mevcut durum
-`termal_pilot.py` v0.3.0: örneklem pilotu (≤40 çekim), pano eşleştirme sağlam, IS2'den görünür foto + kamera önizlemesi alıyor, **sıcaklık verisini çözmüyor**.
+`termal_pilot.py` v0.4.0: örneklem pilotu (≤40 çekim), pano eşleştirme sağlam, IS2'den görünür foto + kamera önizlemesi alıyor, `thermal_alignment.py` ile görünür–önizleme hizalaması yapıyor, **sıcaklık verisini henüz çözmüyor** (ara durum: devir notu §9).
+- Sabit test seti: `tests/fixtures/thermal/v1/` (24 IS2, Ü2/Ü3/Ü4'ten 8'er, SHA-256 manifestli; ADP yok).
+- Kameralar **el tipi** → sabit ROI yerine görünür fotoğrafta eleman tespiti gerekli. Sınıf listesi ve model planı: [docs/eleman_envanteri.md](docs/eleman_envanteri.md).
 
 Ayrıntılar, kararlar, veri tuhaflıkları ve sıradaki adımlar: **[docs/devir_notu.md](docs/devir_notu.md)** — işe başlamadan oku.
 

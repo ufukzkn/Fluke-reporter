@@ -1,5 +1,7 @@
 # Yerel çalışma
 .venv/
+.venv-ml/
+.venv-ls/
 venv/
 __pycache__/
 *.py[cod]
@@ -33,3 +35,7 @@ pilot_gorsel_notlari.json
 *.PNG
 *.TIF
 *.TIFF
+# Model ağırlıkları ve etiketleme veritabanı
+models/
+labelstudio_data/
+prelabels/
