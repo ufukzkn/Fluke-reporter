@@ -55,6 +55,7 @@ Komutları repo klasöründe (`Fluke-reporter`) Bash ile çalıştır. `S` senin
   - `rcd`, test butonlu (T) kaçak akım rölesidir. Genelde 2/4 kutuplu ve beyazdır.
   - Kapı arkasındaki buton ve lamba kontak blokları sınıf dışıdır. `unknown` + `uncertain` ver ya da sil. Sigorta, kontaktör ya da priz değildir.
   - Röle soketi sıraları (tak-çıkar röleler) `relay` olur. Klemens değildir.
+  - **Röle kutusu kapsamı:** her röle için gövde + altındaki soket, kablolar ve vida başları hariç. Mevcut etiketlerde yükseklik/genişlik medyanı yaklaşık 1,6–1,7. Kutuyu tutarlı çiz; dikey olarak kablo bölgesine taşırma (Astra kör pilotunda 10 rölenin 9'u yalnız kapsam farkı yüzünden eşleşmedi).
   - DIN raylı ince güç kaynağı (LED'li) `psu` olur. Röle değildir.
   - Legrand tipi dağıtım blokları `terminal_block` olur. Bara değildir.
   - Kapak ızgarası ve panjurlar fan değildir.
@@ -76,7 +77,7 @@ Komutları repo klasöründe (`Fluke-reporter`) Bash ile çalıştır. `S` senin
    .venv-ml/Scripts/python.exe -X utf8 tools/select_extra.py "../2026 KAYITLARI" --out prelabels/train-v8 --n 150 --seed 20261208
    .venv-ml/Scripts/python.exe -X utf8 tools/prelabel_pending.py labels/train-v8/claude_labels.json prelabels/train-v8/images models/runs/A_v6_train/weights/best.pt 0.3
    ```
-   `models/train_v9.log` içinde A_v9, A_v6'yı (0,743) geçtiyse ön-etikette onun ağırlığını kullan: `models/runs/A_v9/weights/best.pt`.
+   A_v9 A_v6'yı geçemedi (0,673 < 0,743), ön-etikette A_v6 kullanılmaya devam.
 5. Eğitim başlatma. Ana oturum ya da kullanıcı yapar. `tools/build_v5.py` yeni partileri (v6 ve sonrası) kendisi ekler.
 6. Bu dosyadaki tabloyu güncelle ve en alta kısa bir kayıt ekle: tarih, parti, kaç done/skip, gözlem.
 
