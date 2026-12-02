@@ -35,7 +35,7 @@ def evaluate(name, imgsz):
     if not w.exists():
         log(f'HATA {name}: ağırlık yok'); return
     code, out = run(['tools/eval_unmasked.py', str(w), str(imgsz), '0.25'],
-                    {'TEST_LABELS': 'split_labels.json', 'EVAL_TAG': '_fixed2'})
+                    {'TEST_LABELS': 'split_labels.json', 'EVAL_TAG': '_fixed3'})
     log(f'{name} maskesiz (düzeltilmiş test, {imgsz}px): ' + (out.splitlines() or ['?'])[-1])
 
 
@@ -67,6 +67,7 @@ def main():
     log(f'veri kuruldu (kod {code}): ' + ' | '.join(out.splitlines()[:1]))
     if code:
         log('HATA veri kurulamadı:\n' + out[-2000:]); return
+    evaluate('A_v6_train', 960)
     if train('A_v9_ft', 960, 8, 1.5, base='A_v6_train', lr0=0.002, warmup_epochs=1, epochs=60, patience=25):
         evaluate('A_v9_ft', 960)
     if train('A_v9', 960, 8, 2.0, seed=20261203):
