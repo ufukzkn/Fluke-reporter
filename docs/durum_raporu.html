@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 <div class="grid">
 <div class="card kpi"><b class="ok">Çözüldü</b><span>Piksel başına sıcaklık (IS2 → °C)</span></div>
 <div class="card kpi"><b>0,20 °C</b><span>Ortalama hata, birini-dışarıda-bırak (maks 0,70 °C, 70 nokta)</span></div>
-<div class="card kpi"><b>~15:30</b><span>A_v8 ve A_v9 eğitimlerinin en geç bitişi</span></div>
+<div class="card kpi"><b>~12:15</b><span>A_v9 eğitimlerinin en geç bitişi</span></div>
 </div>
 
 <h2>1. Sıcaklık çözümü</h2>
@@ -97,13 +97,11 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 
 <h2>6. Eğitim takvimi (otomatik, sabah başladı)</h2>
 <div class="card tl">
-<div><b>08:14 → ~09:45</b><code>A_v8_ft</code>: A_v6'dan ince ayar (eski veri, 1,5 saat).</div>
-<div><b>~09:45 → ~11:45</b><code>A_v8_seed</code>: A_v7 tarifi, farklı tohum. Sonuçlardaki rastlantı payını ölçmek için.</div>
-<div><b>~11:45</b><code>A_v9</code> bekleyen betiği bütün bu sabahki düzeltmelerle veriyi yeniden kurar (train-v1…v6). Önce A_v6'yı güncel test etiketleriyle yeniden ölçer.</div>
-<div><b>~11:50 → ~13:20</b><code>A_v9_ft</code>: A_v6'dan ince ayar, temiz veriyle.</div>
-<div><b>~13:20 → ~15:30</b><code>A_v9</code>: sıfırdan (A_pretrain_v2), temiz veriyle. Son satır <code>bitti</code>.</div>
-</div>
-<p class="sub">Bilgisayar açık ve prizde kalmalı. İki betik art arda çalışır; A_v9, A_v8'in günlüğünde <code>bitti</code> görünce başlar.</p>
+<div><b>08:14 → 08:40</b><code>A_v8</code> eski veriyle başladı. Veri temizliği bitince <b>durduruldu</b>, çünkü sonucu artık bilgi vermiyordu.</div>
+<div><b>08:41</b><code>A_v9</code> veriyi bütün düzeltmelerle yeniden kurdu (802 eğitim + 141 doğrulama görüntüsü, train-v1…v6). Sonra A_v6'yı güncel test etiketleriyle yeniden ölçer; kıyas ölçütü budur.</div>
+<div><b>~08:45 → ~10:15</b><code>A_v9_ft</code>: A_v6'dan ince ayar, temiz veriyle (en çok 1,5 saat).</div>
+<div><b>~10:15 → ~12:15</b><code>A_v9</code>: sıfırdan (A_pretrain_v2), temiz veriyle (en çok 2 saat). Son satır <code>bitti</code>.</div></div>
+<p class="sub">Bilgisayar açık ve prizde kalmalı. Sadece <code>train_v9</code> çalışıyor.</p>
 
 <h2>7. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
 <div class="card">
