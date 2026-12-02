@@ -148,7 +148,8 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v5 | `labels/train-v5/claude_labels.json` | bitti (98 done / 16 skip) |
 | train-v6 | `labels/train-v6/claude_labels.json` | bitti (59 done / 1 skip) |
 | train-v7 | `labels/train-v7/claude_labels.json` | bitti (143 done / 7 skip) |
-| train-v8 | henüz üretilmedi | **sıradaki** (4. bölüm) |
+| train-v8 | `labels/train-v8/claude_labels.json` | bitti (144 done / 6 skip) |
+| train-v9 | `labels/train-v9/claude_labels.json` | **sıradaki** (üretildi, A_v6 ön-etiketli) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -173,3 +174,9 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - Sonuç (660 kutu): mcb_row 223, relay_row 85, contactor_row 49, mpcb_row 25, fuse_row 12, capacitor_row 5, rcd_row 1, device_row 260 (89'u belirsiz). 3 kutu silindi (kapak/kanal), 1 kutu tekil `mcb` oldu.
   - Belirsizlerin çoğu karanlık/bulanık kırpıntılar; kalan `device_row`'lar gerçekten karışık sıralar (kontaktör+mpcb, PCB, röle+klemens).
   - Emin olunamayan tipler: kompanzasyon reaktörleri (#25), siyah silindir sigorta tabanları (#264–265), PLC I/O + klemens (#333), sarı cihazlar (#37, #603), düğmeli beyaz kontrol röleleri (#627).
+- **02.12.2026, yardımcı oturum (train-v8):** 144 done / 6 skip, 1584 kutu (305'i uncertain).
+  - Atlananlar: 004, 127, 137 (bulanık), 039, 101, 116 (pano değil).
+  - A_v6 hataları: yoğun mcb/mpcb/röle/kontaktör sıralarında eşit bölünmüş ve üst üste binen kutular (sıra sınıflarına çevrildi); aynı cihaza çift sınıf (mcb/contactor, psu/special_relay, mccb/contactor, fuse/contactor).
+  - Sigortalı yük ayırıcıları (Siemens 3NP, ABB) `fuse` diyor; bunlar `switch_disconnector` yapıldı. Masterpact NT benzeri ana kesicileri `mccb` diyor; `acb` uncertain yapıldı.
+  - Siemens LFL brülör kontrol kutularını `acb`, büyük kontaktörleri `transformer`, kapak panjurlarını/kilidini `fan`/`reactive_relay`, bariyeri `vfd` diyor. Servo sürücüleri `vfd` uncertain bıraktım.
+  - Bakılması iyi olur: 078, 087, 090, 098, 103, 112, 123, 125, 132, 138, 141 (karanlık/dağınık, çok uncertain).
