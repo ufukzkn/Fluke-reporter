@@ -154,7 +154,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v10 | `labels/train-v10/claude_labels.json` | bitti (135 done / 11 skip) |
 | train-v11 | `labels/train-v11/claude_labels.json` | bitti (76 done / 5 skip) |
 | train-v12 | `labels/train-v12/claude_labels.json` | bitti (48 done / 4 skip) |
-| train-v13 | `labels/train-v13/claude_labels.json` | sürüyor (38; hepsi aynı panonun başka çekimi) |
+| train-v13 | `labels/train-v13/claude_labels.json` | bitti (36 done / 2 skip) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -194,6 +194,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **03.12.2026, yardımcı oturum (train-v11):** 76 done / 5 skip (008, 023, 030, 036, 061), 516 kutu (130'u uncertain, 55 karede). En çok: vfd 125, contactor 36, mccb 33, fuse 29 (bdc679d düzeltmesiyle; ilk hâli switch_disconnector'dı). Commit'ler: 5a755c7, ecd4a75, b6a1f4d, a0ec9c2, 1c10ef9.
 - **03.12.2026, yardımcı oturum (switch_disconnector düzeltmesi):** train-v1..v11'deki 254 switch_disconnector kutusu gözden geçirildi; 183'ü fuse oldu (13'ü uncertain), 71'i kaldı. Commit bdc679d.
 - **03.12.2026, yardımcı oturum (train-v12):** 52 görüntünün hepsi aynı panonun başka çekimi (yeni pano kalmadı). 48 done / 4 skip (020, 025, 038, 047), 396 kutu (74'ü uncertain, 31 karede). En çok: vfd 106, mcb_row 27, device_row 25, terminal_block 25. Commit'ler: 3d6d357, a46f85d, 56e276a, e622041.
+- **03.12.2026, yardımcı oturum (train-v13):** 38 görüntü, hepsi aynı panonun başka çekimi. 36 done / 2 skip (007, 029; yalnız kablo). 260 kutu (106'sı uncertain, 32 karede). En çok: vfd 72, terminal_block 29, special_relay 16, contactor 16, device_row 15. Commit'ler: 52f0639, 1db0d82 ve bu kayıt.
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
