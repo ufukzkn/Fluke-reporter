@@ -15,6 +15,8 @@ ROOT = v2.ROOT
 SOURCES = [(f'labels/train-v{i}/split_labels.json', f'prelabels/train-v{i}/images') for i in (1, 2, 3, 4)]
 if os.environ.get('WITH_V5', '1') == '1':
     SOURCES.append(('labels/train-v5/claude_labels.json', 'prelabels/train-v5/images'))
+if os.environ.get('WITH_V6', '1') == '1' and pathlib.Path('labels/train-v6/claude_labels.json').exists():
+    SOURCES.append(('labels/train-v6/claude_labels.json', 'prelabels/train-v6/images'))
 v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
 
 
