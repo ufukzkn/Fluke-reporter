@@ -93,6 +93,7 @@ Bunlara ek olarak `unknown` ve sıra sınıfları vardır (aşağıda).
 - Legrand tipi dağıtım blokları `terminal_block` olur, bara değildir.
 - Kapak ızgarası ve panjurlar fan değildir.
 - Çekmeceli hava devre kesici (Masterpact, 3WL, 3WT) `acb` olur. Compact NS, 3VL ve Tmax `mccb` olur.
+- **Sigortalı yük ayırıcı = `fuse`** (eleman_envanteri §15): NH bıçaklı sigorta taşıyıcılı ayırıcılar (Siemens 3NP, ABB XLP/SlimLine, Hager, pleksi kapaklı NH tabanları), kompanzasyon kademe sigortaları dahil. `switch_disconnector` YALNIZ sigortasız, büyük döner kollu (0-1) yük ayırıcıdır. (03.12.2026: train-v8–v11'de bunlar yanlışlıkla `switch_disconnector` yapılmıştı; test setiyle çeliştiği için A_v11'de sigorta recall'u 0,91 → 0,00 oldu.)
 - Kutu tipi kondansatör vfd değildir. Sayaçlar fuse ya da psu değildir. Sinyal lambası priz değildir.
 - Model aynı cihaza farklı sınıflarla iki kutu koyabiliyor; yanlış olanı sil.
 
@@ -178,7 +179,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **02.12.2026, yardımcı oturum (train-v8):** 144 done / 6 skip, 1584 kutu (305'i uncertain).
   - Atlananlar: 004, 127, 137 (bulanık), 039, 101, 116 (pano değil).
   - A_v6 hataları: yoğun mcb/mpcb/röle/kontaktör sıralarında eşit bölünmüş ve üst üste binen kutular (sıra sınıflarına çevrildi); aynı cihaza çift sınıf (mcb/contactor, psu/special_relay, mccb/contactor, fuse/contactor).
-  - Sigortalı yük ayırıcıları (Siemens 3NP, ABB) `fuse` diyor; bunlar `switch_disconnector` yapıldı. Masterpact NT benzeri ana kesicileri `mccb` diyor; `acb` uncertain yapıldı.
+  - (HATALI KARAR, 03.12'de geri alındı) Sigortalı yük ayırıcılar `switch_disconnector` yapılmıştı; doğrusu `fuse`. Masterpact NT benzeri ana kesicileri `mccb` diyor; `acb` uncertain yapıldı.
   - Siemens LFL brülör kontrol kutularını `acb`, büyük kontaktörleri `transformer`, kapak panjurlarını/kilidini `fan`/`reactive_relay`, bariyeri `vfd` diyor. Servo sürücüleri `vfd` uncertain bıraktım.
   - Bakılması iyi olur: 078, 087, 090, 098, 103, 112, 123, 125, 132, 138, 141 (karanlık/dağınık, çok uncertain).
 - **02.12.2026, yardımcı oturum (train-v9):** 143 done / 7 skip, 1224 kutu (325'i uncertain).
