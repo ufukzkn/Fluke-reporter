@@ -223,3 +223,12 @@ Uygulandığı yer: `tools/sample_report.py`, taslak.
   - Sıcak nokta, hizalama hata payı içinde (`BAND`: 17 px, IR 768 düzlemi) başka bir cihaz kutusuna da düşüyorsa raporda "komşu eleman da olabilir" yazılıyor (`spots[].alt`).
   - 32 testte 18 atamanın 1'inde bu durum çıktı.
 - **Ölçek:** Her çekimde ayrıca aranıyor (W 800–920). İki eksende aynı ölçek kullanılıyor; iki sensör aynı gövdede olduğu için fiziksel olarak doğrusu bu. Eşit olmayan kaymanın tek kaynağı derinlik farkı: kapak önü ile montaj plakası farklı kayar.
+
+### 11.7 İkincil hizalama (aday) ve A_v10 (02.12.2026 akşam)
+- **Sorun:** "belirsiz" karelerin bir kısmı karanlık değil; pano yüzündeki tekrar eden yatay yapılar (ray, kanal) iki tepeyi neredeyse berabere bırakıyor (IR_02310: yanlış 0.163, doğru 0.155). CLAHE kontrast düzeltmesi etkisiz (yönelim özellikleri zaten kontrastı normalize ediyor).
+- **Çözüm:** `direct_to_ir(cands=…)` merkez y'nin 30 px'lik dilimlerinde en iyi tepeyi toplar; `fallback_pick` tipik geometriden (78 güvenilir eşleşme: cy medyan 432 ±40, cx 645 ±25) taşan px başına 0.002 ceza verir. Yalnız 'belirsiz' karede çalışır (uyumsuzda değil); `align()` çıktısına `fallback` + `fallback_affine` ekler. Otomatik eleman ataması yapılmaz; raporda "aday hizalama" olarak sunulmalı (henüz rapora bağlanmadı).
+- **Ölçüm (aynı 200 rastgele çekim):** kabul 125 / belirsiz 54 / uyumsuz 21. Belirsizlerin 27'sine aday verdi; gözle ~20 doğru, 6 karar verilemedi (termal düz/bulanık), 1 yanlış (062). Güvenlik: kabul edilen 125 çekimin 121'inde ceza aynı tepeyi seçiyor (yakın çekimde, cy≈560, yanılabilir — bu yüzden yalnız aday).
+- **MI / MIND:** aday tepeler arasında seçici olarak denendi; IR_02310'da ikisi de yanlış tepeyi seçti. Güvenilir çekimlerde ölçüm: scratchpad `fb/rr_eval.py`.
+- **A_v10:** test-v3 (temiz) P 0.87 R 0.78 F1 0.82 mAP50 0.745; eski test (v12) P 0.82 R 0.67 mAP50 0.647 (A_v6: 0.77 / 0.72 / 0.743). A_v10 test-v3 panoları çıkarıldığı için 69 görüntü eksik eğitildi. Ön etiket modeli şimdilik A_v6.
+- **Veri bölme düzeltmesi:** build_v5 train/val ayrımı artık normalize pano kimliğiyle (Ü2/U2; 21 pano iki tarafa düşüyordu). Rare sıra türleri (rcd/mpcb/fuse/capacitor_row) eğitimde device_row'a birleşir (`MERGE_ROWS=0` ile kapatılır).
+- `tools/sample_report.py`: `TEST_SET=v3` ile test-v3'ün 57 çekimi (önek numarasız ve "(2)" kopya adları dahil). HTML'de P/R/F1 çubukları.

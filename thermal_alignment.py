@@ -119,7 +119,8 @@ def refine_to_ir(visible, temperature, fit, radius=80):
             'boundary': x in (0, 2 * radius) or y in (0, 2 * radius)}
 
 
-def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590), margin=12):
+def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590), margin=12,
+                 cands=None):
     """Önizlemeye bakmadan görünür fotoğrafı (1280×960'a indirgenmiş) doğrudan sıcaklık kenarlarına eşler.
     IR karesinin görünür fotoğraftaki ayak izi: genişlik W, sol üst (x0, y0). 200 arşiv çekiminde güvenilir
     eşleşmelerde W medyan 850 (830–860), merkez x 643±8, merkez y 387–469 bulundu (yakın çekimde 548 görüldü) (kameranın VLImageInfo'ya
@@ -141,11 +142,37 @@ def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580
         ok = ((x0 + W / 2 >= center_x[0]) & (x0 + W / 2 <= center_x[1]) &
               (y0 + W * .375 >= center_y[0]) & (y0 + W * .375 <= center_y[1]))
         score = np.where(ok, score, -1)
+        if cands is not None:   # merkez y'nin 30 px'lik dilimlerinde en iyi tepe (ikincil yöntem için)
+            cyb = ((y0 + W * .375) // 30).astype(int)
+            for b in np.unique(cyb[ok]):
+                s = np.where(cyb == b, score, -1); jj, ii = np.unravel_index(s.argmax(), s.shape)
+                if s[jj, ii] > cands.get(b, {'score': -2})['score']:
+                    cands[b] = {'score': float(s[jj, ii]), 'W': W, 'x0': float(x0[jj, ii]), 'y0': float(y0[jj, ii])}
         j, i = np.unravel_index(score.argmax(), score.shape)
         if best is None or score[j, i] > best['score']:
             second = float(np.where(np.abs(ys - j) > 12, score, -1).max())
             best = {'score': float(score[j, i]), 'second': second, 'W': W, 'x0': float(x0[j, i]), 'y0': float(y0[j, i])}
     return best
+
+
+# 200 arşiv çekiminin güvenilir 78 eşleşmesinde ayak izi merkezi: y medyan ~432 (yarısı 405–458), x 645±15.
+PRIOR_CY, PRIOR_CY_BAND, PRIOR_CX, PRIOR_CX_BAND, PRIOR_K = 432, 40, 645, 25, .002
+
+
+def fallback_pick(cands):
+    """İkincil yöntem: dilim tepeleri arasından, tipik kamera geometrisinden uzaklığa ceza vererek seç.
+    Puan = eşleşme − PRIOR_K × (bandın dışına taşan px). Pano yüzündeki tekrar eden yatay yapılar (raylar,
+    kanallar) yüzünden iki tepe neredeyse berabere kaldığında çoğu zaman doğru olanı tipik konumdaki tepe."""
+    def pen(c):
+        cy, cx = c['y0'] + c['W'] * .375, c['x0'] + c['W'] / 2
+        return PRIOR_K * (max(0, abs(cy - PRIOR_CY) - PRIOR_CY_BAND) + max(0, abs(cx - PRIOR_CX) - PRIOR_CX_BAND))
+    ranked = sorted(({**c, 'adj': c['score'] - pen(c)} for c in cands.values()), key=lambda c: -c['adj'])
+    if not ranked:
+        return None
+    top = ranked[0]; cy = lambda c: c['y0'] + c['W'] * .375
+    # ikinci aday: aynı tepenin komşu dilimi değil, en az 30 px uzaktaki farklı bir tepe
+    top['adj_second'] = max((c['adj'] for c in ranked[1:] if abs(cy(c) - cy(top)) > 30), default=-1)
+    return top
 
 
 def _affine_768(fit=None, ref=None, direct=None):
@@ -157,7 +184,7 @@ def _affine_768(fit=None, ref=None, direct=None):
     return a, 1.2 * (fit['tx'] + ref['dx']), a, 1.2 * (fit['ty'] + ref['dy'])
 
 
-def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25, margin=.05):
+def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25, margin=.05, fb_margin=.02):
     """Hizalama kararı. Dönüşüm her zaman doğrudan IR eşlemesinden (direct_to_ir) gelir; ölçeği gerçek
     ayak izine göre bulur. Önizleme yöntemi (fit_preview + refine_to_ir) kameranın 800 px varsayımını
     taşıdığı için kenarlarda sistematik ~%6 ölçek hatası yapar; bu yüzden yalnız bağımsız tanık olarak,
@@ -166,7 +193,8 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25,
     (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural."""
     fit = fit_preview(visible, preview)
     ref = refine_to_ir(visible, temperature, fit) if fit else None
-    direct = direct_to_ir(visible, temperature)
+    cands = {}
+    direct = direct_to_ir(visible, temperature, cands=cands)
     B = _affine_768(direct=direct)
     out = {'fit': fit, 'ref': ref, 'direct': direct, 'status': 'belirsiz', 'affine': None, 'disagreement': None, 'reason': ''}
     if fit and ref:
@@ -182,4 +210,10 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25,
     # Bu çekimlerde termal ölçüm sağlam; eleman tanıma fotoğraftan yapılamaz, raporda kamera ekranı gösterilmeli.
     if out['status'] != 'kabul' and (not fit or fit['similarity'] < .2) and direct['score'] < .12:
         out.update(status='uyumsuz', reason='görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş)')
+    # İkincil öneri: yalnız 'belirsiz' karede (uyumsuzda boşa çalışmaz). Otomatik eleman ataması yapılmaz;
+    # raporda "aday hizalama" olarak gözden geçirmeye sunulur.
+    if out['status'] == 'belirsiz':
+        fb = fallback_pick(cands)
+        if fb and fb['adj'] >= min_score and fb['adj'] - fb['adj_second'] >= fb_margin:
+            out['fallback'] = fb; out['fallback_affine'] = _affine_768(direct=fb)
     return out

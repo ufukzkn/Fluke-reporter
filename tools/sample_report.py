@@ -41,7 +41,32 @@ def severity(dt):
     return None
 
 
+def shots_v3():
+    """test-v3 (57 temiz çekim): görüntü adından pano + IR no → arşivdeki IS2."""
+    import re
+    lab = json.load(open(ROOT / 'labels/test-v3/claude_labels.json', encoding='utf-8'))
+    arch = ROOT.parent / '2026 KAYITLARI'
+    idx = {}
+    for p in arch.rglob('IR_*.IS2'):
+        if 'RAPORLAR' not in p.parts:
+            idx[(p.parent.name.upper().replace('Ü', 'U'), p.stem)] = p
+    for name, e in lab.items():
+        if e['status'] != 'done':
+            continue
+        # adlar: "003_PANO_IR_00492.jpg", önek numarasız "PANO_IR_02572.jpg", kopya "…_IR_00492__2_.jpg" (= "IR_00492 (2).IS2")
+        m = re.match(r'(?:\d+_)?(.+?)_(IR_\d+)(?:__(\d+)_)?\.jpg$', name)
+        stem = m and (m.group(2) + (f' ({m.group(3)})' if m.group(3) else ''))
+        p = m and idx.get((m.group(1).upper().replace('Ü', 'U'), stem))
+        if p:
+            yield p, e, 'test-v3'
+        else:
+            print('IS2 bulunamadı:', name)
+
+
 def shots():
+    import os
+    if os.environ.get('TEST_SET') == 'v3':
+        yield from shots_v3(); return
     m = json.load(open(ROOT / 'tests/fixtures/thermal/v1/test_set_manifest.json', encoding='utf-8-sig'))
     lab1 = json.load(open(ROOT / 'labels/test-v1/split_labels.json', encoding='utf-8'))
     for s in m['samples']:

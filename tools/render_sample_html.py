@@ -22,6 +22,7 @@ def main():
     temp_el = sum(1 for r in R for d in r['dets'] if 'tmax' in d and d['eval'] != 'yok sayılan')
     unk = sum(1 for r in R for s in r['spots'] if s['owner'] is None)
     flagged = sum(1 for r in R if r['notes'])
+    P = tp / max(1, tp + fp); Rc = tp / max(1, tp + fn); F1 = 2 * P * Rc / max(1e-9, P + Rc)
     rows, cards = [], []
     mx = max(r['gt'] + r['count']['yanlış'] for r in R) or 1
     for r in R:
@@ -104,13 +105,14 @@ figure{{margin:0;background:var(--bg)}}figure img{{display:block;width:100%;heig
 .ev{{font-size:13px;padding:1px 7px;border-radius:4px;color:#fff}}.ev.ok{{background:var(--ok)}}.ev.fp{{background:var(--fp)}}
 .sev{{font-size:13px;font-weight:600;color:var(--fn)}}.mut{{color:var(--mut)}}.warn{{color:var(--fn)}}
 .side p{{margin:0 0 6px;font-size:14px}}.side ul{{margin:0 0 12px;padding-left:18px;font-size:14px}}.notes li{{margin-bottom:4px}}
+.prf{{margin:18px 0 4px;display:grid;gap:6px;max-width:720px}}.prf div{{display:grid;grid-template-columns:10.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px}}.prf i{{display:block;height:14px;background:var(--co)}}.prf b{{font-variant-numeric:tabular-nums;text-align:right}}
 .method{{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:20px;font-size:15px}}.method p{{margin:.3em 0 0;color:var(--mut)}}
 @media(max-width:760px){{.pics,.info{{grid-template-columns:minmax(0,1fr)}}.row{{grid-template-columns:7em minmax(0,1fr) 3.4em 2.6em}}.st{{display:none}}}}
 @media(max-width:600px){{table{{font-size:13px}}th,td{{padding:5px 3px}}}}
 </style>
 <div class="band strip"><div class="in">
 <h1>Model {tp} elemanı doğru buldu, {fp} yanlış, {fn} kaçırdı</h1>
-<p>En iyi model ({e(model)}), etiketli 32 test çekiminde uçtan uca çalıştırıldı: IS2'den görünür ve termal görüntü, piksel sıcaklığı, kamera etiketi ve eleman tespiti. {al} çekimde elemanlara sıcaklık atandı. Kalan {len(R) - al} çekimde ve tanınamayan sıcak bölgelerde statik sıcaklık kuralı not düştü.</p>
+<p>En iyi model ({e(model)}), etiketli {len(R)} test çekiminde ({e(', '.join(sorted({r['src'] for r in R})))}) uçtan uca çalıştırıldı: IS2'den görünür ve termal görüntü, piksel sıcaklığı, kamera etiketi ve eleman tespiti. {al} çekimde elemanlara sıcaklık atandı. Kalan {len(R) - al} çekimde ve tanınamayan sıcak bölgelerde statik sıcaklık kuralı not düştü.</p>
 </div></div>
 <div class="band"><div class="in">
 <div class="figs">
@@ -121,6 +123,7 @@ figure{{margin:0;background:var(--bg)}}figure img{{display:block;width:100%;heig
 <div><b>{unk}</b><span>elemanı belirlenemeyen sıcak bölge</span></div>
 <div><b>{flagged}</b><span>rapor notu düşülen çekim</span></div>
 </div>
+<div class="prf">{"".join(f'<div><span>{n}</span><i style="width:{v * 100:.1f}%"></i><b>{v:.2f}</b></div>' for n, v in (("Precision (isabet)", P), ("Recall (bulma)", Rc), ("F1", F1)))}</div>
 <div class="legend"><span><i class="ok"></i>doğru bulundu</span><span><i class="fp"></i>yanlış (etikette yok)</span><span><i class="fn"></i>kaçırıldı</span><span>sayı: doğru/etiket · °: kare maks.</span></div>
 <div class="chips" role="group" aria-label="Süz"><button id="f-all" aria-pressed="true" data-f="">Tümü</button><button id="f-kural" aria-pressed="false" data-f="kural">Kural notu olanlar</button><button id="f-hiza" aria-pressed="false" data-f="hizasiz">Hizalanamayanlar</button><button id="f-kacan" aria-pressed="false" data-f="kacan">4+ kaçan</button></div>
 <div class="log">{"".join(rows)}</div>
