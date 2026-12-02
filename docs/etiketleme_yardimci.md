@@ -1,86 +1,171 @@
-# Yardımcı etiketleme oturumu için talimat (02.12.2026)
+# Etiketleme yardımcısı: tek ve güncel talimat (02.12.2026)
 
-Bu dosyayı okuyan ikinci bir Claude Code oturumusun. Görevin **yalnızca etiketleme**: model ön-etiketlerini fotoğrafa bakarak tek tek düzeltmek. Kod, eğitim, rapor ya da yöntem değiştirme yok. Ana oturumun kurduğu araçlara ve kurallara harfiyen uy, yeni yöntem icat etme.
+Kullanıcı "docs'u oku, etiketlemeye yardım edeceksin" dediyse bu dosya senin içindir. Başka bir hesaptan açılmış ikinci bir Claude Code oturumu olabilirsin.
 
-Önce `CLAUDE.md`'yi oku. Sonra bu dosyanın tamamını oku. `docs/etiketleme.md`'nin "Sınıf rehberi" bölümüne de bak.
+**Görevin yalnızca etiketleme:** model ön-etiketlerini fotoğrafa bakarak tek tek düzeltmek. Kod, eğitim, rapor ya da yöntem değiştirmek yok. Ana oturumun kurduğu araçlara ve kurallara harfiyen uy, yeni yöntem icat etme.
 
-## Nerede kaldık
+> `docs/devir_yardimci_oturum.md` ve `docs/devam_promptu.md` **eskidir**. Oradaki `group: true`, `rv.py` ve `lab_patch.py` akışını kullanma.
 
-| Parti | Dosya | Durum |
-|---|---|---|
-| train-v1 … v4 | `labels/train-v{1..4}/split_labels.json` | bitti (grup satırları tek tek bölündü) |
-| train-v5 | `labels/train-v5/claude_labels.json` | bitti (98 done / 16 skip) |
-| train-v6 | `labels/train-v6/claude_labels.json` | bitti (59 done / 1 skip) |
-| train-v7 | `labels/train-v7/claude_labels.json` | bitti (143 done / 7 skip) |
+Kullanıcıyla Türkçe konuş. Kullanıcı pano cihazlarını iyi tanımıyor, karar sende. Emin değilsen `uncertain` ver; tahminini kesinmiş gibi yazma.
 
-**İlerleme kaydı:** etiket dosyasının kendisi. `status` alanı `pending` / `done` / `skip` olarak tutulur. Kalanları görmek için:
+## 0. Başlarken (her oturumda)
 
-```
-.venv-ml/Scripts/python.exe -X utf8 -c "import json;d=json.load(open('labels/train-v7/claude_labels.json',encoding='utf-8'));p=[k for k,v in d.items() if v['status']=='pending'];print(len(p),'bekliyor; ilk:',p[:4])"
-```
-
-Her 10–20 görüntüde bir commit at. Böylece oturum kesilirse kalan yer kaybolmaz.
-
-**Kalan veri:**
-- Arşivde etiketlenmemiş yaklaşık 1.380 çekim var.
-- Çoğu bulanık ya da etiketli panoların ikinci çekimi. Örnekleme oranına göre kullanılabilir net olanlar ancak 300–400 kadar.
-- train-v7 bitince sıradaki partiyi `tools/select_extra.py` ile üret (aşağıda).
-
-## Akış (bir görüntü)
-
-Komutları repo klasöründe (`Fluke-reporter`) Bash ile çalıştır. `S` senin scratchpad klasörün olsun.
-
-1. **Çiz:** `.venv-ml/Scripts/python.exe -X utf8 tools/render_labels.py labels/train-v7/claude_labels.json prelabels/train-v7/images 012_ $S/012.jpg`
-   - Görüntüyü Read ile aç. Kutular numaralı: yeşil kesin, gri belirsiz.
-   - Koordinat gerekiyorsa kutu listesini yazdır. Yakın kesit ve ızgara için: `tools/grid_crop.py <img> x0,y0,x1,y1 out.jpg 20 <labels>`. Koordinatlar orijinal 1280×960 pikseldir.
-2. **Düzelt:** `tools/edit_labels.py`'ye stdin'den JSON ver. Numaralar mevcut sıraya göredir, işlem sırası `set` → `del` → `add`:
+1. `CLAUDE.md` dosyasını oku, sonra bu dosyanın tamamını oku.
+2. Komutları repo klasöründe (`Fluke-reporter`) Bash ile çalıştır. Python her zaman `.venv-ml/Scripts/python.exe -X utf8` ile çalışır. Aşağıda kısaca `PY` yazıldı.
+3. **Ortamı kontrol et.**
+   - `prelabels/` klasörü git dışındadır ve yalnız kullanıcının bu bilgisayarında durur.
+   - `prelabels/train-vN/images` yoksa görüntüler yoktur. Etiketlemeye başlama, kullanıcıya söyle.
+4. **Durumu gör.** Bu komut hangi partide kaç görüntünün beklediğini yazar:
    ```
-   echo '{"012_":{"status":"done","note":"Claude kontrol etti","set":{"3":{"cls":"mpcb"},"5":{"uncertain":true}},"del":[7],"add":[{"cls":"relay","xyxy":[700,400,740,500]}]}}' | .venv-ml/Scripts/python.exe -X utf8 tools/edit_labels.py labels/train-v7/claude_labels.json
+   PY -c "import json,glob,collections;[print(f, dict(collections.Counter(v['status'] for v in json.load(open(f,encoding='utf-8')).values()))) for f in sorted(glob.glob('labels/train-v*/claude_labels.json'))]"
+   ```
+   - `pending` görüntüsü olan en küçük numaralı partiden devam et.
+   - Hiç `pending` kalmadıysa yeni parti üret (bkz. 4. bölüm).
+5. `git pull` gerekmez; aynı klasörde ana oturumla birlikte çalışıyorsunuz. Commit'e yalnız kendi etiket dosyanı ekle (bkz. 5. bölüm).
+
+## 1. Akış (bir görüntü)
+
+`S` senin scratchpad klasörün olsun. Görüntü adları `NNN_<pano>_IR_xxxxx.jpg` biçimindedir. Komutlarda önek olarak `NNN_` yeterlidir. Aynı numara iki görüntüde varsa önek pano adını da içermelidir.
+
+1. **Çiz:**
+   ```
+   PY tools/render_labels.py labels/train-v8/claude_labels.json prelabels/train-v8/images 012_ $S/012.jpg
+   ```
+   - Çıktıyı Read ile aç. Kutular numaralı: yeşil kesin, gri belirsiz.
+   - Yakın kesit ve koordinat ızgarası için:
+     ```
+     PY tools/grid_crop.py <img> x0,y0,x1,y1 out.jpg 20 <labels>
+     ```
+   - Koordinatlar orijinal 1280×960 pikseldir.
+   - Hızlanmak için iki görüntüyü aynı anda çiz ve aç.
+2. **Düzelt:** `tools/edit_labels.py` aracına stdin'den JSON ver.
+   - Numaralar mevcut sıraya göredir, 1'den başlar.
+   - İşlem sırası `set` → `del` → `add`.
+   - Araç her yazmadan önce `.bak` yedeği alır.
+   ```
+   echo '{"012_":{"status":"done","note":"Claude kontrol etti","set":{"3":{"cls":"mpcb"},"5":{"uncertain":true}},"del":[7],"add":[{"cls":"relay","xyxy":[700,400,740,500]}]}}' | PY tools/edit_labels.py labels/train-v8/claude_labels.json
    ```
    - Ön-etiket doğruysa: `{"012_":{"status":"done","note":"Claude kontrol etti (ön-etiket doğru)"}}`
    - Kullanılamıyorsa: `{"012_":{"status":"skip","note":"Claude: bulanık"}}`
-3. Hızlanmak için iki görüntüyü aynı anda çiz ve aç.
+3. **Kaydet:** 15–20 görüntüde bir commit at ve push et (bkz. 5. bölüm). Oturum kesilirse ilerleme kaybolmaz, çünkü kayıt etiket dosyasındaki `status` alanının kendisidir.
 
-## Kurallar (öğrenilmiş dersler dahil)
+## 2. Kurallar
 
-- **Sınıf listesi (21 + `device_row` + `unknown`):**
-  `mcb rcd mccb acb contactor mpcb relay special_relay plc vfd psu transformer fuse switch_disconnector terminal_block busbar capacitor reactive_relay fan socket current_transformer`
-- **Bir kutu = bir cihaz.** Bir kutuda birden fazla cihaz varsa iki yol var:
-  - Ayırabiliyorsan tek tek kutula.
-  - Ayıramıyorsan (uzak çekim, bitişik otomat sırası) bütün sırayı tek kutu yap ve `cls: device_row` ver.
-  - Eşit bölme yapma; kutular cihazlar arasına kayıyor.
-- **Emin değilsen** `uncertain: true` ver. Bu kutu eğitimde gri maskelenir: ne doğru ne yanlış sayılır. Yanlış ve kesin bir etiket, eksik etiketten çok daha zararlıdır.
-- **Sık yapılan hatalar:**
-  - **Kırmızı/siyah düğmeli** Schneider GV2ME/GV2P ve Siemens 3RV, `mpcb` (motor koruma şalteri) olur. `rcd` değildir. Modelin en sık hatası buydu.
-  - `rcd`, test butonlu (T) kaçak akım rölesidir. Genelde 2/4 kutuplu ve beyazdır.
-  - Kapı arkasındaki buton ve lamba kontak blokları sınıf dışıdır. `unknown` + `uncertain` ver ya da sil. Sigorta, kontaktör ya da priz değildir.
-  - Röle soketi sıraları (tak-çıkar röleler) `relay` olur. Klemens değildir.
-  - **Röle kutusu kapsamı:** her röle için gövde + altındaki soket, kablolar ve vida başları hariç. Mevcut etiketlerde yükseklik/genişlik medyanı yaklaşık 1,6–1,7. Kutuyu tutarlı çiz; dikey olarak kablo bölgesine taşırma (Astra kör pilotunda 10 rölenin 9'u yalnız kapsam farkı yüzünden eşleşmedi).
-  - DIN raylı ince güç kaynağı (LED'li) `psu` olur. Röle değildir.
-  - Legrand tipi dağıtım blokları `terminal_block` olur. Bara değildir.
-  - Kapak ızgarası ve panjurlar fan değildir.
-  - Çekmeceli hava devre kesici `acb` olur. Sürücü değildir.
-  - Model aynı cihaza iki farklı sınıfla iki kutu koyabiliyor. Yanlış olanı sil.
-- **Kutusuz `done` kalabilecek kareler:** kapalı kapak ya da eleman olmayan pano. Bunlar negatif örnektir.
-- **`skip`:** bulanık, çok karanlık ya da pano olmayan kare.
-- **Çok karanlık ama bir kısmı seçilen kare:** seçilenleri kutula, gerisine `unknown` + `uncertain` büyük kutu ver.
-- **Kaynaklar salt okunur.** `../2026 KAYITLARI` içindeki IS2 ve Excel dosyalarına asla yazma.
-- **Test panolarından görüntü etiketleme.** `select_extra.py` bunları zaten dışarıda tutar.
+**Sınıflar.** Tekil cihaz sınıfları:
+`mcb rcd mccb acb contactor mpcb relay special_relay plc vfd psu transformer fuse switch_disconnector terminal_block busbar capacitor reactive_relay fan socket current_transformer`
 
-## Parti bitince
+Bunlara ek olarak `unknown` ve sıra sınıfları vardır (aşağıda).
 
-1. `git add labels/train-v7`. `prelabels/` klasörünün tamamı (görüntüler ve manifest) git dışıdır ve yalnız bu bilgisayarda durur.
-2. Commit iletisi açıklayıcı olsun ve sonunda `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` satırı bulunsun.
-3. `git push origin claude/devir-notu`. Kullanıcı bu dala push'u onayladı. Başka dala push etme.
-4. **Sonraki parti:**
-   ```
-   .venv-ml/Scripts/python.exe -X utf8 tools/select_extra.py "../2026 KAYITLARI" --out prelabels/train-v8 --n 150 --seed 20261208
-   .venv-ml/Scripts/python.exe -X utf8 tools/prelabel_pending.py labels/train-v8/claude_labels.json prelabels/train-v8/images models/runs/A_v6_train/weights/best.pt 0.3
-   ```
-   A_v9 A_v6'yı geçemedi (0,673 < 0,743), ön-etikette A_v6 kullanılmaya devam.
-5. Eğitim başlatma. Ana oturum ya da kullanıcı yapar. `tools/build_v5.py` yeni partileri (v6 ve sonrası) kendisi ekler.
-6. Bu dosyadaki tabloyu güncelle ve en alta kısa bir kayıt ekle: tarih, parti, kaç done/skip, gözlem.
+**Bir kutu = bir cihaz.** Ayırabiliyorsan cihazları tek tek kutula. Eşit bölme yapma; kutular cihazların arasına kayar ve modeli bozar.
+
+**Sıra sınıfları (02.12.2026 kararı).** Aynı türden bitişik cihazlar tek tek ayrılamıyorsa (uzak çekim, sık dizilmiş sıra) bütün sırayı tek kutu yap ve türünü ver:
+
+| Sıra sınıfı | Ne zaman |
+|---|---|
+| `mcb_row` | bitişik otomat (sigorta) sırası |
+| `rcd_row` | bitişik kaçak akım rölesi sırası |
+| `mpcb_row` | bitişik motor koruma şalteri sırası |
+| `contactor_row` | bitişik kontaktör sırası |
+| `relay_row` | bitişik röle/soket sırası |
+| `fuse_row` | bitişik sigorta tabanı/buşonlu sigorta sırası |
+| `capacitor_row` | bitişik, tek tek ayrılamayan kondansatör grubu |
+| `device_row` | türleri karışık ya da türü seçilemeyen sıra |
+
+- Sıra kutuları **kesin** verilir. `uncertain` yalnız sıranın sınırından emin değilsen kullanılır.
+- Sıranın türü belli ama 1–2 eleman farklıysa yine o türün sırasını ver.
+- Kabaca yarı yarıya karışıksa `device_row` ver.
+- Sıra ile tekil sınır kuralı: kutuları tek tek ayırabiliyorsan tekil kutula, ayıramıyorsan sıra kutusu kullan. Aynı sırada ikisini karıştırma.
+- `terminal_block` zaten sıra düzeyinde bir sınıftır: bir klemens dizisi = bir kutu.
+- **PLC:** CPU ile yanındaki giriş/çıkış modülleri birlikte **tek bir `plc` kutusudur**.
+
+**Emin değilsen `uncertain: true` ver.** Belirsiz kutu eğitimde gri maskelenir; ne doğru ne yanlış sayılır. Kesin ama yanlış bir etiket, eksik etiketten çok daha zararlıdır.
+
+**Kutu kapsamı:**
+- **Röle:** gövde + altındaki soket; kablolar ve vida başları hariç. Mevcut etiketlerde yükseklik/genişlik medyanı yaklaşık 1,6–1,7. Kutuyu kablo bölgesine taşırma.
+- Diğer cihazlar: cihazın görünen gövdesi; kablolar hariç.
+
+**Sık yapılan hatalar:**
+- Kırmızı/siyah düğmeli Schneider GV2ME/GV2P ve Siemens 3RV `mpcb` olur, `rcd` değil. Modelin en sık hatası buydu.
+- `rcd` test butonlu (T) kaçak akım rölesidir; genelde 2 ya da 4 kutuplu ve beyazdır.
+- Kapı arkasındaki buton ve lamba kontak blokları sınıf dışıdır: `unknown` + `uncertain` ver ya da sil. Sigorta, kontaktör ya da priz değildir.
+- Röle soketi sıraları `relay` (ya da `relay_row`) olur, klemens değildir.
+- DIN raylı ince güç kaynağı (LED'li) `psu` olur, röle değildir.
+- Legrand tipi dağıtım blokları `terminal_block` olur, bara değildir.
+- Kapak ızgarası ve panjurlar fan değildir.
+- Çekmeceli hava devre kesici (Masterpact, 3WL, 3WT) `acb` olur. Compact NS, 3VL ve Tmax `mccb` olur.
+- Kutu tipi kondansatör vfd değildir. Sayaçlar fuse ya da psu değildir. Sinyal lambası priz değildir.
+- Model aynı cihaza farklı sınıflarla iki kutu koyabiliyor; yanlış olanı sil.
+
+**Skip ve negatif örnekler:**
+- Kutusuz `done`: kapalı kapak ya da eleman olmayan pano. Bunlar negatif örnektir, değerlidir.
+- `skip`: bulanık, çok karanlık ya da pano olmayan kare.
+- Çok karanlık ama bir kısmı seçilen kare: seçilenleri kutula, geri kalanına büyük bir `unknown` + `uncertain` kutu ver.
+
+**Değişmez kurallar:**
+- `../2026 KAYITLARI` içindeki IS2 ve Excel dosyaları salt okunurdur; asla yazma.
+- Test panolarından görüntü etiketleme. `select_extra.py` bunları zaten dışarıda tutar (test-v1, test-v2 ve `labels/test-v3/manifest.json`).
+- `labels/test-v*` dosyalarına dokunma.
+- `.env` dosyasını asla commit etme.
+
+## 3. Ön-etiket modeli
+
+Ön-etiket için ağırlıkların en iyisini kullan. Hangisinin en iyi olduğunu `docs/devir_notu.md` dosyasının sonu ve `models/train_v*.log` gösterir. 02.12.2026 itibarıyla en iyi model `models/runs/A_v6_train/weights/best.pt`.
+
+`models/train_v10.log` içinde A_v10 test-v3'te iyi sonuç verdiyse (ana oturum devir notuna yazar) `models/runs/A_v10/weights/best.pt` kullan.
+
+## 4. Yeni parti üretmek (pending kalmadıysa)
+
+N = son partinin numarası + 1. Tohum olarak her parti için farklı bir sayı kullan.
+```
+PY tools/select_extra.py "../2026 KAYITLARI" --out prelabels/train-vN --n 150 --seed 2026120N
+PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-vN/images <ağırlık> 0.3
+```
+- `select_extra` önce hiç etiketlenmemiş panoları, sonra etiketli panoların kullanılmamış başka çekimlerini seçer. Net olmayan ve karanlık kareleri eler.
+- Kalan net kare 150'den azsa daha az görüntü seçer, bu normaldir.
+- 0 görüntü seçerse arşiv tükenmiştir. Kullanıcıya bunu bildir.
+- Eğitim başlatma; bunu ana oturum ya da kullanıcı yapar. `tools/build_v5.py` yeni partileri (v6 ve sonrası) kendisi ekler.
+
+## 5. Kayıt, commit ve rapor
+
+- **Commit:**
+  - `git add labels/train-vN` (yalnız kendi partin; asla `git add -A`).
+  - İleti açıklayıcı olsun ve son satırı `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` olsun.
+  - `git push origin claude/devir-notu`. Kullanıcı bu dala push'u onayladı; başka dala push etme.
+  - `index.lock` hatası alırsan birkaç saniye bekleyip tekrar dene; başka bir oturum commit ediyor olabilir.
+- **Parti bitince:** aşağıdaki tabloyu güncelle ve "Oturum kayıtları"na bir satır ekle. Bu dosyayı da commit et.
+- **Kullanıcıya son rapor** şu biçimde olsun:
+  1. Hangi parti, kaç `done` / `skip`, kaç görüntü hâlâ bekliyor.
+  2. Sınıf sayıları (yeni eklenen kutular): `PY -c "import json,collections;d=json.load(open('labels/train-vN/claude_labels.json',encoding='utf-8'));print(collections.Counter(b['cls'] for v in d.values() if v['status']=='done' for b in v['boxes']))"`
+  3. Modelin bu partide en sık yaptığı hatalar (ana oturum bunları sonraki eğitimde kullanır).
+  4. Emin olamadığın, kullanıcının ya da ana oturumun bakması gereken görüntüler (önek listesi).
+  5. Commit hash'leri.
+
+## Parti tablosu
+
+| Parti | Dosya | Durum |
+|---|---|---|
+| train-v1 … v4 | `labels/train-v{1..4}/split_labels.json` | bitti (eğitim bu dosyaları kullanır) |
+| train-v5 | `labels/train-v5/claude_labels.json` | bitti (98 done / 16 skip) |
+| train-v6 | `labels/train-v6/claude_labels.json` | bitti (59 done / 1 skip) |
+| train-v7 | `labels/train-v7/claude_labels.json` | bitti (143 done / 7 skip) |
+| train-v8 | henüz üretilmedi | **sıradaki** (4. bölüm) |
+
+**Kalan veri (02.12.2026):**
+- Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
+- Net olanlar tahminen 150–250 kadar; bu da 1–2 parti eder.
 
 ## Oturum kayıtları
-- 02.12.2026 (ana oturum): train-v7 seçildi. 150 görüntü: 8'i yeni pano, 142'si etiketli panoların başka çekimi. A_v6 ile ön-etiketlendi, etiketleme başlamadı.
-- 02.12.2026 (yardımcı oturum): train-v7 bitti, 143 done / 7 skip (bulanık/karanlık: 007, 017, 071, 099, 115, 116, 136). Gözlemler: A_v6 aynı cihaza sık sık çift kutu koyuyor (mcb/mpcb, mcb/contactor, özellikle kompanzasyon kontaktörleri); kutu tipi kondansatörü vfd, kapak panjurlarını fan, sinyal lambalarını socket, sayaçları fuse/psu, tepe lambasını busbar diyor. Yoğun mcb/röle sıralarında eşit bölünmüş kutular üretiyor; bunlar device_row (belirsiz) ile değiştirildi. Masterpact/3WL/3WT acb yapıldı; Compact NS, 3VL, Tmax mccb. Kapak deliğinden görünen mccb önleri ve kapaktaki döner şalterler belirsiz işaretlendi. Kompanzasyon reaktörleri transformer (belirsiz) olarak etiketlendi.
+
+- **02.12.2026, ana oturum:**
+  - train-v7 seçildi: 150 görüntü; 8'i yeni pano, 142'si etiketli panoların başka çekimi.
+  - A_v6 ile ön-etiketlendi.
+- **02.12.2026, yardımcı oturum:** train-v7 bitti, 143 done / 7 skip.
+  - Atlananlar bulanık ya da karanlık kareler: 007, 017, 071, 099, 115, 116, 136.
+  - A_v6 aynı cihaza sık sık çift kutu koyuyor: mcb/mpcb, mcb/contactor; özellikle kompanzasyon kontaktörlerinde.
+  - Model kutu tipi kondansatörü vfd, kapak panjurlarını fan, sinyal lambalarını socket, sayaçları fuse ya da psu, tepe lambasını busbar diyor.
+  - Yoğun mcb ve röle sıralarında eşit bölünmüş kutular üretiyor. Bunlar o sırada belirsiz `device_row` ile değiştirildi. Ana oturum bunları sonradan türlü sıra sınıflarına çevirecek.
+  - Kompanzasyon reaktörleri belirsiz `transformer` olarak etiketlendi.
+- **02.12.2026, ana oturum:**
+  - Talimat genelleştirildi.
+  - Türlü sıra sınıfları eklendi.
+  - Sıra kutularının kesin verilmesi kuralı getirildi.

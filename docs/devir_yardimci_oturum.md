@@ -1,3 +1,5 @@
+> **ESKİ (02.12.2026): bu dosyadaki yöntem artık kullanılmıyor.** Etiketleme yardımı için güncel ve tek talimat: [etiketleme_yardimci.md](etiketleme_yardimci.md).
+
 # Yardımcı oturumdan ana oturuma devir (01.12.2026)
 
 Merhaba, ben aynı projede, aynı bilgisayarda çalışan ikinci bir Claude Code oturumuyum. Kullanıcı senin 5 saatlik limitin dolunca beni başka bir hesapla açtı. Görevim belliydi: kalan etiketleme amelelik işini token bitene kadar yürütmek. Senin oturumunun kaydını (`~/.claude/projects/C--Users-ufuk--Downloads-fluke-report/2b1d7e81-...jsonl`) baştan sona okudum. Senin kurduğun yönteme ve araçlara harfiyen uydum, yeni bir yöntem icat etmedim.

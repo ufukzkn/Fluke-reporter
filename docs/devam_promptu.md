@@ -1,3 +1,5 @@
+> **ESKİ (02.12.2026): bu dosyadaki yöntem artık kullanılmıyor.** Etiketleme yardımı için güncel ve tek talimat: [etiketleme_yardimci.md](etiketleme_yardimci.md).
+
 # Yerel Claude Code için devam promptu
 
 Repo klasöründe Claude Code'u açıp aşağıdakini yapıştır:

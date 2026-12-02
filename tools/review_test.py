@@ -41,7 +41,7 @@ def main():
         pr = [(m.names[int(c)], [round(x) for x in b], round(float(s), 2)) for c, b, s in
               zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())]
         boxes = e['boxes']
-        keep = [i for i, b in enumerate(boxes) if v2.kind(b) == 'keep' and b['cls'] != 'device_row']
+        keep = [i for i, b in enumerate(boxes) if v2.kind(b) == 'keep' and not b['cls'].endswith('_row')]
         ign = [b['xyxy'] for i, b in enumerate(boxes) if i not in keep]
         used, um_p = set(), []
         for pc, pb, ps in sorted(pr, key=lambda t: -t[2]):

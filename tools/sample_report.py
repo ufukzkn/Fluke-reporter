@@ -79,8 +79,8 @@ def main():
         r = model.predict(vis, imgsz=960, conf=CONF, verbose=False)[0]
         preds = sorted(((model.names[int(c)], [round(v) for v in b], float(s)) for c, b, s in
                         zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())), key=lambda t: -t[2])
-        gt = [(b['cls'], b['xyxy']) for b in lab['boxes'] if v2.kind(b) == 'keep' and b['cls'] != 'device_row']
-        ign = [b['xyxy'] for b in lab['boxes'] if v2.kind(b) != 'keep' or b['cls'] == 'device_row']
+        gt = [(b['cls'], b['xyxy']) for b in lab['boxes'] if v2.kind(b) == 'keep' and not b['cls'].endswith('_row')]
+        ign = [b['xyxy'] for b in lab['boxes'] if v2.kind(b) != 'keep' or b['cls'].endswith('_row')]
         used, dets = set(), []
         for c, b, s in preds:
             best, bi = 0, None
@@ -89,7 +89,7 @@ def main():
                     best, bi = iou(b, gb), i
             if best >= .5:
                 used.add(bi); st = 'doğru'
-            elif c == 'device_row' or any(cover(b, g) >= .5 for g in ign):
+            elif c.endswith('_row') or any(cover(b, g) >= .5 for g in ign):
                 st = 'yok sayılan'
             else:
                 st = 'yanlış'
@@ -116,7 +116,7 @@ def main():
             if ok:
                 for di, d in enumerate(dets):
                     q = d.get('ir')
-                    if q and d['cls'] != 'device_row' and q[0] - 6 <= x <= q[2] + 6 and q[1] - 6 <= y <= q[3] + 6:
+                    if q and not d['cls'].endswith('_row') and q[0] - 6 <= x <= q[2] + 6 and q[1] - 6 <= y <= q[3] + 6:
                         owner = di if owner is None or d['score'] > dets[owner]['score'] else owner
             dt = round(tmax - med, 1)
             spots.append({'x': x, 'y': y, 'tmax': round(tmax, 1), 'dt': dt, 'sev': severity(dt), 'owner': owner,

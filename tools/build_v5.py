@@ -20,6 +20,10 @@ for _i in range(6, 30):
     if pathlib.Path(f'labels/train-v{_i}/claude_labels.json').exists():
         SOURCES.append((f'labels/train-v{_i}/claude_labels.json', f'prelabels/train-v{_i}/images'))
 v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
+# Türlü sıra sınıfları (02.12.2026): aynı türden, tek tek ayrılamayan bitişik cihaz sırası. device_row = karışık sıra.
+ROW_CLASSES = ['mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 'relay_row', 'fuse_row', 'capacitor_row']
+for _c in ROW_CLASSES:
+    v2.CLASSES.append(_c); v2.IDX[_c] = len(v2.CLASSES) - 1
 
 # test-v3 (02.12.2026): elle seçilmiş temiz test seti. Bu panolar eskiden eğitimdeydi; artık HİÇBİR çekimi
 # eğitime/val'e girmez (sızıntı olmasın). Pano listesi labels/test-v3/manifest.json → "panos".

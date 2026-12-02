@@ -29,7 +29,7 @@ TEST_SETS = {'v12': [(f'labels/test-v1/{LABEL_FILE}', 'prelabels/test-v1/images'
              'v3': [('labels/test-v3/claude_labels.json', 'prelabels/test-v3/images')]}
 EVAL_SET = os.environ.get('EVAL_SET', 'v12')
 TESTS = TEST_SETS[EVAL_SET]
-IGNORE_CLS = {'device_row'}
+IGNORE_CLS = {'device_row', 'mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 'relay_row', 'fuse_row', 'capacitor_row'}
 
 
 def iou(a, b):

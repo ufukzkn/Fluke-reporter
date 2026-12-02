@@ -20,6 +20,8 @@ Kullanıcıyla Türkçe konuş. Kullanıcı elektrik panolarındaki elemanları 
 - Sabit test seti: `tests/fixtures/thermal/v1/` (24 IS2, Ü2/Ü3/Ü4'ten 8'er, SHA-256 manifestli; ADP yok).
 - Kameralar **el tipi** → sabit ROI yerine görünür fotoğrafta eleman tespiti gerekli. Sınıf listesi ve model planı: [docs/eleman_envanteri.md](docs/eleman_envanteri.md).
 
+**Etiketleme yardımı istenirse** ("docs'u oku, etiketlemeye yardım edeceksin"): yalnız [docs/etiketleme_yardimci.md](docs/etiketleme_yardimci.md) dosyasını oku ve oradaki akışa uy. `devir_yardimci_oturum.md` ve `devam_promptu.md` eskidir.
+
 Ayrıntılar, kararlar, veri tuhaflıkları ve sıradaki adımlar: **[docs/devir_notu.md](docs/devir_notu.md)** — işe başlamadan oku.
 
 ## Kurallar
