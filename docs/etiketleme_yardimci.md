@@ -162,6 +162,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v18 | `labels/train-v18/claude_labels.json` | bitti (6 done / 1 skip) |
 | train-v19 | `labels/train-v19/claude_labels.json` | bitti (6 done / 0 skip) |
 | train-v20 | `labels/train-v20/claude_labels.json` | bitti (5 done / 0 skip) |
+| train-v21 | `labels/train-v21/claude_labels.json` | bitti (5 done / 0 skip) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -209,6 +210,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **03.12.2026, yardımcı oturum (train-v18):** 7 görüntü, hepsi aynı panonun başka çekimi. 6 done / 1 skip (001; karanlık). 42 kutu (9'u uncertain, 5 karede). En çok: contactor 11, vfd 7, fuse 5, mpcb 4. Seçim 9 → 7; aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 121; elenen: bulanık 340, karanlık 13.
 - **03.12.2026, yardımcı oturum (train-v19):** 6 görüntü, hepsi aynı panonun başka çekimi. 6 done / 0 skip. 36 kutu (19'u uncertain, 6 karede). En çok: transformer 13 (çoğu reaktör, uncertain), contactor 6. Seçim 7 → 6; aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 121; elenen: bulanık 342, karanlık 13.
 - **03.12.2026, yardımcı oturum (train-v20):** 5 görüntü, hepsi aynı panonun başka çekimi. 5 done / 0 skip. 32 kutu (14'ü uncertain, 5 karede). En çok: terminal_block 6, contactor 6, contactor_row 3. Seçim 6 → 5; aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 121; elenen: bulanık 342, karanlık 13.
+- **03.12.2026, yardımcı oturum (train-v21):** 5 görüntü, hepsi aynı panonun başka çekimi. 5 done / 0 skip. 24 kutu (13'ü uncertain, 4 karede). En çok: terminal_block 10. Aday sayıları v20 ile aynı (yeni pano 117 hepsi bulanık/karanlık, aynı pano 121; bulanık 342, karanlık 13); her seçim yalnız ~5 yeni çekim veriyor.
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
