@@ -13,11 +13,11 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 .flex{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}.flex>*{flex:1 1 300px}
 </style></head><body><main>
 <h1>Fluke Reporter — durum ve eğitim planı</h1>
-<p class="sub">02.12.2026 · dal <code>claude/devir-notu</code> · pushlandı</p>
+<p class="sub">02.12.2026 sabah · dal <code>claude/devir-notu</code> · pushlandı</p>
 <div class="grid">
 <div class="card kpi"><b class="ok">Çözüldü</b><span>Piksel başına sıcaklık (IS2 → °C)</span></div>
 <div class="card kpi"><b>0,20 °C</b><span>Ortalama hata, birini-dışarıda-bırak (maks 0,70 °C, 70 nokta)</span></div>
-<div class="card kpi"><b>~07:30</b><span>A_v7 (960 px + 1280 px) eğitimleri için en geç bitiş</span></div>
+<div class="card kpi"><b>~15:30</b><span>A_v8 ve A_v9 eğitimlerinin en geç bitişi</span></div>
 </div>
 
 <h2>1. Sıcaklık çözümü</h2>
@@ -78,32 +78,50 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:5px 8px
 <li>Priz kutularındaki kırmızı/siyah butonlu Schneider GV2ME'ler motor koruma şalteri (mpcb) olarak düzeltildi; daha önce kaçak akım rölesi sanılıyordu.</li>
 </ul></div>
 
-<h2>4. Eğitim takvimi (otomatik, 01:34'te başladı)</h2>
-<div class="card tl">
-<div><b>01:34 → ~01:45</b>Veri kurulur (<code>data/yolo/ours_v7</code> = train-v1..v4 + train-v5). A_v6 düzeltilmiş testle yeniden ölçülür (karşılaştırma için).</div>
-<div><b>~01:45 → ~03:00</b>A_v7: 960 px, A_pretrain_v2'den, en çok 2,5 saat.</div>
-<div><b>~03:00 → ~06:00</b>A_v7_1280: 1280 px, batch 4 (küçük röle/otomat için), en çok 3 saat.</div>
-<div><b>en geç ~07:30</b>Değerlendirmeler <code>models/train_v7.log</code>'a yazılır, son satır <code>bitti</code> olur.</div>
-</div>
-<p class="sub">Bilgisayar prizde ve açık kalmalı. Betik uykuyu kendisi engelliyor, ama kapak kapatma ya da güç ayarı yine de uyutabilir.</p>
+<h2>4. Gece eğitimi (A_v7) sonucu</h2>
+<div class="card"><ul>
+<li>A_v7 (960 px): 0,669; A_v7_1280: 0,708. İkisi de A_v6'nın 0,744'ünü geçemedi. Ek veri, o haliyle sık sınıflarda fayda getirmedi.</li>
+<li>Sınıf bazında 1280 px röle (0,42) ve MCCB (0,80) için daha iyi. Kontaktör, PLC ve priz için daha kötü.</li>
+</ul></div>
 
-<h2>5. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
+<h2>5. Bu sabah yapılan veri temizliği</h2>
+<div class="card"><ul>
+<li><b>train-v6:</b> Zayıf sınıflar (röle, MCCB, bara, akım trafosu, ACB) için arşivden 60 yeni fotoğraf seçildi; 59'u tek tek etiketlendi (450 kutu).</li>
+<li><b>Eksik etiketler:</b> Modelin yüksek güvenle bulduğu ama etiketi olmayan 124 yere bakıldı; 36 eksik kutu eklendi.</li>
+<li><b>Sınıf çakışmaları:</b> 61 yerde etiket ile modelin sınıfı farklıydı; 42'si düzeltildi.</li>
+<li><b>Kaçak akım (rcd) etiketleri:</b> 133 kutu tek tek incelendi. 46'sı aslında Schneider GV2ME motor koruma şalteriydi (kırmızı/siyah butonlu); mpcb yapıldı.</li>
+<li><b>Röle etiketleri:</b> 669 kutu sayfa sayfa incelendi. İçinde birden fazla röle olan ~30 kutu <code>device_row</code> yapıldı. Yanlış yere oturmuş, karanlık ya da sınıf dışı ~80 kutu yok sayıldı.</li>
+<li><b>Röle satırları:</b> Eşit bölmeyle iki rölenin arasına kaymış 35 sıra, görüntüdeki karanlık aralıklara otomatik oturtuldu.</li>
+<li><b>Priz ve kontaktör:</b> Örnekleme ile kontrol edildi. Hata oranı düşük; birkaç kutu düzeltildi.</li>
+</ul></div>
+
+<h2>6. Eğitim takvimi (otomatik, sabah başladı)</h2>
+<div class="card tl">
+<div><b>08:14 → ~09:45</b><code>A_v8_ft</code>: A_v6'dan ince ayar (eski veri, 1,5 saat).</div>
+<div><b>~09:45 → ~11:45</b><code>A_v8_seed</code>: A_v7 tarifi, farklı tohum. Sonuçlardaki rastlantı payını ölçmek için.</div>
+<div><b>~11:45</b><code>A_v9</code> bekleyen betiği bütün bu sabahki düzeltmelerle veriyi yeniden kurar (train-v1…v6). Önce A_v6'yı güncel test etiketleriyle yeniden ölçer.</div>
+<div><b>~11:50 → ~13:20</b><code>A_v9_ft</code>: A_v6'dan ince ayar, temiz veriyle.</div>
+<div><b>~13:20 → ~15:30</b><code>A_v9</code>: sıfırdan (A_pretrain_v2), temiz veriyle. Son satır <code>bitti</code>.</div>
+</div>
+<p class="sub">Bilgisayar açık ve prizde kalmalı. İki betik art arda çalışır; A_v9, A_v8'in günlüğünde <code>bitti</code> görünce başlar.</p>
+
+<h2>7. Çalıştı mı? Kontrol komutları (PowerShell, repo klasöründe)</h2>
 <div class="card">
-<p><b>Günlüğün sonu.</b> Başarılıysa üç "maskesiz (düzeltilmiş test ...)" satırı ve en sonda <code>bitti</code> görünür. Kıyas ölçütü: A_v6 = 0,744.</p>
-<pre>Get-Content models\train_v7.log -Tail 8</pre>
+<p><b>Günlükler.</b> Kıyas ölçütü, A_v9 günlüğündeki ilk "A_v6_train maskesiz" satırıdır. Yeni modeller onu geçmeli.</p>
+<pre>Get-Content models\train_v8.log -Tail 6</pre>
+<pre>Get-Content models\train_v9.log -Tail 8</pre>
 <p><b>Hâlâ çalışıyor mu?</b> Çıktı boşsa süreç yok demektir.</p>
-<pre>Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object CommandLine -match 'train_v7' | Select-Object ProcessId</pre>
-<p><b>Eğitim hangi epokta?</b></p>
-<pre>Import-Csv models\runs\A_v7_train\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
-<pre>Import-Csv models\runs\A_v7_1280_train\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
+<pre>Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object CommandLine -match 'train_v[89]' | Select-Object ProcessId,CommandLine</pre>
+<p><b>Eğitim hangi epokta?</b> (klasör adını değiştir: A_v8_ft, A_v8_seed, A_v9_ft, A_v9)</p>
+<pre>Import-Csv models\runs\A_v9\results.csv | Select-Object -Last 1 epoch,'metrics/mAP50(B)'</pre>
 <p><b>Çalışmadıysa:</b> Bunu iki durumdan anlarsın:</p>
 <ul>
-<li>Günlükte <code>HATA</code> satırı var.</li>
-<li>Günlük "eğitimi başlıyor" satırında kalmış ve süreç yok.</li>
+<li>Günlükte <code>HATA</code> var.</li>
+<li>Günlük bir "eğitimi başlıyor" satırında kalmış ve süreç yok.</li>
 </ul>
-<p>Bu durumda elle baştan başlat:</p>
-<pre>.venv-ml\Scripts\python.exe -X utf8 tools\train_v7.py</pre>
+<p>A_v9 asıl önemli olandır. Elle başlatmak için (A_v8 bitmiş sayılır):</p>
+<pre>Add-Content models\train_v8.log "bitti"; .venv-ml\Scripts\python.exe -X utf8 tools\train_v9.py</pre>
 <p>Hata ayrıntısı için:</p>
-<pre>Get-Content models\train_v7.stderr.txt -Tail 30</pre>
+<pre>Get-Content models\train_v9.stderr.txt -Tail 30</pre>
 </div>
 </main></body></html>
