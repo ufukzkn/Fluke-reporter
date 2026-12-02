@@ -67,18 +67,13 @@ def main():
         bright = float(np.asarray(vis.convert('L')).mean())
         T, info = is2_temp.temperature(str(path))
         med = float(np.median(T))
-        fit = ta.fit_preview(vis_b, thumb)
-        ref = ta.refine_to_ir(vis_b, T, fit) if fit else None
-        # 1. aşama (kamera ekranı) + 2. aşama (IR kenarları). Biri güçlü, ikincisi kenara dayanmamış olmalı.
-        ok = bool(fit and ref and not ref['boundary'] and not fit['boundary']
-                  and (fit['similarity'] >= ta.MIN_SIMILARITY or ref['score'] >= 0.18))
-        dxy = (ref['dx'], ref['dy']) if ok else (0, 0)
+        al = ta.align(vis_b, thumb, T)
+        fit, ref, ok = al['fit'], al['ref'], al['status'] == 'kabul'
 
         def to_ir(b):
-            s, tx, ty = fit['scale'], fit['tx'], fit['ty']
-            tx, ty = tx + dxy[0], ty + dxy[1]
-            q = [(s * b[0] * 640 / W + tx) * 1.2, (s * b[1] * 480 / H + ty) * 1.2,
-                 (s * b[2] * 640 / W + tx) * 1.2, (s * b[3] * 480 / H + ty) * 1.2]
+            ax, bx, ay, by = al['affine']
+            X0, Y0, X1, Y1 = b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H
+            q = [ax * X0 + bx, ay * Y0 + by, ax * X1 + bx, ay * Y1 + by]
             return [int(np.clip(q[0], 0, 767)), int(np.clip(q[1], 0, 575)), int(np.clip(q[2], 1, 768)), int(np.clip(q[3], 1, 576))]
 
         r = model.predict(vis, imgsz=960, conf=CONF, verbose=False)[0]
@@ -131,7 +126,9 @@ def main():
         if bright < DARK:
             notes.append(f'Görünür fotoğraf karanlık (ortalama parlaklık {bright:.0f}/255); eleman tanıma güvenilmez.')
         if not ok:
-            notes.append('Görünür fotoğraf termal kareye hizalanamadı; elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı uygulandı.')
+            why = (f" (iki bağımsız hizalama yöntemi {al['disagreement']:.0f} px ayrıştı)" if al['disagreement'] is not None else '')
+            notes.append('Görünür fotoğraf termal kareye güvenle hizalanamadı' + why +
+                         '; elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı uygulandı.')
         if info.get('extrapolated'):
             notes.append('Kamera iç sıcaklığı doğrulama aralığının dışında: sıcaklıklar DOĞRULANMADI.')
         for i, sp in enumerate(spots, 1):
@@ -171,7 +168,8 @@ def main():
         th.save(out / 'img' / f'{k:02d}_t.jpg', quality=80)
         cnt = {s: sum(1 for d in dets if d['eval'] == s) for s in ('doğru', 'yanlış', 'yok sayılan')}
         recs.append({'id': k, 'src': src, 'file': path.name, 'pano': path.parent.name, 'asset': asset,
-                     'date': info.get('date', ''), 'bright': round(bright), 'aligned': ok,
+                     'date': info.get('date', ''), 'bright': round(bright), 'aligned': ok, 'disagreement': al['disagreement'],
+                     'direct': al['direct'],
                      'sim': round(fit['similarity'], 2) if fit else None,
                      'ref': {'dx': ref['dx'], 'dy': ref['dy'], 'score': round(ref['score'], 2)} if ref else None, 'tmax': round(float(T.max()), 1),
                      'tmin': round(float(T.min()), 1), 'tmed': round(med, 1), 'extrap': bool(info.get('extrapolated')),

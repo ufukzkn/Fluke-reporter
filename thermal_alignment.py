@@ -117,3 +117,64 @@ def refine_to_ir(visible, temperature, fit, radius=80):
     _, best, _, (x, y) = cv.minMaxLoc(score)
     return {'dx': radius - x, 'dy': radius - y, 'score': float(best), 'score_at_zero': float(score[radius, radius]),
             'boundary': x in (0, 2 * radius) or y in (0, 2 * radius)}
+
+
+def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590), margin=12):
+    """Önizlemeye bakmadan görünür fotoğrafı (1280×960'a indirgenmiş) doğrudan sıcaklık kenarlarına eşler.
+    IR karesinin görünür fotoğraftaki ayak izi: genişlik W, sol üst (x0, y0). 200 arşiv çekiminde güvenilir
+    eşleşmelerde W medyan 850 (830–860), merkez x 643±8, merkez y 387–469 bulundu (yakın çekimde 548 görüldü) (kameranın VLImageInfo'ya
+    yazdığı 800 px / 246 / y değeri gerçek paralaksla ilişkisiz). Aralıklar bu dağılımın genişletilmiş hâlidir."""
+    vl = np.asarray(Image.open(io.BytesIO(visible)).convert('L').resize((1280, 960)), np.float32)
+    t = cv.resize(np.asarray(temperature, np.float32), (384, 288), interpolation=cv.INTER_AREA)
+    t = (t - t.min()) / (np.ptp(t) + 1e-6) * 255
+    tpl = _orient_features(t, 1.2)[margin:288 - margin, margin:384 - margin]
+    tn = np.linalg.norm(tpl)
+    best = None
+    for W in widths:
+        f = 384 / W
+        fv = _orient_features(cv.resize(vl, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA), 1.2)
+        cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+        score = cross / (np.sqrt(np.maximum(energy, 1)) * tn + 1e-9)
+        ys, xs = np.mgrid[:score.shape[0], :score.shape[1]]
+        x0, y0 = (xs - margin) / f, (ys - margin) / f
+        ok = ((x0 + W / 2 >= center_x[0]) & (x0 + W / 2 <= center_x[1]) &
+              (y0 + W * .375 >= center_y[0]) & (y0 + W * .375 <= center_y[1]))
+        score = np.where(ok, score, -1)
+        j, i = np.unravel_index(score.argmax(), score.shape)
+        if best is None or score[j, i] > best['score']:
+            second = float(np.where(np.abs(ys - j) > 12, score, -1).max())
+            best = {'score': float(score[j, i]), 'second': second, 'W': W, 'x0': float(x0[j, i]), 'y0': float(y0[j, i])}
+    return best
+
+
+def _affine_768(fit=None, ref=None, direct=None):
+    """IR 768×576 düzlemine eksen hizalı dönüşüm: u = ax·X + bx, v = ay·Y + by (X, Y: 1280×960 görünür piksel)."""
+    if direct:
+        a = 768 / direct['W']
+        return a, -direct['x0'] * a, a, -direct['y0'] * a
+    a = .6 * fit['scale']
+    return a, 1.2 * (fit['tx'] + ref['dx']), a, 1.2 * (fit['ty'] + ref['dy'])
+
+
+def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25, margin=.05):
+    """Hizalama kararı. Dönüşüm her zaman doğrudan IR eşlemesinden (direct_to_ir) gelir; ölçeği gerçek
+    ayak izine göre bulur. Önizleme yöntemi (fit_preview + refine_to_ir) kameranın 800 px varsayımını
+    taşıdığı için kenarlarda sistematik ~%6 ölçek hatası yapar; bu yüzden yalnız bağımsız tanık olarak,
+    kare merkezinde (ölçekten etkilenmeyen nokta) karşılaştırılır.
+    'kabul': merkezde iki yöntem agree_px içinde uyuşuyor, ya da doğrudan eşleşme güçlü (≥ strong) ve tekil
+    (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural."""
+    fit = fit_preview(visible, preview)
+    ref = refine_to_ir(visible, temperature, fit) if fit else None
+    direct = direct_to_ir(visible, temperature)
+    B = _affine_768(direct=direct)
+    out = {'fit': fit, 'ref': ref, 'direct': direct, 'status': 'belirsiz', 'affine': None, 'disagreement': None, 'reason': ''}
+    if fit and ref:
+        A = _affine_768(fit, ref)
+        d = float(np.hypot(A[0] * 640 + A[1] - B[0] * 640 - B[1], A[2] * 480 + A[3] - B[2] * 480 - B[3]))
+        out['disagreement'] = round(d, 1)
+        if d <= agree_px and direct["score"] >= min_score:
+            out.update(status='kabul', affine=B, reason='iki yöntem merkezde uyuştu')
+    if out['status'] != 'kabul' and direct['score'] >= strong and direct['score'] - direct['second'] >= margin:
+        out.update(status='kabul', affine=B, reason='doğrudan eşleşme güçlü ve tekil')
+    return out

@@ -152,6 +152,31 @@ Uygulandığı yer: `tools/sample_report.py`, taslak.
 - `thermal_alignment.refine_to_ir()` ikinci aşamadır: görünür kenarları doğrudan sıcaklık matrisinin kenarlarıyla eşler (±80 px). Test setinde hizalanan çekim 18'den 20/32'ye çıktı. Sürücü, ADP ve kompakt şalter çekimlerinde kutuların ısıya oturduğu gözle doğrulandı.
 - **Kalan iş:** hizalanamayan 12 çekim (çoğu ADP ve uzak çekim) ve kalite eşiğinin 100+ çekimde kalibre edilmesi. Hizalama yoksa elemana sıcaklık yazılmaz, yalnız 11.2 kuralı çalışır.
 
+### 11.5 Hizalama v2: doğrudan IR eşlemesi (02.12.2026, öğleden sonra)
+- **IS2'deki kamera geometrisi:** `Images/Main/VLImageInfo.gpbenc` içinde 17–18 numaralı alanlar 800×600. Bu, IR karesinin 1280×960 görünür fotoğraftaki ayak izi; 15–16 numaralı alanlar sol üst köşesi (x hep 246, y 48–228). Kamera önizlemeyi bu değerle çiziyor. `PrivateProperties.xml` içindeki OriginalFusionOffset "123@41" aynı değerin yarı ölçekli hâli.
+- **Kamera değeri gerçek paralaksla uyuşmuyor:**
+  - 200 rastgele arşiv çekiminde doğrudan arama yapıldı, 99'u güvenilir eşleşti. Bu eşleşmelerde ayak izi genişliği medyan **850** (830–860), merkez x 643±8, merkez y 387–469 (yakın çekimde 548) çıktı.
+  - Kameranın y değeriyle korelasyon −0,13; yani ilişkisiz.
+  - Önizleme yöntemi kameranın 800'ünü taşıdığı için kenarlarda yaklaşık %6, yani ±23 px (768 düzlemi) sistematik ölçek hatası yapıyor. Astra'nın elle işaretlediği noktalarda görünür/IR oranı 0,68 çıktı; bu 850–870 ile uyumlu.
+- **`thermal_alignment.direct_to_ir`:**
+  - Önizlemeye bakmadan, görünür kenar yönlerini sıcaklık kenarlarına eşler.
+  - Aranan parametreler: W 800–920, merkez x 580–700, merkez y 330–590.
+- **`thermal_alignment.align`:**
+  - Dönüşüm doğrudan yöntemden alınır.
+  - Önizleme yöntemi bağımsız tanıktır ve yalnız kare merkezinde karşılaştırılır (merkez ölçekten etkilenmez).
+  - **Kabul:** merkez farkı ≤ 25 px ve skor ≥ 0,10; ya da skor ≥ 0,25 ve ikinci tepeden ≥ 0,05 yüksek. Aksi hâlde "belirsiz": sıcaklık elemana yazılmaz, statik kural çalışır.
+- **Sonuç (32 test çekimi):**
+  - Hizalanan çekim 20'den 24'e çıktı.
+  - Sıcaklık okunan eleman 161'den 210'a çıktı.
+  - Bindirme görselleriyle 12 çekim kontrol edildi:
+    - Kabul edilenlerde kenarlar pano çerçevesine ve sıcak cihazlara oturuyor.
+    - Reddedilen 8 çekimin 4'ü bulanık, karanlık ya da termal açıdan düz; reddetmeleri doğru.
+- **Denenip bırakılanlar:**
+  - Sabit W/x ile tek eksenli arama: x çekimden çekime ±30 px değişiyor, hata 9–10 px'e çıktı.
+  - SIFT köşe eşleme (Astra): 0/32.
+  - YOLO öznitelikleri (Astra): kazanç yok.
+- **Doğruluk sınırı:** Astra'nın 12 noktasında tüm yöntemler 320 düzleminde yaklaşık 7 px'te. Noktaların kendi hatası yaklaşık 5 px. Daha ince ölçüm için daha iyi referans noktaları gerekli.
+
 ### 11.4 Örnek çıktı
 - `tools/sample_report.py` + `tools/render_sample_html.py`, en iyi modelle (A_v6) 32 test çekiminde uçtan uca rapor üretir.
 - Yerel kopya: `RAPORLAR/ornek_test_2026-12-02/`.

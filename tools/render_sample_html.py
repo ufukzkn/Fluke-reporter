@@ -49,8 +49,8 @@ def main():
             + (f'eleman {s["owner"] + 1}: {e(TR.get(r["dets"][s["owner"]]["cls"], ""))}' if s['owner'] is not None
                else '<span class="warn">eleman belirlenemedi</span>') + '</li>' for i, s in enumerate(r['spots'], 1))
         notes = ''.join(f'<li>{e(n)}</li>' for n in r['notes'])
-        align = (f'hizalandı (ekran {r["sim"]}, IR kayması {r["ref"]["dx"]:+d}/{r["ref"]["dy"]:+d} px)' if r['aligned']
-                 else 'hizalanamadı — elemanlara sıcaklık atanmadı')
+        align = (f'hizalandı (doğrudan IR eşleşmesi {r["direct"]["score"]:.2f}, önizleme yöntemiyle merkez farkı {r["disagreement"]} px)' if r['aligned']
+                 else 'güvenle hizalanamadı — elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı')
         cards.append(f'''<section class="card" id="c{r["id"]}" data-t="{tags}">
 <header><h3>{e(r["asset"] or r["pano"])}</h3><p>{e(r["file"])} · {e(r["src"])} · kare: en yüksek {r["tmax"]:.1f} °C, medyan {r["tmed"]:.1f} °C{" · <b class=warn>sıcaklık doğrulanmadı</b>" if r["extrap"] else ""}</p>
 <p class="{"" if r["aligned"] else "warn"}">{align}</p></header>
