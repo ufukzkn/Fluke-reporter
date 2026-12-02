@@ -4,7 +4,7 @@ import json, os, pathlib, sys
 CLS = os.environ.get('CLS')  # verilirse: bu sınıfın kesin (belirsiz olmayan) kutuları
 from PIL import Image, ImageDraw, ImageFont
 SRC = [(f'labels/train-v{i}/split_labels.json', f'prelabels/train-v{i}/images') for i in (1, 2, 3, 4)] + \
-      [('labels/train-v5/claude_labels.json', 'prelabels/train-v5/images')]
+      [('labels/train-v5/claude_labels.json', 'prelabels/train-v5/images'), ('labels/train-v6/claude_labels.json', 'prelabels/train-v6/images')]
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 items = []
 for lab, img in SRC:
