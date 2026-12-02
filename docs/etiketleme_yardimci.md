@@ -11,7 +11,7 @@ Bu dosyayı okuyan ikinci bir Claude Code oturumusun. Görevin **yalnızca etike
 | train-v1 … v4 | `labels/train-v{1..4}/split_labels.json` | bitti (grup satırları tek tek bölündü) |
 | train-v5 | `labels/train-v5/claude_labels.json` | bitti (98 done / 16 skip) |
 | train-v6 | `labels/train-v6/claude_labels.json` | bitti (59 done / 1 skip) |
-| **train-v7** | `labels/train-v7/claude_labels.json` | **150 görüntü, hepsi `pending` — sen buradan başla** |
+| train-v7 | `labels/train-v7/claude_labels.json` | bitti (143 done / 7 skip) |
 
 **İlerleme kaydı:** etiket dosyasının kendisi. `status` alanı `pending` / `done` / `skip` olarak tutulur. Kalanları görmek için:
 
@@ -83,3 +83,4 @@ Komutları repo klasöründe (`Fluke-reporter`) Bash ile çalıştır. `S` senin
 
 ## Oturum kayıtları
 - 02.12.2026 (ana oturum): train-v7 seçildi. 150 görüntü: 8'i yeni pano, 142'si etiketli panoların başka çekimi. A_v6 ile ön-etiketlendi, etiketleme başlamadı.
+- 02.12.2026 (yardımcı oturum): train-v7 bitti, 143 done / 7 skip (007, 099 vb. bulanık/karanlık: 007, 017, 071, 099, 115, 116, 136). Gözlemler: A_v6 aynı cihaza sık sık çift kutu koyuyor (mcb/mpcb, mcb/contactor, özellikle kompanzasyon kontaktörleri); kutu tipi kondansatörü vfd, kapak panjurlarını fan, sinyal lambalarını socket, sayaçları fuse/psu, tepe lambasını busbar diyor. Yoğun mcb/röle sıralarında eşit bölünmüş kutular üretiyor; bunlar device_row (belirsiz) ile değiştirildi. Masterpact/3WL/3WT acb yapıldı; Compact NS, 3VL, Tmax mccb. Kapak deliğinden görünen mccb önleri ve kapaktaki döner şalterler belirsiz işaretlendi. Kompanzasyon reaktörleri transformer (belirsiz) olarak etiketlendi.
