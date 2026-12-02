@@ -1,4 +1,4 @@
 {
- "000_U2-07002_IR_00081.jpg": {"status": "done", "note": "NH sigorta taşıyıcı 529; şeffaf kapaklı üniteler etiketlenmedi", "boxes": [{"cls": "fuse", "xyxy": [790, 200, 880, 520], "conf": "low", "note": "model 0.54 (A_v6) | Claude düzeltme (12.2026)"}]},
+ "000_U2-07002_IR_00081.jpg": {"status": "done", "note": "NH sigorta taşıyıcı 529; şeffaf kapaklı üniteler etiketlenmedi", "boxes": [{"cls": "fuse", "xyxy": [780, 200, 884, 652], "conf": "low", "note": "model 0.54 (A_v6) | Claude düzeltme (12.2026) | Claude düzeltme (12.2026)"}]},
  "001_U3-09006_IR_01989.jpg": {"status": "done", "note": "Yaskawa V1000 sürücüler", "boxes": [{"cls": "vfd", "xyxy": [752, 230, 1120, 656], "conf": "low", "note": "model 0.79 (A_v6)"}, {"cls": "vfd", "xyxy": [1171, 199, 1279, 659], "conf": "low", "note": "model 0.80 (A_v6) | Claude düzeltme (12.2026)", "uncertain": true}, {"cls": "vfd", "xyxy": [434, 274, 747, 628], "conf": "low", "note": "model 0.87 (A_v6)"}]}
 }
