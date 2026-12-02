@@ -1,6 +1,7 @@
 """Belirsiz (uncertain) tekil kutuları numaralı kesit sayfalarına döker (gözle sınıf kararı için).
 Kullanım: python tools/uncertain_sheet.py <out_dir>   → sheet_XX.jpg + index.json [{id,src,name,box_idx,cls,xyxy}]"""
-import json, pathlib, sys
+import json, os, pathlib, sys
+CLS = os.environ.get('CLS')  # verilirse: bu sınıfın kesin (belirsiz olmayan) kutuları
 from PIL import Image, ImageDraw, ImageFont
 SRC = [(f'labels/train-v{i}/split_labels.json', f'prelabels/train-v{i}/images') for i in (1, 2, 3, 4)] + \
       [('labels/train-v5/claude_labels.json', 'prelabels/train-v5/images')]
@@ -12,7 +13,7 @@ for lab, img in SRC:
         if e['status'] != 'done':
             continue
         for i, b in enumerate(e['boxes'], 1):
-            if b.get('uncertain') and b['cls'] not in ('unknown', 'device_row'):
+            if (b['cls'] == CLS and not b.get('uncertain') and not b.get('group')) if CLS else (b.get('uncertain') and b['cls'] not in ('unknown', 'device_row')):
                 x0, y0, x1, y1 = b['xyxy']
                 if (x1 - x0) * (y1 - y0) < 15 * 15:
                     continue
