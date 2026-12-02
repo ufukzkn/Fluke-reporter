@@ -53,7 +53,7 @@ def main():
                else '<span class="warn">eleman belirlenemedi</span>') + '</li>' for i, s in enumerate(r['spots'], 1))
         notes = ''.join(f'<li>{e(n)}</li>' for n in r['notes'])
         align = ('görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş) — yalnız sıcak bölge kuralı'
-                 if r.get('align_status') == 'uyumsuz' else f'hizalandı (doğrudan IR eşleşmesi {r["direct"]["score"]:.2f}, önizleme yöntemiyle merkez farkı {r["disagreement"]} px)' if r['aligned']
+                 if r.get('align_status') == 'uyumsuz' else (f'hizalandı — {e(r["align_reason"])}' if 'sıcak-cihaz' in r.get('align_reason', '') else f'hizalandı (doğrudan IR eşleşmesi {r["direct"]["score"]:.2f}, önizleme yöntemiyle merkez farkı {r["disagreement"]} px)') if r['aligned']
                  else 'güvenle hizalanamadı — elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı')
         cards.append(f'''<section class="card" id="c{r["id"]}" data-t="{tags}">
 <header><h3>{e(r["asset"] or r["pano"])}</h3><p>{e(r["file"])} · {e(r["src"])} · kare: en yüksek {r["tmax"]:.1f} °C, medyan {r["tmed"]:.1f} °C{" · <b class=warn>sıcaklık doğrulanmadı</b>" if r["extrap"] else ""}</p>

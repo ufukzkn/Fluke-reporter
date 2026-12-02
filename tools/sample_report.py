@@ -32,6 +32,15 @@ DARK = 45                # görünür ortalama parlaklık altı = karanlık
 
 
 BAND = 17  # hizalama hata payı, IR 768×576 pikseli
+BLUR_T = 0.02  # termal keskinlik eşiği (14 elle bakılmış arşiv karesinden; bulanıklar 0,009–0,018, keskinler 0,03–0,14)
+
+
+def thermal_sharpness(T):
+    """Sıcaklık haritasının keskinliği: Laplace yanıtının 99. yüzdeliği / sıcaklık aralığı (384×288'de)."""
+    t = cv2.resize(np.asarray(T, np.float32), (384, 288), interpolation=cv2.INTER_AREA)
+    rng = np.percentile(t, 99) - np.percentile(t, 1) + 1e-3
+    g = cv2.Laplacian(cv2.GaussianBlur(t, (0, 0), .7), cv2.CV_32F)
+    return float(np.percentile(np.abs(g), 99) / rng)
 
 
 def severity(dt):
@@ -107,6 +116,10 @@ def main():
         r = model.predict(vis, imgsz=960, conf=CONF, verbose=False)[0]
         preds = sorted(((model.names[int(c)], [round(v) for v in b], float(s)) for c, b, s in
                         zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())), key=lambda t: -t[2])
+        # sıcak-cihaz teyidi: belirsiz hizalamayı, ısının tespit edilen cihazlara düştüğü konum doğrularsa kabul et
+        ta.hot_device_confirm(al, T, [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H]
+                                      for c, b, s in preds if c not in ta.HOT_EXCLUDE])
+        ok = al['status'] == 'kabul'
         gt = [(b['cls'], b['xyxy']) for b in lab['boxes'] if v2.kind(b) == 'keep' and not b['cls'].endswith('_row')]
         ign = [b['xyxy'] for b in lab['boxes'] if v2.kind(b) != 'keep' or b['cls'].endswith('_row')]
         used, dets = set(), []
@@ -167,6 +180,10 @@ def main():
             why = (f" (iki bağımsız hizalama yöntemi {al['disagreement']:.0f} px ayrıştı)" if al['disagreement'] is not None else '')
             notes.append('Görünür fotoğraf termal kareye güvenle hizalanamadı' + why +
                          '; elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı uygulandı.')
+        sharp = thermal_sharpness(T)
+        if sharp < BLUR_T:
+            notes.append(f'Termal görüntü bulanık/odak dışı olabilir (keskinlik {sharp:.3f} < {BLUR_T}); sıcak noktanın hangi '
+                         'elemana ait olduğu bu karede güvenilir değil. Termal görüntüye elle bakın.')
         if info.get('extrapolated'):
             notes.append('Kamera iç sıcaklığı doğrulama aralığının dışında: sıcaklıklar DOĞRULANMADI.')
         for i, sp in enumerate(spots, 1):
@@ -206,8 +223,8 @@ def main():
         th.save(out / 'img' / f'{k:02d}_t.jpg', quality=80)
         cnt = {s: sum(1 for d in dets if d['eval'] == s) for s in ('doğru', 'yanlış', 'yok sayılan')}
         recs.append({'id': k, 'src': src, 'file': path.name, 'pano': path.parent.name, 'asset': asset,
-                     'date': info.get('date', ''), 'bright': round(bright), 'aligned': ok, 'align_status': al['status'], 'disagreement': al['disagreement'],
-                     'direct': al['direct'],
+                     'date': info.get('date', ''), 'bright': round(bright), 'sharp': round(sharp, 4), 'aligned': ok, 'align_status': al['status'], 'disagreement': al['disagreement'],
+                     'direct': al['direct'], 'align_reason': al['reason'],
                      'sim': round(fit['similarity'], 2) if fit else None,
                      'ref': {'dx': ref['dx'], 'dy': ref['dy'], 'score': round(ref['score'], 2)} if ref else None, 'tmax': round(float(T.max()), 1),
                      'tmin': round(float(T.min()), 1), 'tmed': round(med, 1), 'extrap': bool(info.get('extrapolated')),

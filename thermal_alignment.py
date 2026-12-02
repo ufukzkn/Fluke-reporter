@@ -217,3 +217,55 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25,
         if fb and fb['adj'] >= min_score and fb['adj'] - fb['adj_second'] >= fb_margin:
             out['fallback'] = fb; out['fallback_affine'] = _affine_768(direct=fb)
     return out
+
+
+# --- Sıcak-cihaz teyidi (02.12.2026) ---------------------------------------------------------------
+# Sıcak kütlenin tespit edilen cihaz kutularına en çok düştüğü dönüşüm, tek başına zayıf bir konum bulucu
+# (kabul edilmiş 110 çekimin yalnız 27'sinde ana yöntemle 25 px içinde; aday hakemi olarak 36'da 10 doğru).
+# Ama BAĞIMSIZ bir tanık: 'belirsiz' karede ana tepe ya da ikincil aday ile uyuşursa (200 çekimde 5/54, gözle 5/5 doğru)
+# kare kabul edilir. Sıra/bara/klemens kutuları kullanılmaz (geniş, ısıyı yapay toplar).
+HOT_EXCLUDE = {'device_row', 'mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 'relay_row', 'fuse_row', 'capacitor_row',
+               'busbar', 'terminal_block'}
+
+
+def hot_device_surface(temperature, boxes, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590),
+                       margin=12, dt=4.0):
+    """boxes: görünür 1280×960 düzleminde [x0, y0, x1, y1]. Döner {frac, W, x0, y0, mass} ya da None."""
+    t = cv.resize(np.asarray(temperature, np.float32), (384, 288), interpolation=cv.INTER_AREA)
+    h = np.clip(t - (np.median(t) + dt), 0, None)[margin:288 - margin, margin:384 - margin]
+    tot = float(h.sum())
+    if tot <= 0 or not boxes:
+        return None
+    mask = np.zeros((960, 1280), np.float32)
+    for x0, y0, x1, y1 in boxes:
+        mask[max(0, int(y0)):int(y1), max(0, int(x0)):int(x1)] = 1
+    best = None
+    for W in widths:
+        f = 384 / W
+        m = cv.resize(mask, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA)
+        s = cv.matchTemplate(m, h, cv.TM_CCORR) / tot
+        ys, xs = np.mgrid[:s.shape[0], :s.shape[1]]
+        X0, Y0 = (xs - margin) / f, (ys - margin) / f
+        ok = ((X0 + W / 2 >= center_x[0]) & (X0 + W / 2 <= center_x[1]) &
+              (Y0 + W * .375 >= center_y[0]) & (Y0 + W * .375 <= center_y[1]))
+        s = np.where(ok, s, -1); j, i = np.unravel_index(s.argmax(), s.shape)
+        if best is None or s[j, i] > best['frac']:
+            best = {'frac': float(s[j, i]), 'W': W, 'x0': float(X0[j, i]), 'y0': float(Y0[j, i]), 'mass': tot}
+    return best
+
+
+def hot_device_confirm(al, temperature, boxes, agree_px=25, min_mass=2000):
+    """align() sonucu 'belirsiz' ise ve sıcak-cihaz konumu ana tepe ya da ikincil adayla uyuşuyorsa kabul eder (yerinde günceller)."""
+    if al['status'] != 'belirsiz':
+        return al
+    h = hot_device_surface(temperature, boxes)
+    if not h or h['mass'] < min_mass:
+        return al
+    c = lambda d: np.array([d['x0'] + d['W'] / 2, d['y0'] + d['W'] * .375])
+    for name, d in (('ana tepe', al['direct']), ('ikincil aday', al.get('fallback'))):
+        if d and np.hypot(*(c(h) - c(d))) <= agree_px:
+            al.update(status='kabul', affine=_affine_768(direct=d), hot_device=h,
+                      reason=f'sıcak-cihaz teyidi: ısının cihaz kutularına düştüğü konum {name} ile uyuştu')
+            return al
+    al['hot_device'] = h
+    return al
