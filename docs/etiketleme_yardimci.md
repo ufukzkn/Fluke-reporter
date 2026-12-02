@@ -167,6 +167,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v23 | `labels/train-v23/claude_labels.json` | bitti (5 done / 0 skip) |
 | train-v24 | `labels/train-v24/claude_labels.json` | bitti (4 done / 0 skip) |
 | train-v25 | `labels/train-v25/claude_labels.json` | bitti (4 done / 0 skip) |
+| train-v26 | `labels/train-v26/claude_labels.json` | bitti (4 done / 0 skip) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -219,6 +220,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **03.12.2026, yardımcı oturum (train-v23):** 5 görüntü, hepsi aynı panonun başka çekimi. 5 done / 0 skip. 43 kutu (15'i uncertain, 4 karede). En çok: terminal_block 9, device_row 6, relay_row 5. Aday sayıları değişmedi (yeni pano 117 hepsi bulanık/karanlık, aynı pano 121; bulanık 343).
 - **03.12.2026, yardımcı oturum (train-v24):** 4 görüntü, hepsi aynı panonun başka çekimi. 4 done / 0 skip. 15 kutu (5'i uncertain, 4 karede). En çok: terminal_block 5, vfd 4. Aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 120; bulanık 343, karanlık 13.
 - **03.12.2026, yardımcı oturum (train-v25):** 4 görüntü, hepsi aynı panonun başka çekimi. 4 done / 0 skip. 18 kutu (8'i uncertain, 4 karede). En çok: fuse_row 3, special_relay 3. Aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 120; bulanık 342, karanlık 13.
+- **03.12.2026, yardımcı oturum (train-v26):** 4 görüntü, hepsi aynı panonun başka çekimi. 4 done / 0 skip. 18 kutu (11'i uncertain, 4 karede). En çok: fuse_row 4. Aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 120; bulanık 343, karanlık 13.
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
