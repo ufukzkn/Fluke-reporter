@@ -155,6 +155,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v11 | `labels/train-v11/claude_labels.json` | bitti (76 done / 5 skip) |
 | train-v12 | `labels/train-v12/claude_labels.json` | bitti (48 done / 4 skip) |
 | train-v13 | `labels/train-v13/claude_labels.json` | bitti (36 done / 2 skip) |
+| train-v14 | `labels/train-v14/claude_labels.json` | sürüyor (27; hepsi aynı panonun başka çekimi) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
