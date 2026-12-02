@@ -169,3 +169,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - Talimat genelleştirildi.
   - Türlü sıra sınıfları eklendi.
   - Sıra kutularının kesin verilmesi kuralı getirildi.
+- **02.12.2026, sıra türü oturumu:** train-v1..v7'deki 662 `device_row` kutusuna tür verildi (`labels/row_types_decisions.json`, `tools/apply_row_types.py --upto 661`).
+  - Sonuç (660 kutu): mcb_row 223, relay_row 85, contactor_row 49, mpcb_row 25, fuse_row 12, capacitor_row 5, rcd_row 1, device_row 260 (89'u belirsiz). 3 kutu silindi (kapak/kanal), 1 kutu tekil `mcb` oldu.
+  - Belirsizlerin çoğu karanlık/bulanık kırpıntılar; kalan `device_row`'lar gerçekten karışık sıralar (kontaktör+mpcb, PCB, röle+klemens).
+  - Emin olunamayan tipler: kompanzasyon reaktörleri (#25), siyah silindir sigorta tabanları (#264–265), PLC I/O + klemens (#333), sarı cihazlar (#37, #603), düğmeli beyaz kontrol röleleri (#627).
