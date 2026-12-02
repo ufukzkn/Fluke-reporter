@@ -34,7 +34,7 @@ def main():
         font = ImageFont.load_default()
     diff = {}
     for name, e in sorted(d.items()):
-        if e['status'] != 'done':
+        if e['status'] not in ('done', 'pending'):
             continue
         im = Image.open(pathlib.Path(img_dir) / name).convert('RGB')
         r = m.predict(im, imgsz=960, conf=CONF, verbose=False)[0]
@@ -57,7 +57,7 @@ def main():
             elif not any(cover(pb, g) >= 0.5 for g in ign):
                 um_p.append((pc, pb, ps))
         um_g = [i for i in keep if i not in used]
-        if not um_g and not um_p:
+        if not um_g and not um_p and not os.environ.get('ALL'):
             continue
         diff[name] = {'gt': {str(i + 1): [boxes[i]['cls'], boxes[i]['xyxy']] for i in um_g},
                       'pred': {string.ascii_uppercase[k % 26] + str(k // 26 or ''): [c, b, s] for k, (c, b, s) in enumerate(um_p)}}

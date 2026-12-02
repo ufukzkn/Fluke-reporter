@@ -1,0 +1,217 @@
+{
+ "000_": {},
+ "001_": {},
+ "003_": {},
+ "004_": {
+  "_fix2": true
+ },
+ "007_": {},
+ "008_": {
+  "set": {
+   "3": {
+    "uncertain": true
+   }
+  }
+ },
+ "010_U1-TR11ADP12": {},
+ "010_U1-TR11ADP8": {
+  "set": {
+   "2": {
+    "uncertain": true
+   },
+   "9": {
+    "uncertain": true
+   },
+   "5": {
+    "uncertain": true
+   }
+  },
+  "del": [
+   7
+  ]
+ },
+ "013_": {},
+ "015_U1-TR15ADP3": {
+  "set": {
+   "2": {
+    "uncertain": true
+   },
+   "6": {
+    "uncertain": true
+   }
+  },
+  "del": [
+   7
+  ]
+ },
+ "015_U3-TR24ADP10": {},
+ "016_": {
+  "add": [
+   {
+    "cls": "mcb",
+    "xyxy": [
+     524,
+     226,
+     568,
+     272
+    ]
+   },
+   {
+    "cls": "unknown",
+    "xyxy": [
+     482,
+     222,
+     522,
+     276
+    ],
+    "uncertain": true
+   }
+  ]
+ },
+ "017_": {},
+ "020_": {
+  "set": {
+   "10": {
+    "xyxy": [
+     492,
+     162,
+     530,
+     322
+    ]
+   }
+  },
+  "add": [
+   {
+    "cls": "terminal_block",
+    "xyxy": [
+     228,
+     38,
+     258,
+     86
+    ],
+    "uncertain": true
+   },
+   {
+    "cls": "terminal_block",
+    "xyxy": [
+     514,
+     14,
+     566,
+     60
+    ]
+   }
+  ]
+ },
+ "028_": {
+  "set": {
+   "2": {
+    "xyxy": [
+     379,
+     128,
+     436,
+     200
+    ]
+   },
+   "8": {
+    "uncertain": true
+   },
+   "9": {
+    "uncertain": true
+   }
+  },
+  "add": [
+   {
+    "cls": "mcb",
+    "xyxy": [
+     379,
+     128,
+     410,
+     200
+    ]
+   },
+   {
+    "cls": "socket",
+    "xyxy": [
+     478,
+     402,
+     514,
+     468
+    ]
+   },
+   {
+    "cls": "unknown",
+    "xyxy": [
+     514,
+     388,
+     563,
+     480
+    ],
+    "uncertain": true
+   }
+  ]
+ },
+ "030_": {
+  "set": {
+   "8": {
+    "cls": "mpcb"
+   }
+  }
+ },
+ "034_": {
+  "_drop": true
+ },
+ "035_": {
+  "set": {
+   "12": {
+    "cls": "device_row"
+   },
+   "13": {
+    "cls": "device_row"
+   },
+   "14": {
+    "cls": "device_row"
+   },
+   "15": {
+    "cls": "device_row"
+   },
+   "16": {
+    "cls": "device_row"
+   }
+  },
+  "add": [
+   {
+    "cls": "relay",
+    "xyxy": [
+     487,
+     612,
+     516,
+     672
+    ]
+   },
+   {
+    "cls": "relay",
+    "xyxy": [
+     544,
+     612,
+     572,
+     672
+    ]
+   }
+  ]
+ },
+ "041_": {
+  "add": [
+   {
+    "cls": "busbar",
+    "xyxy": [
+     461,
+     5,
+     861,
+     76
+    ],
+    "uncertain": true
+   }
+  ]
+ },
+ "042_": {}
+}

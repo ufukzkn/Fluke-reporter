@@ -1,0 +1,361 @@
+{
+ "note": "Elle seçilmiş temiz test seti (02.12.2026). Bu panoların HİÇBİR çekimi eğitime girmez.",
+ "panos": [
+  "OCT-02014",
+  "OCT-02064",
+  "OCT-03006",
+  "OCT-04036",
+  "OCT-04060",
+  "OCT-04061",
+  "OCT-04074",
+  "OCT-07008",
+  "OCT-17003",
+  "OCT-TR23ADP1",
+  "OCT-TR23ADP13",
+  "U1-TR11ADP12",
+  "U1-TR11ADP7",
+  "U1-TR11ADP8",
+  "U1-TR13ADP12",
+  "U1-TR13ADP13",
+  "U1-TR15ADP3",
+  "U1-TR15ADP6",
+  "U2-06007",
+  "U2-07019",
+  "U2-07020",
+  "U2-07023",
+  "U2-07031",
+  "U2-07083",
+  "U2-08028",
+  "U2-08083",
+  "U2-08119",
+  "U2-08148",
+  "U2-08149",
+  "U2-08269",
+  "U2-09019",
+  "U2-09020",
+  "U2-09022",
+  "U2-09031",
+  "U2-09039",
+  "U2-09041",
+  "U2-10032",
+  "U2-12001",
+  "U2-12007",
+  "U2-12010",
+  "U2-12011",
+  "U2-12016",
+  "U2-12018",
+  "U2-12027",
+  "U2-13014",
+  "U2-13017",
+  "U2-TR21ADP10",
+  "U3-08139",
+  "U3-12011",
+  "U3-12012",
+  "U3-TR24ADP10",
+  "U3-TR25ADP1",
+  "U3-TR25ADP6",
+  "U3-TR26ADP6",
+  "U3-TR26ADP7",
+  "U4-07006",
+  "U4-08031",
+  "U4-08065",
+  "U4-09006"
+ ],
+ "samples": [
+  {
+   "image": "015_U3-TR24ADP10_IR_00619.jpg",
+   "pano": "U3-TR24ADP10",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "149_OCT-04061_IR_02276.jpg",
+   "pano": "OCT-04061",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "007_OCT-TR23ADP13_IR_00538.jpg",
+   "pano": "OCT-TR23ADP13",
+   "from": "labels/train-v4/split_labels.json"
+  },
+  {
+   "image": "053_U2-13017_IR_01431.jpg",
+   "pano": "U2-13017",
+   "from": "labels/train-v4/split_labels.json"
+  },
+  {
+   "image": "001_U2-07083_IR_00990.jpg",
+   "pano": "U2-07083",
+   "from": "labels/train-v6/claude_labels.json"
+  },
+  {
+   "image": "OCT-03006_IR_02572.jpg",
+   "pano": "OCT-03006",
+   "from": "labels/test-v1/split_labels.json"
+  },
+  {
+   "image": "082_U2-12016_IR_01419.jpg",
+   "pano": "U2-12016",
+   "from": "labels/train-v4/split_labels.json"
+  },
+  {
+   "image": "044_U3-TR26ADP7_IR_00691.jpg",
+   "pano": "U3-TR26ADP7",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "016_U1-TR11ADP7_IR_00350.jpg",
+   "pano": "U1-TR11ADP7",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "197_OCT-02014_IR_02106.jpg",
+   "pano": "OCT-02014",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "094_U2-12010_IR_01387.jpg",
+   "pano": "U2-12010",
+   "from": "labels/train-v4/split_labels.json"
+  },
+  {
+   "image": "134_Ü2-09022_IR_00948.jpg",
+   "pano": "U2-09022",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "054_U2-09039_IR_01330.jpg",
+   "pano": "U2-09039",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "150_Ü2-09020_IR_00870.jpg",
+   "pano": "U2-09020",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "182_U3-12011_IR_01830.jpg",
+   "pano": "U3-12011",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "238_U3-08139_IR_01720.jpg",
+   "pano": "U3-08139",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "095_Ü2-12007_IR_01352.jpg",
+   "pano": "U2-12007",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "163_OCT-04074_IR_02448.jpg",
+   "pano": "OCT-04074",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "034_U2-08269_IR_01325.jpg",
+   "pano": "U2-08269",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "059_U2-07023_IR_01228.jpg",
+   "pano": "U2-07023",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "010_U1-TR11ADP12_IR_00398__2_.jpg",
+   "pano": "U1-TR11ADP12",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "035_U2-08119_IR_00929.jpg",
+   "pano": "U2-08119",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "047_U2-07031_IR_01294.jpg",
+   "pano": "U2-07031",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "030_U2-08083_IR_00927.jpg",
+   "pano": "U2-08083",
+   "from": "labels/train-v5/claude_labels.json"
+  },
+  {
+   "image": "110_Ü2-09031_IR_01039.jpg",
+   "pano": "U2-09031",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "136_Ü2-12001_IR_01363.jpg",
+   "pano": "U2-12001",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "250_U4-09006_IR_02398.jpg",
+   "pano": "U4-09006",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "028_U2-07019_IR_00851.jpg",
+   "pano": "U2-07019",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "081_U2-09041_IR_01326.jpg",
+   "pano": "U2-09041",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "181_OCT-04060_IR_02273.jpg",
+   "pano": "OCT-04060",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "145_OCT-07008_IR_02325.jpg",
+   "pano": "OCT-07008",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "020_U2-13014_IR_01434.jpg",
+   "pano": "U2-13014",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "125_U3-12012_IR_01829.jpg",
+   "pano": "U3-12012",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "042_U2-08028_IR_00860.jpg",
+   "pano": "U2-08028",
+   "from": "labels/train-v4/split_labels.json"
+  },
+  {
+   "image": "193_OCT-02064_IR_02151.jpg",
+   "pano": "OCT-02064",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "049_U2-12018_IR_01426.jpg",
+   "pano": "U2-12018",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "067_U2-07020_IR_00845.jpg",
+   "pano": "U2-07020",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "085_Ü2-12027_IR_01437.jpg",
+   "pano": "U2-12027",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "079_U2-08149_IR_01136.jpg",
+   "pano": "U2-08149",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "010_U1-TR11ADP8_IR_00352__2_.jpg",
+   "pano": "U1-TR11ADP8",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "003_U1-TR13ADP13_IR_00492__2_.jpg",
+   "pano": "U1-TR13ADP13",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "046_U2-09019_IR_00887.jpg",
+   "pano": "U2-09019",
+   "from": "labels/train-v4/split_labels.json"
+  },
+  {
+   "image": "063_U2-06007_IR_01295.jpg",
+   "pano": "U2-06007",
+   "from": "labels/train-v5/claude_labels.json"
+  },
+  {
+   "image": "053_U1-TR13ADP12_IR_00489.jpg",
+   "pano": "U1-TR13ADP12",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "056_U2-12011_IR_01389.jpg",
+   "pano": "U2-12011",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "OCT-17003_IR_02431.jpg",
+   "pano": "OCT-17003",
+   "from": "labels/test-v1/split_labels.json"
+  },
+  {
+   "image": "000_U3-TR26ADP6_IR_00688.jpg",
+   "pano": "U3-TR26ADP6",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "179_U4-08065_IR_02406.jpg",
+   "pano": "U4-08065",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "041_U1-TR15ADP6_IR_00514.jpg",
+   "pano": "U1-TR15ADP6",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "015_U1-TR15ADP3_IR_00504.jpg",
+   "pano": "U1-TR15ADP3",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "017_U3-TR25ADP6_IR_00662.jpg",
+   "pano": "U3-TR25ADP6",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "004_U3-TR25ADP1_IR_00639.jpg",
+   "pano": "U3-TR25ADP1",
+   "from": "labels/train-v3/split_labels.json"
+  },
+  {
+   "image": "008_OCT-TR23ADP1_IR_00539.jpg",
+   "pano": "OCT-TR23ADP1",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "092_Ü2-08148_IR_01134.jpg",
+   "pano": "U2-08148",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "013_U2-TR21ADP10_IR_00261.jpg",
+   "pano": "U2-TR21ADP10",
+   "from": "labels/train-v6/claude_labels.json"
+  },
+  {
+   "image": "127_Ü2-10032_IR_00956.jpg",
+   "pano": "U2-10032",
+   "from": "labels/train-v1/split_labels.json"
+  },
+  {
+   "image": "103_U4-08031_IR_02564.jpg",
+   "pano": "U4-08031",
+   "from": "labels/train-v5/claude_labels.json"
+  },
+  {
+   "image": "171_OCT-04036_IR_02254.jpg",
+   "pano": "OCT-04036",
+   "from": "labels/train-v2/split_labels.json"
+  },
+  {
+   "image": "196_U4-07006_IR_02505.jpg",
+   "pano": "U4-07006",
+   "from": "labels/train-v3/split_labels.json"
+  }
+ ]
+}
