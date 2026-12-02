@@ -153,6 +153,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v9 | `labels/train-v9/claude_labels.json` | bitti (143 done / 7 skip) |
 | train-v10 | `labels/train-v10/claude_labels.json` | bitti (135 done / 11 skip) |
 | train-v11 | `labels/train-v11/claude_labels.json` | bitti (76 done / 5 skip) |
+| train-v12 | `labels/train-v12/claude_labels.json` | sürüyor (52; hepsi aynı panonun başka çekimi) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -189,7 +190,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - Pleksi kapaklı NH sigorta tabanlarını (135) `acb`/`vfd` dedi; kontrol trafosunu `plc` dedi (100).
   - Bakılması iyi olur: 102, 108, 119, 126, 143, 144 (karanlık), 115, 124, 133 (bulanık).
 - **02.12.2026, yardımcı oturum (train-v10):** 135 done / 11 skip, 1003 kutu (239'u uncertain, 100 karede).
-- **03.12.2026, yardımcı oturum (train-v11):** 76 done / 5 skip (008, 023, 030, 036, 061), 516 kutu (130'u uncertain, 55 karede). En çok: vfd 125, contactor 36, mccb 33, switch_disconnector 31. Commit'ler: 5a755c7, ecd4a75, b6a1f4d, a0ec9c2, 1c10ef9.
+- **03.12.2026, yardımcı oturum (train-v11):** 76 done / 5 skip (008, 023, 030, 036, 061), 516 kutu (130'u uncertain, 55 karede). En çok: vfd 125, contactor 36, mccb 33, fuse 29 (bdc679d düzeltmesiyle; ilk hâli switch_disconnector'dı). Commit'ler: 5a755c7, ecd4a75, b6a1f4d, a0ec9c2, 1c10ef9.
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
