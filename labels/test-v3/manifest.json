@@ -153,11 +153,6 @@
    "from": "labels/train-v2/split_labels.json"
   },
   {
-   "image": "034_U2-08269_IR_01325.jpg",
-   "pano": "U2-08269",
-   "from": "labels/train-v2/split_labels.json"
-  },
-  {
    "image": "059_U2-07023_IR_01228.jpg",
    "pano": "U2-07023",
    "from": "labels/train-v2/split_labels.json"
@@ -356,6 +351,12 @@
    "image": "196_U4-07006_IR_02505.jpg",
    "pano": "U4-07006",
    "from": "labels/train-v3/split_labels.json"
+  }
+ ],
+ "dropped": [
+  {
+   "image": "034_U2-08269_IR_01325.jpg",
+   "reason": "Claude incelemesi: test setinden çıkarıldı (_drop); panosu yine de eğitimden yalıtılır"
   }
  ]
 }

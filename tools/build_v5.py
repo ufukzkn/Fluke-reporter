@@ -3,7 +3,7 @@
 build_v2 ile aynı kurallar (21 sınıf, grup/belirsiz/unknown örtülür, pano bazlı val, test = test-v1 + test-v2).
 Kullanım: python tools/build_v3.py
 """
-import collections, json, pathlib, random, shutil, sys
+import collections, json, pathlib, random, re, shutil, sys
 import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import build_dataset as bd  # noqa: E402
@@ -21,14 +21,34 @@ for _i in range(6, 30):
         SOURCES.append((f'labels/train-v{_i}/claude_labels.json', f'prelabels/train-v{_i}/images'))
 v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
 
+# test-v3 (02.12.2026): elle seçilmiş temiz test seti. Bu panolar eskiden eğitimdeydi; artık HİÇBİR çekimi
+# eğitime/val'e girmez (sızıntı olmasın). Pano listesi labels/test-v3/manifest.json → "panos".
+TEST_V3_MANIFEST = pathlib.Path('labels/test-v3/manifest.json')
+TEST_V3_PANOS = ({p.strip().upper().replace('Ü', 'U') for p in json.loads(TEST_V3_MANIFEST.read_text(encoding='utf-8'))['panos']}
+                 if TEST_V3_MANIFEST.exists() else set())
+
+
+def pano_key(name):
+    """Görüntü adından normalize pano kodu ('085_Ü2-12027_IR_01437.jpg' → 'U2-12027'; önek numarası olmayanlar da)."""
+    m = re.match(r'(?:\d+_)?(.+?)_IR_\d+', name)
+    return (m.group(1) if m else name).strip().upper().replace('Ü', 'U')
+
 
 def main():
     if ROOT.exists():
         shutil.rmtree(ROOT)
     items = []
+    excluded = collections.Counter()
     for lab, img in SOURCES:
         d = json.loads(pathlib.Path(lab).read_text(encoding='utf-8'))
-        items += [(n, e, img) for n, e in d.items() if e['status'] == 'done']
+        for n, e in d.items():
+            if e['status'] != 'done':
+                continue
+            if pano_key(n) in TEST_V3_PANOS:
+                excluded[lab] += 1
+                continue
+            items.append((n, e, img))
+    print('test-v3 panoları nedeniyle eğitimden çıkarılan görüntü:', sum(excluded.values()), dict(excluded))
     by_pano = collections.defaultdict(collections.Counter)
     for n, e, _ in items:
         by_pano[bd.pano_of(n)]
@@ -64,7 +84,8 @@ def main():
                     'names': dict(enumerate(v2.CLASSES))}, open(ROOT / 'data.yaml', 'w', encoding='utf-8'),
                    allow_unicode=True, sort_keys=False)
     (ROOT / 'build_report.json').write_text(json.dumps({'seed': best[1], 'covered': best[3],
-        'counts': {p: dict(c) for p, c in counts.items()}}, ensure_ascii=False, indent=1), encoding='utf-8')
+        'counts': {p: dict(c) for p, c in counts.items()},
+        'excluded_test_v3': {'images': sum(excluded.values()), 'by_source': dict(excluded)}}, ensure_ascii=False, indent=1), encoding='utf-8')
     imgs = {p: len(list((ROOT / p / 'images').glob('*.jpg'))) for p in counts}
     print('görüntü', imgs, 'seed', best[1], 'val kapsadığı sınıf', best[3])
     for c in v2.CLASSES:

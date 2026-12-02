@@ -1,7 +1,7 @@
 """Etiketlenmemiş arşiv çekimlerinden yeni parti seçer (train-v7, v8 …).
 
 Öncelik: (1) hiç etiketlenmemiş panolar, (2) etiketli panoların henüz kullanılmamış başka bir çekimi
-(pano başına en çok 1). Test panoları (test-v1 / test-v2) her zaman dışarıda — sızıntı olmasın.
+(pano başına en çok 1). Test panoları (test-v1 / test-v2 / test-v3) her zaman dışarıda — sızıntı olmasın.
 Net (Laplace ≥ 60) ve karanlık olmayan (parlaklık ≥ 35) kareler alınır.
 Çıktı: <out>/images/*.jpg, <out>/manifest.json ve boş (pending) labels/<parti>/claude_labels.json.
 Kullanım: python tools/select_extra.py "../2026 KAYITLARI" --out prelabels/train-v7 --n 150 [--seed 20261207]
@@ -28,6 +28,9 @@ def main():
     test = set(m['excluded_test_panos']) | {norm(c['pano']) for c in json.load(open('prelabels/test-v2/adp_candidates.json', encoding='utf-8'))}
     tm = json.load(open('tests/fixtures/thermal/v1/test_set_manifest.json', encoding='utf-8-sig'))
     test |= {norm(pathlib.PurePosixPath(s['path']).parent.name) for s in tm['samples']}
+    t3 = pathlib.Path('labels/test-v3/manifest.json')  # test-v3 panoları da asla seçilmez
+    if t3.exists():
+        test |= {norm(p) for p in json.load(open(t3, encoding='utf-8'))['panos']}
     used_shots, used_panos = set(), set()
     for f in [pathlib.Path('prelabels/train-v1/train_manifest.json')] + sorted(pathlib.Path('prelabels').glob('train-v*/manifest.json')):
         for s in json.load(open(f, encoding='utf-8'))['samples']:

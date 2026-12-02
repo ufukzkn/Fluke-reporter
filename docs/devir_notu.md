@@ -160,3 +160,23 @@ Uygulandığı yer: `tools/sample_report.py`, taslak.
   - Etiketlenmiş 245 elemanın 170'i bulundu (%69).
   - 119 elemana sıcaklık okundu.
   - 34 sıcak bölge elemana bağlanamadı ve kural notu aldı.
+
+## 12. test-v3: temiz test seti tamamlandı (02.12.2026)
+- **Etiketler:** `labels/test-v3/claude_labels.json`, 58 görüntü: 57 `done`, 1 `skip` (044, bulanık). 034 setten çıkarıldı (manifest `dropped`); panosu yine de yalıtılır. 59 görüntünün hepsi tek tek incelendi, kararlar `labels/test-v3/review_progress.json` içinde.
+  - Toplam düzeltme: 101 kutu değişti, 129 silindi, 91 eklendi.
+  - **Kaçan cihazlar eklendi:** MCB sıraları, klemens sıraları, priz, röle.
+  - **Sınıf düzeltmeleri:** 3RV döner kollu cihazlar `mpcb`; kontaktör etiketli K1–K9 sırası `contactor`; Legrand dağıtım bloğu `terminal_block`.
+  - **Silinenler:** kapı arkası buton blokları, kapak ızgarası "fan"ları, aynı cihaza konmuş çift kutular.
+  - **Ayrılamayan yoğun sıralar `device_row` yapıldı:** küçük röle sıraları, 085'in mpcb ve kontaktör sıraları. Eşit bölünmüş ve iç içe kutular da bu yolla temizlendi. Değerlendirmede bunlar yok sayılan bölge olur.
+  - **Emin olunmayan cihazlar:** `unknown` + `uncertain` verildi.
+- **Eğitimden yalıtma:** `tools/build_v5.py`, `labels/test-v3/manifest.json`'daki 59 panonun hiçbir çekimini train/val'e almıyor. `tools/select_extra.py` bu panoları yeni partiye seçmiyor.
+  - Bugünkü durumda **62 `done` görüntü** çıkıyor: train-v1 16, v2 11, v3 19, v4 6, v5 3, v6 2, v7 5. Sayı `build_report.json` → `excluded_test_v3` içine de yazılır.
+  - train-v7'de bu panolardan 13 görüntü var. Etiketlense de eğitime girmez.
+- **Değerlendirme:** `EVAL_SET=v3 python tools/eval_unmasked.py <best.pt> 960` test-v3'ü ayrı ölçer. Çıktı `*_unmasked_960_v3.json` olur. Varsayılan (`v12`) eski testtir ve değişmedi.
+- **A_v6 test-v3 kontrolü: mAP50 0,934** (P 0,918, R 0,920; 917 GT; en zayıf sınıflar relay 0,69 ve current_transformer 0,74). **Bu bir sızıntı ölçümüdür, gerçek başarı değil.** A_v6 bu panoları, hatta görüntülerin çoğunu eğitimde gördü. A_v6'nın 0,743'üyle karşılaştırılmaz.
+- **Gerçek ölçüm için A_v10 (başlatılmadı):**
+  - Önce veri kurulur: `DATA_OUT=data/yolo/ours_v10 .venv-ml/Scripts/python.exe -X utf8 tools/build_v5.py`
+  - Sonra `train_v9.py`'deki A_v9 tarifiyle eğitilir. `data` = `data/yolo/ours_v10/data.yaml` olur. Taban **`A_pretrain_v2`** olmalı.
+  - **A_v6'dan ince ayar yapılmamalı.** A_v6 test-v3 panolarını gördü, bu yüzden ölçüm yine sızar.
+  - Sonra `EVAL_SET=v3 … tools/eval_unmasked.py models/runs/A_v10/weights/best.pt 960` çalıştırılır.
+  - Karşılaştırma bazı da ölçülmeli: A_v6'nın yalıtılmış veriyle yeniden eğitilmiş bir eşi olmadığından taban çizgisi A_v10'un kendisidir. Eski test (v12) de raporlanmalı.

@@ -7,6 +7,7 @@ IoU>=0.5 koşuluyla güven sırasına göre bire bir eşleşir.
 
 Çıktı: genel ve sınıf bazında P/R/F1 + AP50 (VOC tarzı, tüm nokta). Kullanım:
   python tools/eval_unmasked.py <weights> [imgsz] [conf]
+  EVAL_SET=v3 python tools/eval_unmasked.py <weights>   → test-v3 (çıktı: *_unmasked_<imgsz>_v3.json)
 """
 import collections
 import json
@@ -21,8 +22,13 @@ import build_v2 as v2  # noqa: E402
 
 import os
 LABEL_FILE = os.environ.get('TEST_LABELS', 'claude_labels.json')
-TESTS = [(f'labels/test-v1/{LABEL_FILE}', 'prelabels/test-v1/images'),
-         ('labels/test-v2/claude_labels.json', 'prelabels/test-v2/images')]
+# EVAL_SET=v12 (varsayılan): eski test (test-v1 + test-v2). EVAL_SET=v3: test-v3 (02.12.2026, elle seçilmiş
+# 58 görüntülük temiz set; panoları build_v5/select_extra ile eğitimden yalıtıldı). İkisi ayrı ölçülür, karıştırılmaz.
+TEST_SETS = {'v12': [(f'labels/test-v1/{LABEL_FILE}', 'prelabels/test-v1/images'),
+                     ('labels/test-v2/claude_labels.json', 'prelabels/test-v2/images')],
+             'v3': [('labels/test-v3/claude_labels.json', 'prelabels/test-v3/images')]}
+EVAL_SET = os.environ.get('EVAL_SET', 'v12')
+TESTS = TEST_SETS[EVAL_SET]
 IGNORE_CLS = {'device_row'}
 
 
@@ -118,10 +124,11 @@ def main():
     G = sum(n_gt.values())
     out['overall'] = {'mAP50': round(float(np.mean(aps)), 3), 'precision': round(TP / max(TP + FP, 1), 3),
                       'recall': round(TP / G, 3), 'tp': TP, 'fp': FP, 'gt': G}
-    print(json.dumps(out['overall'], ensure_ascii=False), 'yok sayılan tahmin:', ignored_preds)
+    out['eval_set'] = EVAL_SET
+    print(EVAL_SET, json.dumps(out['overall'], ensure_ascii=False), 'yok sayılan tahmin:', ignored_preds)
     stem = pathlib.Path(weights).parent.parent.name
     pathlib.Path('models/eval').mkdir(parents=True, exist_ok=True)
-    pathlib.Path(f'models/eval/{stem}_unmasked_{imgsz}{os.environ.get("EVAL_TAG", "")}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+    pathlib.Path(f'models/eval/{stem}_unmasked_{imgsz}{"" if EVAL_SET == "v12" else "_" + EVAL_SET}{os.environ.get("EVAL_TAG", "")}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 if __name__ == '__main__':
