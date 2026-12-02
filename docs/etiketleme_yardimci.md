@@ -150,7 +150,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v7 | `labels/train-v7/claude_labels.json` | bitti (143 done / 7 skip) |
 | train-v8 | `labels/train-v8/claude_labels.json` | bitti (144 done / 6 skip) |
 | train-v9 | `labels/train-v9/claude_labels.json` | bitti (143 done / 7 skip) |
-| train-v10 | `labels/train-v10/claude_labels.json` | **sıradaki** (seed 20261210, A_v6 ön-etiketli) |
+| train-v10 | `labels/train-v10/claude_labels.json` | bitti (135 done / 11 skip) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -186,3 +186,8 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - A_v6 hataları v8'dekiyle aynı: sıraları tekil cihazlara bölüyor, sigortalı yük ayırıcılara (ABB XLP, Siemens 3NP) `fuse` diyor, belge/kapak/panjura `vfd`/`fan`/`acb` diyor, aynı cihaza çift kutu koyuyor.
   - Pleksi kapaklı NH sigorta tabanlarını (135) `acb`/`vfd` dedi; kontrol trafosunu `plc` dedi (100).
   - Bakılması iyi olur: 102, 108, 119, 126, 143, 144 (karanlık), 115, 124, 133 (bulanık).
+- **02.12.2026, yardımcı oturum (train-v10):** 135 done / 11 skip, 1003 kutu (239'u uncertain, 100 karede).
+  - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
+  - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
+  - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
+  - Bakılması iyi olur: 041, 051, 059, 067, 075, 080, 083, 085, 114–116, 120, 123, 126, 138 (karanlık), 061, 065, 068, 073, 090, 102, 108, 128 (bulanık), 132, 144 (tozlu/karmaşık).
