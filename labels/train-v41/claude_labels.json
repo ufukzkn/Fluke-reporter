@@ -1,0 +1,4 @@
+{
+ "000_U3-09006_IR_01974.jpg": {"status": "done", "note": "iki PLC rafı, PLC arayüz kartları, klemens", "boxes": [{"cls": "plc", "xyxy": [449, 76, 958, 239], "conf": "low", "note": "model 0.56 (A_v6)"}, {"cls": "plc", "xyxy": [450, 485, 880, 707], "conf": "low", "note": "model 0.80 (A_v6) | Claude düzeltme (12.2026)"}, {"cls": "terminal_block", "xyxy": [1084, 24, 1280, 256], "conf": "low", "note": "Claude eklendi | Claude düzeltme (12.2026)", "uncertain": true}, {"cls": "terminal_block", "xyxy": [400, 840, 800, 960], "conf": "low", "note": "Claude eklendi | Claude düzeltme (12.2026)", "uncertain": true}]},
+ "001_U2-07002_IR_00060.jpg": {"status": "done", "note": "Phoenix QUINT güç kaynağı", "boxes": [{"cls": "psu", "xyxy": [584, 288, 864, 624], "conf": "low", "note": "Claude eklendi | Claude düzeltme (12.2026)"}]}
+}
