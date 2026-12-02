@@ -149,7 +149,8 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v6 | `labels/train-v6/claude_labels.json` | bitti (59 done / 1 skip) |
 | train-v7 | `labels/train-v7/claude_labels.json` | bitti (143 done / 7 skip) |
 | train-v8 | `labels/train-v8/claude_labels.json` | bitti (144 done / 6 skip) |
-| train-v9 | `labels/train-v9/claude_labels.json` | **sıradaki** (üretildi, A_v6 ön-etiketli) |
+| train-v9 | `labels/train-v9/claude_labels.json` | bitti (143 done / 7 skip) |
+| train-v10 | `labels/train-v10/claude_labels.json` | **sıradaki** (seed 20261210, A_v6 ön-etiketli) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -180,3 +181,8 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - Sigortalı yük ayırıcıları (Siemens 3NP, ABB) `fuse` diyor; bunlar `switch_disconnector` yapıldı. Masterpact NT benzeri ana kesicileri `mccb` diyor; `acb` uncertain yapıldı.
   - Siemens LFL brülör kontrol kutularını `acb`, büyük kontaktörleri `transformer`, kapak panjurlarını/kilidini `fan`/`reactive_relay`, bariyeri `vfd` diyor. Servo sürücüleri `vfd` uncertain bıraktım.
   - Bakılması iyi olur: 078, 087, 090, 098, 103, 112, 123, 125, 132, 138, 141 (karanlık/dağınık, çok uncertain).
+- **02.12.2026, yardımcı oturum (train-v9):** 143 done / 7 skip, 1224 kutu (325'i uncertain).
+  - Atlananlar: 029, 036, 060, 095 (kişi/bulanık), 099, 140, 145 (pano yok ya da bulanık).
+  - A_v6 hataları v8'dekiyle aynı: sıraları tekil cihazlara bölüyor, sigortalı yük ayırıcılara (ABB XLP, Siemens 3NP) `fuse` diyor, belge/kapak/panjura `vfd`/`fan`/`acb` diyor, aynı cihaza çift kutu koyuyor.
+  - Pleksi kapaklı NH sigorta tabanlarını (135) `acb`/`vfd` dedi; kontrol trafosunu `plc` dedi (100).
+  - Bakılması iyi olur: 102, 108, 119, 126, 143, 144 (karanlık), 115, 124, 133 (bulanık).
