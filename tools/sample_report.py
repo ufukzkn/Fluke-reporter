@@ -31,6 +31,9 @@ SEVERITY = [(40, 'acil'), (20, 'öncelikli'), (10, 'izle')]  # ΔT eşikleri (ta
 DARK = 45                # görünür ortalama parlaklık altı = karanlık
 
 
+BAND = 17  # hizalama hata payı, IR 768×576 pikseli
+
+
 def severity(dt):
     for lim, name in SEVERITY:
         if dt >= lim:
@@ -112,20 +115,30 @@ def main():
                 continue
             ys, xs = np.where(lbl == j); v = small_T[ys, xs]; m_i = int(np.argmax(v))
             x, y = int(xs[m_i]) * 2, int(ys[m_i]) * 2; tmax = float(v[m_i])
-            owner = None
+            owner, alt = None, None
             if ok:
                 for di, d in enumerate(dets):
                     q = d.get('ir')
                     if q and not d['cls'].endswith('_row') and q[0] - 6 <= x <= q[2] + 6 and q[1] - 6 <= y <= q[3] + 6:
                         owner = di if owner is None or d['score'] > dets[owner]['score'] else owner
+                # Atama güveni: hizalama hata payı (~7 px / 320 → ~17 px / 768) içinde başka bir cihaz kutusu varsa
+                # sıcak nokta o cihaza da ait olabilir. Raporda "iki elemandan birine ait olabilir" denir.
+                if owner is not None:
+                    for di, d in enumerate(dets):
+                        q = d.get('ir')
+                        if di != owner and q and not d['cls'].endswith('_row') and d['eval'] != 'yok sayılan' and                                 q[0] - BAND <= x <= q[2] + BAND and q[1] - BAND <= y <= q[3] + BAND:
+                            alt = di; break
             dt = round(tmax - med, 1)
-            spots.append({'x': x, 'y': y, 'tmax': round(tmax, 1), 'dt': dt, 'sev': severity(dt), 'owner': owner,
+            spots.append({'x': x, 'y': y, 'tmax': round(tmax, 1), 'dt': dt, 'sev': severity(dt), 'owner': owner, 'alt': alt,
                           'area_px': int(stats[j, cv2.CC_STAT_AREA]) * 4})
         spots.sort(key=lambda s: -s['tmax']); spots = spots[:6]
         notes = []
         if bright < DARK:
             notes.append(f'Görünür fotoğraf karanlık (ortalama parlaklık {bright:.0f}/255); eleman tanıma güvenilmez.')
-        if not ok:
+        if al['status'] == 'uyumsuz':
+            notes.append('Görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareket hâlindeyken kaydedilmiş). '
+                         'Termal ölçüm geçerli; eleman tanınamadı, yalnız sıcak bölge kuralı uygulandı. Kamera ekran görüntüsüne bakın.')
+        elif not ok:
             why = (f" (iki bağımsız hizalama yöntemi {al['disagreement']:.0f} px ayrıştı)" if al['disagreement'] is not None else '')
             notes.append('Görünür fotoğraf termal kareye güvenle hizalanamadı' + why +
                          '; elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı uygulandı.')
@@ -168,7 +181,7 @@ def main():
         th.save(out / 'img' / f'{k:02d}_t.jpg', quality=80)
         cnt = {s: sum(1 for d in dets if d['eval'] == s) for s in ('doğru', 'yanlış', 'yok sayılan')}
         recs.append({'id': k, 'src': src, 'file': path.name, 'pano': path.parent.name, 'asset': asset,
-                     'date': info.get('date', ''), 'bright': round(bright), 'aligned': ok, 'disagreement': al['disagreement'],
+                     'date': info.get('date', ''), 'bright': round(bright), 'aligned': ok, 'align_status': al['status'], 'disagreement': al['disagreement'],
                      'direct': al['direct'],
                      'sim': round(fit['similarity'], 2) if fit else None,
                      'ref': {'dx': ref['dx'], 'dy': ref['dy'], 'score': round(ref['score'], 2)} if ref else None, 'tmax': round(float(T.max()), 1),

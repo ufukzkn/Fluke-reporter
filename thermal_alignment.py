@@ -177,4 +177,9 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25,
             out.update(status='kabul', affine=B, reason='iki yöntem merkezde uyuştu')
     if out['status'] != 'kabul' and direct['score'] >= strong and direct['score'] - direct['second'] >= margin:
         out.update(status='kabul', affine=B, reason='doğrudan eşleşme güçlü ve tekil')
+    # Fotoğraf başka an: kamera görünür fotoğrafı termal kareden önce/sonra, hareket hâlinde kaydedebiliyor.
+    # Belirti: fotoğraf ne kamera ekranına ne IR kenarlarına benziyor. 200 rastgele çekimde %9 (gözle 8/8 doğrulandı).
+    # Bu çekimlerde termal ölçüm sağlam; eleman tanıma fotoğraftan yapılamaz, raporda kamera ekranı gösterilmeli.
+    if out['status'] != 'kabul' and (not fit or fit['similarity'] < .2) and direct['score'] < .12:
+        out.update(status='uyumsuz', reason='görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş)')
     return out

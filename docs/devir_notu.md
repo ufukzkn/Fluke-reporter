@@ -205,3 +205,21 @@ Uygulandığı yer: `tools/sample_report.py`, taslak.
   - **A_v6'dan ince ayar yapılmamalı.** A_v6 test-v3 panolarını gördü, bu yüzden ölçüm yine sızar.
   - Sonra `EVAL_SET=v3 … tools/eval_unmasked.py models/runs/A_v10/weights/best.pt 960` çalıştırılır.
   - Karşılaştırma bazı da ölçülmeli: A_v6'nın yalıtılmış veriyle yeniden eğitilmiş bir eşi olmadığından taban çizgisi A_v10'un kendisidir. Eski test (v12) de raporlanmalı.
+
+
+### 11.6 Fotoğraf–termal uyumsuzluğu, yerel ince ayar ve atama güveni (02.12.2026 akşam)
+- **Fotoğraf başka an olabiliyor (kullanıcı gözlemi doğrulandı):**
+  - IS2 içindeki görünür fotoğraf, termal kareden önce ya da sonra, kamera hareket hâlindeyken kaydedilebiliyor. Fotoğraf bulanık ya da bambaşka bir kadraj gösteriyor.
+  - Kameranın ekran görüntüsü (`Thumbnails/`) ise doğru sahneyi net gösteriyor.
+  - 200 rastgele çekimde 18'inde (%9) açık uyumsuzluk var; 8 tanesine gözle bakıldı, 8/8 doğrulandı.
+  - `align()` bu durumu `status='uyumsuz'` ile işaretliyor. Koşul: ekran benzerliği < 0,2 ve doğrudan IR skoru < 0,12.
+  - **Sonuç:** Arşivde "bulanık" diye elenen çekimlerin bir kısmı aslında sağlam termal ölçümler. Raporda bu çekimlerde yalnız sıcak bölge kuralı çalışır ve kamera ekran görüntüsü gösterilmelidir.
+  - **Olası gelecek iş:** Eleman tespitini kamera ekran görüntüsü üzerinde yapmak. Bunun için eğitim verisi, iyi hizalanan çekimlerdeki etiketlerin ekran koordinatlarına taşınmasıyla üretilebilir. Henüz denenmedi.
+- **Yerel ince ayar (cihaz çevresinde ±16 px kayma araması):**
+  - Astra'nın 12 noktasında ortanca hata 7,0 px'ten 6,3 px'e indi (320 düzlemi). Bu fark referansların kendi hatası (yaklaşık 5 px) içinde kalıyor.
+  - 12 noktanın 4'ünde hata arttı. Arama alanı ±24 px yapılınca sonuç kötüleşti.
+  - **Uygulanmadı.** Daha iyi referans noktaları olmadan kazanç ölçülemiyor.
+- **Atama güveni:**
+  - Sıcak nokta, hizalama hata payı içinde (`BAND`: 17 px, IR 768 düzlemi) başka bir cihaz kutusuna da düşüyorsa raporda "komşu eleman da olabilir" yazılıyor (`spots[].alt`).
+  - 32 testte 18 atamanın 1'inde bu durum çıktı.
+- **Ölçek:** Her çekimde ayrıca aranıyor (W 800–920). İki eksende aynı ölçek kullanılıyor; iki sensör aynı gövdede olduğu için fiziksel olarak doğrusu bu. Eşit olmayan kaymanın tek kaynağı derinlik farkı: kapak önü ile montaj plakası farklı kayar.

@@ -46,10 +46,13 @@ def main():
         missed = ', '.join(sorted({TR.get(m["cls"], m["cls"]) for m in r['missed']}))
         spots = ''.join(
             f'<li><b>S{i}</b> {s["tmax"]:.1f} °C <span class="mut">(+{s["dt"]:.1f})</span> → '
-            + (f'eleman {s["owner"] + 1}: {e(TR.get(r["dets"][s["owner"]]["cls"], ""))}' if s['owner'] is not None
+            + (f'eleman {s["owner"] + 1}: {e(TR.get(r["dets"][s["owner"]]["cls"], ""))}'
+                  + (f' <span class="warn">(komşu eleman {s["alt"] + 1}: {e(TR.get(r["dets"][s["alt"]]["cls"], ""))} de olabilir)</span>'
+                     if s.get('alt') is not None else '') if s['owner'] is not None
                else '<span class="warn">eleman belirlenemedi</span>') + '</li>' for i, s in enumerate(r['spots'], 1))
         notes = ''.join(f'<li>{e(n)}</li>' for n in r['notes'])
-        align = (f'hizalandı (doğrudan IR eşleşmesi {r["direct"]["score"]:.2f}, önizleme yöntemiyle merkez farkı {r["disagreement"]} px)' if r['aligned']
+        align = ('görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş) — yalnız sıcak bölge kuralı'
+                 if r.get('align_status') == 'uyumsuz' else f'hizalandı (doğrudan IR eşleşmesi {r["direct"]["score"]:.2f}, önizleme yöntemiyle merkez farkı {r["disagreement"]} px)' if r['aligned']
                  else 'güvenle hizalanamadı — elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı')
         cards.append(f'''<section class="card" id="c{r["id"]}" data-t="{tags}">
 <header><h3>{e(r["asset"] or r["pano"])}</h3><p>{e(r["file"])} · {e(r["src"])} · kare: en yüksek {r["tmax"]:.1f} °C, medyan {r["tmed"]:.1f} °C{" · <b class=warn>sıcaklık doğrulanmadı</b>" if r["extrap"] else ""}</p>
