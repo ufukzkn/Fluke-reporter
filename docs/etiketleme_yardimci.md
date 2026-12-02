@@ -175,6 +175,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v31 | `labels/train-v31/claude_labels.json` | bitti (3 done / 0 skip) |
 | train-v32 | `labels/train-v32/claude_labels.json` | bitti (2 done / 1 skip) |
 | train-v33 | `labels/train-v33/claude_labels.json` | bitti (3 done / 0 skip) |
+| train-v34 | `labels/train-v34/claude_labels.json` | bitti (3 done / 0 skip) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -235,6 +236,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **03.12.2026, yardımcı oturum (train-v31)**: 3 görüntü (seed 20261231, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 3 done / 0 skip, 14 kutu (5 uncertain).
 - **03.12.2026, yardımcı oturum (train-v32)**: 3 görüntü (seed 20261232, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 2 done / 1 skip (ofis masası), 7 kutu (6 uncertain).
 - **03.12.2026, yardımcı oturum (train-v33)**: 3 görüntü (seed 20261233, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 3 done / 0 skip, 19 kutu (8 uncertain).
+- **03.12.2026, yardımcı oturum (train-v34)**: 3 görüntü (seed 20261234, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 3 done / 0 skip, 45 kutu (34 uncertain).
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
