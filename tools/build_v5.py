@@ -21,9 +21,16 @@ for _i in range(6, 30):
         SOURCES.append((f'labels/train-v{_i}/claude_labels.json', f'prelabels/train-v{_i}/images'))
 v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
 # Türlü sıra sınıfları (02.12.2026): aynı türden, tek tek ayrılamayan bitişik cihaz sırası. device_row = karışık sıra.
-ROW_CLASSES = ['mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 'relay_row', 'fuse_row', 'capacitor_row']
+# Az örnekli türler (rcd/mpcb/fuse/capacitor_row) eğitimde device_row'a birleşir; etiketlerde türü korunur.
+# Geri almak için: MERGE_ROWS=0 ortam değişkeni ya da türü ROW_CLASSES'a taşı.
+ROW_CLASSES = ['mcb_row', 'contactor_row', 'relay_row']
+RARE_ROWS = ['rcd_row', 'mpcb_row', 'fuse_row', 'capacitor_row']
+if os.environ.get('MERGE_ROWS', '1') != '1':
+    ROW_CLASSES += RARE_ROWS; RARE_ROWS = []
 for _c in ROW_CLASSES:
     v2.CLASSES.append(_c); v2.IDX[_c] = len(v2.CLASSES) - 1
+for _c in RARE_ROWS:
+    v2.IDX[_c] = v2.IDX['device_row']
 
 # test-v3 (02.12.2026): elle seçilmiş temiz test seti. Bu panolar eskiden eğitimdeydi; artık HİÇBİR çekimi
 # eğitime/val'e girmez (sızıntı olmasın). Pano listesi labels/test-v3/manifest.json → "panos".
