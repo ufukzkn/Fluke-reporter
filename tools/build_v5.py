@@ -62,10 +62,10 @@ def main():
     print('test-v3 panoları nedeniyle eğitimden çıkarılan görüntü:', sum(excluded.values()), dict(excluded))
     by_pano = collections.defaultdict(collections.Counter)
     for n, e, _ in items:
-        by_pano[bd.pano_of(n)]
+        by_pano[pano_key(n)]
         for b in e['boxes']:
             if v2.kind(b) == 'keep':
-                by_pano[bd.pano_of(n)][b['cls']] += 1
+                by_pano[pano_key(n)][b['cls']] += 1
     panos = sorted(by_pano)
     total = collections.Counter()
     for c in by_pano.values():
@@ -84,7 +84,7 @@ def main():
             best = (score, seed, set(pick), covered)
     counts = {'train': collections.Counter(), 'val': collections.Counter(), 'test': collections.Counter()}
     for n, e, img in items:
-        part = 'val' if bd.pano_of(n) in best[2] else 'train'
+        part = 'val' if pano_key(n) in best[2] else 'train'
         counts[part].update(v2.write(e, pathlib.Path(img) / n, part, v2.ascii_stem(n)))
     for t, img in (('test-v1', 'prelabels/test-v1/images'), ('test-v2', 'prelabels/test-v2/images')):
         d = json.loads((pathlib.Path(f'labels/{t}/split_labels.json') if pathlib.Path(f'labels/{t}/split_labels.json').exists() else pathlib.Path(f'labels/{t}/claude_labels.json')).read_text(encoding='utf-8'))
