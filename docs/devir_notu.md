@@ -118,3 +118,45 @@ Kod: `tools/is2_temp.py` (`temperature(path)` → °C matrisi 768×576 + bilgi),
 
 ## 10. Yeni bilgi: kameralar el tipi (30.11.2026)
 Termal kameralar sabit değil, el tipi. Aynı panonun her çekimi farklı kadraj/açıdan olur → pano koduna bağlı sabit ROI şablonu (bölüm 6/2, 8/3) **yeterli değil**. Pano elemanlarını görünür fotoğraftan tanıyan bir nesne tespit modeli gerekiyor. Araştırma ve envanter: `docs/eleman_envanteri.md`.
+
+## 11. İstenen uygulama davranışları ve 02.12.2026 bulguları
+
+### 11.1 Ara uygulama gerekmiyor; kamera etiketi IS2'nin içinde
+- Rapor hattı doğrudan `.IS2` dosyasını okur, Fluke Connect ya da başka bir ara uygulama gerekmez. IS2'den alınanlar:
+  - görünür fotoğraf (`Images/Main/*.jpg`, 1280×960)
+  - kamera ekranının kopyası (`Thumbnails/*.jpg`, 640×480)
+  - piksel başına sıcaklık (`CalTempDataRex.gpbenc` → `tools/is2_temp.py`)
+  - sıcak/soğuk/merkez işaretleri
+  - QR ile okunan pano kimliği
+- **Ekranın sol altındaki "Kimlik: Ü2-06001" etiketi**, QR okutulunca kameranın IS2 içine yazdığı `metadata.json → assetInfo.assetID` alanıdır. Arşiv taraması (02.12.2026):
+  - 2.473/2.473 okunabilir dosyada var.
+  - 2.452'sinde klasör adıyla aynı.
+  - 21'inde QR farklı biçimde: SAP JSON'u `{"EQUNR":"109617",...}`; klasör adı da bu JSON'un URL kodlu hali.
+  - `termal_pilot.py` bu alanı zaten yedek eşleştirme olarak okuyor. Rapordaki pano kimliği bu alandan alınmalı; klasör adı yedek kalmalı.
+
+### 11.2 Statik sıcaklık kuralı (kullanıcı isteği, 02.12.2026)
+Görüntü çok karanlıksa, pano/eleman tanınamıyorsa ya da hizalama başarısızsa rapor sessiz kalmamalı. Sıcaklığa dayalı genel bir kural not düşmeli: "Şu bölgede şu sıcaklık aşıldı; elemanı bilmiyoruz / göremiyoruz / ayırt edemedik; yerinde bakılması gerekebilir."
+
+Uygulandığı yer: `tools/sample_report.py`, taslak.
+- **Sıcak bölge:** kare medyanının **+10 °C** üstündeki bağlı pikseller (≥ 24 IR pikseli). En sıcak 6 bölge alınır.
+- **Elemana bağlama:** bölgenin en sıcak noktası hizalanmış bir eleman kutusunun içindeyse bölge o elemana bağlanır. Değilse not şu olur: "Sıcak bölge N: X °C (medyan +ΔT). Bu bölgedeki eleman tanınamadı (ya da hizalama olmadığı için belirlenemedi); sıcaklığa yerinde bakılması önerilir."
+- **Ek notlar:**
+  - Görünür fotoğraf karanlıksa (ortalama parlaklık < 45/255): "eleman tanıma güvenilmez".
+  - Hizalama başarısızsa: "elemanlara sıcaklık atanmadı, yalnız sıcak bölge kuralı".
+  - Kamera iç sıcaklığı doğrulama aralığı dışındaysa: "sıcaklıklar DOĞRULANMADI".
+- **Seviye eşikleri:** ΔT +10 izle, +20 öncelikli, +40 acil. **Taslaktır, onaylanmış bakım standardı değildir.** Kullanıcı ya da bakım ekibi onaylamalı. ΔT ortam havasına değil, kare medyanına göredir.
+
+### 11.3 Hizalama: kamera ekranı yetmiyor, IR kenar eşleme eklendi
+- Kamera ekranındaki birleşik görüntüde (fusion) görünür katman, IR'ye göre paralaks kadar kayık olabiliyor. Ekranda 50–80 piksel ölçüldü; el kamerası, değişen mesafe.
+- Yalnız ekrana hizalamak (`fit_preview`), kutuları görünür katmana oturtuyor ama ısıyı kaçırıyordu. Örnek: U4-10001'de 41 °C'lik röle ısısı kutunun 50 px altında kalıyordu.
+- `thermal_alignment.refine_to_ir()` ikinci aşamadır: görünür kenarları doğrudan sıcaklık matrisinin kenarlarıyla eşler (±80 px). Test setinde hizalanan çekim 18'den 20/32'ye çıktı. Sürücü, ADP ve kompakt şalter çekimlerinde kutuların ısıya oturduğu gözle doğrulandı.
+- **Kalan iş:** hizalanamayan 12 çekim (çoğu ADP ve uzak çekim) ve kalite eşiğinin 100+ çekimde kalibre edilmesi. Hizalama yoksa elemana sıcaklık yazılmaz, yalnız 11.2 kuralı çalışır.
+
+### 11.4 Örnek çıktı
+- `tools/sample_report.py` + `tools/render_sample_html.py`, en iyi modelle (A_v6) 32 test çekiminde uçtan uca rapor üretir.
+- Yerel kopya: `RAPORLAR/ornek_test_2026-12-02/`.
+- Sonuç:
+  - 206 bulunan elemandan 170'i doğru (isabet %83).
+  - Etiketlenmiş 245 elemanın 170'i bulundu (%69).
+  - 119 elemana sıcaklık okundu.
+  - 34 sıcak bölge elemana bağlanamadı ve kural notu aldı.

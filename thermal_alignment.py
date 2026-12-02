@@ -90,3 +90,30 @@ def map_regions(visible, preview, annotations):
                                        'xyxy': original, 'overlap_percent': round(overlap/area*100)})
         results.append({'id': region['id'], 'thermal': thermal, 'candidates': candidates})
     return {'status': 'Görsel hizalama adayı' if accepted else 'Elle inceleme gerekli', 'fit': fit, 'regions': results}
+
+
+def _orient_features(gray, blur):
+    g = cv.GaussianBlur(gray.astype(np.float32), (0, 0), blur)
+    gx, gy = cv.Sobel(g, cv.CV_32F, 1, 0), cv.Sobel(g, cv.CV_32F, 0, 1)
+    norm = np.sqrt(gx * gx + gy * gy) + 1e-4
+    weight = np.minimum(norm / np.quantile(norm, .9), 1)
+    return np.stack(((gx * gx - gy * gy) * weight / norm**2, 2 * gx * gy * weight / norm**2), axis=-1)
+
+
+def refine_to_ir(visible, temperature, fit, radius=80):
+    """2. aşama: kamera ekranındaki birleşik görüntü (fusion) IR'ye göre paralaks kadar kayık olabilir.
+    Ekran eşleşmesiyle (fit) yerleştirilmiş görünür kenarları doğrudan sıcaklık matrisinin kenarlarıyla
+    eşleyip ek kaymayı (dx, dy; 640×480 ekran pikseli) bulur. temperature: IR kare °C (herhangi boyut)."""
+    vis = np.asarray(Image.open(io.BytesIO(visible)).convert('L').resize((WIDTH, HEIGHT)), np.float32)
+    m = np.float32([[fit['scale'], 0, fit['tx']], [0, fit['scale'], fit['ty']]])
+    fv = _orient_features(cv.warpAffine(vis, m, (WIDTH, HEIGHT)), 3.0) * \
+        cv.warpAffine(np.ones_like(vis), m, (WIDTH, HEIGHT))[..., None]
+    t = cv.resize(np.asarray(temperature, np.float32), (WIDTH, HEIGHT))
+    t = (t - t.min()) / (np.ptp(t) + 1e-6) * 255
+    tpl = _orient_features(t, 1.5)[radius:HEIGHT - radius, radius:WIDTH - radius]
+    cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+    score = cross / (np.sqrt(np.maximum(energy, 1)) * np.linalg.norm(tpl) + 1e-9)
+    _, best, _, (x, y) = cv.minMaxLoc(score)
+    return {'dx': radius - x, 'dy': radius - y, 'score': float(best), 'score_at_zero': float(score[radius, radius]),
+            'boundary': x in (0, 2 * radius) or y in (0, 2 * radius)}
