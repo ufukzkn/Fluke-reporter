@@ -172,6 +172,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v28 | `labels/train-v28/claude_labels.json` | bitti (4 done / 0 skip) |
 | train-v29 | `labels/train-v29/claude_labels.json` | bitti (3 done / 0 skip) |
 | train-v30 | `labels/train-v30/claude_labels.json` | bitti (3 done / 0 skip) |
+| train-v31 | `labels/train-v31/claude_labels.json` | bitti (3 done / 0 skip) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -229,6 +230,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **03.12.2026, yardımcı oturum (train-v28):** 4 görüntü, hepsi aynı panonun başka çekimi. 4 done / 0 skip. 17 kutu (7'si uncertain, 4 karede). En çok: terminal_block 4, current_transformer 3, contactor 3. v24'ten beri her seçim aynı 4 panodan (U2-07001, U2-07002, U2-07004, U3-09006) birer çekim veriyor; aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 120.
 - **03.12.2026, yardımcı oturum (train-v29):** 3 görüntü (U2-07004, U2-07002, U3-09006), hepsi aynı panonun başka çekimi. 3 done / 0 skip. 14 kutu (6'sı uncertain, 3 karede). Aday: yeni pano 117 (hepsi bulanık/karanlık), aynı pano 120; bulanık 344, karanlık 13.
 - **03.12.2026, yardımcı oturum (train-v30)**: 3 görüntü (seed 20261230, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 3 done / 0 skip, 17 kutu (6 uncertain).
+- **03.12.2026, yardımcı oturum (train-v31)**: 3 görüntü (seed 20261231, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 3 done / 0 skip, 14 kutu (5 uncertain).
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
