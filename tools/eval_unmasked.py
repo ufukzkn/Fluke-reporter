@@ -66,12 +66,31 @@ def ap(scores_tp, n_gt):
     return float(np.sum((mrec[idx + 1] - mrec[idx]) * mpre[idx + 1]))
 
 
+def wbf(preds_per_model, thr=0.55):
+    """Basit ağırlıklı kutu birleştirme (WBF): aynı sınıf ve IoU>thr kümeleri skor ağırlıklı ortalanır,
+    skor = küme skorları toplamı / model sayısı (az modelin gördüğü kutu cezalanır)."""
+    n = len(preds_per_model)
+    allp = sorted((p for ps in preds_per_model for p in ps), key=lambda t: -t[2])
+    clusters = []  # [cls, fused_box, [(box, score)]]
+    for c, b, sc in allp:
+        for cl in clusters:
+            if cl[0] == c and iou(cl[1], b) > thr:
+                cl[2].append((b, sc)); w = sum(x[1] for x in cl[2])
+                cl[1] = [sum(x[0][k] * x[1] for x in cl[2]) / w for k in range(4)]
+                break
+        else:
+            clusters.append([c, list(b), [(b, sc)]])
+    return [(c, fb, min(1.0, sum(x[1] for x in m[:n]) / n)) for c, fb, m in clusters]
+
+
 def main():
-    weights = sys.argv[1]
+    weights = sys.argv[1]  # virgülle ayrılmış birden çok ağırlık → WBF topluluğu; EVAL_AUGMENT=1 → TTA
     imgsz = int(sys.argv[2]) if len(sys.argv) > 2 else 960
     conf_thr = float(sys.argv[3]) if len(sys.argv) > 3 else 0.25
-    model = YOLO(weights)
+    models = [YOLO(w) for w in weights.split(',')]
+    model = models[0]
     names = model.names
+    aug = os.environ.get('EVAL_AUGMENT') == '1'
     per_cls = collections.defaultdict(list)   # cls -> [(score, is_tp)] (tüm güvenler, AP için)
     n_gt = collections.Counter()
     at_thr = collections.defaultdict(collections.Counter)
@@ -85,10 +104,12 @@ def main():
             ign = [b['xyxy'] for b in e['boxes'] if v2.kind(b) != 'keep' or b['cls'] in IGNORE_CLS]
             for c, _ in gt:
                 n_gt[c] += 1
-            r = model.predict(str(pathlib.Path(img_dir) / name), imgsz=imgsz, conf=0.01, verbose=False)[0]
-            preds = sorted(((names[int(c)], b, float(s)) for c, b, s in
-                            zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())),
-                           key=lambda t: -t[2])
+            per_model = []
+            for mdl in models:
+                r = mdl.predict(str(pathlib.Path(img_dir) / name), imgsz=imgsz, conf=0.01, verbose=False, augment=aug)[0]
+                per_model.append([(mdl.names[int(c)], b, float(s)) for c, b, s in
+                                  zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())])
+            preds = sorted(per_model[0] if len(models) == 1 else wbf(per_model), key=lambda t: -t[2])
             used = set()
             for pc, pb, ps in preds:
                 best, bi = 0, None
@@ -129,7 +150,7 @@ def main():
                       'recall': round(TP / G, 3), 'tp': TP, 'fp': FP, 'gt': G}
     out['eval_set'] = EVAL_SET
     print(EVAL_SET, json.dumps(out['overall'], ensure_ascii=False), 'yok sayılan tahmin:', ignored_preds)
-    stem = pathlib.Path(weights).parent.parent.name
+    stem = pathlib.Path(weights.split(',')[0]).parent.parent.name + ('_ens' if ',' in weights else '') + ('_tta' if aug else '')
     pathlib.Path('models/eval').mkdir(parents=True, exist_ok=True)
     pathlib.Path(f'models/eval/{stem}_unmasked_{imgsz}{"" if EVAL_SET == "v12" else "_" + EVAL_SET}{os.environ.get("EVAL_TAG", "")}.json').write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
 
