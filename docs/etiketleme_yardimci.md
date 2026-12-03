@@ -191,7 +191,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v44 | `labels/train-v44/claude_labels.json` | bitti (1 done / 0 skip) |
 | train-v45 | `labels/train-v45/claude_labels.json` | bitti (1 done / 0 skip) |
 | train-v46 | `labels/train-v46/claude_labels.json` | bitti (91 done / 18 skip; hafif bulanık, A_v12) |
-| train-v47 | `labels/train-v47/claude_labels.json` | sürüyor (karanlık/çok bulanık, 251 kare) |
+| train-v47 | `labels/train-v47/claude_labels.json` | bitti (138 done / 113 skip; karanlık/çok bulanık, A_v12) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -273,3 +273,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - Atlananlar: 000, 006, 012, 017, 021, 024, 026, 028, 040, 054, 073, 076, 078, 087, 095, 102, 104, 106 (bulanık/pano değil).
   - A_v12 hataları: kapı camı/pencereye `vfd` (048, 049); arka plan/ayağa `busbar` (057); etikete `terminal_block` (081); tabelaya `socket` (051); çift kutu (psu+special_relay, plc+terminal_block, mccb çifti); aynı sırada sıra+tekil kutu karışımı (045, 070, 071, 091, 094, 097); karanlık bölgede priz, kondansatör (kutu tipi ve silindirik, 061, 063, 105), kontaktör ve sıraları sık kaçırıyor; yukarıdan 3WL acb'ye `vfd` (084); baraya bağlı kondansatör kutusuna `terminal_block` (068).
   - Bakılması iyi olur: 019, 030, 033, 055, 060, 077, 084, 085, 092, 097, 101 (karanlık/bulanık, çok uncertain).
+- **03.12.2026, yardımcı oturum (train-v47)**: 251 karanlık/çok bulanık kare, A_v12 ön-etiketi `view` kopyasıyla düzeltildi: 138 done / 113 skip, 1074 kutu (671 uncertain). Parti zor; skip oranı yüksek (aşırı bulanık, kapalı kapı, zemin/kişi).
+  - A_v12 hataları: mcb gruplarına `rcd` (013); sayaca `psu` (009); filtre kutusuna `plc` (019); röle kartına `plc` (086, 212); PCB'ye ve SSR'ye `transformer` (073, 182); LED'li röle sırasına `plc`, kompakt PLC'ye `transformer` (203); mcb'ye `contactor` (145, 181); ACB'ye `mccb` (221); kapı havalandırma ızgarasına `terminal_block` (231); çift kutu sık (mpcb/contactor, mcb/fuse, mcb/rcd, vfd/psu, vfd/vfd); aynı sırada sıra+tekil kutu karışımı çok yaygın (097, 148, 163, 184, 204, 207, 236); NH/vidalı sigortaya `device_row` (144, 162, 176–178).
+  - Karanlık karelerde model çoğu zaman hiçbir şey bulmuyor (070, 075, 240, 247); endüstriyel priz, şalter (rotary), akım trafoları kaçıyor.
+  - Bakılması iyi olur: 010, 011, 018, 020, 026, 029, 030, 048, 061, 066, 069, 075, 084, 106, 117, 146, 183, 187, 188, 206, 208, 210, 211, 214, 234, 240, 247 (çok karanlık); 223 (açık kapaklı taşıyıcılar `fuse` mu `mcb` mi?).
