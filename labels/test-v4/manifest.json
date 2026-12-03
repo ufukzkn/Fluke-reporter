@@ -1,0 +1,933 @@
+{
+ "note": "test-v4: test panolarının ek çekimleri (03.12.2026). Eğitime asla girmez.",
+ "samples": [
+  {
+   "path": "02-ADP-KOMPANZASYON/OCT-TR23ADP1/IR_00540.IS2",
+   "pano": "OCT-TR23ADP1",
+   "image": "000_OCT-TR23ADP1_IR_00540.jpg",
+   "sha256": "2a2a5b404fe2557255e6fc960ba9064a1f19e40faa2907a889f3e1a7647e4e8c",
+   "sharpness": 519.9,
+   "brightness": 105.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/OCT-TR23ADP1/IR_00541.IS2",
+   "pano": "OCT-TR23ADP1",
+   "image": "001_OCT-TR23ADP1_IR_00541.jpg",
+   "sha256": "7d845b7e1f4f809b4be2a20465cab67a70449726a94bc87de0a26565f6a2fd10",
+   "sharpness": 163.0,
+   "brightness": 90.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/OCT-TR23ADP1/IR_00542.IS2",
+   "pano": "OCT-TR23ADP1",
+   "image": "002_OCT-TR23ADP1_IR_00542.jpg",
+   "sha256": "221765054a9c956517f2f9a9a96b114142216bc8a65f2307ee5e66f7921e2a77",
+   "sharpness": 279.2,
+   "brightness": 102.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/OCT-TR23ADP13/IR_00536.IS2",
+   "pano": "OCT-TR23ADP13",
+   "image": "003_OCT-TR23ADP13_IR_00536.jpg",
+   "sha256": "b6e0750d27d290154126777fa43c5e02744fb09e8f1df5b82d20748b1e6d7cda",
+   "sharpness": 537.9,
+   "brightness": 129.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/OCT-TR23ADP13/IR_00537.IS2",
+   "pano": "OCT-TR23ADP13",
+   "image": "004_OCT-TR23ADP13_IR_00537.jpg",
+   "sha256": "791caf1c20047f0e937a2a0c5baa7fbcf9b3be56a3e80663c7bfcf547e467e1e",
+   "sharpness": 698.0,
+   "brightness": 147.1
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP12/IR_00397.IS2",
+   "pano": "U1-TR11ADP12",
+   "image": "005_U1-TR11ADP12_IR_00397.jpg",
+   "sha256": "db7438e5f8b2b986df1954ba6d2a78f0a474a41cff25f4fb4456f13ea9fec210",
+   "sharpness": 349.0,
+   "brightness": 128.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP12/IR_00399.IS2",
+   "pano": "U1-TR11ADP12",
+   "image": "006_U1-TR11ADP12_IR_00399.jpg",
+   "sha256": "3819561a399dd71a40ac13efdb603040e5e352487691a8b18e4e3fbcfa787f82",
+   "sharpness": 663.8,
+   "brightness": 146.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP12/IR_00400.IS2",
+   "pano": "U1-TR11ADP12",
+   "image": "007_U1-TR11ADP12_IR_00400.jpg",
+   "sha256": "bae1b00f342fbe22ef9053826a71fbb492186ed2bb9cba9950b553b2248e0713",
+   "sharpness": 30.8,
+   "brightness": 148.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP7/IR_00349.IS2",
+   "pano": "U1-TR11ADP7",
+   "image": "008_U1-TR11ADP7_IR_00349.jpg",
+   "sha256": "78efc895ed01b260acff135d590f9bb00685c5dfca612ef10e0581a0f3bb7218",
+   "sharpness": 235.0,
+   "brightness": 137.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP8/IR_00351.IS2",
+   "pano": "U1-TR11ADP8",
+   "image": "009_U1-TR11ADP8_IR_00351.jpg",
+   "sha256": "8f4abe2dc12ea4ea54452d4176973c081520c106527444f9641d09886ba1f3e4",
+   "sharpness": 887.7,
+   "brightness": 143.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP8/IR_00353.IS2",
+   "pano": "U1-TR11ADP8",
+   "image": "010_U1-TR11ADP8_IR_00353.jpg",
+   "sha256": "ce52b4163756552d8cb41f0152d2bd91ef52fef4de6278c2707dc7600136aee0",
+   "sharpness": 488.2,
+   "brightness": 144.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP9/IR_00319.IS2",
+   "pano": "U1-TR11ADP9",
+   "image": "011_U1-TR11ADP9_IR_00319.jpg",
+   "sha256": "36b529e79ac0cf623518e96094f4ccd6fd2b0973f72ccdc87d259729c28a9369",
+   "sharpness": 18.4,
+   "brightness": 33.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP9/IR_00323.IS2",
+   "pano": "U1-TR11ADP9",
+   "image": "012_U1-TR11ADP9_IR_00323.jpg",
+   "sha256": "96e5984089878af2c53bbdba41ee75aed8e217fa503a3f2bc2d6c91686e559ba",
+   "sharpness": 240.2,
+   "brightness": 61.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP9/IR_00324.IS2",
+   "pano": "U1-TR11ADP9",
+   "image": "013_U1-TR11ADP9_IR_00324.jpg",
+   "sha256": "5fb6883105fb416e62df145b3d7607784bd57f5645867c5bc4d84da09b277f39",
+   "sharpness": 187.4,
+   "brightness": 49.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP9/IR_00325.IS2",
+   "pano": "U1-TR11ADP9",
+   "image": "014_U1-TR11ADP9_IR_00325.jpg",
+   "sha256": "e22f8449c3fab2e354a71ed20aadb38c3a37b235c6c89d809ea390f121dac174",
+   "sharpness": 231.2,
+   "brightness": 49.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR11ADP9/IR_00326.IS2",
+   "pano": "U1-TR11ADP9",
+   "image": "015_U1-TR11ADP9_IR_00326.jpg",
+   "sha256": "5642eb7891e4779bc8438352440a6c4fd3330bd991ce48af7803a5008644555c",
+   "sharpness": 130.5,
+   "brightness": 38.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR12ADP9/IR_00426.IS2",
+   "pano": "U1-TR12ADP9",
+   "image": "016_U1-TR12ADP9_IR_00426.jpg",
+   "sha256": "1f05455be2d74dd6b85737b9e8a4c1cd8e378b1c26339fbe4adceb7074274f53",
+   "sharpness": 205.1,
+   "brightness": 79.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR13ADP12/IR_00490.IS2",
+   "pano": "U1-TR13ADP12",
+   "image": "017_U1-TR13ADP12_IR_00490.jpg",
+   "sha256": "ec1ef4a0cc2782292e3afafc133d72f955ab75e6513fa3bbd6626af1004866a8",
+   "sharpness": 393.1,
+   "brightness": 149.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR13ADP13/IR_00491.IS2",
+   "pano": "U1-TR13ADP13",
+   "image": "018_U1-TR13ADP13_IR_00491.jpg",
+   "sha256": "43e0329ba653f276adbdb77a23838e836bbb8bac0b2e72e99da9d3a49c1b43b2",
+   "sharpness": 407.0,
+   "brightness": 145.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR13ADP15/IR_00496.IS2",
+   "pano": "U1-TR13ADP15",
+   "image": "019_U1-TR13ADP15_IR_00496.jpg",
+   "sha256": "f33ee62b9b63cf488a70009e1d38ca01e58573ccde3af6395ddea0b96438b3d7",
+   "sharpness": 152.3,
+   "brightness": 151.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR14ADP8/IR_00423.IS2",
+   "pano": "U1-TR14ADP8",
+   "image": "020_U1-TR14ADP8_IR_00423.jpg",
+   "sha256": "8a5b404982cf4b6d5c7d9a079f9f6f5ca8d218725108f7afd7513b05ce9ab804",
+   "sharpness": 167.1,
+   "brightness": 114.2
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR14ADP8/IR_00424.IS2",
+   "pano": "U1-TR14ADP8",
+   "image": "021_U1-TR14ADP8_IR_00424.jpg",
+   "sha256": "e18b53442a430730c61bf794b397eb48d32e88fe100a2e43639be6d3d0a30646",
+   "sharpness": 54.2,
+   "brightness": 112.1
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR15ADP3/IR_00503.IS2",
+   "pano": "U1-TR15ADP3",
+   "image": "022_U1-TR15ADP3_IR_00503.jpg",
+   "sha256": "379333b8dcd65ff147b0a2127f7eb843937245320944c36173ee4676fc80a8e7",
+   "sharpness": 164.5,
+   "brightness": 133.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR15ADP3/IR_00505.IS2",
+   "pano": "U1-TR15ADP3",
+   "image": "023_U1-TR15ADP3_IR_00505.jpg",
+   "sha256": "969b81dc570c7487647d91f687a41afe47052ab53cb1ff529dfae7e9c65c03d7",
+   "sharpness": 570.1,
+   "brightness": 152.3
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U1-TR15ADP6/IR_00513.IS2",
+   "pano": "U1-TR15ADP6",
+   "image": "024_U1-TR15ADP6_IR_00513.jpg",
+   "sha256": "a30a848108e756eadeccf28b4d0219f222b2c620500667f1921f855f4ccf52a6",
+   "sharpness": 760.5,
+   "brightness": 142.6
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP10/IR_00262.IS2",
+   "pano": "U2-TR21ADP10",
+   "image": "025_U2-TR21ADP10_IR_00262.jpg",
+   "sha256": "37b2c8e8cd2fddea4916d1c41f90bc2f3aaf6a541c7522b912c7a5432ad4c672",
+   "sharpness": 143.5,
+   "brightness": 62.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP10/IR_00263.IS2",
+   "pano": "U2-TR21ADP10",
+   "image": "026_U2-TR21ADP10_IR_00263.jpg",
+   "sha256": "faa06705b0b57e9209e0cb1684e559d4dcd39de31985fc0ba2ec577051823688",
+   "sharpness": 100.7,
+   "brightness": 50.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP15/IR_00151.IS2",
+   "pano": "U2-TR21ADP15",
+   "image": "027_U2-TR21ADP15_IR_00151.jpg",
+   "sha256": "530f0f9886daa7a0d7373fbc9cc60fc1b80fd332652a643e1da80f0d6db57715",
+   "sharpness": 364.2,
+   "brightness": 56.3
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP15/IR_00152.IS2",
+   "pano": "U2-TR21ADP15",
+   "image": "028_U2-TR21ADP15_IR_00152.jpg",
+   "sha256": "10e24adf2f8f7eab28b3220e50bc859a13bddb2f183f2c9fea5f37916dbd520f",
+   "sharpness": 171.0,
+   "brightness": 135.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP15/IR_00153.IS2",
+   "pano": "U2-TR21ADP15",
+   "image": "029_U2-TR21ADP15_IR_00153.jpg",
+   "sha256": "fddaeeeb44e8ba3eba41970a1114fc71185b1e025ee138a1c262a899355a4aa7",
+   "sharpness": 61.8,
+   "brightness": 133.2
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00236.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "030_U2-TR21ADP6_IR_00236.jpg",
+   "sha256": "da6e7187ada548e076d99379d2fb0b730f102bdc3cd8451b5b279b78e4447c50",
+   "sharpness": 263.7,
+   "brightness": 114.1
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00237.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "031_U2-TR21ADP6_IR_00237.jpg",
+   "sha256": "c27e93e2da5e9b809f43c8e06c59a8edaf116b313f5d60191c60f3da85a94ec3",
+   "sharpness": 185.7,
+   "brightness": 99.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00238.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "032_U2-TR21ADP6_IR_00238.jpg",
+   "sha256": "989dbb15a7786d6581527dc45be24301144386ad4c4e1403ad52f454160cb9f4",
+   "sharpness": 182.4,
+   "brightness": 70.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00239.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "033_U2-TR21ADP6_IR_00239.jpg",
+   "sha256": "68e70465fbd62b61875baecb32ddae2e01e2cbc1098a2a326d30ba4b3a1dc0db",
+   "sharpness": 184.6,
+   "brightness": 73.3
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00240.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "034_U2-TR21ADP6_IR_00240.jpg",
+   "sha256": "555201051c63d4b67bca8dce9c9f9067c4e7ae9bb63abf3d1a31e63685a6a535",
+   "sharpness": 195.6,
+   "brightness": 100.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00241.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "035_U2-TR21ADP6_IR_00241.jpg",
+   "sha256": "af53d4ecb9738cfda2f1ce5e33164af87de49d925698c8b76cc1d22ab3a332b1",
+   "sharpness": 107.9,
+   "brightness": 101.3
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP6/IR_00242.IS2",
+   "pano": "U2-TR21ADP6",
+   "image": "036_U2-TR21ADP6_IR_00242.jpg",
+   "sha256": "d88affc299402343ed7a8ed61432dfe2c0b9bfc1400e9427107820682bd30282",
+   "sharpness": 74.4,
+   "brightness": 70.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP8/IR_00249.IS2",
+   "pano": "U2-TR21ADP8",
+   "image": "037_U2-TR21ADP8_IR_00249.jpg",
+   "sha256": "7814126d26f84541b19c7d9f3c1a2f785d3f9cdc321c4b262e47d33a242609e7",
+   "sharpness": 328.8,
+   "brightness": 98.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP8/IR_00250.IS2",
+   "pano": "U2-TR21ADP8",
+   "image": "038_U2-TR21ADP8_IR_00250.jpg",
+   "sha256": "d32ef0e963b24b76e65989767d7c2c852b2c9426ba6cafb25862939d65850977",
+   "sharpness": 39.8,
+   "brightness": 45.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP8/IR_00253.IS2",
+   "pano": "U2-TR21ADP8",
+   "image": "039_U2-TR21ADP8_IR_00253.jpg",
+   "sha256": "db746872de8f132853e41361207fc1e604c5b2a65aa81cc2ab801ea166d2770b",
+   "sharpness": 22.8,
+   "brightness": 30.2
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR21ADP8/IR_00254.IS2",
+   "pano": "U2-TR21ADP8",
+   "image": "040_U2-TR21ADP8_IR_00254.jpg",
+   "sha256": "ad7b427dba475c6cbb8c0f0c45bce11492289d19ff09746713d96d69c768a1f4",
+   "sharpness": 17.9,
+   "brightness": 27.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR22ADP3/IR_00188.IS2",
+   "pano": "U2-TR22ADP3",
+   "image": "041_U2-TR22ADP3_IR_00188.jpg",
+   "sha256": "4fe218e645644baeb7aa933d6873d6b14af0e1fd91b5a9ace73bf3c636aa3cb1",
+   "sharpness": 933.3,
+   "brightness": 133.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR22ADP3/IR_00189.IS2",
+   "pano": "U2-TR22ADP3",
+   "image": "042_U2-TR22ADP3_IR_00189.jpg",
+   "sha256": "6c3ef6c88d3333ebd647c1c7c6ad1db9a27fa7b2de33deeff0ca84e12ce7b088",
+   "sharpness": 55.1,
+   "brightness": 126.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR22ADP3/IR_00190.IS2",
+   "pano": "U2-TR22ADP3",
+   "image": "043_U2-TR22ADP3_IR_00190.jpg",
+   "sha256": "8313f769e4b99e3d08079fc1440f6e4c7ca202d2b057353b46e06bc7878a05cb",
+   "sharpness": 186.2,
+   "brightness": 89.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U2-TR22ADP3/IR_00191.IS2",
+   "pano": "U2-TR22ADP3",
+   "image": "044_U2-TR22ADP3_IR_00191.jpg",
+   "sha256": "d33f685ba1664b4df1def343d1391b7fd49be50c5b320beb0c6d0c89f97b186b",
+   "sharpness": 122.1,
+   "brightness": 135.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP10/IR_00618.IS2",
+   "pano": "U3-TR24ADP10",
+   "image": "045_U3-TR24ADP10_IR_00618.jpg",
+   "sha256": "124262582964292240da4f34713a658413a924cfc843a670c53228f0b4857306",
+   "sharpness": 693.8,
+   "brightness": 130.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP10/IR_00620.IS2",
+   "pano": "U3-TR24ADP10",
+   "image": "046_U3-TR24ADP10_IR_00620.jpg",
+   "sha256": "e01aad5d13a722f70d07735c4b76b30b7fb85706e216152ae1306c738f568df6",
+   "sharpness": 400.3,
+   "brightness": 138.2
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP10/IR_00621.IS2",
+   "pano": "U3-TR24ADP10",
+   "image": "047_U3-TR24ADP10_IR_00621.jpg",
+   "sha256": "204cefae279fe1c6e1bd2f1e123a5612d7cb54d27aad1ce19be97ced29fda062",
+   "sharpness": 366.0,
+   "brightness": 126.4
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP10/IR_00622.IS2",
+   "pano": "U3-TR24ADP10",
+   "image": "048_U3-TR24ADP10_IR_00622.jpg",
+   "sha256": "6ed4f57885204e7e3ca6035d5e5a541d168b45fb536ce508854d49cecbf78bc7",
+   "sharpness": 213.1,
+   "brightness": 132.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP10/IR_00623.IS2",
+   "pano": "U3-TR24ADP10",
+   "image": "049_U3-TR24ADP10_IR_00623.jpg",
+   "sha256": "7ae60180e6a80d639307e9095702d46218ea8fa05c4d21ca8772305aa7ff8fc6",
+   "sharpness": 192.3,
+   "brightness": 142.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP11/IR_00625.IS2",
+   "pano": "U3-TR24ADP11",
+   "image": "050_U3-TR24ADP11_IR_00625.jpg",
+   "sha256": "66e3af6a4ff5010b0c55a5afc8f832dee9a5a653033f9eec3ccd49ffddfc1058",
+   "sharpness": 396.5,
+   "brightness": 121.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP11/IR_00626.IS2",
+   "pano": "U3-TR24ADP11",
+   "image": "051_U3-TR24ADP11_IR_00626.jpg",
+   "sha256": "eae7150889df95ac08efe1673fb571ec60cd3a02447d13b1caa87584bda481ea",
+   "sharpness": 220.7,
+   "brightness": 119.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR24ADP2/IR_00629.IS2",
+   "pano": "U3-TR24ADP2",
+   "image": "052_U3-TR24ADP2_IR_00629.jpg",
+   "sha256": "c226cd9b5db66123ce1cc4c11b2e3697aca6693d0d0ce120f56032787720db30",
+   "sharpness": 223.0,
+   "brightness": 151.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP1/IR_00638.IS2",
+   "pano": "U3-TR25ADP1",
+   "image": "053_U3-TR25ADP1_IR_00638.jpg",
+   "sha256": "20091aab3469e0a99ac69b9ca4c4c0001ce4db3fb0138fe349dd4436e57917a9",
+   "sharpness": 387.6,
+   "brightness": 121.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP1/IR_00640.IS2",
+   "pano": "U3-TR25ADP1",
+   "image": "054_U3-TR25ADP1_IR_00640.jpg",
+   "sha256": "a2e031c5a238cbcfa7768b4aa9a66021df877f67ece4e89c7e88b6267f5c6750",
+   "sharpness": 147.6,
+   "brightness": 137.6
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP1/IR_00641.IS2",
+   "pano": "U3-TR25ADP1",
+   "image": "055_U3-TR25ADP1_IR_00641.jpg",
+   "sha256": "30f7898e68fd30cdaaab0862811d534cad1336d91dcd8c38fc18f4523cf18805",
+   "sharpness": 351.6,
+   "brightness": 144.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP2/IR_00643.IS2",
+   "pano": "U3-TR25ADP2",
+   "image": "056_U3-TR25ADP2_IR_00643.jpg",
+   "sha256": "955ebd4831dfea34f75f48b33b1bcdcaf89ac69eba8bb3ed11e67150ecc3ec17",
+   "sharpness": 99.1,
+   "brightness": 129.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP2/IR_00644.IS2",
+   "pano": "U3-TR25ADP2",
+   "image": "057_U3-TR25ADP2_IR_00644.jpg",
+   "sha256": "8d977c6c82b1b04fb55d1679dfbf9692c06b3bbc14680394600de6778672a270",
+   "sharpness": 100.6,
+   "brightness": 136.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP2/IR_00645.IS2",
+   "pano": "U3-TR25ADP2",
+   "image": "058_U3-TR25ADP2_IR_00645.jpg",
+   "sha256": "f9919312bf2e3e3c519d413aae018cfdce9ced2e8ad2fcc89f664adf1bffa4a2",
+   "sharpness": 209.7,
+   "brightness": 97.0
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP2/IR_00646.IS2",
+   "pano": "U3-TR25ADP2",
+   "image": "059_U3-TR25ADP2_IR_00646.jpg",
+   "sha256": "0f863aefe4e369c5cb10bfbeb196c15772acf2905ef21c41aab3e4071f7ff4c7",
+   "sharpness": 307.1,
+   "brightness": 140.6
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP2/IR_00647.IS2",
+   "pano": "U3-TR25ADP2",
+   "image": "060_U3-TR25ADP2_IR_00647.jpg",
+   "sha256": "730373e955e8f0dcf2f55b167c9fd46b4671beff68d32da6b2b5c32b7d9182c8",
+   "sharpness": 139.7,
+   "brightness": 129.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP2/IR_00648.IS2",
+   "pano": "U3-TR25ADP2",
+   "image": "061_U3-TR25ADP2_IR_00648.jpg",
+   "sha256": "1c0ce8104e27150f38e77780ae3b05e40d6ca47f12e2bee8db33e6a2e1f8a78a",
+   "sharpness": 71.3,
+   "brightness": 131.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP6/IR_00661.IS2",
+   "pano": "U3-TR25ADP6",
+   "image": "062_U3-TR25ADP6_IR_00661.jpg",
+   "sha256": "6b376d1e32e832dc528c7a6300972ea67c0cc42228b264d7bef9408315405c4e",
+   "sharpness": 338.9,
+   "brightness": 113.2
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP6/IR_00663.IS2",
+   "pano": "U3-TR25ADP6",
+   "image": "063_U3-TR25ADP6_IR_00663.jpg",
+   "sha256": "455950df2754947f580ed03abebe0aef5faac9ab970dacee2de0bbc5fa569197",
+   "sharpness": 867.0,
+   "brightness": 100.9
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR25ADP6/IR_00664.IS2",
+   "pano": "U3-TR25ADP6",
+   "image": "064_U3-TR25ADP6_IR_00664.jpg",
+   "sha256": "e875ec6fda5422ff9c2ac89006bd8567c255f69544d5fb17b0226e9a8ece3d9f",
+   "sharpness": 625.4,
+   "brightness": 138.1
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR26ADP6/IR_00689.IS2",
+   "pano": "U3-TR26ADP6",
+   "image": "065_U3-TR26ADP6_IR_00689.jpg",
+   "sha256": "cc9a71ac76de8a7bee4c0dccb51ba9c0b3b0ddba7077e478290f131d4a8541bb",
+   "sharpness": 192.8,
+   "brightness": 143.8
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR26ADP6/IR_00690.IS2",
+   "pano": "U3-TR26ADP6",
+   "image": "066_U3-TR26ADP6_IR_00690.jpg",
+   "sha256": "6c7fa8d3181a4d41ec8c560a48f1f3685fdc7aebb9fd5ddd4fa83bf091fed365",
+   "sharpness": 497.1,
+   "brightness": 155.7
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR26ADP7/IR_00692.IS2",
+   "pano": "U3-TR26ADP7",
+   "image": "067_U3-TR26ADP7_IR_00692.jpg",
+   "sha256": "8c51992095f09b1eb03d4c87b2decbc5757fbf97ac9400d6028976eddef73b1a",
+   "sharpness": 548.4,
+   "brightness": 146.1
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR26ADP7/IR_00693.IS2",
+   "pano": "U3-TR26ADP7",
+   "image": "068_U3-TR26ADP7_IR_00693.jpg",
+   "sha256": "875f8d4d421d287228d5de4ae7b71a19d9617d10ea0f1ab6380d36de2af0197a",
+   "sharpness": 688.4,
+   "brightness": 140.5
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR27ADP5/IR_00713.IS2",
+   "pano": "U3-TR27ADP5",
+   "image": "069_U3-TR27ADP5_IR_00713.jpg",
+   "sha256": "23e5e2bede02c549e20c9c9873ab28ab4f7ae18c6bb3196a9a3a69a5cf1da6a1",
+   "sharpness": 300.0,
+   "brightness": 142.1
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR27ADP5/IR_00714.IS2",
+   "pano": "U3-TR27ADP5",
+   "image": "070_U3-TR27ADP5_IR_00714.jpg",
+   "sha256": "ebb3f502f1c096346217c1d3775805540858774f2ba610819fbebcfc272921c5",
+   "sharpness": 462.6,
+   "brightness": 146.2
+  },
+  {
+   "path": "02-ADP-KOMPANZASYON/U3-TR27ADP5/IR_00715.IS2",
+   "pano": "U3-TR27ADP5",
+   "image": "071_U3-TR27ADP5_IR_00715.jpg",
+   "sha256": "31f49eb00553255c7402537d6def5d9d69643916d2c07914098310f2731ce8ff",
+   "sharpness": 642.0,
+   "brightness": 141.1
+  },
+  {
+   "path": "04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ/Ü2-08148/IR_01132.IS2",
+   "pano": "U2-08148",
+   "image": "072_U2-08148_IR_01132.jpg",
+   "sha256": "6e0f11bb4e41689565c6221b59968b98a12d525b47c02d9094288f8ceadde0af",
+   "sharpness": 1611.8,
+   "brightness": 115.8
+  },
+  {
+   "path": "04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ/Ü2-08148/IR_01133.IS2",
+   "pano": "U2-08148",
+   "image": "073_U2-08148_IR_01133.jpg",
+   "sha256": "f3ae612e27e6d1d7bd85d955a90b9fd32e7f99e2afee88ed9e269b511e8cda6f",
+   "sharpness": 3718.0,
+   "brightness": 132.4
+  },
+  {
+   "path": "04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ/Ü2-08149/IR_01135.IS2",
+   "pano": "U2-08149",
+   "image": "074_U2-08149_IR_01135.jpg",
+   "sha256": "be7362d1c76b9b01e48596c04db8f4d2755f9390f176fc145ac4299644c0e456",
+   "sharpness": 422.7,
+   "brightness": 65.1
+  },
+  {
+   "path": "04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ/Ü2-08149/IR_01137.IS2",
+   "pano": "U2-08149",
+   "image": "075_U2-08149_IR_01137.jpg",
+   "sha256": "3ef8e66cd629785ea5e8ede86a33dd28e359d34b8a7df7cce68e87c8d455bd2f",
+   "sharpness": 57.7,
+   "brightness": 58.4
+  },
+  {
+   "path": "04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ/Ü2-08269/IR_01325.IS2",
+   "pano": "U2-08269",
+   "image": "076_U2-08269_IR_01325.jpg",
+   "sha256": "70f25c4ec8e8b3c962e1a50ed7bd880530a889fdcb356823e294c2829af16a21",
+   "sharpness": 666.9,
+   "brightness": 147.8
+  },
+  {
+   "path": "04-ÜRETIM 2/09- FIRINLAR BÖLGESİ/Ü2-09039/IR_01331.IS2",
+   "pano": "U2-09039",
+   "image": "077_U2-09039_IR_01331.jpg",
+   "sha256": "b5691155313de8f5174b92cf8c8ee7e6f45643f06c8633614b7b88c48d0d8acb",
+   "sharpness": 830.9,
+   "brightness": 136.9
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12001/IR_01364.IS2",
+   "pano": "U2-12001",
+   "image": "078_U2-12001_IR_01364.jpg",
+   "sha256": "a496a27d26ea6dafc9e1dbb066c95c89eb64c291f349ed7c04bda0cec5d51c07",
+   "sharpness": 517.9,
+   "brightness": 137.7
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12001/IR_01404.IS2",
+   "pano": "U2-12001",
+   "image": "079_U2-12001_IR_01404.jpg",
+   "sha256": "9d42b278c326d6dcdc6cdbe51cfee7657c261350b7bd94f1434c1a25afb5963f",
+   "sharpness": 644.8,
+   "brightness": 147.0
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12001/IR_01405.IS2",
+   "pano": "U2-12001",
+   "image": "080_U2-12001_IR_01405.jpg",
+   "sha256": "2abe50468fb74e8b7babfac90278319bb9b63e6a7404baa671e5a9bc71be5944",
+   "sharpness": 302.0,
+   "brightness": 146.0
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12007/IR_01351.IS2",
+   "pano": "U2-12007",
+   "image": "081_U2-12007_IR_01351.jpg",
+   "sha256": "3739791460f2d203fcb000fe8fc3fd074a52c9523bb74b6fed0f55acfb890a29",
+   "sharpness": 387.6,
+   "brightness": 114.6
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12007/IR_01353.IS2",
+   "pano": "U2-12007",
+   "image": "082_U2-12007_IR_01353.jpg",
+   "sha256": "48549ccae83afe480bcc173cfa87133c3cf052960b25804137953b68afa12e53",
+   "sharpness": 735.9,
+   "brightness": 132.3
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12007/IR_01393.IS2",
+   "pano": "U2-12007",
+   "image": "083_U2-12007_IR_01393.jpg",
+   "sha256": "1397391d7bfdc6daf78941a0cf455b748f0c6a24c88a2d62a4bc97f7f6ff07ec",
+   "sharpness": 171.7,
+   "brightness": 63.3
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12007/IR_01394.IS2",
+   "pano": "U2-12007",
+   "image": "084_U2-12007_IR_01394.jpg",
+   "sha256": "ad9b64823166f71891cecd411fd27f38050ebc71525a10b42787a222c8e68f1d",
+   "sharpness": 249.1,
+   "brightness": 56.1
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12007/IR_01395.IS2",
+   "pano": "U2-12007",
+   "image": "085_U2-12007_IR_01395.jpg",
+   "sha256": "bd20945fc99beafec79d749ed9905fe00d0da46ff68fda7e79e6750df895209e",
+   "sharpness": 70.2,
+   "brightness": 40.6
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12010/IR_01386.IS2",
+   "pano": "U2-12010",
+   "image": "086_U2-12010_IR_01386.jpg",
+   "sha256": "e5fc6cc4441859d39bc1b3b9e9c1d887cbffd7329db022c56d1755c160bc8afd",
+   "sharpness": 719.8,
+   "brightness": 142.0
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12010/IR_01388.IS2",
+   "pano": "U2-12010",
+   "image": "087_U2-12010_IR_01388.jpg",
+   "sha256": "9abcb863fbbb3e4ab07ca3db425aab28aa6ba2a3462c2fa7fde4e88438eaa245",
+   "sharpness": 986.5,
+   "brightness": 143.0
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12016/IR_01418.IS2",
+   "pano": "U2-12016",
+   "image": "088_U2-12016_IR_01418.jpg",
+   "sha256": "14d8a522346d50319c9ddae5bf661d85f46340b495a9aae94194d7c1339e5a85",
+   "sharpness": 313.0,
+   "brightness": 137.2
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12016/IR_01420.IS2",
+   "pano": "U2-12016",
+   "image": "089_U2-12016_IR_01420.jpg",
+   "sha256": "c38b299c9c847260005e8e3b78988b469c2a6170b740fb4895b384e06f740c34",
+   "sharpness": 588.3,
+   "brightness": 147.9
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12018/IR_01427.IS2",
+   "pano": "U2-12018",
+   "image": "090_U2-12018_IR_01427.jpg",
+   "sha256": "73881034b4e96cf264954a0a6ae28aeaf1c63920e1af85491824c0c987abcc60",
+   "sharpness": 978.6,
+   "brightness": 123.6
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12027/IR_01436.IS2",
+   "pano": "U2-12027",
+   "image": "091_U2-12027_IR_01436.jpg",
+   "sha256": "e916a91c21435e7800f3e53b8037de8d5e670bcb004effd4d363240adc66ff06",
+   "sharpness": 356.2,
+   "brightness": 119.3
+  },
+  {
+   "path": "04-ÜRETIM 2/12- TAŞLAMA BÖLGESİ/Ü2-12027/IR_01438.IS2",
+   "pano": "U2-12027",
+   "image": "092_U2-12027_IR_01438.jpg",
+   "sha256": "32f09c4ca7d45520a09e685dae253955e1f9ba04e5e1274d401afb88651326f8",
+   "sharpness": 210.2,
+   "brightness": 70.6
+  },
+  {
+   "path": "04-ÜRETIM 2/13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ/Ü2-13003/IR_01460.IS2",
+   "pano": "U2-13003",
+   "image": "093_U2-13003_IR_01460.jpg",
+   "sha256": "03bcbac397d3212b2a4219ab33a183d7a87eee61199057aa81f88807eefcdad2",
+   "sharpness": 1102.1,
+   "brightness": 130.5
+  },
+  {
+   "path": "04-ÜRETIM 2/13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ/Ü2-13014/IR_01433.IS2",
+   "pano": "U2-13014",
+   "image": "094_U2-13014_IR_01433.jpg",
+   "sha256": "4827a4b1632573c4c478b21cb79cda7afd4199461fa055a95662e1b37e7a466b",
+   "sharpness": 873.5,
+   "brightness": 133.8
+  },
+  {
+   "path": "04-ÜRETIM 2/13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ/Ü2-13017/IR_01430.IS2",
+   "pano": "U2-13017",
+   "image": "095_U2-13017_IR_01430.jpg",
+   "sha256": "72ac31544de71afc2102d69e4becc780d2064368a87b1817e7911d39102f0f82",
+   "sharpness": 880.6,
+   "brightness": 141.9
+  },
+  {
+   "path": "05-ÜRETİM 3/15- ARITMA BÖLGESİ/U3-15004/IR_02014.IS2",
+   "pano": "U3-15004",
+   "image": "096_U3-15004_IR_02014.jpg",
+   "sha256": "5794a27429e25ce8a77784c005e00e46e2ac827fdda091ef9151de4d66481c1c",
+   "sharpness": 677.3,
+   "brightness": 111.6
+  },
+  {
+   "path": "05-ÜRETİM 3/6- PRES ARKASI YÜKLEME BANTLARI/U3-06001/IR_01531.IS2",
+   "pano": "U3-06001",
+   "image": "097_U3-06001_IR_01531.jpg",
+   "sha256": "a7ab70208c76cf1eb1008860b6248f9b22aa5be17c4f344fbec5de52b0b6e6f2",
+   "sharpness": 563.7,
+   "brightness": 140.8
+  },
+  {
+   "path": "05-ÜRETİM 3/8- SIRLAMA BANTLARI BÖLGESİ/U3-08139/IR_01721.IS2",
+   "pano": "U3-08139",
+   "image": "098_U3-08139_IR_01721.jpg",
+   "sha256": "c02a8141b8f3ad32a37014de5eb40c7519784fdc94852a065afd50d24555b6a8",
+   "sharpness": 402.3,
+   "brightness": 94.0
+  },
+  {
+   "path": "05-ÜRETİM 3/8- SIRLAMA BANTLARI BÖLGESİ/U3-08139/IR_01722.IS2",
+   "pano": "U3-08139",
+   "image": "099_U3-08139_IR_01722.jpg",
+   "sha256": "d6c5262274b08301068ac1cdd36498cf8705243103e00b9af465e834a5f978f8",
+   "sharpness": 501.5,
+   "brightness": 91.8
+  },
+  {
+   "path": "06-ÜRETİM 4/15- ARITMA BÖLGESİ/OCT-15015/IR_02079.IS2",
+   "pano": "OCT-15015",
+   "image": "100_OCT-15015_IR_02079.jpg",
+   "sha256": "5184d81beb71e3d17350d97a32a40904c0282dd1838698b2e09d0606aa745f29",
+   "sharpness": 449.3,
+   "brightness": 119.8
+  },
+  {
+   "path": "06-ÜRETİM 4/17- BİNALAR BÖLGESİ/OCT-17003/IR_02432.IS2",
+   "pano": "OCT-17003",
+   "image": "101_OCT-17003_IR_02432.jpg",
+   "sha256": "fdeb467e0b48ab39acd07d008a8be7d6d8fd72cf42caa5d095c12d45498d07ff",
+   "sharpness": 520.1,
+   "brightness": 111.9
+  },
+  {
+   "path": "06-ÜRETİM 4/2- DEĞİRMENLER BÖLGESİ/OCT-02014/IR_02105.IS2",
+   "pano": "OCT-02014",
+   "image": "102_OCT-02014_IR_02105.jpg",
+   "sha256": "a7543be2349b114f2f6ed7fb4b26d5423b4fa3887a4f0827307507f4a453c5da",
+   "sharpness": 370.4,
+   "brightness": 114.1
+  },
+  {
+   "path": "06-ÜRETİM 4/2- DEĞİRMENLER BÖLGESİ/OCT-02064/IR_02152.IS2",
+   "pano": "OCT-02064",
+   "image": "103_OCT-02064_IR_02152.jpg",
+   "sha256": "6bf6b29923db005cbf52e04393e737bec4924c0a74b6251ae40f04a49d8e8940",
+   "sharpness": 30.5,
+   "brightness": 147.2
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04041/IR_02210.IS2",
+   "pano": "OCT-04041",
+   "image": "104_OCT-04041_IR_02210.jpg",
+   "sha256": "9ebbcba6f6ec65ec3e20a2e2a84be6668448d2876f5d8ddfdfbe97eb73e259af",
+   "sharpness": 79.2,
+   "brightness": 54.8
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04041/IR_02212.IS2",
+   "pano": "OCT-04041",
+   "image": "105_OCT-04041_IR_02212.jpg",
+   "sha256": "d45696d533ffcf89ae0477c715a066f5284a25f61251b1bf8dc3ec6f3058dcf2",
+   "sharpness": 77.4,
+   "brightness": 37.3
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04060/IR_02268.IS2",
+   "pano": "OCT-04060",
+   "image": "106_OCT-04060_IR_02268.jpg",
+   "sha256": "3f77e818bc7591de33ce55eb16ecd88c4e591097bf78edd8dfbf7268d9262407",
+   "sharpness": 150.4,
+   "brightness": 88.9
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04060/IR_02269.IS2",
+   "pano": "OCT-04060",
+   "image": "107_OCT-04060_IR_02269.jpg",
+   "sha256": "ae249d6acb07dbe1efb76fb842f647f32c816de86d401e77117492281866a02c",
+   "sharpness": 299.4,
+   "brightness": 109.1
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04060/IR_02270.IS2",
+   "pano": "OCT-04060",
+   "image": "108_OCT-04060_IR_02270.jpg",
+   "sha256": "570e98a1c77098d6a8edec096bcdf177c9c3e624bb7da36dbcb3ad17cf7cd8a1",
+   "sharpness": 982.6,
+   "brightness": 144.3
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04060/IR_02271.IS2",
+   "pano": "OCT-04060",
+   "image": "109_OCT-04060_IR_02271.jpg",
+   "sha256": "cb453df4567a9debbf4b0efc0be52fda8fa2209740e24ae4821d629ac7a79893",
+   "sharpness": 1089.6,
+   "brightness": 143.5
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04060/IR_02272.IS2",
+   "pano": "OCT-04060",
+   "image": "110_OCT-04060_IR_02272.jpg",
+   "sha256": "adb02d4c7aba2cafd9ccb039cb02a515d8c698bcf20367370593704dbd5608b9",
+   "sharpness": 1172.8,
+   "brightness": 143.4
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04061/IR_02274.IS2",
+   "pano": "OCT-04061",
+   "image": "111_OCT-04061_IR_02274.jpg",
+   "sha256": "f0fe871b8e8755b3e5adc1a15c87e65a5669f5546c8993c61be76225f1c0d398",
+   "sharpness": 718.3,
+   "brightness": 122.1
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04061/IR_02275.IS2",
+   "pano": "OCT-04061",
+   "image": "112_OCT-04061_IR_02275.jpg",
+   "sha256": "8cae7fd1775a0baafda5f51574f799c05f359d703190203b078868ad4eee7c58",
+   "sharpness": 1076.9,
+   "brightness": 137.6
+  },
+  {
+   "path": "06-ÜRETİM 4/4- SPREYLER BÖLGESİ/OCT-04074/IR_02449.IS2",
+   "pano": "OCT-04074",
+   "image": "113_OCT-04074_IR_02449.jpg",
+   "sha256": "2cb497f8f82184bc5c3cdccb0d78ee89a96bb7e6c7de8547293b03381df9e0bb",
+   "sharpness": 2176.3,
+   "brightness": 140.3
+  },
+  {
+   "path": "06-ÜRETİM 4/8- SIRLAMA BANTLARI BÖLGESİ/U4-08031/IR_02472.IS2",
+   "pano": "U4-08031",
+   "image": "114_U4-08031_IR_02472.jpg",
+   "sha256": "0ad04a7e675782c9804a972478a599529100f36e7d92ec3a44da3f634aee6abf",
+   "sharpness": 24.5,
+   "brightness": 130.6
+  },
+  {
+   "path": "06-ÜRETİM 4/8- SIRLAMA BANTLARI BÖLGESİ/U4-08065/IR_02407.IS2",
+   "pano": "U4-08065",
+   "image": "115_U4-08065_IR_02407.jpg",
+   "sha256": "a935d9c26ce2a1926bd2c1608dee0fe1b4c3fc7d2a66df73420e12584ceaf1b5",
+   "sharpness": 664.5,
+   "brightness": 82.9
+  }
+ ]
+}

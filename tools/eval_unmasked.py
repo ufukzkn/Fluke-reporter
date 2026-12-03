@@ -26,7 +26,10 @@ LABEL_FILE = os.environ.get('TEST_LABELS', 'claude_labels.json')
 # 58 görüntülük temiz set; panoları build_v5/select_extra ile eğitimden yalıtıldı). İkisi ayrı ölçülür, karıştırılmaz.
 TEST_SETS = {'v12': [(f'labels/test-v1/{LABEL_FILE}', 'prelabels/test-v1/images'),
                      ('labels/test-v2/claude_labels.json', 'prelabels/test-v2/images')],
-             'v3': [('labels/test-v3/claude_labels.json', 'prelabels/test-v3/images')]}
+             'v3': [('labels/test-v3/claude_labels.json', 'prelabels/test-v3/images')],
+             # v4 (03.12.2026): test-v3 + test panolarının ek çekimleri (labels/test-v4); yalnız status=done sayılır
+             'v4': [('labels/test-v3/claude_labels.json', 'prelabels/test-v3/images'),
+                    ('labels/test-v4/claude_labels.json', 'prelabels/test-v4/images')]}
 EVAL_SET = os.environ.get('EVAL_SET', 'v12')
 TESTS = TEST_SETS[EVAL_SET]
 IGNORE_CLS = {'device_row', 'mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 'relay_row', 'fuse_row', 'capacitor_row'}
