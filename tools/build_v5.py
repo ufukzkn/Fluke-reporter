@@ -16,7 +16,7 @@ SOURCES = [(f'labels/train-v{i}/split_labels.json', f'prelabels/train-v{i}/image
 if os.environ.get('WITH_V5', '1') == '1':
     SOURCES.append(('labels/train-v5/claude_labels.json', 'prelabels/train-v5/images'))
 # train-v6 ve sonrası (v7, v8 …): claude_labels.json'u olan her parti otomatik eklenir; yalnız status=done kullanılır.
-for _i in range(6, 30):
+for _i in range(6, 200):
     if pathlib.Path(f'labels/train-v{_i}/claude_labels.json').exists():
         SOURCES.append((f'labels/train-v{_i}/claude_labels.json', f'prelabels/train-v{_i}/images'))
 v2.CLASSES.append('device_row'); v2.IDX['device_row'] = len(v2.CLASSES) - 1
