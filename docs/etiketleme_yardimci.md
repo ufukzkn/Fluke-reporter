@@ -80,6 +80,8 @@ Bunlara ek olarak `unknown` ve sıra sınıfları vardır (aşağıda).
 
 **Emin değilsen `uncertain: true` ver.** Belirsiz kutu eğitimde gri maskelenir; ne doğru ne yanlış sayılır. Kesin ama yanlış bir etiket, eksik etiketten çok daha zararlıdır.
 
+**Görünen her cihaz kutu alır.** `done` bir karede görünen cihaz ya doğru sınıfla ya da `uncertain` (gerekirse `unknown` + `uncertain`) bir kutuyla etiketlenir. Etiketsiz cihaz eğitime "bu arka plan" diye öğretilir. "Etiketlenmedi" notuyla `done` yapılmaz. Görülmeyen ya da seçilemeyen cihazda `conf: "low"` yetmez; eğitimde yalnız `uncertain` maskelenir. Pleksi/şeffaf kapaklı üniteler (NH tabanı) `fuse` + `uncertain` alır.
+
 **Kutu kapsamı:**
 - **Röle:** gövde + altındaki soket; kablolar ve vida başları hariç. Mevcut etiketlerde yükseklik/genişlik medyanı yaklaşık 1,6–1,7. Kutuyu kablo bölgesine taşırma.
 - Diğer cihazlar: cihazın görünen gövdesi; kablolar hariç.
@@ -259,6 +261,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - **03.12.2026, yardımcı oturum (train-v43)**: 2 görüntü (seed 20261243, hepsi aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 2 done / 0 skip, 36 kutu (2 uncertain).
 - **03.12.2026, yardımcı oturum (train-v44)**: 1 görüntü (seed 20261244, aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 1 done / 0 skip, 22 kutu (3 uncertain).
 - **03.12.2026, yardımcı oturum (train-v45)**: 1 görüntü (seed 20261245, aynı panonun başka çekimi) A_v6 ile ön-etiketlendi, düzeltildi: 1 done / 0 skip, 10 kutu (5 uncertain).
+- **03.12.2026, yardımcı oturum (denetim)**: v10 121_ Masterpact mccb→acb. 'Etiketlenmedi' notlu done kareler düzeltildi: v31 000 (+6), v39 001 (+5), v40 000 (+7 kutu; kapaklı üniteler fuse+uncertain, arka bobinler transformer+uncertain). v8 082 kapı ızgarası cihaz değil (§2), dokunulmadı. §2'ye 'görünen her cihaz kutu alır' kuralı eklendi. v46 seçimi 0 görüntü: arşivde uygun çekim kalmadı.
   - Atlananlar: 008, 019, 020, 052, 074, 082, 084, 099, 103, 109, 142 (kişi/el, yalnız kablo ya da okunamaz).
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
