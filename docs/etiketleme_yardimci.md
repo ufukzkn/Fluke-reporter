@@ -190,6 +190,8 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 | train-v43 | `labels/train-v43/claude_labels.json` | bitti (2 done / 0 skip) |
 | train-v44 | `labels/train-v44/claude_labels.json` | bitti (1 done / 0 skip) |
 | train-v45 | `labels/train-v45/claude_labels.json` | bitti (1 done / 0 skip) |
+| train-v46 | `labels/train-v46/claude_labels.json` | bitti (91 done / 18 skip; hafif bulanık, A_v12) |
+| train-v47 | `labels/train-v47/claude_labels.json` | sürüyor (karanlık/çok bulanık, 251 kare) |
 
 **Kalan veri (02.12.2026):**
 - Arşivde etiketlenmemiş yaklaşık 1.235 çekim var. Çoğu bulanık, karanlık ya da etiketli panoların ikinci çekimi.
@@ -267,3 +269,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - A_v6 hataları öncekilerle aynı: sıraları tekil cihazlara bölüyor, ABB XLP / Siemens 3NP'ye `fuse` diyor, Masterpact'e `mccb` diyor, kompanzasyon reaktörlerine `vfd` diyor, aynı cihaza çift kutu koyuyor.
   - Toroid/kare akım trafoları gözden kaçıyor; elle `current_transformer` eklendi (129, 140).
   - Bakılması iyi olur: 041, 051, 059, 067, 075, 080, 083, 085, 114–116, 120, 123, 126, 138 (karanlık), 061, 065, 068, 073, 090, 102, 108, 128 (bulanık), 132, 144 (tozlu/karmaşık).
+- **03.12.2026, yardımcı oturum (train-v46)**: 109 hafif bulanık kare, A_v12 ön-etiketi `view` kopyasıyla düzeltildi: 91 done / 18 skip, 502 kutu (270 uncertain). Negatif (kutusuz done): 029, 031, 050, 052.
+  - Atlananlar: 000, 006, 012, 017, 021, 024, 026, 028, 040, 054, 073, 076, 078, 087, 095, 102, 104, 106 (bulanık/pano değil).
+  - A_v12 hataları: kapı camı/pencereye `vfd` (048, 049); arka plan/ayağa `busbar` (057); etikete `terminal_block` (081); tabelaya `socket` (051); çift kutu (psu+special_relay, plc+terminal_block, mccb çifti); aynı sırada sıra+tekil kutu karışımı (045, 070, 071, 091, 094, 097); karanlık bölgede priz, kondansatör (kutu tipi ve silindirik, 061, 063, 105), kontaktör ve sıraları sık kaçırıyor; yukarıdan 3WL acb'ye `vfd` (084); baraya bağlı kondansatör kutusuna `terminal_block` (068).
+  - Bakılması iyi olur: 019, 030, 033, 055, 060, 077, 084, 085, 092, 097, 101 (karanlık/bulanık, çok uncertain).
