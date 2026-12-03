@@ -40,3 +40,4 @@ models/
 labelstudio_data/
 prelabels/
 *.json.bak
+.venv-kaggle/

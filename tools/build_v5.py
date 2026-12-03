@@ -72,7 +72,15 @@ def main():
         total.update(c)
     k = round(len(panos) * 0.15)
     best = None
-    for seed in range(3000):
+    fold = os.environ.get('FOLD')  # 'i/K': pano bazlı K-katlı çapraz doğrulama, i. parça val olur (test-v3 yine dışarıda)
+    if fold:
+        fi, fk = map(int, fold.split('/'))
+        sh = panos[:]; random.Random(20261203).shuffle(sh)
+        pick = set(sh[fi::fk]); val = collections.Counter()
+        for p in pick:
+            val.update(by_pano[p])
+        best = (0, f'fold{fi}/{fk}', pick, sum(1 for c in v2.CLASSES if val[c] >= 3))
+    for seed in ([] if fold else range(3000)):
         pick = random.Random(seed).sample(panos, k)
         val = collections.Counter()
         for p in pick:
