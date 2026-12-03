@@ -257,3 +257,13 @@ Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanl�
   (Windows'ta `if __name__=='__main__':` gerekir; script olarak çalıştır.) Sonra v3/v4 değerlendir, A_v12 + A_v13L + A_v15 topluluğunu ölç.
 - Hizalama iyileştirmeleri (kenar penceresi + kenar vetosu, melez RoMa) rapor: `codex/eslestirici/iyilestirme_raporu.html`; koda alınmadı.
 - Sıradaki: kalan eksik oranını ölçmek için 20 rastgele eğitim karesinde kör denetim; düşükse tam tarama gereksiz.
+
+### 13.1 Güncelleme 04.12.2026
+- **A_v15** (laptop, v1–v47 + tarama düzeltmeleri) bitti: v3 0,746 / v4 0,777 — A_v13L'den (0,796/0,802) düşük. Neden belirsiz
+  (v46/v47'nin ağır maskelenmesi ya da koşudan koşuya oynama). **Rapor/ön-etiket modeli A_v12 kalıyor.**
+  Laptop 3'lü topluluk A_v12+A_v13L+A_v15: v4 **0,860** (P 0,931 R 0,859) — şu ana kadarki en iyi.
+- **Kör denetim 100 kare** (5 katman × 20): ana cihazlarda etiket eksiği **%7,1** (57/804); en çok arka sıra kondansatör (16),
+  mcb sırası, kontaktör. Çevre (bilinmeyen/fan/klemens) 85/245. Eksikler `uncertain` eklendi (982237a). İlk 20 karelik
+  "eksik yok" sonucu yanlıştı (örnek azdı). Ham veri: scratchpad blind2/ (kaybolabilir).
+- Açık karar: tüm veri setini gözden geçirme (kullanıcıya soruldu). Öneri: önce kondansatörlü (ADP/kompanzasyon) ve
+  kalabalık (≥12 kutu) karelerden başlamak.
