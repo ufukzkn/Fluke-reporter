@@ -126,6 +126,7 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
 - `select_extra` önce hiç etiketlenmemiş panoları, sonra etiketli panoların kullanılmamış başka çekimlerini seçer. Net olmayan ve karanlık kareleri eler.
 - Kalan net kare 150'den azsa daha az görüntü seçer, bu normaldir.
 - 0 görüntü seçerse arşiv tükenmiştir. Kullanıcıya bunu bildir.
+- **Arşiv sonu partileri (03.12.2026):** normal eşiklerle aday kalmayınca v46 (hafif bulanık, Laplace 25–60, 109 kare) ve v47 (karanlık/çok bulanık, 251 kare) gevşek eşiklerle seçildi (`--min-sharp/--min-bright/--per-pano/--view`). Ön-etiket A_v12. Bu partilerde çizimi `prelabels/train-vN/view` (ışığı açılmış kopya) ile yap; eğitim yine `images` altındaki özgün kareyi kullanır, koordinatlar aynıdır. Seçilebilen cihazı kutula, seçilemeyen bölgeye `unknown` + `uncertain` ver; hiçbir şey seçilemiyorsa `skip`. Bulanık karede tahmine dayalı sınıf verme: sınıf kesin değilse `uncertain`.
 - Eğitim başlatma; bunu ana oturum ya da kullanıcı yapar. `tools/build_v5.py` yeni partileri (v6 ve sonrası) kendisi ekler.
 
 ## 5. Kayıt, commit ve rapor

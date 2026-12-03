@@ -3,6 +3,8 @@
 Öncelik: (1) hiç etiketlenmemiş panolar, (2) etiketli panoların henüz kullanılmamış başka bir çekimi
 (pano başına en çok 1). Test panoları (test-v1 / test-v2 / test-v3) her zaman dışarıda — sızıntı olmasın.
 Net (Laplace ≥ 60) ve karanlık olmayan (parlaklık ≥ 35) kareler alınır.
+Arşiv sonu (03.12.2026): --min-sharp/--min-bright ile eşikler düşürülebilir, --per-pano ile pano başına daha çok çekim
+alınır. --view, etiketleme için ışığı açılmış (CLAHE) kopyaları <out>/view/ altına yazar; eğitim yine özgün kareyi kullanır.
 Çıktı: <out>/images/*.jpg, <out>/manifest.json ve boş (pending) labels/<parti>/claude_labels.json.
 Kullanım: python tools/select_extra.py "../2026 KAYITLARI" --out prelabels/train-v7 --n 150 [--seed 20261207]
 """
@@ -23,6 +25,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('root', type=pathlib.Path); ap.add_argument('--out', type=pathlib.Path, required=True)
     ap.add_argument('--n', type=int, default=150); ap.add_argument('--seed', type=int, default=20261207)
+    ap.add_argument('--min-sharp', type=float, default=60); ap.add_argument('--min-bright', type=float, default=35)
+    ap.add_argument('--per-pano', type=int, default=1); ap.add_argument('--view', action='store_true')
     a = ap.parse_args()
     m = json.load(open('prelabels/train-v1/train_manifest.json', encoding='utf-8'))
     test = set(m['excluded_test_panos']) | {norm(c['pano']) for c in json.load(open('prelabels/test-v2/adp_candidates.json', encoding='utf-8'))}
@@ -47,26 +51,35 @@ def main():
     order = list(fresh.items()); rng.shuffle(order)
     rest = list(extra.items()); rng.shuffle(rest)
     (a.out / 'images').mkdir(parents=True, exist_ok=True)
+    if a.view:
+        (a.out / 'view').mkdir(exist_ok=True)
     chosen, rej = [], collections.Counter()
     for kind, items in (('yeni pano', order), ('aynı panonun başka çekimi', rest)):
         for (group, pano), files in items:
             if len(chosen) >= a.n:
                 break
-            rng.shuffle(files)
+            rng.shuffle(files); took = 0
             for path in files:
+                if took >= a.per_pano or len(chosen) >= a.n:
+                    break
                 try:
                     img = visible(path)
                 except Exception:  # noqa: BLE001
                     rej['okunamadı'] += 1; continue
                 sh, br = quality(img)
-                if sh < 60 or br < 35:
-                    rej['bulanık' if sh < 60 else 'karanlık'] += 1; continue
+                if sh < a.min_sharp or br < a.min_bright:
+                    rej['bulanık' if sh < a.min_sharp else 'karanlık'] += 1; continue
                 name = ''.join(ch if ch.isalnum() or ch in '._-' else '_' for ch in f'{len(chosen):03d}_{pano}_{path.stem}.jpg')
                 img.save(a.out / 'images' / name, quality=92)
+                if a.view:
+                    import cv2, numpy as np
+                    lab = cv2.cvtColor(np.asarray(img.convert('RGB')), cv2.COLOR_RGB2LAB)
+                    lab[..., 0] = cv2.createCLAHE(3.0, (8, 8)).apply(lab[..., 0])
+                    cv2.imwrite(str(a.out / 'view' / name), cv2.cvtColor(lab, cv2.COLOR_LAB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 92])
                 chosen.append({'path': path.relative_to(a.root).as_posix(), 'pano': pano, 'group': group, 'kind': kind,
                                'image': name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
                                'sharpness': round(sh, 1), 'brightness': round(br, 1)})
-                break
+                took += 1
     (a.out / 'manifest.json').write_text(json.dumps({'seed': a.seed, 'rejected': rej, 'samples': chosen}, ensure_ascii=False, indent=1), encoding='utf-8')
     lab = pathlib.Path('labels') / a.out.name; lab.mkdir(parents=True, exist_ok=True)
     lf = lab / 'claude_labels.json'
