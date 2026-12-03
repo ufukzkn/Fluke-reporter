@@ -236,3 +236,24 @@ Uygulandığı yer: `tools/sample_report.py`, taslak.
 - **MIND ince ayarı:** görünür/termal bulanıklık ve yarıçap varyantları (r2–r4) zor 7 karede 0–1/7. Neden: MIND ortak yerel yapı arar; keskin fotoğraf ile bulanık termalde ortak yapı az, tekrar eden ray/kanal kazanıyor. Bırakıldı.
 - **Bulanık termal notu:** `thermal_sharpness` (Laplace 99. yüzdelik / sıcaklık aralığı) < 0,02 ise rapora "termal bulanık/odak dışı olabilir, elle bakın" notu.
 - **Eğitimde kullanım:** YOLO etiketleri görünür fotoğrafta; hizalama kararı (kabul/belirsiz/uyumsuz) fotoğrafın eğitimde kullanılmasını etkilemez. Hizalama referansı/ince ayarı için yalnız iki bağımsız işaretin uyuştuğu ya da gözle teyitli kareler alınmalı.
+
+## 13. 03.12.2026 durum ve devam talimatı (ana oturum)
+**En iyi model:** `models/runs/A_v12/weights/best.pt` (test-v3 mAP50 0,810; geniş test v3+v4 0,824).
+**4 model topluluğu** (A_v12 + `models/runs/kaggle/f{0,1,2}/runs/A_v12_f{i}/weights/best.pt`, WBF): v3 0,852 / v4 0,854.
+Değerlendirme: `EVAL_SET=v3|v4 PY tools/eval_unmasked.py <ağırlık[,ağırlık,...]> 960 0.25` (virgüllü liste = topluluk, `EVAL_AUGMENT=1` = TTA, işe yaramadı).
+
+**Önemli bulgu:** Kaggle'da (T4) eğitilen modeller aynı veri/tarif/sürümle laptoptakinden ~0,04 düşük
+(A_v13t 0,751 vs A_v13L 0,796 test-v3). Final modeller laptopta eğitilmeli; Kaggle yalnız göreli deneyler için.
+Kaggle kurulumu: `.venv-kaggle`, kernel klasörleri scratchpad'de (kaybolabilir), veri setleri `ufukzkn/fluke-final-v13/v14` (özel).
+
+**Test seti:** test-v4 (116 kare, ana oturum etiketledi) eklendi → `EVAL_SET=v4` = test-v3 + test-v4 (1.812 kesin kutu).
+**Etiket düzeltmeleri (f1f87c9):** 4 model taramasıyla 291 eksik cihaz `uncertain` eklendi (`src: tarama-03.12`), 20 sınıf düzeltildi.
+Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanlılığı gerçek.
+
+**Koşan / yarım iş (oturum yeniden başlarsa):**
+- A_v15 (final aday): `data/yolo/ours_v15` (v1–v47 + düzeltmeler), A_v12 tarifi, laptop. Bittiyse `models/runs/A_v15/weights/best.pt`
+  var ve `results.csv` ~80+ satır. Yarım kaldıysa yeniden başlat:
+  `PY -c "from ultralytics import YOLO; YOLO('models/runs/A_pretrain_v2/weights/best.pt').train(data='data/yolo/ours_v15/data.yaml', project='models/runs', name='A_v15', exist_ok=True, imgsz=960, batch=8, epochs=150, patience=40, workers=4, cache='ram', cos_lr=True, close_mosaic=0, degrees=5, fliplr=0.5, hsv_v=0.6, time=1.25, seed=20261204, plots=False)"`
+  (Windows'ta `if __name__=='__main__':` gerekir; script olarak çalıştır.) Sonra v3/v4 değerlendir, A_v12 + A_v13L + A_v15 topluluğunu ölç.
+- Hizalama iyileştirmeleri (kenar penceresi + kenar vetosu, melez RoMa) rapor: `codex/eslestirici/iyilestirme_raporu.html`; koda alınmadı.
+- Sıradaki: kalan eksik oranını ölçmek için 20 rastgele eğitim karesinde kör denetim; düşükse tam tarama gereksiz.
