@@ -277,3 +277,15 @@ PY tools/prelabel_pending.py labels/train-vN/claude_labels.json prelabels/train-
   - A_v12 hataları: mcb gruplarına `rcd` (013); sayaca `psu` (009); filtre kutusuna `plc` (019); röle kartına `plc` (086, 212); PCB'ye ve SSR'ye `transformer` (073, 182); LED'li röle sırasına `plc`, kompakt PLC'ye `transformer` (203); mcb'ye `contactor` (145, 181); ACB'ye `mccb` (221); kapı havalandırma ızgarasına `terminal_block` (231); çift kutu sık (mpcb/contactor, mcb/fuse, mcb/rcd, vfd/psu, vfd/vfd); aynı sırada sıra+tekil kutu karışımı çok yaygın (097, 148, 163, 184, 204, 207, 236); NH/vidalı sigortaya `device_row` (144, 162, 176–178).
   - Karanlık karelerde model çoğu zaman hiçbir şey bulmuyor (070, 075, 240, 247); endüstriyel priz, şalter (rotary), akım trafoları kaçıyor.
   - Bakılması iyi olur: 010, 011, 018, 020, 026, 029, 030, 048, 061, 066, 069, 075, 084, 106, 117, 146, 183, 187, 188, 206, 208, 210, 211, 214, 234, 240, 247 (çok karanlık); 223 (açık kapaklı taşıyıcılar `fuse` mu `mcb` mi?).
+
+## 6. Tam gözden geçirme (04.12.2026, kullanıcı onaylı)
+Kör denetimde ana cihazların ~%7'sinin etiketsiz kaldığı görüldü (arka sıra kondansatörler, kalabalık panolar, yarım görünenler).
+Bütün done eğitim kareleri tek tek eksik cihaz için gözden geçirilir. İlerleme `labels/review_full.json`'da; oturum kesilirse kaldığı yerden sürer.
+1. `PY tools/review_queue.py next 10` → sıradaki kareler (`v<parti> <ad>`). Öncelik kondansatörlü/kalabalık kareler.
+2. Her kare için `PY tools/render_labels.py <etiket dosyası> prelabels/train-vN/images <ad> $S/x.jpg` ile çiz ve bak
+   (v1–v4 için etiket dosyası `split_labels.json`, sonrası `claude_labels.json`).
+3. **Görünen ama kutusu olmayan her cihaza** kutu ekle: sınıfından eminsen sınıfıyla, değilsen `uncertain`. Kenarda yarım görünen,
+   arka sırada kalan, karanlıktaki cihazlar dahil. Kapak üstü göstergeler, fanlar, klemensler de unutulmasın.
+   Bariz sınıf hatası görürsen düzelt. Var olan doğru kutuları silme.
+4. `PY tools/review_queue.py done v<parti> <ad> ...` ile işaretle. 20 karede bir commit + push (etiket dosyaları + `labels/review_full.json`).
+5. `PY tools/review_queue.py stat` ilerlemeyi gösterir. Hak bitince durulur, yenilenince devam edilir.
