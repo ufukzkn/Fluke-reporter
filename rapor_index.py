@@ -23,6 +23,32 @@ OUT = ROOT / 'ciktilar'
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
 
+def imza(yollar, model_anahtari):
+    """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + rapor kodu + model.
+    Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
+    import hashlib
+    h = hashlib.sha256(model_anahtari.encode())
+    for f in (ROOT / 'config' / 'esik_tablosu.json', ROOT / 'fluke_rapor.py'):
+        h.update(f.read_bytes())
+    files = set()
+    for y in yollar:
+        p = pathlib.Path(y)
+        files.update([p] if p.is_file() else (q for q in p.rglob('*') if q.suffix.upper() == '.IS2'))
+    for f in sorted(files):
+        st = f.stat(); h.update(f'{f.as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
+    return h.hexdigest()[:20]
+
+
+def guncel_mi(out, yollar, model_anahtari):
+    """out/rapor.json imzası güncelse True (PDF ve Excel de yerinde olmalı)."""
+    out = pathlib.Path(out)
+    try:
+        m = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))['meta']
+    except Exception:  # noqa: BLE001
+        return False
+    return (out / 'rapor.pdf').exists() and (out / 'rapor.xlsx').exists() and m.get('imza') == imza(yollar, model_anahtari)
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS dosya(yol TEXT PRIMARY KEY, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
     ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT);

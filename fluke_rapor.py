@@ -39,7 +39,7 @@ import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
-from rapor_index import Index, cache_dir  # noqa: E402
+from rapor_index import Index, cache_dir, imza, guncel_mi  # noqa: E402
 
 MODELS = ['models/runs/A_v12/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
@@ -633,6 +633,7 @@ def main():
     ap.add_argument('--cikti', default=''); ap.add_argument('--kapsam', default='')
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
     ap.add_argument('--model', default=MODELS[0])
+    ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     a = ap.parse_args()
     sources = list(a.kaynak)
     if a.liste:
@@ -641,13 +642,19 @@ def main():
         raise SystemExit('kaynak verilmedi')
     first = pathlib.Path(sources[0]); root = find_root((first if first.is_absolute() or first.exists() else pathlib.Path.cwd()).resolve())
     sources = [s if pathlib.Path(s).is_absolute() or pathlib.Path(s).exists() else str(root / s) for s in sources]
-    name = pathlib.Path(sources[0]).name if len(sources) == 1 else f'birlesik_{time.strftime("%Y%m%d_%H%M%S")}'
+    sources = [str(pathlib.Path(s).resolve()) for s in sources]
+    import hashlib
+    name = pathlib.Path(sources[0]).name if len(sources) == 1 else 'birlesik_' + hashlib.sha1('|'.join(sorted(sources)).encode()).hexdigest()[:8]
     out = pathlib.Path(a.cikti or ROOT / 'ciktilar' / ('rapor_' + name.replace(' ', '_'))).resolve()
+    weights = MODELS if a.ensemble else [a.model]
+    mkey = '+'.join(pathlib.Path(w).parent.parent.name for w in weights) + (f'|limit{a.limit}' if a.limit else '')
+    if not a.zorla and guncel_mi(out, sources, mkey):
+        print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {out / "rapor.pdf"}')
+        return
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag)
     strata, _ = tp.inventory(root, diag, ROOT / 'ciktilar')
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
-    weights = MODELS if a.ensemble else [a.model]
     key = ANALIZ_SURUM + '|' + '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
     det, items, t0, yeni = None, [], time.time(), 0
     for i, (cap, row) in enumerate(rows, 1):
@@ -666,7 +673,9 @@ def main():
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])}', flush=True)
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
-            'model': ' + '.join(pathlib.Path(w).parent.parent.name for w in weights)}
+            'model': ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
+            'kaynak_yollar': sources, 'model_anahtari': mkey}
+    meta['imza'] = imza(sources, mkey)
     shots = build(out, items, meta, idx)
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
@@ -706,7 +715,10 @@ def rerender(out):
             items.append((row[0], an))
     if not items:
         raise SystemExit('Bu rapor eski biçimde (önbellek yok); kaynak klasörle yeniden üretin.')
-    build(out, items, d['meta'], idx)
+    m = d['meta']
+    if m.get('kaynak_yollar'):
+        m['imza'] = imza(m['kaynak_yollar'], m.get('model_anahtari', ''))
+    build(out, items, m, idx)
 
 
 if __name__ == '__main__':

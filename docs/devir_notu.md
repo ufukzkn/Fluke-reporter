@@ -314,3 +314,5 @@ Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanl�
     - Sağlam çekimlerde Tmin en çok 49,2 °C (Ü2 pres bölgesi).
     - Yalnız 3 çekimde (IR_01575, IR_02454, IR_02069) Tmin 83–135 °C. Üçünde de kamera ekranı çok farklı değer gösteriyor, ikisinde "Kalibre ediliyor" yazıyor.
     - Fark sabit bir kayma değil, yani düzeltilemiyor; bu çekimler işaretleniyor. Eşik 65 °C (`TMIN_PLAUSIBLE`).
+
+**05.12.2026 gece (2):** Rapor imzası (`rapor_index.imza`: kaynak IS2 yol/boyut/zaman + eşik tablosu + `fluke_rapor.py` + model). `rapor.json` imzası tutuyorsa rapor yeniden üretilmez: arayüzde süreç başlamaz, mevcut PDF hemen açılır (~0,1 s; CLI ~5 s). Zorlamak için `--zorla` / arayüzde "güncel olsa da yeniden üret". Birleşik rapor klasör adı artık seçimin özetinden (aynı seçim → aynı klasör). İnceleme modunda tespit ve tepe noktası satırlarına tek tıkla işaret düğmeleri (yanlış / sıcaklık? / yanlış alarm / eleman eksik) eklendi; notlar `notlar` tablosuna, İnceleme listesinde "açık not" süzgeciyle bulunur.

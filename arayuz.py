@@ -30,12 +30,18 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import termal_pilot as tp  # noqa: E402
-from rapor_index import Index, OUT, cache_dir  # noqa: E402
+from rapor_index import Index, OUT, cache_dir, guncel_mi  # noqa: E402
 
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
 PY = sys.executable
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
 ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
+
+
+class _Bitti:
+    """Rapor zaten günceldi: süreç başlatılmadı, iş bitmiş sayılır."""
+    def poll(self):
+        return 0
 
 
 class State:
@@ -140,19 +146,27 @@ class State:
         b = io.BytesIO(); im.save(b, 'JPEG', quality=85); return b.getvalue()
 
     # -- işler
-    def start(self, yollar, kapsam, ensemble):
+    def start(self, yollar, kapsam, ensemble, zorla=False):
         for y in yollar:
             if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).exists():
                 raise ValueError('geçersiz yol: ' + y)
         safe = ''.join(c if c.isalnum() else '_' for c in (kapsam or pathlib.Path(yollar[0]).name))[:60].strip('_')
-        name = ('rapor_' if len(yollar) == 1 else 'birlesik_') + safe + ('' if len(yollar) == 1 else time.strftime('_%m%d_%H%M'))
-        out = OUT / name; out.mkdir(parents=True, exist_ok=True)
+        import hashlib
+        h = hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]
+        name = ('rapor_' if len(yollar) == 1 else 'birlesik_') + safe + ('' if len(yollar) == 1 else '_' + h)
+        out = OUT / name
+        jid = str(int(time.time() * 1000))
+        mkey = 'A_v12+A_v13L+A_v15' if ensemble else 'A_v12'
+        if not zorla and guncel_mi(out, [str((self.root / y).resolve()) for y in yollar], mkey):
+            self.jobs[jid] = {'proc': _Bitti(), 'log': out / '_yok', 'rapor': name, 'kapsam': kapsam or ', '.join(yollar[:3]),
+                              'basla': time.strftime('%H:%M'), 'hazir': True, 'yenilendi': True}
+            return jid
+        out.mkdir(parents=True, exist_ok=True)
         (out / 'kaynaklar.txt').write_text('\n'.join(yollar), encoding='utf-8')
         log = out / 'uretim.log'
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
-               '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim')] + (['--ensemble'] if ensemble else [])
+               '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim')] + (['--ensemble'] if ensemble else [])             + (['--zorla'] if zorla else [])
         proc = subprocess.Popen(cmd, stdout=open(log, 'w', encoding='utf-8'), stderr=subprocess.STDOUT, cwd=self.root)
-        jid = str(int(time.time() * 1000))
         self.jobs[jid] = {'proc': proc, 'log': log, 'rapor': name, 'kapsam': kapsam or ', '.join(yollar[:3]), 'basla': time.strftime('%H:%M')}
         return jid
 
@@ -163,7 +177,7 @@ class State:
         if rc is not None and not j.get('yenilendi'):
             j['yenilendi'] = True; self.refresh()
         return {'rapor': j['rapor'], 'kapsam': j['kapsam'], 'basla': j['basla'], 'bitti': rc is not None, 'kod': rc,
-                'ilerleme': prog[-1] if prog else '', 'son': lines[-3:]}
+                'ilerleme': prog[-1] if prog else '', 'son': lines[-3:], 'hazir': bool(j.get('hazir'))}
 
     def zip(self, rapor):
         d = (OUT / rapor).resolve()
@@ -249,7 +263,8 @@ def make_handler(st):
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
             if self.path == '/api/uret':
                 try:
-                    return self.js({'is': st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')))})
+                    jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')))
+                    return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
             if self.path == '/api/not':
