@@ -41,3 +41,6 @@ labelstudio_data/
 prelabels/
 *.json.bak
 .venv-kaggle/
+
+# Yerel kısayol (mutlak yollar içerir; tools ile yeniden oluşturulur)
+*.lnk

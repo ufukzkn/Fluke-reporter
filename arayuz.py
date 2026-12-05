@@ -330,19 +330,48 @@ def make_handler(st):
     return H
 
 
+EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
+        pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
+
+
+def pencere(url):
+    """Uygulama penceresi: Edge 'uygulama' kipi (adres çubuğu, sekme yok; kendi görev çubuğu simgesi).
+    Ayrı profil sayesinde pencere kendi sürecidir; kapanınca döner. Edge yoksa varsayılan tarayıcı."""
+    edge = next((e for e in EDGE if e.exists()), None)
+    if not edge:
+        webbrowser.open(url); return None
+    prof = OUT / '_uygulama_profil'
+    return subprocess.Popen([str(edge), f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
+                             '--no-first-run', '--no-default-browser-check', '--disable-features=Translate'])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI')); ap.add_argument('--port', type=int, default=8770)
-    ap.add_argument('--tarayici-acma', action='store_true')
+    ap.add_argument('--tarayici-acma', action='store_true', help='pencere açma (yalnız sunucu)')
+    ap.add_argument('--tarayici', action='store_true', help='uygulama penceresi yerine varsayılan tarayıcıda aç')
     a = ap.parse_args()
-    st = State(pathlib.Path(a.arsiv).resolve())
-    threading.Thread(target=_fr, daemon=True).start()   # analiz modülünü (torch vb.) önceden yükle: ilk pano/inceleme açılışı beklemesin
-    srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(st))
     url = f'http://127.0.0.1:{a.port}/'
-    print('Fluke Reporter arayüzü:', url, '(kapatmak için bu pencereyi kapatın)', flush=True)
-    if not a.tarayici_acma:
-        webbrowser.open(url)
-    srv.serve_forever()
+    try:
+        srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)
+    except OSError:   # zaten çalışıyor: yalnız pencereyi aç
+        if not a.tarayici_acma:
+            (webbrowser.open(url) if a.tarayici else pencere(url))
+        return
+    st = State(pathlib.Path(a.arsiv).resolve())
+    srv.RequestHandlerClass = make_handler(st)
+    threading.Thread(target=_fr, daemon=True).start()   # analiz modülünü (torch vb.) önceden yükle: ilk pano/inceleme açılışı beklemesin
+    print('Fluke Reporter arayüzü:', url, flush=True)
+    if a.tarayici_acma:
+        srv.serve_forever(); return
+    if a.tarayici:
+        webbrowser.open(url); srv.serve_forever(); return
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    w = pencere(url)
+    if w is None:
+        threading.Event().wait()
+    w.wait()   # pencere kapanınca uygulama da kapanır
+    srv.shutdown()
 
 
 if __name__ == '__main__':

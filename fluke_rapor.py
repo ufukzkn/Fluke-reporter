@@ -457,15 +457,25 @@ td.k{white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums;
 .sev{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:12.5px;margin:6px 0}
 .legend{font-size:12px;color:var(--mut);margin:6px 0}.bars{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0;background:var(--soft);max-width:420px}
 .pano{margin-top:26px;padding-top:8px;border-top:2px solid var(--ink);break-before:page}
-.phead{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}.pano h2{font-size:18px;margin:2px 0}h1.alan{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 10px;letter-spacing:0}h1.ek{font-size:20px;margin:0 0 6px}.shot h3{display:inline;font-size:13px;margin:0}
-.shot{margin:12px 0 18px;break-inside:avoid}.shot .hd{font-size:12.5px;margin-bottom:4px}.shot .hd b{font-size:13px}
-.imgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px}.imgs img{width:100%;border-radius:3px;display:block}
-.note{color:#7a5b00;font-size:12px;margin:3px 0}.note::before{content:"⚠ "}
+.page{position:relative;margin:26px 0;padding:0;break-before:page;display:flex;flex-direction:column}
+.band{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:3px;margin-bottom:6px;font-size:12px;color:var(--mut)}
+.band h1.alan,.band span{font-size:12px;font-weight:600;color:var(--mut);margin:0;letter-spacing:0}
+.ph h2,.ph .h2{font-size:17px;font-weight:700;margin:0;line-height:1.25}.ph{margin-bottom:6px}
+h1.ek{font-size:20px;margin:0 0 6px}
+.shot{margin:8px 0 10px;padding-top:6px;border-top:1px solid var(--line)}.shot .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+.shot h3{font-size:13.5px;margin:0}.warn{color:#b26a00;font-weight:600}.ok{color:#2e7d32}
+.imgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:6px}.im{height:300px;background:#111;border-radius:3px;overflow:hidden}
+.im img{width:100%;height:100%;object-fit:contain;display:block}
+.notes{margin:3px 0}.note{color:#7a5b00;font-size:11.5px;margin-right:8px}.note::before{content:"⚠ "}
+table.bt{table-layout:fixed;margin-top:4px}table.bt td{overflow:hidden}
+.foot{margin-top:auto;padding-top:4px;border-top:1px solid var(--line);font-size:10.5px;color:var(--mut)}
 details>summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 @media (max-width:640px){.imgs{grid-template-columns:1fr}}
-@page{size:A4;margin:12mm 11mm}
-@media print{body{font-size:10pt}.wrap{padding:0;max-width:none}.noprint{display:none!important}h1{font-size:20pt}
- .imgs img{max-height:88mm;object-fit:contain}.shot{margin:6mm 0}}
+@page{size:A4;margin:10mm 11mm}
+@media print{body{font-size:9.5pt}.wrap{padding:0;max-width:none}.noprint{display:none!important}h1{font-size:20pt}
+ thead{display:table-header-group}tr{break-inside:avoid}
+ .page{height:276mm;overflow:hidden;margin:0;break-after:page}.im{height:70mm}.shot{margin:2mm 0 3mm;break-inside:avoid}
+ table.bt{font-size:8.5pt}table.bt th,table.bt td{padding:2px 5px}}
 """
 
 
@@ -545,42 +555,54 @@ def render_html(out, shots, meta, embed=True):
             h.append(f'<tr><td>{pill(f["sev"])}</td><td><a href="#{s["anchor"]}">{e(s["panel"])}</a></td><td>{e(s["file"])}</td>'
                      f'<td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td><td>{e(f["aciklama"])}</td></tr>')
         h.append('</table></div></details>')
-    # PDF kenar çubuğu (yer imleri) başlıklardan üretilir: h1 özet / alan / ek, h2 pano, h3 çekim
+    # Pano sayfaları: sabit A4 sayfalar, sayfa başına en fazla 2 çekim; her sayfanın üst bandı konum + pano künyesi taşır
+    # (sayfa tek başına okunabilsin). PDF kenar çubuğu (yer imleri) başlıklardan: h1 özet / alan / ek, h2 pano, h3 çekim.
     son_alan = None
     for g, sec, pan, ad, n, c, tm, anc, ss in sorted(prow, key=lambda r: (r[0], r[1], -r[5]['Acil'], -r[5]['Öncelikli'], -r[5]['İzle'], r[2])):
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), None)
         cs = ' · '.join(f'{c[k]} {k.lower()}' for k in ('Acil', 'Öncelikli', 'İzle') if c[k]) or 'bulgu yok'
-        yeni = (g, sec) != son_alan; son_alan = (g, sec)
-        h.append(f'<section class="pano" id="{anc}">' + (f'<h1 class="alan">{e(g)} › {e(alan_adi(sec))}</h1>' if yeni else '')
-                 + f'<div class="phead"><div class="crumb">{e(g)} › {e(sec)}</div><a class="sub" href="#ozet">↑ özet</a></div>'
-                 f'<h2>{e(pan)}{" · " + e(ad) if ad else ""}{" " + pill(ws) if ws else ""}</h2><div class="sub">{"" if ad else "Pano adı listede eşleşmedi · "}{n} çekim · {cs}</div>')
-        for s in ss:
-            hz = '' if s['align'] == 'kabul' else (' · <span class="note" style="margin:0">hizalama yok: eleman sıcaklıkları okunmadı</span>')
-            sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
-            h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><h3>{e(s["file"])}{" " + pill(sw) if sw else ""}</h3> <span class="sub">· {e(s["date"][:16])} · '
-                     f'ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C</span>{hz}</div>'
-                     f'<div class="imgs"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" loading="lazy" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}">'
-                     f'<img src="{_src(out, s["stem"] + "_t.jpg", embed)}" loading="lazy" alt="termal"></div>')
-            for nt in s['notes']:
-                if s['align'] != 'kabul' and nt.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal')):
-                    continue   # başlıktaki "hizalama yok" yeterli
-                h.append(f'<div class="note">{e(nt)}</div>')
-            if s['findings']:
-                h.append('<div class="tbl"><table class="bt"><tr><th style="width:84px">Kritiklik</th><th style="width:30%">Eleman / yer</th><th style="width:72px">Tmax</th><th style="width:72px">ΔT ortam</th><th>Gerekçe</th></tr>')
-                for f in s['findings']:
-                    h.append(f'<tr><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
-                             f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"])}</td></tr>')
-                h.append('</table></div>')
-            el = [(i, d) for i, d in enumerate(s['dets'], 1) if 'tmax' in d]
-            if el:
-                h.append('<details class="noprint"><summary>Tüm eleman ölçümleri (%d)</summary><div class="tbl"><table><tr><th>No</th><th>Eleman</th>'
-                         '<th>Tmax</th><th>ΔT ortam</th><th>ΔT benzer</th><th>Güven</th></tr>' % len(el))
-                for i, d in el:
-                    h.append(f'<tr><td>{i}</td><td>{e(d["ad"])}</td><td class="n">{d["tmax"]}</td><td class="n">{d["dt"]:+}</td>'
-                             f'<td class="n">{"" if d.get("dt_benzer") is None else format(d["dt_benzer"], "+")}</td><td class="n">{d["score"]}</td></tr>')
-                h.append('</table></div></details>')
-            h.append('</div>')
-        h.append('</section>')
+        ss = sorted(ss, key=lambda s: (min((SEV_ORDER[f['sev']] for f in s['findings']), default=3), s['date']))
+        sayfalar = [ss[i:i + 2] for i in range(0, len(ss), 2)]
+        for pi, grup in enumerate(sayfalar):
+            yeni_alan = (g, sec) != son_alan; son_alan = (g, sec)
+            yer = f'{e(g)} › {e(alan_adi(sec))}'
+            ptitle = f'{e(pan)}{" · " + e(ad) if ad else ""}{" " + pill(ws) if ws else ""}'
+            psub = f'{n} çekim · {cs}' + (f' · sayfa {pi + 1}/{len(sayfalar)}' if len(sayfalar) > 1 else '')
+            h.append(f'<section class="page"{f" id={chr(34)}{anc}{chr(34)}" if pi == 0 else ""}>'
+                     f'<div class="band">{f"<h1 class={chr(34)}alan{chr(34)}>{yer}</h1>" if yeni_alan else f"<span>{yer}</span>"}'
+                     f'<a href="#ozet">↑ özet</a></div>'
+                     f'<div class="ph">{f"<h2>{ptitle}</h2>" if pi == 0 else f"<div class={chr(34)}h2{chr(34)}>{ptitle}</div>"}'
+                     f'<div class="sub">{"" if ad else "Pano adı listede eşleşmedi · "}{psub}</div></div>')
+            for s in grup:
+                sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
+                hz = '' if s['align'] == 'kabul' else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>'
+                h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><h3>{e(s["file"])}{" " + pill(sw) if sw else ""}</h3>'
+                         f'<span class="sub">{e(s["date"][:16])} · ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C{hz}</span></div>'
+                         f'<div class="imgs"><div class="im"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}"></div>'
+                         f'<div class="im"><img src="{_src(out, s["stem"] + "_t.jpg", embed)}" alt="termal"></div></div>')
+                notlar = [nt for nt in s['notes'] if not (s['align'] != 'kabul' and nt.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal')))]
+                if notlar:
+                    h.append('<div class="notes">' + ' '.join(f'<span class="note">{e(nt)}</span>' for nt in notlar[:2]) + '</div>')
+                fs = s['findings']
+                if fs:
+                    h.append('<table class="bt"><colgroup><col style="width:22mm"><col style="width:52mm"><col style="width:17mm"><col style="width:17mm"><col></colgroup>'
+                             '<tr><th>Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>')
+                    for f in fs[:5]:
+                        h.append(f'<tr><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
+                                 f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"])}</td></tr>')
+                    h.append('</table>' + (f'<div class="sub">+ {len(fs) - 5} bulgu daha (Excel → Bulgular)</div>' if len(fs) > 5 else ''))
+                else:
+                    h.append('<div class="sub ok">Eşik üstü bulgu yok.</div>')
+                el = [(i, d) for i, d in enumerate(s['dets'], 1) if 'tmax' in d]
+                if el:
+                    h.append('<details class="noprint"><summary>Tüm eleman ölçümleri (%d)</summary><div class="tbl"><table><tr><th>No</th><th>Eleman</th>'
+                             '<th>Tmax</th><th>ΔT ortam</th><th>ΔT benzer</th><th>Güven</th></tr>' % len(el))
+                    for i, d in el:
+                        h.append(f'<tr><td>{i}</td><td>{e(d["ad"])}</td><td class="n">{d["tmax"]}</td><td class="n">{d["dt"]:+}</td>'
+                                 f'<td class="n">{"" if d.get("dt_benzer") is None else format(d["dt_benzer"], "+")}</td><td class="n">{d["score"]}</td></tr>')
+                    h.append('</table></div></details>')
+                h.append('</div>')
+            h.append(f'<div class="foot">{e(meta.get("dosya_adi", ""))}</div></section>')
     h.append('<section class="pano" id="ek">' + method_html() + '</section>')
     h.append('</div></body></html>')
     (out / f'{meta["dosya_adi"]}.html').write_text(''.join(h), encoding='utf-8')

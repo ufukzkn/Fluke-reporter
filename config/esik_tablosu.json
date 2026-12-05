@@ -12,7 +12,7 @@
   "benzer": {"izle": 4, "oncelikli": 8, "acil": 15, "_not": "Mutlak sıcaklık türün İzle eşiğinin altındaysa bir seviye düşürülür (fark_dusur). Yükü paylaşmayan türlerde (priz, fan) kullanılmaz. NETA benzer eleman sütunundan uyarlandı: NETA 4–15 °C'yi 'muhtemel kusur' sayar; hizalama/ölçüm payı (~2–3 °C) nedeniyle 4–8 İzle, 8–15 Öncelikli, >15 Acil."},
   "ortam": {"izle": 11, "oncelikli": 21, "acil": 41, "_not": "NETA ortam sütunu. Ortam = pano içinin tahmini: karenin 10. yüzdelik sıcaklığı (IS2'de ortam havası ölçümü yok)."},
   "siniflar": {
-    "_genel":              {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "KABLO, NEC", "not": "Eleman bulunamadığında: PVC kablo 70 °C ve 75 °C uç sınırının çevresi"},
+    "_genel":              {"mutlak": [60, 75, 90],   "ortam": false, "kaynak": "KABLO, NEC", "not": "Eleman bulunamadığında yalnız gerçekten kritik durumlar: her cihaz için yüksek sayılacak mutlak sıcaklık (PVC kablo 70 °C ve 75 °C uç sınırının çevresi) ya da faz dengesizliği. Ortam farkı tek başına uyarı vermez (kullanıcı kararı 05.12.2026)."},
     "terminal_block":      {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "NEC, KABLO", "not": "Klemens / bağlantı ucu"},
     "busbar":              {"mutlak": [70, 90, 105],  "ortam": true,  "kaynak": "UZMAN, IEC60085", "not": "Bara ve bağlantı noktaları"},
     "mcb":                 {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN, NEC", "not": "Plastik gövde; uçlar 75 °C sınıfı"},
