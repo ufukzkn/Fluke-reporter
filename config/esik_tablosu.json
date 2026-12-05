@@ -1,0 +1,37 @@
+{
+  "_aciklama": "Cihaz bazlı kritiklik eşikleri (05.12.2026, TASLAK). Bir bulgunun seviyesi üç ölçütün en kötüsüdür: (1) mutlak sıcaklık (cihaza özgü), (2) aynı karedeki benzer elemanlara / fazlara fark, (3) pano iç ortamına fark. Seviyeler: İzle = sonraki bakımda bak, Öncelikli = planlı onarım, Acil = hemen. Bakım ekibi onayına kadar taslaktır; sayılar bu dosyadan değiştirilir, kod değişmez.",
+  "_kaynaklar": {
+    "NETA": "ANSI/NETA MTS/ATS Tablo 100.18 (ikincil kaynaktan okundu: open-exam-prep.com ITC Level I §7.3 ve Level II §8.1): benzer eleman ΔT 1–3 °C olası kusur, 4–15 °C muhtemel kusur (zaman buldukça onar), >15 °C büyük kusur (hemen onar); ortama göre ΔT 1–10 / 11–20 / 21–40 (düzeltilene kadar izle) / >40 °C (hemen onar). Orijinal standarttan doğrulanmadı.",
+    "NEC": "NEC 110.14(C) özeti (aynı ikincil kaynak): bağlantı uçları 60 °C / 75 °C dereceli; normal yükte 75 °C üstü uç uygunsuz.",
+    "IEC60085": "Yalıtım sınıfları: A 105, B 130, F 155, H 180 °C en yüksek çalışma sıcaklığı (aynı ikincil kaynak).",
+    "KABLO": "PVC yalıtımlı iletken en yüksek sürekli çalışma 70 °C, XLPE 90 °C (IEC 60364-5-52 bilinen değerleri; bu oturumda birincil kaynaktan okunmadı).",
+    "UZMAN": "Kaynakta cihaz özelinde sayı bulunamayan yerler için mühendislik varsayımı; üretici kataloğundan doğrulanmalı."
+  },
+  "benzer": {"izle": 4, "oncelikli": 8, "acil": 15, "_not": "Mutlak sıcaklık türün İzle eşiğinin altındaysa bu ölçüt en fazla Öncelikli verir. Yükü paylaşmayan türlerde (priz, fan) kullanılmaz. NETA benzer eleman sütunundan uyarlandı: NETA 4–15 °C'yi 'muhtemel kusur' sayar; hizalama/ölçüm payı (~2–3 °C) nedeniyle 4–8 İzle, 8–15 Öncelikli, >15 Acil."},
+  "ortam": {"izle": 11, "oncelikli": 21, "acil": 41, "_not": "NETA ortam sütunu. Ortam = pano içinin tahmini: karenin 10. yüzdelik sıcaklığı (IS2'de ortam havası ölçümü yok)."},
+  "siniflar": {
+    "_genel":              {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "KABLO, NEC", "not": "Eleman bulunamadığında: PVC kablo 70 °C ve 75 °C uç sınırının çevresi"},
+    "terminal_block":      {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "NEC, KABLO", "not": "Klemens / bağlantı ucu"},
+    "busbar":              {"mutlak": [70, 90, 105],  "ortam": true,  "kaynak": "UZMAN, IEC60085", "not": "Bara ve bağlantı noktaları"},
+    "mcb":                 {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN, NEC", "not": "Plastik gövde; uçlar 75 °C sınıfı"},
+    "rcd":                 {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN, NEC"},
+    "mpcb":                {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN, NEC"},
+    "mccb":                {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "UZMAN, NEC, IEC60085", "not": "Kompakt şalter (B sınıfı yalıtım uygulaması)"},
+    "acb":                 {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "UZMAN, NEC"},
+    "switch_disconnector": {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "UZMAN, NEC"},
+    "contactor":           {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "UZMAN, NEC", "not": "Bobin ısınması normaldir; uçlar belirleyici"},
+    "relay":               {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN"},
+    "special_relay":       {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN"},
+    "fuse":                {"mutlak": [70, 85, 100],  "ortam": true,  "kaynak": "UZMAN, NEC", "not": "Sigorta gövdesi yükte doğal olarak ısınır; tutucu/uç ve fazlar arası fark belirleyici"},
+    "capacitor":           {"mutlak": [50, 55, 65],   "ortam": true,  "kaynak": "UZMAN", "not": "Kompanzasyon kondansatörleri genelde 'D' sıcaklık kategorisi (en yüksek ortam ~55 °C); gövde sıcaklığı düşük tutulmalı"},
+    "reactive_relay":      {"mutlak": [55, 65, 75],   "ortam": true,  "kaynak": "UZMAN", "not": "Elektronik"},
+    "plc":                 {"mutlak": [55, 65, 75],   "ortam": true,  "kaynak": "UZMAN", "not": "Elektronik; tipik çalışma ortamı ≤55–60 °C"},
+    "psu":                 {"mutlak": [65, 80, 90],   "ortam": false, "kaynak": "UZMAN", "not": "Güç kaynağı gövdesi normalde sıcaktır; ortam farkı kullanılmaz"},
+    "vfd":                 {"mutlak": [70, 85, 95],   "ortam": false, "kaynak": "UZMAN", "not": "Sürücü soğutucusu normalde sıcaktır; ortam farkı kullanılmaz"},
+    "transformer":         {"mutlak": [85, 105, 125], "ortam": false, "kaynak": "IEC60085, UZMAN", "not": "Kumanda trafosu; B/F sınıfı sargı (130/155 °C) yüzeyde daha düşük görünür"},
+    "current_transformer": {"mutlak": [70, 85, 100],  "ortam": true,  "kaynak": "UZMAN, IEC60085"},
+    "socket":              {"mutlak": [55, 65, 75],   "ortam": true,  "benzer": false,  "kaynak": "UZMAN"},
+    "fan":                 {"mutlak": [60, 70, 80],   "ortam": true,  "benzer": false,  "kaynak": "UZMAN"},
+    "unknown":             {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "KABLO, NEC"}
+  }
+}

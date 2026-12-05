@@ -274,3 +274,14 @@ Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanl�
 - PDF: `msedge --headless=new --no-pdf-header-footer --print-to-pdf=<pdf> file:///<rapor.html>` (her pano yeni sayfada).
 - Demo: Ü4 "7- PRES VE KURUTMALAR" 68 çekim / 45 pano, 152 s (3 model); hizalama kabul 45, belirsiz 11, uyumsuz 12; bulgu acil 5, öncelikli 17, izle 142 (izle katlanır). Pano adlarının hepsi Excel'le eşleşti. Çıktı `ciktilar/prototip_U4_pres/`.
 - Açık: ΔT eşikleri taslak (kare medyanına göre); "izle" çok kalabalık → benzer-eleman ΔT'sine geçiş ya da eşik onayı; fuse/terminal ısıları çoğu zaman "eleman tanınamadı" kalıyor.
+- **05.12 akşam güncellemesi:**
+  - **Cihaz bazlı kritiklik:** `config/esik_tablosu.json`. Seviye üç ölçütün en kötüsüdür:
+    - mutlak sıcaklık (türe göre)
+    - pano içi ortama fark (NETA; ortam = karenin %10 yüzdeliği)
+    - benzer eleman ya da faz farkı (NETA'dan uyarlandı)
+  - **Eleman yoksa** `_genel` satırı kullanılır. Genel yorumlayıcı artık bağlı bölgeler yerine termal tepe noktalarını kullanıyor; bunlar `peaks` (ayrı sigortalar ayrı nokta olur) ve `phase_ref` (aynı hizada ≥2 komşu tepe ile faz karşılaştırması).
+  - **Kaynaklar:** NETA ve NEC ikincil kaynaktan okundu. Cihaz eşiklerinin çoğu "UZMAN" varsayımı; bakım ekibi onayı gerekli.
+  - **Makullük kontrolü:** karenin en soğuk noktası 50 °C'nin üstündeyse çözüm şüpheli sayılır, kritiklik verilmez. IR_02454'te kamera kalibrasyon anında kaydetmiş: kamera 17,6–66,7 °C, çözüm 100–130 °C.
+    - Bu kameranın IS2'lerinde `ImageProperties.json` yok, yani referans min/max ile doğrulama yapılamıyor.
+  - **`--yeniden <klasör>`:** kritiklikleri güncel eşik tablosuyla yeniden hesaplar, ardından HTML, Excel ve PDF'i (Edge başsız) üretir.
+  - **Demo sonucu:** acil 5, öncelikli 53, izle 159. PDF 134 sayfa; her pano yeni sayfada başlıyor.
