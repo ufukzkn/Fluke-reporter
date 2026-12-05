@@ -285,3 +285,32 @@ Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanl�
     - Bu kameranın IS2'lerinde `ImageProperties.json` yok, yani referans min/max ile doğrulama yapılamıyor.
   - **`--yeniden <klasör>`:** kritiklikleri güncel eşik tablosuyla yeniden hesaplar, ardından HTML, Excel ve PDF'i (Edge başsız) üretir.
   - **Demo sonucu:** acil 5, öncelikli 53, izle 159. PDF 134 sayfa; her pano yeni sayfada başlıyor.
+- **05.12 gece: indeks + arayüz.**
+  - **Bir kez analiz et, çok kez raporla** (`rapor_index.py`):
+    - Her IS2 `(boyut, mtime)` ile tanınır, SHA-256'sı `ciktilar/index.sqlite → dosya` tablosundadır.
+    - Analiz SHA başına bir kez yapılır (`ANALIZ_SURUM` + model anahtarı) ve `ciktilar/onbellek/<sha[:2]>/<sha>/` altına yazılır:
+      - `analiz.json` (eşikten bağımsız: tespitler, IR kutuları, tüm tepe noktaları, hizalama ölçütleri)
+      - `v.jpg`, `k.jpg`, `t.jpg`
+    - Kritiklik rapor anında `classify()` ile hesaplanır. Eşik değişince `--yeniden` IS2 okumadan saniyeler içinde yeniden üretir.
+    - Tablolar: `olcum` (arama), `rapor` / `rapor_oge` (durum), `notlar` (inceleme).
+  - **`fluke_rapor.py`:**
+    - Çoklu kaynak alır: `kaynak...`, `--liste dosya.txt`, `--kapsam "ad"`. Birden çok kaynak tek bir birleşik PDF + Excel olur.
+    - 6 çekimlik test: ilk çalıştırma 25 s, önbellekten 10 s (PDF dahil).
+  - **`arayuz.py` + `arayuz.html`** (`Arayuz.cmd`, http://127.0.0.1:8770, yalnız yerel). Sekmeler:
+    - Durum: liste ↔ arşiv ↔ rapor
+    - Arama: SQL; grup, alan, eleman türü, kritiklik, Tmax süzgeci; sonuçlardan rapor üretme
+    - İnceleme: çekim bazlı hata ayıklama ve not kuyruğu. Görünümde:
+      - tüm tespitler ve güven değerleri
+      - tüm tepe noktaları
+      - kamera ekranı
+      - hizalama bindirmesi (fotoğraf Canny kenarları termal üstüne çizilir; yeşil kabul edilen, sarı aday hizalama)
+      - ölçütler
+      - sorun etiketi + not
+    - Rapor üret: ağaçtan çoklu seçim → tek rapor
+    - Raporlar: PDF, Excel, HTML, zip paylaşım paketi
+    - Eşikler: düzenle → tüm raporlar yeniden sınıflanır
+  - **Görseller sadeleşti:** rapor fotoğrafında yalnız bulgu veren elemanlar numaralı. Sahipsiz noktanın 50 px yakınında eleman varsa yorumda adıyla anılıyor ("ısı, hemen yanındaki Kontaktör (#5) ya da bağlantı ucundan…").
+  - **Kalibrasyon anı taraması** (`tools/scan_tmin.py`, 2.947 dosya):
+    - Sağlam çekimlerde Tmin en çok 49,2 °C (Ü2 pres bölgesi).
+    - Yalnız 3 çekimde (IR_01575, IR_02454, IR_02069) Tmin 83–135 °C. Üçünde de kamera ekranı çok farklı değer gösteriyor, ikisinde "Kalibre ediliyor" yazıyor.
+    - Fark sabit bir kayma değil, yani düzeltilemiyor; bu çekimler işaretleniyor. Eşik 65 °C (`TMIN_PLAUSIBLE`).
