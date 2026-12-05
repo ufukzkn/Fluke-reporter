@@ -71,8 +71,9 @@ class State:
                 if (g, tok) not in panels:
                     panels[(g, tok)] = {'grup': tp.GROUPS[g], 'alan': '—', 'kod': tok, 'ad': sorted(names)[0], 'yollar': [], 'kaynak': [],
                                         'alan_yol': '', 'grup_yol': ''}
-        out = []
+        out = []; self.kaynak = {}
         for p in panels.values():
+            self.kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
             p.update(cekim=n, raporlu=r, raporlar=sorted(set().union(*rs)) if rs else [],
                      durum='Ölçülmedi' if n == 0 else 'Raporlandı' if r == n else 'Kısmen' if r else 'Raporlanmadı')
@@ -131,7 +132,37 @@ class State:
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
         return {'an': an, 'dosya': d, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,))],
-                'etiketler': ETIKETLER}
+                'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(sha)}
+
+    def pano(self, grup, kod):
+        """Rapor üretmeden pano görünümü: panonun çekimleri, güncel eşiklerle bulgular (analiz önbellekten)."""
+        info = next((p for p in self.status if p['grup'] == grup and p['kod'] == kod), None)
+        if not info:
+            return None
+        fr = _fr(); shots, seen = [], set()
+        for yol in self.kaynak.get((grup, kod), []):
+            d = self.idx.q('SELECT * FROM dosya WHERE yol=?', (yol,))
+            sha = d[0]['sha'] if d else None
+            if sha and sha in seen:
+                continue
+            seen.add(sha)
+            an = self.idx.load_analysis(sha) if sha else None
+            rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an)}
+            if an:
+                fr.classify(an)
+                rec.update(align=an['align'], amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
+                           notes=an['notes'], ekran=fr.ekran_mi(an, sha))
+            shots.append(rec)
+        shots.sort(key=lambda r: (min((fr.SEV_ORDER[f['sev']] for f in r.get('findings', [])), default=3), r['dosya']))
+        return {'pano': info, 'cekimler': shots, 'aksiyon': fr.AKSIYON}
+
+    def rimg(self, sha, t):
+        """Rapor görseli (sade, güncel eşiklerle)."""
+        fr = _fr(); an = self.idx.load_analysis(sha)
+        if not an:
+            return None
+        fr.classify(an); v, th, _ = fr.draw_images(an, sha)
+        b = io.BytesIO(); (v if t == 'v' else th).save(b, 'JPEG', quality=80); return b.getvalue()
 
     def dimg(self, sha, t):
         fr = _fr()
@@ -232,6 +263,12 @@ def make_handler(st):
             if p == '/api/incele':
                 r = st.incele(a.get('sha', ''))
                 return self.js(r) if r else self.send(404, '{"hata":"yok"}')
+            if p == '/api/pano':
+                r = st.pano(a.get('grup', ''), a.get('kod', ''))
+                return self.js(r) if r else self.send(404, '{"hata":"yok"}')
+            if p == '/api/rimg':
+                b = st.rimg(a.get('sha', ''), a.get('t', 'v'))
+                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'max-age=300'}) if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/dimg':
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
@@ -294,6 +331,7 @@ def main():
     ap.add_argument('--tarayici-acma', action='store_true')
     a = ap.parse_args()
     st = State(pathlib.Path(a.arsiv).resolve())
+    threading.Thread(target=_fr, daemon=True).start()   # analiz modülünü (torch vb.) önceden yükle: ilk pano/inceleme açılışı beklemesin
     srv = ThreadingHTTPServer(('127.0.0.1', a.port), make_handler(st))
     url = f'http://127.0.0.1:{a.port}/'
     print('Fluke Reporter arayüzü:', url, '(kapatmak için bu pencereyi kapatın)', flush=True)

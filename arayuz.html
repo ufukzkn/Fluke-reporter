@@ -1,138 +1,219 @@
 <!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fluke Reporter</title><style>
-:root{--ink:#16181d;--mut:#5f6673;--line:#e3e5ea;--soft:#f6f7f9}
-*{box-sizing:border-box}body{margin:0;font:14.5px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:#fff}
-header{display:flex;gap:16px;align-items:center;padding:10px max(3vw,16px);border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:#fff;z-index:5}
-header b{font-size:18px}nav{display:flex;flex-wrap:wrap;gap:2px}nav button{border:0;background:none;padding:7px 11px;font:inherit;cursor:pointer;border-radius:6px;color:var(--mut)}
-nav button.on{background:var(--ink);color:#fff}main{padding:14px max(3vw,16px)}.sub{color:var(--mut);font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 14px}
-.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
-.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0 12px}.filters label{display:flex;flex-direction:column;font-size:12px;color:var(--mut)}
-select,input,textarea{font:inherit;padding:5px 7px;border:1px solid #cfd3da;border-radius:6px;min-width:0}
-.tbl{overflow:auto;max-height:64vh;border:1px solid var(--line);border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13.5px}
-th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{position:sticky;top:0;background:var(--soft);white-space:nowrap;z-index:1}
-td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.pill{display:inline-block;padding:0 8px;border-radius:9px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
-.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft);min-width:120px}
-button.go{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:7px 14px;font:inherit;cursor:pointer}button.lt{background:#fff;border:1px solid #cfd3da;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
-.job{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}a{color:#1a5fb4}tr.click{cursor:pointer}tr.click:hover{background:#f2f6fc}
-.imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:10px}.imgs figure{margin:0}.imgs img{width:100%;border-radius:4px;display:block;background:#222}
-figcaption{font-size:12.5px;color:var(--mut)}.note{background:#fff8e1;border-left:3px solid #f9a825;padding:5px 10px;margin:6px 0;font-size:13.5px}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:800px){.cols{grid-template-columns:1fr}}
-dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;margin:0;font-size:13.5px}dl.kv dt{color:var(--mut)}dl.kv dd{margin:0}
-.tree{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px}.tree details{margin-left:14px}.tree summary{cursor:pointer}
-.tree label{display:inline-flex;gap:5px;align-items:center}
-.hz button{font-size:12px;padding:2px 6px;margin-right:4px;cursor:pointer}
-</style></head><body><header><b>Fluke Reporter</b><nav id="nav"></nav><span class="sub" id="upd"></span></header><main id="main"></main>
+<title>Fluke Reporter</title>
+<script>try{const t=localStorage.getItem('tema');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+/* Açık / koyu tema: değişkenler. data-theme yoksa sistem tercihi. */
+:root{--bg:#f6f7f9;--surf:#fff;--surf2:#f1f3f6;--ink:#1b1e24;--mut:#667085;--line:#e3e6eb;--line2:#cfd4dc;--acc:#1f4fd1;--acc-ink:#fff;--hover:#eef3fd;--note:#fff7e0;--note-b:#e8a600;--note-ink:#6b4e00;--sh:0 1px 2px rgba(16,24,40,.06)}
+html[data-theme=dark]{--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}
+@media (prefers-color-scheme:dark){html:not([data-theme]){--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}}
+*{box-sizing:border-box}html{color-scheme:light dark}
+body{margin:0;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
+header{position:sticky;top:0;z-index:10;background:var(--surf);border-bottom:1px solid var(--line)}
+.hbar{display:flex;align-items:center;gap:18px;max-width:1320px;margin:0 auto;padding:8px max(3vw,16px);flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px;letter-spacing:-.01em;white-space:nowrap}.brand span{color:var(--acc)}
+nav{display:flex;gap:2px;flex-wrap:wrap}nav button{border:0;background:none;padding:6px 11px;font:inherit;cursor:pointer;border-radius:6px;color:var(--mut)}
+nav button:hover{background:var(--surf2);color:var(--ink)}nav button.on{background:var(--surf2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)}
+.hr{margin-left:auto;display:flex;align-items:center;gap:6px}.ib{border:1px solid var(--line);background:var(--surf);color:var(--mut);border-radius:6px;height:30px;min-width:30px;padding:0 8px;cursor:pointer;font:inherit}
+.ib:hover{color:var(--ink);border-color:var(--line2)}
+main{max-width:1320px;margin:0 auto;padding:18px max(3vw,16px) 48px}
+h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:22px 0 8px}h3{font-size:14px;margin:18px 0 6px}
+.sub{color:var(--mut);font-size:12.5px}.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:0 0 14px}
+.kpi{padding:10px 14px;cursor:pointer;text-align:left;font:inherit;color:inherit;border:1px solid var(--line);background:var(--surf);border-radius:10px;box-shadow:var(--sh)}
+.kpi:hover{border-color:var(--line2)}.kpi.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kpi i{font-style:normal;font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 10px}.filters label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
+.filters .chk{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:13px;padding-bottom:6px}.sp{flex:1}
+select,input[type=text],input[type=number],input:not([type]),input[type=search]{font:inherit;padding:6px 8px;border:1px solid var(--line2);border-radius:6px;min-width:0;background:var(--surf);color:var(--ink);height:32px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:6px;padding:0 13px;font:inherit;cursor:pointer;border:1px solid var(--line2);background:var(--surf);color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--mut)}.btn.pr{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}.btn.sm{height:26px;padding:0 9px;font-size:12.5px}
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surf)}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}tr:last-child td{border-bottom:0}
+th{position:sticky;top:0;background:var(--surf2);font-weight:600;font-size:12px;color:var(--mut);white-space:nowrap;z-index:1}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.k{white-space:nowrap;font-weight:600}td.z{color:var(--line2)}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--hover)}
+.pill{display:inline-block;padding:0 8px;border-radius:9px;color:#fff;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:19px}
+.pg{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 2px;font-size:12.5px;color:var(--mut)}.pg .sp{flex:1}
+.pg button{min-width:30px;height:28px;border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:6px;cursor:pointer;font:inherit;font-size:12.5px}
+.pg button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}.pg button:disabled{opacity:.4;cursor:default}.pg select{height:28px;padding:2px 6px}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surf2);min-width:120px}
+.imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:10px}.imgs figure{margin:0}.imgs img{width:100%;border-radius:6px;display:block;background:#111;aspect-ratio:4/3;object-fit:contain}
+figcaption{font-size:12px;color:var(--mut);margin-top:3px}
+.note{background:var(--note);border-left:3px solid var(--note-b);color:var(--note-ink);padding:5px 10px;margin:6px 0;font-size:12.5px;border-radius:0 6px 6px 0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}@media(max-width:860px){.cols{grid-template-columns:1fr}}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:13px}dl.kv dt{color:var(--mut)}dl.kv dd{margin:0}
+.tree{max-height:52vh;overflow:auto;padding:8px 12px}.tree details{margin-left:16px}.tree summary{cursor:pointer;padding:2px 0}.tree label{display:inline-flex;gap:6px;align-items:center}
+.hz{white-space:nowrap}.hz button{font:inherit;font-size:12px;height:24px;padding:0 7px;margin-right:4px;cursor:pointer;border:1px solid var(--line2);border-radius:5px;background:var(--surf);color:var(--ink)}.hz button:hover{border-color:var(--acc);color:var(--acc)}
+.job{padding:10px 14px;margin:8px 0}.crumbs{font-size:12.5px;color:var(--mut);margin-bottom:6px}
+.phead{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.shot{padding:12px 14px;margin:0 0 12px}.shot .hd{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.legend{display:grid;grid-template-columns:max-content 1fr;gap:4px 10px;font-size:12.5px;padding:10px 14px;margin-bottom:12px}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}#toast.on{opacity:1}
+</style></head><body>
+<header><div class="hbar"><div class="brand">Fluke <span>Reporter</span></div><nav id="nav"></nav>
+<div class="hr"><span class="sub" id="upd"></span><button class="ib" id="ren" title="Arşivi yeniden tara">↻</button><button class="ib" id="tema" title="Tema"></button></div></div></header>
+<main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
-const SC={'Acil':'#c62828','Öncelikli':'#ef6c00','İzle':'#f9a825','Normal':'#9e9e9e'};
-const ST={'Raporlandı':'#2e7d32','Kısmen':'#f9a825','Raporlanmadı':'#ef6c00','Ölçülmedi':'#9e9e9e'};
-const HZ={'kabul':'#2e7d32','belirsiz':'#f9a825','uyumsuz':'#9e9e9e'};const SEVN=['Acil','Öncelikli','İzle','Normal'];
+const SC={'Acil':'#c62828','Öncelikli':'#e8590c','İzle':'#d9a400','Normal':'#8a919c'};
+const ST={'Raporlandı':'#2e7d32','Kısmen':'#d9a400','Raporlanmadı':'#e8590c','Ölçülmedi':'#8a919c'};
+const HZ={'kabul':'#2e7d32','belirsiz':'#d9a400','uyumsuz':'#8a919c'};const SEVN=['Acil','Öncelikli','İzle','Normal'];
 let D={durum:[]},OPT={},tab='durum';const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pill=(t,c)=>`<span class="pill" style="background:${c}">${esc(t)}</span>`;
 const uniq=a=>[...new Set(a)].filter(x=>x!==''&&x!=null).sort((a,b)=>String(a).localeCompare(String(b),'tr'));
-const opts=(a,all)=>`<option value="">${all}</option>`+a.map(x=>`<option>${esc(x)}</option>`).join('');
+const opts=(a,all,sel)=>`<option value="">${all}</option>`+a.map(x=>`<option${x==sel?' selected':''}>${esc(x)}</option>`).join('');
 const J=async(u,b)=>(await fetch(u,b?{method:'POST',body:JSON.stringify(b)}:undefined)).json();
 const qs=o=>new URLSearchParams(Object.entries(o).filter(([k,v])=>v!==''&&v!=null)).toString();
+const pdfu=r=>'rapor/'+encodeURIComponent(r)+'/rapor.pdf';
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3200)}
+/* ---------------- tema: otomatik → açık → koyu */
+const TEMA=['','light','dark'],TEMA_AD={'':'◐ Otomatik','light':'☀ Açık','dark':'☾ Koyu'};
+function temaGoster(){const t=document.documentElement.dataset.theme||'';$('#tema').textContent=TEMA_AD[t].split(' ')[0];$('#tema').title='Tema: '+TEMA_AD[t].split(' ')[1]+' (değiştirmek için tıkla)'}
+$('#tema').onclick=()=>{const c=document.documentElement.dataset.theme||'',n=TEMA[(TEMA.indexOf(c)+1)%3];if(n)document.documentElement.dataset.theme=n;else delete document.documentElement.dataset.theme;try{n?localStorage.setItem('tema',n):localStorage.removeItem('tema')}catch(e){}temaGoster()};
+$('#ren').onclick=async()=>{toast('Arşiv yeniden taranıyor…');await J('api/yenile',{});await load();toast('Arşiv güncel')};
+/* ---------------- sayfalama: tablo verisi istemcide, sayfa sayfa çizilir */
+const PG={};
+function paged(key,el,rows,head,rowFn,empty){const o=PG[key]=Object.assign(PG[key]||{p:0,n:50},{el,rows,head,rowFn,empty});o.p=Math.min(o.p,Math.max(0,Math.ceil(rows.length/o.n)-1));drawPg(key)}
+function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o.n)),a=o.p*o.n,b=Math.min(N,a+o.n);
+ if(!N){o.el.innerHTML=`<div class="tbl"><div class="empty">${o.empty||'Kayıt yok.'}</div></div>`;return}
+ const nums=[...new Set([0,1,o.p-1,o.p,o.p+1,pc-2,pc-1])].filter(i=>i>=0&&i<pc).sort((x,y)=>x-y);let pb='',prev=-1;
+ nums.forEach(i=>{if(i-prev>1)pb+='<span>…</span>';pb+=`<button class="${i==o.p?'on':''}" onclick="pgGo('${key}',${i})">${i+1}</button>`;prev=i});
+ const bar=`<div class="pg"><span>${a+1}–${b} / ${N}</span><span class="sp"></span><button onclick="pgGo('${key}',${o.p-1})" ${o.p==0?'disabled':''} aria-label="önceki">‹</button>${pb}<button onclick="pgGo('${key}',${o.p+1})" ${o.p>=pc-1?'disabled':''} aria-label="sonraki">›</button>
+ <select onchange="PG['${key}'].n=+this.value;PG['${key}'].p=0;drawPg('${key}')">${[25,50,100,250].map(n=>`<option value="${n}" ${n==o.n?'selected':''}>${n} / sayfa</option>`).join('')}</select></div>`;
+ o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>25?bar:`<div class="pg"><span>${N} kayıt</span></div>`)}
+function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
+/* ---------------- yönlendirme */
 const TABS={durum:'Durum',arama:'Arama',inceleme:'İnceleme',uret:'Rapor üret',raporlar:'Raporlar',esik:'Eşikler'};
-async function load(){D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri: '+D.t;route()}
+async function load(){D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route()}
 function go(t){location.hash=t}
-function route(){const h=decodeURIComponent(location.hash.slice(1))||'durum';const [t,arg]=h.split('/');tab=TABS[t]?t:(t=='incele'?'inceleme':'durum');
- $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${v}</button>`).join('')+`<button onclick="J('api/yenile',{}).then(load)" title="arşivi yeniden tara">↻</button>`;
- if(t=='incele'&&arg)return incele(arg);({durum,arama,inceleme,uret,raporlar,esik})[tab]()}
+function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);const t=parts[0]||'durum';
+ tab=TABS[t]?t:({incele:'inceleme',pano:'durum'}[t]||'durum');
+ $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')">${v}</button>`).join('');
+ if(t=='incele'&&parts[1])return incele(parts[1]);if(t=='pano'&&parts[2])return pano(parts[1],parts.slice(2).join('/'));
+ ({durum,arama,inceleme,uret,raporlar,esik})[tab]();window.scrollTo(0,0)}
 window.onhashchange=route;
 /* ---------------- Durum */
+const F={g:'',d:'',q:''};let DL=[];
 function durum(){const P=D.durum;const c=k=>P.filter(p=>p.durum==k).length;const by={};
- P.forEach(p=>{const v=(by[p.grup]=by[p.grup]||{t:0,R:0,K:0,N:0,O:0});v.t++;v[{'Raporlandı':'R','Kısmen':'K','Raporlanmadı':'N','Ölçülmedi':'O'}[p.durum]]++});
- let h=`<div class="grid">${[['Pano (liste + arşiv)',P.length],['Raporlandı',c('Raporlandı')],['Kısmen',c('Kısmen')],['Raporlanmadı',c('Raporlanmadı')],['Hiç ölçülmedi',c('Ölçülmedi')]].map(([t,v])=>`<div class="kpi"><b>${v}</b><span class="sub">${t}</span></div>`).join('')}</div>`;
- h+='<div class="tbl" style="max-height:none;margin-bottom:14px"><table><tr><th>Grup</th><th>Pano</th><th>Raporlandı</th><th>Kısmen</th><th>Raporlanmadı</th><th>Ölçülmedi</th><th style="width:30%">Dağılım</th></tr>'+
- Object.entries(by).map(([g,v])=>`<tr><td>${esc(g)}</td><td class="n">${v.t}</td><td class="n">${v.R}</td><td class="n">${v.K}</td><td class="n">${v.N}</td><td class="n">${v.O}</td><td><div class="bar">${[['R','Raporlandı'],['K','Kısmen'],['N','Raporlanmadı'],['O','Ölçülmedi']].map(([k,n])=>`<div style="width:${v[k]/v.t*100}%;background:${ST[n]}"></div>`).join('')}</div></td></tr>`).join('')+'</table></div>';
- h+=`<div class="filters"><label>Grup<select id="fg">${opts(uniq(P.map(p=>p.grup)),'Tümü')}</select></label><label>Durum<select id="fd">${opts(Object.keys(ST),'Tümü')}</select></label><label>Ara<input id="fq" placeholder="kod, ad, alan"></label><button class="lt" onclick="secUret()">Listelenen ölçülmüş panoları tek raporda üret</button></div><div id="dl"></div>`;
- $('#main').innerHTML=h;['#fg','#fd','#fq'].forEach(s=>$(s).oninput=dl);dl()}
-let DL=[];
-function dl(){const g=$('#fg').value,d=$('#fd').value,q=$('#fq').value.toLocaleLowerCase('tr');
- DL=D.durum.filter(p=>(!g||p.grup==g)&&(!d||p.durum==d)&&(!q||(p.kod+' '+p.ad+' '+p.alan).toLocaleLowerCase('tr').includes(q)));
- $('#dl').innerHTML=`<p class="sub">${DL.length} pano</p><div class="tbl"><table><tr><th>Grup</th><th>Alan</th><th>Kod</th><th>Pano adı</th><th>Raporlu/çekim</th><th>Durum</th><th>Rapor</th><th></th></tr>`+
- DL.slice(0,1500).map((p,i)=>`<tr><td>${esc(p.grup)}</td><td>${esc(p.alan)}</td><td>${esc(p.kod)}</td><td>${esc(p.ad)}</td><td class="n">${p.raporlu}/${p.cekim}</td><td>${pill(p.durum,ST[p.durum])}</td><td>${p.raporlar.map(r=>`<a href="rapor/${encodeURIComponent(r)}/rapor.pdf" target="_blank">${esc(r)}</a>`).join('<br>')}</td><td>${p.yollar.length?`<a href="#" onclick="uretTek(${i});return false">rapor üret</a>`:''}</td></tr>`).join('')+'</table></div>'}
-async function uretTek(i){const p=DL[i];await istek({yollar:p.yollar,kapsam:p.kod+' '+p.ad,ensemble:true});go('uret')}
-async function secUret(){const Y=DL.flatMap(p=>p.yollar);if(!Y.length)return alert('Listede ölçülmüş pano yok');const k=prompt(`${Y.length} pano klasörü tek raporda birleşecek. Rapor adı:`,'Seçili panolar');if(k==null)return;await istek({yollar:Y,kapsam:k,ensemble:true});go('uret')}
+ P.forEach(p=>{const v=(by[p.grup]=by[p.grup]||{t:0,'Raporlandı':0,'Kısmen':0,'Raporlanmadı':0,'Ölçülmedi':0});v.t++;v[p.durum]++});
+ const kp=[['','Tüm panolar',P.length,'var(--ink)'],...Object.keys(ST).map(k=>[k,k=='Ölçülmedi'?'Hiç ölçülmedi':k,c(k),ST[k]])];
+ $('#main').innerHTML=`<div class="phead"><div><h1>Raporlama durumu</h1><p class="lead">Pano listeleri (Excel) ile arşivdeki çekimler ve üretilmiş raporlar karşılaştırılır. Bir panoya tıklayınca bulguları rapor üretmeden açılır.</p></div></div>
+ <div class="kpis">${kp.map(([k,t,v,col])=>`<button class="kpi ${F.d==k?'on':''}" onclick="F.d='${k}';durum()"><b>${v}</b><i><span class="dot" style="background:${col}"></span>${t}</i></button>`).join('')}</div>
+ <div class="tbl" style="margin-bottom:16px"><table><tr><th>Grup</th><th class="n">Pano</th>${Object.keys(ST).map(k=>`<th class="n">${k}</th>`).join('')}<th style="width:34%">Dağılım</th></tr>`+
+ Object.entries(by).map(([g,v])=>`<tr class="click" onclick="F.g=F.g=='${esc(g)}'?'':'${esc(g)}';durum()" ${F.g==g?'style="outline:2px solid var(--acc);outline-offset:-2px"':''}><td class="k">${esc(g)}</td><td class="n">${v.t}</td>${Object.keys(ST).map(k=>v[k]?`<td class="n">${v[k]}</td>`:'<td class="n z">·</td>').join('')}<td><div class="bar">${Object.keys(ST).map(n=>`<div style="width:${v[n]/v.t*100}%;background:${ST[n]}" title="${n}: ${v[n]}"></div>`).join('')}</div></td></tr>`).join('')+'</table></div>'+
+ `<div class="filters"><label>Grup<select id="fg">${opts(uniq(P.map(p=>p.grup)),'Tümü',F.g)}</select></label><label>Durum<select id="fd">${opts(Object.keys(ST),'Tümü',F.d)}</select></label><label style="flex:1 1 240px;max-width:360px">Ara<input id="fq" type="search" placeholder="kod, pano adı, alan" value="${esc(F.q)}"></label><span class="sp"></span><button class="btn" onclick="secUret()" title="Listede görünen, çekimi olan panoların hepsi tek PDF + Excel">Listelenenlerden tek rapor</button></div><div id="dl"></div>`;
+ $('#fg').onchange=e=>{F.g=e.target.value;durum()};$('#fd').onchange=e=>{F.d=e.target.value;durum()};$('#fq').oninput=e=>{F.q=e.target.value;dl()};dl()}
+function dl(){const q=F.q.toLocaleLowerCase('tr');
+ DL=D.durum.filter(p=>(!F.g||p.grup==F.g)&&(!F.d||p.durum==F.d)&&(!q||(p.kod+' '+p.ad+' '+p.alan).toLocaleLowerCase('tr').includes(q)));
+ paged('durum',$('#dl'),DL,'<tr><th>Pano</th><th>Grup › alan</th><th class="n">Raporlu / çekim</th><th>Durum</th><th>Rapor</th><th></th></tr>',
+ (p,i)=>`<tr class="${p.cekim?'click':''}" ${p.cekim?`onclick="openP(${i})"`:''}><td><b>${esc(p.kod)}</b><br><span class="sub">${esc(p.ad)||'—'}</span></td><td class="sub">${esc(p.grup)}<br>${esc(p.alan)}</td><td class="n">${p.raporlu} / ${p.cekim}</td><td>${pill(p.durum,ST[p.durum])}</td>
+ <td>${p.raporlar.slice(-2).map(r=>`<a href="${pdfu(r)}" target="_blank" onclick="event.stopPropagation()">${esc(r)}</a>`).join('<br>')}</td><td class="n">${p.yollar.length?`<button class="btn sm" onclick="event.stopPropagation();uretTek(${i})">${p.durum=='Raporlandı'?'PDF':'Rapor üret'}</button>`:''}</td></tr>`,
+ 'Bu süzgece uyan pano yok.')}
+function openP(i){const p=DL[i];go('pano/'+encodeURIComponent(p.grup)+'/'+encodeURIComponent(p.kod))}
+async function uretTek(i){const p=DL[i];const r=await istek({yollar:p.yollar,kapsam:p.kod+' '+p.ad,ensemble:true});if(r&&!r.hazir&&!r.hata){toast('Rapor üretimi başladı');go('uret')}}
+async function secUret(){const Y=DL.flatMap(p=>p.yollar);if(!Y.length)return toast('Listede ölçülmüş pano yok');const k=prompt(`${DL.filter(p=>p.yollar.length).length} pano tek raporda birleşecek. Rapor adı:`,'Seçili panolar');if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:true});if(r&&!r.hazir&&!r.hata)go('uret')}
+/* ---------------- Pano görünümü (rapor üretmeden) */
+async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükleniyor…</p>';
+ const r=await fetch('api/pano?'+qs({grup,kod}));if(!r.ok){$('#main').innerHTML='<p class="empty">Pano bulunamadı.</p>';return}
+ const X=await r.json(),p=X.pano,C=X.cekimler,cnt={};C.forEach(s=>(s.findings||[]).forEach(f=>cnt[f.sev]=(cnt[f.sev]||0)+1));
+ const an=C.filter(s=>s.analiz).length;window._P=p;
+ $('#main').innerHTML=`<div class="crumbs"><a href="#durum">← Durum</a> · ${esc(p.grup)} › ${esc(p.alan)}</div>
+ <div class="phead"><div><h1>${esc(p.kod)} <span class="sub" style="font-size:15px;font-weight:400">${esc(p.ad)}</span></h1>
+ <div class="sub">${p.cekim} çekim · ${an} analiz edilmiş · ${pill(p.durum,ST[p.durum])} ${['Acil','Öncelikli','İzle'].filter(k=>cnt[k]).map(k=>pill(cnt[k]+' '+k.toLocaleLowerCase('tr'),SC[k])).join(' ')}</div></div>
+ <div style="display:flex;gap:8px">${p.raporlar.length?`<a class="btn" href="${pdfu(p.raporlar[p.raporlar.length-1])}" target="_blank">PDF raporu</a>`:''}<button class="btn pr" onclick="istek({yollar:_P.yollar,kapsam:_P.kod+' '+_P.ad,ensemble:true}).then(r=>{if(r&&!r.hazir&&!r.hata){toast('Rapor üretimi başladı');go('uret')}})">${p.durum=='Raporlandı'?'PDF / Excel al':'Rapor üret'}</button></div></div>
+ <div class="card legend">${Object.entries(X.aksiyon).map(([k,v])=>`<div>${pill(k,SC[k])}</div><div>${esc(v)}</div>`).join('')}</div>
+ ${an?'':`<div class="card empty">Bu panonun çekimleri henüz analiz edilmedi. “Rapor üret” ile analiz edilir (çekim başına birkaç saniye); sonra bulgular burada da görünür.</div>`}
+ ${C.map(s=>!s.analiz?`<div class="card shot"><b>${esc(s.dosya)}</b> <span class="sub">· ${esc(s.tarih)} · analiz edilmedi</span></div>`:
+ `<div class="card shot"><div class="hd"><div><b>${esc(s.dosya)}</b> <span class="sub">· ${esc(s.tarih)} · ortam ≈${s.amb} °C · en sıcak ${s.tmax} °C</span> ${s.align=='kabul'?'':pill('hizalama '+s.align,HZ[s.align])}</div><a class="sub" href="#incele/${s.sha}">Hata ayıklama görünümü →</a></div>
+ <div class="imgs"><figure><img src="api/rimg?sha=${s.sha}&t=v" loading="lazy" alt="görünür"></figure><figure><img src="api/rimg?sha=${s.sha}&t=t" loading="lazy" alt="termal"></figure></div>
+ ${s.notes.filter(n=>!(s.align!='kabul'&&/^(Fotoğraf termal|Görünür fotoğraf termal)/.test(n))).map(n=>`<div class="note">${esc(n)}</div>`).join('')}
+ ${s.findings.length?`<div class="tbl" style="margin-top:8px"><table><tr><th style="width:90px">Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>${s.findings.map(f=>`<tr><td>${pill(f.sev,SC[f.sev])}</td><td class="k">${esc(f.eleman)}</td><td class="n">${f.tmax} °C</td><td class="n">${f.dt>0?'+':''}${f.dt}</td><td>${esc(f.aciklama)}</td></tr>`).join('')}</table></div>`:'<p class="sub" style="margin:8px 0 0">Eşik üstü bulgu yok.</p>'}</div>`).join('')}`;window.scrollTo(0,0)}
 /* ---------------- Arama */
 let AR=[];
-function arama(){$('#main').innerHTML=`<p class="sub">Tüm raporlanmış çekimlerdeki eleman ölçümleri ve bulgular (indeks). Örnek: Grup=Üretim 1, Eleman=PLC / modül, Kritiklik=Öncelikli ve üstü.</p>
+function arama(){$('#main').innerHTML=`<h1>Arama</h1><p class="lead">Analiz edilmiş tüm çekimlerdeki eleman ölçümleri ve bulgular. Örnek: Grup = Üretim 1, Eleman = PLC / modül, Kritiklik = Öncelikli ve üstü. Satıra tıkla: çekimi incele.</p>
  <div class="filters"><label>Grup<select id="ag">${opts(OPT.grup,'Tümü')}</select></label><label>Alan<select id="aa">${opts(OPT.alan,'Tümü')}</select></label>
- <label>Eleman türü<select id="at">${opts(OPT.eleman,'Tümü')}</select></label><label><span><input type="checkbox" id="an"> yalnız eleman bulunamayan noktalar</span></label>
- <label>Kritiklik<select id="as"><option value="">Tümü</option><option value="b">Yalnız bulgular</option><option value="Öncelikli">Öncelikli ve üstü</option><option value="Acil">Acil</option><option value="Normal">Normal</option></select></label>
- <label>Tmax ≥ °C<input id="am" type="number" style="width:90px"></label><label>Pano / metin<input id="aq" placeholder="kod, ad, açıklama"></label>
- <button class="lt" onclick="aramaUret()">Bu sonuçların çekimlerinden rapor</button></div><div id="al"></div>`;
- ['#ag','#aa','#at','#an','#as','#am','#aq'].forEach(s=>$(s).onchange=al);$('#aq').oninput=al;al()}
+ <label>Eleman türü<select id="at">${opts(OPT.eleman,'Tümü')}</select></label>
+ <label>Kritiklik<select id="as"><option value="">Tümü</option><option value="b" selected>Yalnız bulgular</option><option value="Öncelikli">Öncelikli ve üstü</option><option value="Acil">Acil</option><option value="Normal">Normal</option></select></label>
+ <label>Tmax ≥ °C<input id="am" type="number" style="width:90px"></label><label style="flex:1 1 200px;max-width:320px">Pano / metin<input id="aq" type="search" placeholder="kod, ad, gerekçe"></label>
+ <label class="chk"><input type="checkbox" id="an"> yalnız eleman bulunamayan noktalar</label><span class="sp"></span><button class="btn" onclick="aramaUret()">Sonuçlardan rapor</button></div><div id="al"></div>`;
+ ['#ag','#aa','#at','#an','#as','#am'].forEach(s=>$(s).onchange=al);$('#aq').oninput=al;al()}
 async function al(){const p={grup:$('#ag').value,alan:$('#aa').value,eleman:$('#at').value,nokta:$('#an').checked?'1':'',sev:$('#as').value,tmin:$('#am').value,q:$('#aq').value};
- AR=await J('api/ara?'+qs(p));
- $('#al').innerHTML=`<p class="sub">${AR.length} satır${AR.length>=3000?' (ilk 3000)':''} · satıra tıkla: çekimi incele</p><div class="tbl"><table><tr><th>Kritiklik</th><th>Grup</th><th>Alan</th><th>Pano</th><th>Eleman</th><th>Tmax</th><th>ΔT ortam</th><th>Tarih</th><th>Açıklama</th></tr>`+
- AR.map(r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td>${pill(r.sev,SC[r.sev])}</td><td>${esc(r.grup)}</td><td>${esc(r.alan)}</td><td>${esc(r.pano)}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.eleman)}</td><td class="n">${r.tmax}</td><td class="n">${r.dt??''}</td><td>${esc(r.tarih)}</td><td>${esc(r.aciklama)}</td></tr>`).join('')+'</table></div>'}
-async function aramaUret(){const Y=uniq(AR.map(r=>r.yol));if(!Y.length)return;const k=prompt(`${Y.length} çekim tek raporda birleşecek. Rapor adı:`,'Arama sonucu');if(k==null)return;await istek({yollar:Y,kapsam:k,ensemble:true});go('uret')}
+ AR=await J('api/ara?'+qs(p));if(PG.arama)PG.arama.p=0;
+ paged('arama',$('#al'),AR,'<tr><th>Kritiklik</th><th>Pano</th><th>Grup › alan</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Tarih</th><th>Gerekçe</th></tr>',
+ r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td>${pill(r.sev,SC[r.sev])}</td><td><b>${esc(r.pano)}</b><br><span class="sub">${esc(r.ad)}</span></td><td class="sub">${esc(r.grup)}<br>${esc(r.alan)}</td><td>${esc(r.eleman)}</td><td class="n">${r.tmax}</td><td class="n">${r.dt??''}</td><td class="sub">${esc(r.tarih)}</td><td>${esc(r.aciklama)}</td></tr>`,
+ 'Sonuç yok. Süzgeçleri gevşetin.'+(AR.length>=3000?' (ilk 3000 satır)':''))}
+async function aramaUret(){const Y=uniq(AR.map(r=>r.yol));if(!Y.length)return toast('Sonuç yok');const k=prompt(`${Y.length} çekim tek raporda birleşecek. Rapor adı:`,'Arama sonucu');if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:true});if(r&&!r.hazir&&!r.hata)go('uret')}
 /* ---------------- İnceleme listesi */
-function inceleme(){$('#main').innerHTML=`<p class="sub">Analiz edilmiş her çekim. Sorunlu görüntüleri bulmak için süz; satıra tıklayınca hata ayıklama görünümü açılır (tüm tespitler, tepe noktaları, kamera ekranı, hizalama bindirmesi) ve sorun işaretlenebilir.</p>
+function inceleme(){$('#main').innerHTML=`<h1>İnceleme</h1><p class="lead">Analiz edilmiş her çekim. Sorunlu görüntüleri bulmak için süz; satıra tıklayınca hata ayıklama görünümü açılır (tüm tespitler, tepe noktaları, kamera ekranı, hizalama bindirmesi) ve sorun işaretlenebilir.</p>
  <div class="filters"><label>Hizalama<select id="ih"><option value="">Tümü</option><option>kabul</option><option>belirsiz</option><option>uyumsuz</option></select></label>
  <label>Uyarı<select id="iu"><option value="">—</option><option value="karanlık">karanlık fotoğraf</option><option value="bulanık">termal bulanık</option><option value="DOĞRULANMADI">sıcaklık doğrulanmadı</option><option value="Kimlik">kimlik/okuma sorunu</option></select></label>
- <label><span><input type="checkbox" id="is"> sıcaklık şüpheli</span></label><label><span><input type="checkbox" id="in"> açık notu olan</span></label>
- <label>Pano / dosya<input id="iq"></label></div><div id="il"></div><h3>Notlar (inceleme kuyruğu)</h3><div id="nl"></div>`;
+ <label style="flex:1 1 200px;max-width:320px">Pano / dosya<input id="iq" type="search"></label><label class="chk"><input type="checkbox" id="is"> sıcaklık şüpheli</label><label class="chk"><input type="checkbox" id="in"> açık notu olan</label></div><div id="il"></div><h2>Notlar (inceleme kuyruğu)</h2><div id="nl"></div>`;
  ['#ih','#iu','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;il();nl()}
-async function il(){const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));
- $('#il').innerHTML=`<p class="sub">${R.length} çekim</p><div class="tbl"><table><tr><th>Pano</th><th>Dosya</th><th>Hizalama</th><th>En yüksek</th><th>Tmin–Tmax</th><th>Eleman</th><th>Not</th><th>Uyarılar</th></tr>`+
- R.map(r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td>${esc(r.pano)}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td class="sub">${esc(r.notlar)}</td></tr>`).join('')+'</table></div>'}
-async function nl(){const N=await J('api/notlar');$('#nl').innerHTML=N.length?`<div class="tbl" style="max-height:40vh"><table><tr><th>#</th><th>Tarih</th><th>Pano</th><th>Etiket</th><th>Not</th><th>Durum</th><th></th></tr>`+
- N.map(n=>`<tr><td>${n.id}</td><td>${esc(n.olusma)}</td><td><a href="#incele/${n.sha}">${esc(n.pano||n.sha.slice(0,8))}</a></td><td>${esc(n.etiket)}</td><td>${esc(n.metin)}</td><td>${esc(n.durum)}</td><td>${n.durum=='açık'?`<a href="#" onclick="J('api/not',{id:${n.id},durum:'çözüldü'}).then(nl);return false">çözüldü</a>`:''}</td></tr>`).join('')+'</table></div>':'<p class="sub">Henüz not yok.</p>'}
+async function il(){const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
+ paged('incl',$('#il'),R,'<tr><th>Pano</th><th>Dosya</th><th>Hizalama</th><th>En yüksek</th><th class="n">Tmin–Tmax</th><th class="n">Eleman</th><th class="n">Not</th><th>Uyarılar</th></tr>',
+ r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td><b>${esc(r.pano)}</b><br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td class="sub">${esc(r.notlar)}</td></tr>`,'Bu süzgece uyan çekim yok.')}
+async function nl(){const N=await J('api/notlar');
+ paged('notlar',$('#nl'),N,'<tr><th>#</th><th>Tarih</th><th>Pano</th><th>Etiket</th><th>Not</th><th>Durum</th><th></th></tr>',
+ n=>`<tr><td>${n.id}</td><td class="sub">${esc(n.olusma)}</td><td><a href="#incele/${n.sha}">${esc(n.pano||n.sha.slice(0,8))}</a></td><td>${esc(n.etiket)}</td><td>${esc(n.metin)}</td><td>${esc(n.durum)}</td><td>${n.durum=='açık'?`<button class="btn sm" onclick="J('api/not',{id:${n.id},durum:'çözüldü'}).then(nl)">çözüldü</button>`:''}</td></tr>`,
+ 'Henüz not yok. Bir çekimi açıp “Sorun işaretle” ya da satırlardaki düğmelerle not bırakılır.')}
 /* ---------------- İnceleme detayı */
-async function incele(sha){const r=await fetch('api/incele?sha='+sha);if(!r.ok){$('#main').innerHTML='<p>Çekim bulunamadı.</p>';return}const X=await r.json(),a=X.an,d=X.dosya[0];
+async function incele(sha){$('#main').innerHTML='<p class="empty">Çekim yükleniyor…</p>';const r=await fetch('api/incele?sha='+sha);if(!r.ok){$('#main').innerHTML='<p class="empty">Çekim bulunamadı.</p>';return}const X=await r.json(),a=X.an,d=X.dosya[0];
  const f2=v=>v==null?'—':(+v).toFixed(3);
- $('#main').innerHTML=`<p><a href="#inceleme">← İnceleme listesi</a></p><h2 style="margin:4px 0">${esc(d.pano)} · ${esc(d.yol.split('/').pop())}</h2><div class="sub">${esc(d.grup)} › ${esc(d.alan)} · ${esc(d.ad)} · ${esc(d.tarih)} · ${X.dosya.length>1?X.dosya.length+' aynı dosya kopyası · ':''}raporlar: ${X.raporlar.map(r=>`<a href="rapor/${encodeURIComponent(r)}/rapor.pdf" target="_blank">${esc(r)}</a>`).join(', ')||'—'}</div>
+ $('#main').innerHTML=`<div class="crumbs"><a href="#inceleme">← İnceleme</a> · <a href="#pano/${encodeURIComponent(d.grup)}/${encodeURIComponent(d.pano)}">${esc(d.pano)} pano görünümü</a></div>
+ <div class="phead"><div><h1>${esc(d.pano)} · ${esc(d.yol.split('/').pop())}</h1><div class="sub">${esc(d.grup)} › ${esc(d.alan)} · ${esc(d.ad)} · ${esc(d.tarih)} · ${X.dosya.length>1?X.dosya.length+' aynı dosya kopyası · ':''}raporlar: ${X.raporlar.map(r=>`<a href="${pdfu(r)}" target="_blank">${esc(r)}</a>`).join(', ')||'—'}</div></div></div>
  ${a.notes.map(n=>`<div class="note">${esc(n)}</div>`).join('')}
  <div class="imgs" style="margin-top:10px">
  <figure><img src="api/dimg?sha=${sha}&t=v" loading="lazy"><figcaption>Görünür fotoğraf: tüm tespitler (no, sınıf, güven). Mavi: sıcaklığı okundu · sarı: okunamadı · gri: sıra kutusu</figcaption></figure>
  <figure><img src="api/dimg?sha=${sha}&t=t" loading="lazy"><figcaption>Termal: tüm tepe noktaları (P) ve eleman kutuları (beyaz: kabul edilen hizalama, sarı: aday hizalamayla nereye düşerdi)</figcaption></figure>
  <figure><img src="api/dimg?sha=${sha}&t=o" loading="lazy" onerror="this.parentNode.innerHTML='<p class=sub>Hizalama bindirmesi yok (dönüşüm bulunamadı).</p>'"><figcaption>Hizalama bindirmesi: fotoğraf kenarları termalin üstünde (yeşil: kabul edilen, sarı: aday). Kenarlar pano çerçevesi/cihazlarla örtüşmüyorsa hizalama yanlıştır.</figcaption></figure>
- <figure><img src="api/dimg?sha=${sha}&t=k" loading="lazy"><figcaption>Kamera ekranı (kameranın kaydettiği önizleme; MAKS/MİN değerleriyle çözümü karşılaştırın)</figcaption></figure></div>
- <div class="cols" style="margin-top:14px"><div><h3>Ölçüm ve hizalama</h3><dl class="kv">
+ <figure><img src="api/dimg?sha=${sha}&t=k" loading="lazy"><figcaption>${X.kamera_doymus?'<b>Kamera ekranı tek renk (doymuş):</b> kamera Manuel aralıkta kalmış, sahne bu aralığın dışında. Ölçülen sıcaklıklar etkilenmez; yalnız ekran görüntüsü bilgi taşımaz.':'Kamera ekranı (kameranın kaydettiği önizleme; MAKS/MİN değerleriyle çözümü karşılaştırın)'}</figcaption></figure></div>
+ <div class="cols" style="margin-top:14px"><div><h3>Ölçüm ve hizalama</h3><div class="card" style="padding:12px 14px"><dl class="kv">
  <dt>Hizalama</dt><dd>${pill(a.align,HZ[a.align])} ${esc(a.align_reason)}</dd><dt>Doğrudan eşleşme skoru</dt><dd>${f2(a.hiza_skor)} (ikinci tepe ${f2(a.hiza_ikinci)}, ayak izi ${a.hiza_W??'—'} px)</dd>
  <dt>İki yöntem farkı</dt><dd>${a.hiza_fark??'—'} px (kabul ≤ 25)</dd><dt>Önizleme benzerliği</dt><dd>${f2(a.onizleme_benzerlik)}</dd><dt>Aday hizalama</dt><dd>${a.aday_var?'var':'yok'}</dd>
  <dt>Sıcaklık</dt><dd>${a.tmin}–${a.tmax} °C · medyan ${a.med} · ortam ≈${a.amb} °C · ε ${a.emis}</dd><dt>Doğrulama</dt><dd>${a.suspect?pill('şüpheli','#6a1b9a'):a.verified?'aralık içinde':'DOĞRULANMADI'}</dd>
- <dt>Fotoğraf parlaklığı</dt><dd>${a.bright}/255 (karanlık < 45)</dd><dt>Termal keskinlik</dt><dd>${a.sharp} (bulanık < 0,02)</dd><dt>Analiz sürümü</dt><dd>${esc(a.surum)}</dd></dl>
- <h3>Sorun işaretle</h3><div class="filters"><label>Etiket<select id="ne">${X.etiketler.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label><label style="flex:1 1 260px">Not<input id="nm" placeholder="ör. 3 numaralı kutu aslında sigorta"></label><button class="go" onclick="notEkle('${sha}')">Kaydet</button></div>
+ <dt>Fotoğraf parlaklığı</dt><dd>${a.bright}/255 (karanlık < 45)</dd><dt>Termal keskinlik</dt><dd>${a.sharp} (bulanık < 0,02)</dd><dt>Analiz sürümü</dt><dd>${esc(a.surum)}</dd></dl></div>
+ <h3>Sorun işaretle</h3><div class="filters"><label>Etiket<select id="ne">${X.etiketler.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label><label style="flex:1 1 220px">Not<input id="nm" placeholder="ör. 3 numaralı kutu aslında sigorta"></label><button class="btn pr" onclick="notEkle('${sha}')">Kaydet</button></div>
  ${X.notlar.map(n=>`<div class="note"><b>${esc(n.etiket)}</b> · ${esc(n.olusma)} · ${esc(n.durum)}<br>${esc(n.metin)}</div>`).join('')}</div>
- <div><h3>Bulgular (güncel eşiklerle)</h3>${a.findings.length?`<div class="tbl" style="max-height:none"><table><tr><th>Kritiklik</th><th>Eleman</th><th>Tmax</th><th>Açıklama</th></tr>${a.findings.map(f=>`<tr><td>${pill(f.sev,SC[f.sev])}</td><td>${esc(f.eleman)}</td><td class="n">${f.tmax}</td><td>${esc(f.aciklama)}</td></tr>`).join('')}</table></div>`:'<p class="sub">Bulgu yok.</p>'}
- <h3>Tespitler (${a.dets.length})</h3><div class="tbl" style="max-height:40vh"><table><tr><th>No</th><th>Sınıf</th><th>Güven</th><th>Tmax</th><th>ΔT ortam</th><th>ΔT benzer</th><th>Kritiklik</th><th>İşaretle</th></tr>${a.dets.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.ad)}</td><td class="n">${t.score}</td><td class="n">${t.tmax??'—'}</td><td class="n">${t.dt??''}</td><td class="n">${t.dt_benzer??''}</td><td>${t.sev?pill(t.sev,SC[t.sev]):''}</td><td class="hz"><button onclick="hizli('${sha}','Yanlış eleman / sınıf','#${i+1} ${esc(t.ad)}: yanlış sınıf ya da eleman değil')">yanlış</button><button onclick="hizli('${sha}','Sıcaklık şüpheli','#${i+1} ${esc(t.ad)}: ölçülen sıcaklık şüpheli (${t.tmax??'—'} °C)')">sıcaklık?</button></td></tr>`).join('')}</table></div>
- <h3>Tepe noktaları (${a.peaks.length})</h3><div class="tbl" style="max-height:30vh"><table><tr><th>P</th><th>Tmax</th><th>ΔT ortam</th><th>ΔT faz</th><th>Sahibi</th><th>Yakın</th><th>İşaretle</th></tr>${a.peaks.map((p,i)=>`<tr><td>P${i+1}</td><td class="n">${p.tmax}</td><td class="n">${p.dt}</td><td class="n">${p.dt_faz??''}</td><td>${p.owner!=null?'#'+(p.owner+1)+' '+esc(a.dets[p.owner].ad):''}</td><td>${p.near!=null?'#'+(p.near+1)+' '+esc(a.dets[p.near].ad):''}</td><td class="hz"><button onclick="hizli('${sha}','Yanlış alarm','P${i+1} (${p.tmax} °C): gerçek sıcak nokta değil')">yanlış alarm</button><button onclick="hizli('${sha}','Eksik eleman (model görmedi)','P${i+1} (${p.tmax} °C): buradaki eleman tespit edilmemiş')">eleman eksik</button></td></tr>`).join('')}</table></div></div></div>`}
+ <div><h3>Bulgular (güncel eşiklerle)</h3>${a.findings.length?`<div class="tbl"><table><tr><th>Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th>Gerekçe</th></tr>${a.findings.map(f=>`<tr><td>${pill(f.sev,SC[f.sev])}</td><td class="k">${esc(f.eleman)}</td><td class="n">${f.tmax}</td><td>${esc(f.aciklama)}</td></tr>`).join('')}</table></div>`:'<p class="sub">Bulgu yok.</p>'}
+ <h3>Tespitler (${a.dets.length})</h3><div class="tbl" style="max-height:40vh"><table><tr><th>No</th><th>Sınıf</th><th class="n">Güven</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th class="n">ΔT benzer</th><th>Kritiklik</th><th>İşaretle</th></tr>${a.dets.map((t,i)=>`<tr><td>${i+1}</td><td>${esc(t.ad)}</td><td class="n">${t.score}</td><td class="n">${t.tmax??'—'}</td><td class="n">${t.dt??''}</td><td class="n">${t.dt_benzer??''}</td><td>${t.sev?pill(t.sev,SC[t.sev]):''}</td><td class="hz"><button onclick="hizli('${sha}','Yanlış eleman / sınıf','#${i+1} ${esc(t.ad)}: yanlış sınıf ya da eleman değil')">yanlış</button><button onclick="hizli('${sha}','Sıcaklık şüpheli','#${i+1} ${esc(t.ad)}: ölçülen sıcaklık şüpheli (${t.tmax??'—'} °C)')">sıcaklık?</button></td></tr>`).join('')}</table></div>
+ <h3>Tepe noktaları (${a.peaks.length})</h3><div class="tbl" style="max-height:34vh"><table><tr><th>P</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th class="n">ΔT faz</th><th>Sahibi</th><th>Yakın</th><th>İşaretle</th></tr>${a.peaks.map((p,i)=>`<tr><td>P${i+1}</td><td class="n">${p.tmax}</td><td class="n">${p.dt}</td><td class="n">${p.dt_faz??''}</td><td>${p.owner!=null?'#'+(p.owner+1)+' '+esc(a.dets[p.owner].ad):''}</td><td>${p.near!=null?'#'+(p.near+1)+' '+esc(a.dets[p.near].ad):''}</td><td class="hz"><button onclick="hizli('${sha}','Yanlış alarm','P${i+1} (${p.tmax} °C): gerçek sıcak nokta değil')">yanlış alarm</button><button onclick="hizli('${sha}','Eksik eleman (model görmedi)','P${i+1} (${p.tmax} °C): buradaki eleman tespit edilmemiş')">eleman eksik</button></td></tr>`).join('')}</table></div></div></div>`;window.scrollTo(0,0)}
 /* tek tıkla işaret: not metni otomatik, istenirse ek açıklama sorulur */
-async function hizli(sha,etiket,metin){const ek=prompt(etiket+' — '+metin+'. Ek not (boş bırakılabilir):','');if(ek==null)return;await J('api/not',{sha,etiket,metin:metin+(ek?' — '+ek:'')});incele(sha)}
-async function notEkle(sha){await J('api/not',{sha,etiket:$('#ne').value,metin:$('#nm').value});incele(sha)}
+async function hizli(sha,etiket,metin){const ek=prompt(etiket+' — '+metin+'. Ek not (boş bırakılabilir):','');if(ek==null)return;await J('api/not',{sha,etiket,metin:metin+(ek?' — '+ek:'')});toast('Not kaydedildi');incele(sha)}
+async function notEkle(sha){await J('api/not',{sha,etiket:$('#ne').value,metin:$('#nm').value});toast('Not kaydedildi');incele(sha)}
 /* ---------------- Rapor üret */
 function uret(){const P=D.durum.filter(p=>p.yollar.length);const T={};
  P.forEach(p=>{const g=p.grup_yol,a=p.alan_yol.includes('/')?p.alan_yol:g;((T[g]=T[g]||{})[a]=T[g][a]||[]).push(p)});
- $('#main').innerHTML=`<p class="sub">Fabrika, alan ya da pano seç (birden çok seçilebilir); seçilenler <b>tek PDF + Excel</b> raporunda birleşir. Daha önce analiz edilmiş çekimler önbellekten gelir (saniyeler); yeniler analiz edilir.</p>
- <div class="filters"><label style="flex:1 1 260px">Rapor adı<input id="uk" placeholder="ör. Üretim 4 pres + fırın"></label><label><span><input type="checkbox" id="ue" checked> 3 model birleşik</span></label><label title="Kaynak dosyalar, eşikler ve kod değişmediyse rapor yeniden üretilmez, mevcut PDF açılır"><span><input type="checkbox" id="uz"> güncel olsa da yeniden üret</span></label><button class="go" onclick="uretSecili()">Seçilenlerden rapor üret</button><span class="sub" id="usay"></span></div>
- <div class="tree">${Object.entries(T).map(([g,A])=>`<details><summary><label><input type="checkbox" data-y="${esc(g)}" onchange="tik(this)"> <b>${esc(g)}</b></label> <span class="sub">${Object.values(A).flat().length} pano</span></summary>${Object.entries(A).map(([a,ps])=>`<details><summary><label><input type="checkbox" data-y="${esc(a)}" onchange="tik(this)"> ${esc(a.split('/').pop())}</label> <span class="sub">${ps.length} pano</span></summary>${ps.map(p=>`<div style="margin-left:18px"><label><input type="checkbox" data-y="${esc(p.yollar.join('|'))}" onchange="tik(this)"> ${esc(p.kod)} <span class="sub">${esc(p.ad)} · ${p.cekim} çekim · ${esc(p.durum)}</span></label></div>`).join('')}</details>`).join('')}</details>`).join('')}</div>
- <h3>İşler</h3><div id="jobs"></div>`;jobs()}
-function tik(el){el.closest('details')?.querySelectorAll('input[type=checkbox]').forEach(c=>{if(c!==el)c.checked=el.checked});$('#usay').textContent=secili().length+' seçim'}
+ $('#main').innerHTML=`<h1>Rapor üret</h1><p class="lead">Fabrika, alan ya da pano seç (birden çok seçilebilir); seçilenler <b>tek PDF + Excel</b> raporunda birleşir. Analiz edilmiş çekimler önbellekten gelir; aynı rapor zaten günceldiyse yeniden üretilmez, hemen açılır.</p>
+ <div class="filters"><label style="flex:1 1 260px;max-width:420px">Rapor adı<input id="uk" placeholder="ör. Üretim 4 pres + fırın"></label><label class="chk"><input type="checkbox" id="ue" checked> 3 model birleşik</label><label class="chk" title="Kaynak dosyalar, eşikler ve kod değişmediyse rapor yeniden üretilmez, mevcut PDF açılır"><input type="checkbox" id="uz"> güncel olsa da yeniden üret</label><span class="sp"></span><span class="sub" id="usay"></span><button class="btn pr" onclick="uretSecili()">Seçilenlerden rapor üret</button></div>
+ <div class="card tree">${Object.entries(T).map(([g,A])=>`<details><summary><label><input type="checkbox" data-y="${esc(g)}" onchange="tik(this)"> <b>${esc(g)}</b></label> <span class="sub">${Object.values(A).flat().length} pano</span></summary>${Object.entries(A).map(([a,ps])=>`<details><summary><label><input type="checkbox" data-y="${esc(a)}" onchange="tik(this)"> ${esc(a.split('/').pop())}</label> <span class="sub">${ps.length} pano</span></summary>${ps.map(p=>`<div style="margin-left:18px"><label><input type="checkbox" data-y="${esc(p.yollar.join('|'))}" onchange="tik(this)"> ${esc(p.kod)} <span class="sub">${esc(p.ad)} · ${p.cekim} çekim · ${esc(p.durum)}</span></label></div>`).join('')}</details>`).join('')}</details>`).join('')}</div>
+ <h2>İşler</h2><div id="jobs"></div>`;jobs()}
+function tik(el){el.closest('details')?.querySelectorAll('input[type=checkbox]').forEach(c=>{if(c!==el)c.checked=el.checked});$('#usay').textContent=secili().length+' klasör seçili'}
 function secili(){const out=[];document.querySelectorAll('.tree input:checked').forEach(c=>{const par=c.closest('details')?.parentElement?.closest('details');const pc=par?.querySelector(':scope>summary input');if(pc&&pc.checked&&pc!==c)return;out.push(...c.dataset.y.split('|'))});return uniq(out)}
-async function uretSecili(){const Y=secili();if(!Y.length)return alert('Seçim yok');await istek({yollar:Y,kapsam:$('#uk').value,ensemble:$('#ue').checked,zorla:$('#uz').checked});jobs()}
+async function uretSecili(){const Y=secili();if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');await istek({yollar:Y,kapsam:$('#uk').value,ensemble:$('#ue').checked,zorla:$('#uz').checked});jobs()}
 /* rapor güncelse süreç başlamaz, PDF hemen açılır */
-async function istek(b){const r=await J('api/uret',b);if(r.hata)alert(r.hata);else if(r.hazir)window.open('rapor/'+encodeURIComponent(r.rapor)+'/rapor.pdf','_blank');return r}
+async function istek(b){const r=await J('api/uret',b);if(r.hata)alert(r.hata);else if(r.hazir){window.open(pdfu(r.rapor),'_blank');toast('Rapor güncel; mevcut PDF açıldı')}return r}
 async function jobs(){const el=$('#jobs');if(!el)return;const JS=await J('api/isler');
- el.innerHTML=JS.length?JS.map(j=>`<div class="job"><b>${esc(j.kapsam)}</b> <span class="sub">${esc(j.basla)} · ${j.bitti?(j.kod==0?(j.hazir?'zaten günceldi, mevcut rapor açıldı':'bitti'):'HATA'):'çalışıyor… '+esc(j.ilerleme)}</span>${j.bitti&&j.kod==0?' · '+links(j.rapor):''}${j.bitti&&j.kod!=0?`<pre class="sub">${esc(j.son.join('\n'))}</pre>`:''}</div>`).join(''):'<p class="sub">Henüz iş yok.</p>';
+ el.innerHTML=JS.length?JS.map(j=>`<div class="card job"><b>${esc(j.kapsam)}</b> <span class="sub">${esc(j.basla)} · ${j.bitti?(j.kod==0?(j.hazir?'zaten günceldi':'bitti'):'HATA'):'çalışıyor… '+esc(j.ilerleme)}</span>${j.bitti&&j.kod==0?'<div style="margin-top:4px">'+links(j.rapor)+'</div>':''}${j.bitti&&j.kod!=0?`<pre class="sub">${esc(j.son.join('\n'))}</pre>`:''}</div>`).join(''):'<div class="card empty">Henüz iş yok.</div>';
  if(JS.some(j=>!j.bitti))setTimeout(jobs,3000);else if(JS.length&&!window._yen){window._yen=1;D=await J('api/durum')}}
-const links=r=>`<a href="rapor/${encodeURIComponent(r)}/rapor.pdf" target="_blank">PDF</a> · <a href="rapor/${encodeURIComponent(r)}/rapor.xlsx">Excel</a> · <a href="rapor/${encodeURIComponent(r)}/rapor.html" target="_blank">HTML</a> · <a href="zip/${encodeURIComponent(r)}">Paylaşım paketi (zip)</a>`;
+const links=r=>`<a href="${pdfu(r)}" target="_blank">PDF</a> · <a href="rapor/${encodeURIComponent(r)}/rapor.xlsx">Excel</a> · <a href="rapor/${encodeURIComponent(r)}/rapor.html" target="_blank">HTML</a> · <a href="zip/${encodeURIComponent(r)}">Paylaşım paketi (zip)</a>`;
 /* ---------------- Raporlar */
 async function raporlar(){const R=await J('api/raporlar');
- $('#main').innerHTML=`<p class="sub">Üretilmiş raporlar. Paylaşım paketi: PDF + Excel + HTML tek zip.</p><div class="tbl" style="max-height:none"><table><tr><th>Rapor</th><th>Kapsam</th><th>Tarih</th><th>Çekim</th><th>Acil</th><th>Öncelikli</th><th>İzle</th><th>Dosyalar</th></tr>`+
- R.map(r=>`<tr><td>${esc(r.ad)}</td><td>${esc(r.kapsam)}</td><td>${esc(r.olusma)}</td><td class="n">${r.cekim}</td><td class="n">${r.acil}</td><td class="n">${r.oncelikli}</td><td class="n">${r.izle}</td><td>${links(r.ad)}</td></tr>`).join('')+'</table></div>'}
+ $('#main').innerHTML=`<h1>Raporlar</h1><p class="lead">Üretilmiş raporlar. Paylaşım paketi: PDF + Excel + HTML tek zip.</p><div id="rl"></div>`;
+ paged('rap',$('#rl'),R,'<tr><th>Rapor</th><th>Kapsam</th><th>Tarih</th><th class="n">Çekim</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th>Dosyalar</th></tr>',
+ r=>`<tr><td class="k">${esc(r.ad)}</td><td>${esc(r.kapsam)}</td><td class="sub">${esc(r.olusma)}</td><td class="n">${r.cekim}</td><td class="n">${r.acil||'·'}</td><td class="n">${r.oncelikli||'·'}</td><td class="n">${r.izle||'·'}</td><td>${links(r.ad)}</td></tr>`,'Henüz rapor yok.')}
 /* ---------------- Eşikler */
 async function esik(){const E=await J('api/esik');const S=E.siniflar;window._E=E;
- $('#main').innerHTML=`<p class="sub">${esc(E._aciklama)}</p><div class="tbl" style="max-height:none"><table><tr><th>Tür</th><th>İzle ≥</th><th>Öncelikli ≥</th><th>Acil ≥</th><th>Ortam farkı</th><th>Not</th><th>Kaynak</th></tr>`+
- Object.entries(S).map(([k,v])=>`<tr><td>${esc(k=='_genel'?'Genel (eleman bulunamadı)':k)}</td>${[0,1,2].map(i=>`<td><input type="number" style="width:70px" data-k="${esc(k)}" data-i="${i}" value="${v.mutlak[i]}"></td>`).join('')}<td><input type="checkbox" data-k="${esc(k)}" data-o ${v.ortam?'checked':''}></td><td>${esc(v.not||'')}</td><td>${esc(v.kaynak)}</td></tr>`).join('')+
- `</table></div><div class="filters">${['ortam','benzer'].map(g=>`<b style="align-self:center">${g=='ortam'?'Ortam farkı':'Benzer/faz farkı'}</b>`+['izle','oncelikli','acil'].map(l=>`<label>${l}<input type="number" style="width:70px" data-g="${g}" data-l="${l}" value="${E[g][l]}"></label>`).join('')).join('')}
- <button class="go" onclick="esikKaydet()">Kaydet ve tüm raporları yeniden sınıfla</button></div><p class="sub" id="es"></p>`}
+ $('#main').innerHTML=`<h1>Eşikler</h1><p class="lead">${esc(E._aciklama)}</p><div class="tbl"><table><tr><th>Tür</th><th>İzle ≥</th><th>Öncelikli ≥</th><th>Acil ≥</th><th>Ortam farkı</th><th>Not</th><th>Kaynak</th></tr>`+
+ Object.entries(S).map(([k,v])=>`<tr><td class="k">${esc(k=='_genel'?'Genel (eleman bulunamadı)':k)}</td>${[0,1,2].map(i=>`<td><input type="number" style="width:72px" data-k="${esc(k)}" data-i="${i}" value="${v.mutlak[i]}"></td>`).join('')}<td><input type="checkbox" data-k="${esc(k)}" data-o ${v.ortam?'checked':''}></td><td class="sub">${esc(v.not||'')}</td><td class="sub">${esc(v.kaynak)}</td></tr>`).join('')+
+ `</table></div><div class="filters" style="margin-top:12px">${['ortam','benzer'].map(g=>`<b style="align-self:center">${g=='ortam'?'Ortam farkı':'Benzer/faz farkı'}</b>`+['izle','oncelikli','acil'].map(l=>`<label>${l}<input type="number" style="width:72px" data-g="${g}" data-l="${l}" value="${E[g][l]}"></label>`).join('')).join('')}
+ <span class="sp"></span><button class="btn pr" onclick="esikKaydet()">Kaydet ve tüm raporları yeniden sınıfla</button></div><p class="sub" id="es"></p>`}
 async function esikKaydet(){const E=window._E;document.querySelectorAll('[data-i]').forEach(i=>E.siniflar[i.dataset.k].mutlak[+i.dataset.i]=+i.value);
  document.querySelectorAll('[data-o]').forEach(i=>E.siniflar[i.dataset.k].ortam=i.checked);document.querySelectorAll('[data-g]').forEach(i=>E[i.dataset.g][i.dataset.l]=+i.value);
- $('#es').textContent='kaydediliyor ve raporlar yeniden üretiliyor…';const r=await J('api/esik',E);$('#es').textContent=r.mesaj;load()}
-load();
+ $('#es').textContent='Kaydediliyor ve raporlar yeniden üretiliyor…';const r=await J('api/esik',E);$('#es').textContent=r.mesaj;load()}
+temaGoster();load();
 </script></body></html>
