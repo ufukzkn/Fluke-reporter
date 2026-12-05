@@ -8,6 +8,7 @@
     "UZMAN": "Kaynakta cihaz özelinde sayı bulunamayan yerler için mühendislik varsayımı; üretici kataloğundan doğrulanmalı."
   },
   "fark_dusur": true,
+  "_faz_not": "\"faz\": false olan türlerde (tek gövdeli: trafo, sürücü, PLC, güç kaynağı, fan, priz, kondansatör, reaktif röle) aynı hizadaki komşu noktalarla faz karşılaştırması yapılmaz; gövdenin kendi sıcaklığı alakasız noktalarla kıyaslanmasın.",
   "_fark_dusur_not": "true: sıcaklık türün İzle (mutlak) sınırının altındaysa ortam ve benzer/faz farkı ölçütleri bir seviye düşürülür (İzle → yok, Öncelikli → İzle, Acil → Öncelikli). Kullanıcı isteği 05.12.2026: 'sınırın altındaki 41 °C ortamdan 15 °C yüksek diye uyarı vermemeli'.",
   "benzer": {"izle": 4, "oncelikli": 8, "acil": 15, "_not": "Mutlak sıcaklık türün İzle eşiğinin altındaysa bir seviye düşürülür (fark_dusur). Yükü paylaşmayan türlerde (priz, fan) kullanılmaz. NETA benzer eleman sütunundan uyarlandı: NETA 4–15 °C'yi 'muhtemel kusur' sayar; hizalama/ölçüm payı (~2–3 °C) nedeniyle 4–8 İzle, 8–15 Öncelikli, >15 Acil."},
   "ortam": {"izle": 11, "oncelikli": 21, "acil": 41, "_not": "NETA ortam sütunu. Ortam = pano içinin tahmini: karenin 10. yüzdelik sıcaklığı (IS2'de ortam havası ölçümü yok)."},
@@ -25,15 +26,15 @@
     "relay":               {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN"},
     "special_relay":       {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN"},
     "fuse":                {"mutlak": [70, 85, 100],  "ortam": true,  "kaynak": "UZMAN, NEC", "not": "Sigorta gövdesi yükte doğal olarak ısınır; tutucu/uç ve fazlar arası fark belirleyici"},
-    "capacitor":           {"mutlak": [50, 55, 65],   "ortam": true,  "kaynak": "UZMAN", "not": "Kompanzasyon kondansatörleri genelde 'D' sıcaklık kategorisi (en yüksek ortam ~55 °C); gövde sıcaklığı düşük tutulmalı"},
-    "reactive_relay":      {"mutlak": [55, 65, 75],   "ortam": true,  "kaynak": "UZMAN", "not": "Elektronik"},
-    "plc":                 {"mutlak": [55, 65, 75],   "ortam": true,  "kaynak": "UZMAN", "not": "Elektronik; tipik çalışma ortamı ≤55–60 °C"},
-    "psu":                 {"mutlak": [65, 80, 90],   "ortam": false, "kaynak": "UZMAN", "not": "Güç kaynağı gövdesi normalde sıcaktır; ortam farkı kullanılmaz"},
-    "vfd":                 {"mutlak": [70, 85, 95],   "ortam": false, "kaynak": "UZMAN", "not": "Sürücü soğutucusu normalde sıcaktır; ortam farkı kullanılmaz"},
-    "transformer":         {"mutlak": [85, 105, 125], "ortam": false, "kaynak": "IEC60085, UZMAN", "not": "Kumanda trafosu; B/F sınıfı sargı (130/155 °C) yüzeyde daha düşük görünür"},
+    "capacitor":           {"mutlak": [50, 55, 65],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Kompanzasyon kondansatörleri genelde 'D' sıcaklık kategorisi (en yüksek ortam ~55 °C); gövde sıcaklığı düşük tutulmalı"},
+    "reactive_relay":      {"mutlak": [55, 65, 75],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Elektronik"},
+    "plc":                 {"mutlak": [55, 65, 75],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Elektronik; tipik çalışma ortamı ≤55–60 °C"},
+    "psu":                 {"mutlak": [65, 80, 90],   "ortam": false, "faz": false, "kaynak": "UZMAN", "not": "Güç kaynağı gövdesi normalde sıcaktır; ortam farkı kullanılmaz"},
+    "vfd":                 {"mutlak": [70, 85, 95],   "ortam": false, "faz": false, "kaynak": "UZMAN", "not": "Sürücü soğutucusu normalde sıcaktır; ortam farkı kullanılmaz"},
+    "transformer":         {"mutlak": [85, 105, 125], "ortam": false, "faz": false, "kaynak": "IEC60085, UZMAN", "not": "Kumanda trafosu; B/F sınıfı sargı (130/155 °C) yüzeyde daha düşük görünür"},
     "current_transformer": {"mutlak": [70, 85, 100],  "ortam": true,  "kaynak": "UZMAN, IEC60085"},
-    "socket":              {"mutlak": [55, 65, 75],   "ortam": true,  "benzer": false,  "kaynak": "UZMAN"},
-    "fan":                 {"mutlak": [60, 70, 80],   "ortam": true,  "benzer": false,  "kaynak": "UZMAN"},
+    "socket":              {"mutlak": [55, 65, 75],   "ortam": true, "faz": false,  "benzer": false,  "kaynak": "UZMAN"},
+    "fan":                 {"mutlak": [60, 70, 80],   "ortam": true, "faz": false,  "benzer": false,  "kaynak": "UZMAN"},
     "unknown":             {"mutlak": [60, 75, 90],   "ortam": true,  "kaynak": "KABLO, NEC"}
   }
 }

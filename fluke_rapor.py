@@ -143,7 +143,7 @@ class Detector:
 
 
 # ---------------------------------------------------------------- tek çekim analizi (eşikten bağımsız; önbelleğe girer)
-ANALIZ_SURUM = 'a2-2026-12-05'
+ANALIZ_SURUM = 'a3-2026-12-05'   # a3: tepe noktası ↔ eleman ilişkisi sıcak bölge örtüşmesiyle
 
 
 def _js(o):
@@ -155,6 +155,52 @@ def _js(o):
     if isinstance(o, np.generic):
         return o.item()
     return o
+
+
+def tepeler(T, amb, dets, ok):
+    """Termal tepe noktaları ve elemanlarla ilişkileri.
+    Sahip (owner): nokta eleman kutusunun içinde (±6 px); ya da noktanın SICAK BÖLGESİ (tepeye bağlı, ortam ile tepe arasındaki
+    yarı yüksekliği aşan pikseller) kutuyla belirgin örtüşüyor (bölgenin ≥%20'si ya da kutunun ≥%30'u kutuda). İkincisi,
+    hizalama payı yüzünden sıcak gövdenin kutudan taşan kısmını aynı elemana bağlar (ör. trafonun üst kenarı).
+    Yakın (near): sahibi yoksa 50 px içindeki en yakın eleman (yorumda adıyla anılır)."""
+    sm = cv2.GaussianBlur(np.asarray(T, np.float32), (0, 0), 3)
+    pk = peaks(T, amb)[:30]
+    tepe = []
+    for x, y, tmax in pk:
+        ref_f = phase_ref(x, y, pk)
+        owner = alt = near = None; bolge = False
+        if ok:
+            for di, d in enumerate(dets):
+                q = d.get('ir')
+                if q and q[0] - 6 <= x <= q[2] + 6 and q[1] - 6 <= y <= q[3] + 6 and (owner is None or d['score'] > dets[owner]['score']):
+                    owner = di
+            if owner is None and any(d.get('ir') for d in dets):
+                thr = amb + 0.5 * (float(sm[y, x]) - amb)
+                _, lab = cv2.connectedComponents((sm >= thr).astype(np.uint8), connectivity=8)
+                reg = lab == lab[y, x]; area = int(reg.sum())
+                best = None
+                for di, d in enumerate(dets):
+                    q = d.get('ir')
+                    if not q:
+                        continue
+                    box = max(1, (q[2] - q[0]) * (q[3] - q[1])); ins = int(reg[q[1]:q[3], q[0]:q[2]].sum())
+                    gap = np.hypot(max(q[0] - x, 0, x - q[2]), max(q[1] - y, 0, y - q[3]))
+                    if (ins >= .2 * area or ins >= .3 * box) and area <= 4 * box and gap <= 120 and (best is None or ins > best[0]):
+                        best = (ins, di)
+                if best:
+                    owner, bolge = best[1], True
+            if owner is not None:
+                alt = next((di for di, d in enumerate(dets) if di != owner and d.get('ir') and
+                            d['ir'][0] - BAND <= x <= d['ir'][2] + BAND and d['ir'][1] - BAND <= y <= d['ir'][3] + BAND), None)
+            else:
+                dist = [(max(d['ir'][0] - x, 0, x - d['ir'][2]) ** 2 + max(d['ir'][1] - y, 0, y - d['ir'][3]) ** 2, di)
+                        for di, d in enumerate(dets) if d.get('ir')]
+                if dist and min(dist)[0] <= 50 ** 2:
+                    near = min(dist)[1]
+        tepe.append({'x': x, 'y': y, 'tmax': round(tmax, 1), 'dt': round(tmax - amb, 1),
+                     'dt_faz': round(tmax - ref_f, 1) if ref_f is not None else None, 'owner': owner, 'alt': alt, 'near': near,
+                     'bolge': bolge})
+    return tepe
 
 
 def analyze(path, det):
@@ -206,26 +252,7 @@ def analyze(path, det):
             if len(others) >= 2:
                 d['dt_benzer'] = round(d['tmax'] - float(np.median(others)), 1)
     # termal tepe noktaları (eşik süzgeci rapor anında; burada hepsi saklanır)
-    pk = peaks(T, amb)[:30]
-    tepe = []
-    for x, y, tmax in pk:
-        ref_f = phase_ref(x, y, pk)
-        owner = alt = near = None
-        if ok:
-            for di, d in enumerate(dets):
-                q = d.get('ir')
-                if q and q[0] - 6 <= x <= q[2] + 6 and q[1] - 6 <= y <= q[3] + 6 and (owner is None or d['score'] > dets[owner]['score']):
-                    owner = di
-            if owner is not None:
-                alt = next((di for di, d in enumerate(dets) if di != owner and d.get('ir') and
-                            d['ir'][0] - BAND <= x <= d['ir'][2] + BAND and d['ir'][1] - BAND <= y <= d['ir'][3] + BAND), None)
-            else:   # sahipsiz: 50 px (IR 768) içindeki en yakın eleman, yorumda adıyla anılır
-                dist = [(max(d['ir'][0] - x, 0, x - d['ir'][2]) ** 2 + max(d['ir'][1] - y, 0, y - d['ir'][3]) ** 2, di)
-                        for di, d in enumerate(dets) if d.get('ir')]
-                if dist and min(dist)[0] <= 50 ** 2:
-                    near = min(dist)[1]
-        tepe.append({'x': x, 'y': y, 'tmax': round(tmax, 1), 'dt': round(tmax - amb, 1),
-                     'dt_faz': round(tmax - ref_f, 1) if ref_f is not None else None, 'owner': owner, 'alt': alt, 'near': near})
+    tepe = tepeler(T, amb, dets, ok)
     notes = []
     if al['status'] == 'uyumsuz':
         notes.append('Görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş). Termal ölçüm geçerli; '
@@ -271,7 +298,8 @@ def classify(an):
         sp = dict(p)
         if sp['owner'] is not None:
             d = an['dets'][sp['owner']]
-            pd, kind = (d.get('dt_benzer'), 'benzerlerine göre') if d.get('dt_benzer') is not None else (dt_f, 'faz komşularına göre')
+            faz_ok = (ESIK['siniflar'].get(d['cls']) or ESIK['siniflar']['_genel']).get('faz', True)   # tek gövdeli cihazlarda (trafo, sürücü …) faz yok
+            pd, kind = (d.get('dt_benzer'), 'benzerlerine göre') if d.get('dt_benzer') is not None else ((dt_f, 'faz komşularına göre') if faz_ok else (None, ''))
             sp['sev'], sp['neden'] = judge(d['cls'], sp['tmax'], amb, pd, kind)
         else:
             sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, dt_f, 'faz komşularına göre')
@@ -309,7 +337,7 @@ def findings(a):
             if sp['owner'] in seen:
                 continue  # aynı elemanın ikinci sıcak noktası: en kötüsü zaten yazıldı
             d = a['dets'][sp['owner']]; seen.add(sp['owner'])
-            txt = '; '.join(sp['neden'])
+            txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else '')
             if sp['alt'] is not None:
                 txt += f" · komşu {a['dets'][sp['alt']]['ad']} de olabilir"
             out.append(dict(sev=sp['sev'], eleman=f"{d['ad']} #{sp['owner'] + 1}", no=sp['owner'] + 1, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt))

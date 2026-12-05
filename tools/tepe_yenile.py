@@ -1,0 +1,33 @@
+"""Önbellekteki analizlerin tepe noktası ↔ eleman ilişkilerini yeni kuralla yeniler (05.12.2026, analiz a3).
+
+Eleman tespiti ve hizalama değişmediği için yeniden yapılmaz (YOLO/hizalama çalışmaz): IS2'den yalnız sıcaklık haritası
+okunur, fluke_rapor.tepeler() kayıtlı tespitler ve hizalamayla yeniden çalışır, analiz anahtarı yeni sürüme taşınır.
+Kullanım: .venv-ml/Scripts/python.exe -X utf8 tools/tepe_yenile.py [--arsiv "<2026 KAYITLARI>"]
+"""
+import argparse
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tools'))
+import fluke_rapor as fr  # noqa: E402
+import is2_temp  # noqa: E402
+from rapor_index import Index  # noqa: E402
+
+ap = argparse.ArgumentParser(); ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI'))
+arsiv = pathlib.Path(ap.parse_args().arsiv)
+idx = Index(); n = degisen = 0
+for r in idx.q('SELECT a.sha, a.anahtar, (SELECT MIN(yol) FROM dosya d WHERE d.sha=a.sha) yol FROM analiz a'):
+    an = idx.load_analysis(r['sha'])
+    if an.get('surum') == fr.ANALIZ_SURUM:
+        continue
+    T, _ = is2_temp.temperature(str(arsiv / r['yol']))
+    eski = [(p['x'], p['y'], p['owner'], p['near']) for p in an['peaks']]
+    an['peaks'] = fr._js(fr.tepeler(T, an['amb'], an['dets'], an['align'] == 'kabul'))
+    an['surum'] = fr.ANALIZ_SURUM
+    yeni = [(p['x'], p['y'], p['owner'], p['near']) for p in an['peaks']]
+    idx.put_analysis(r['sha'], fr.ANALIZ_SURUM + '|' + r['anahtar'].split('|', 1)[1], an)
+    n += 1; degisen += eski != yeni
+    if eski != yeni:
+        print(f"{r['yol']}: {sum(1 for p in an['peaks'] if p.get('bolge'))} nokta sıcak bölgeyle elemana bağlandı", flush=True)
+print(f'{n} analiz yenilendi, {degisen} çekimde ilişki değişti')
