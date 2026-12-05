@@ -39,6 +39,72 @@ def imza(yollar, model_anahtari):
     return h.hexdigest()[:20]
 
 
+_KUCUK = {'ve', 'ile', 'de', 'da'}
+
+
+def tr_baslik(t):
+    """'PRES VE KURUTMALAR BÖLGESİ' → 'Pres ve Kurutmalar Bölgesi' (Türkçe büyük/küçük harf kuralıyla)."""
+    low = t.replace('I', 'ı').replace('İ', 'i').lower()
+    out = []
+    for i, w in enumerate(low.split()):
+        if i and w in _KUCUK:
+            out.append(w)
+        else:
+            out.append((w[0].replace('i', 'İ').replace('ı', 'I').upper() if w[0] in 'iı' else w[0].upper()) + w[1:])
+    return ' '.join(out)
+
+
+def alan_adi(sec):
+    """Arşiv alan klasörü adı → okunur ad: '7- PRES VE KURUTMALAR BÖLGESİ' → 'Pres ve Kurutmalar Bölgesi'."""
+    import re
+    t = re.sub(r'^\s*\d+\s*[-.)_]*\s*', '', sec or '').strip() or (sec or '')
+    return tr_baslik(t) if t.isupper() else t
+
+
+def dosya_guvenli(t):
+    return ''.join('-' if ch in r'<>:"/\|?*' else ch for ch in t).strip(' .')[:150]
+
+
+def konum_adi(items):
+    """[(grup, alan, pano)] → raporun konumunu anlatan ad (klasör ve dosya adlarında kullanılır).
+    Tek pano: 'Üretim 4 - Pres ve Kurutmalar Bölgesi - OCT-07005'; tek alan: 'Üretim 4 - Pres ve Kurutmalar Bölgesi - 45 pano';
+    tek grup birden çok alan: 'Üretim 4 - 3 alan - 60 pano'; birden çok grup: 'Üretim 2 + Üretim 4 - 70 pano'."""
+    items = {(g or '?', a or '', p or '') for g, a, p in items}
+    gs = sorted({g for g, _, _ in items}); ps = {(g, p) for g, _, p in items}
+    if len(gs) > 1:
+        return dosya_guvenli((' + '.join(gs) if len(gs) <= 3 else f'{len(gs)} grup') + f' - {len(ps)} pano')
+    al = sorted({a for _, a, _ in items})
+    if len(al) > 1:
+        return dosya_guvenli(f'{gs[0]} - {len(al)} alan - {len(ps)} pano')
+    base = gs[0] + (f' - {alan_adi(al[0])}' if al[0] and al[0] != '—' else '')
+    return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
+
+
+def klasor_sec(ad, yollar):
+    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
+    ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
+    import hashlib
+    d = OUT / ad
+    try:
+        eski = set(json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta'].get('kaynak_yollar') or [])
+    except Exception:  # noqa: BLE001
+        return d
+    if eski == set(yollar):
+        return d
+    return OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
+
+
+def rapor_dosya(out, ext):
+    """Rapor klasöründeki çıktı dosyası (ext: '.pdf' '.xlsx' '.html'); ad rapor.json'daki dosya_adi, eski raporlarda 'rapor'."""
+    out = pathlib.Path(out)
+    try:
+        ad = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))['meta'].get('dosya_adi')
+    except Exception:  # noqa: BLE001
+        ad = None
+    f = out / f'{ad}{ext}' if ad else None
+    return f if f and f.exists() else out / f'rapor{ext}'
+
+
 def guncel_mi(out, yollar, model_anahtari):
     """out/rapor.json imzası güncelse True (PDF ve Excel de yerinde olmalı)."""
     out = pathlib.Path(out)
@@ -46,7 +112,7 @@ def guncel_mi(out, yollar, model_anahtari):
         m = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))['meta']
     except Exception:  # noqa: BLE001
         return False
-    return (out / 'rapor.pdf').exists() and (out / 'rapor.xlsx').exists() and m.get('imza') == imza(yollar, model_anahtari)
+    return rapor_dosya(out, '.pdf').exists() and rapor_dosya(out, '.xlsx').exists() and m.get('imza') == imza(yollar, model_anahtari)
 
 
 SCHEMA = """

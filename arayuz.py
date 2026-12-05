@@ -30,7 +30,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import termal_pilot as tp  # noqa: E402
-from rapor_index import Index, OUT, cache_dir, guncel_mi  # noqa: E402
+from rapor_index import Index, OUT, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
+from urllib.parse import quote  # noqa: E402
 
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
 PY = sys.executable
@@ -181,14 +182,14 @@ class State:
         for y in yollar:
             if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).exists():
                 raise ValueError('geçersiz yol: ' + y)
-        safe = ''.join(c if c.isalnum() else '_' for c in (kapsam or pathlib.Path(yollar[0]).name))[:60].strip('_')
-        import hashlib
-        h = hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]
-        name = ('rapor_' if len(yollar) == 1 else 'birlesik_') + safe + ('' if len(yollar) == 1 else '_' + h)
-        out = OUT / name
+        # klasör adı konumdan: seçilen yolların kapsadığı panolar (grup, alan, kod)
+        kon = {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
+               if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
+        abs_y = [str((self.root / y).resolve()) for y in yollar]
+        out = klasor_sec(konum_adi(kon) if kon else 'Seçim', abs_y); name = out.name
         jid = str(int(time.time() * 1000))
         mkey = 'A_v12+A_v13L+A_v15' if ensemble else 'A_v12'
-        if not zorla and guncel_mi(out, [str((self.root / y).resolve()) for y in yollar], mkey):
+        if not zorla and guncel_mi(out, abs_y, mkey):
             self.jobs[jid] = {'proc': _Bitti(), 'log': out / '_yok', 'rapor': name, 'kapsam': kapsam or ', '.join(yollar[:3]),
                               'basla': time.strftime('%H:%M'), 'hazir': True, 'yenilendi': True}
             return jid
@@ -216,9 +217,10 @@ class State:
             return None
         b = io.BytesIO()
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
-            for n in ('rapor.pdf', 'rapor.xlsx', 'rapor.html'):
-                if (d / n).exists():
-                    z.write(d / n, f'{rapor}/{n}')
+            for ext in ('.pdf', '.xlsx', '.html'):
+                f = rapor_dosya(d, ext)
+                if f.exists():
+                    z.write(f, f'{rapor}/{f.name}')
         return b.getvalue()
 
 
@@ -277,7 +279,7 @@ def make_handler(st):
             if p == '/api/raporlar':
                 rs = st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC')
                 for r in rs:
-                    r['pdf'] = (OUT / r['ad'] / 'rapor.pdf').exists()
+                    r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists()
                 return self.js(rs)
             if p == '/api/isler':
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
@@ -285,13 +287,16 @@ def make_handler(st):
                 return self.send(200, ESIK_F.read_bytes())
             if p.startswith('/zip/'):
                 b = st.zip(p[5:])
-                return self.send(200, b, 'application/zip', {'Content-Disposition': f'attachment; filename="{p[5:]}.zip"'}) if b else self.send(404, '{}')
+                return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.send(404, '{}')
             if p.startswith('/rapor/'):
                 f = (OUT / p[len('/rapor/'):]).resolve()
+                if f.name in ('rapor.pdf', 'rapor.xlsx', 'rapor.html'):   # kalıcı bağlantı → raporun konum adlı dosyası
+                    f = rapor_dosya(f.parent, f.suffix).resolve()
                 if f.is_relative_to(OUT.resolve()) and f.is_file() and f.suffix in ('.html', '.pdf', '.xlsx', '.jpg'):
                     ct = {'.html': 'text/html; charset=utf-8', '.pdf': 'application/pdf', '.jpg': 'image/jpeg',
                           '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}[f.suffix]
-                    return self.send(200, f.read_bytes(), ct)
+                    disp = 'attachment' if f.suffix == '.xlsx' else 'inline'
+                    return self.send(200, f.read_bytes(), ct, {'Content-Disposition': f"{disp}; filename*=UTF-8''{quote(f.name)}"})
             self.send(404, '{"hata":"yok"}')
 
         def do_POST(self):

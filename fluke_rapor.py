@@ -7,8 +7,8 @@ Bir arşiv klasöründeki (fabrika, alan ya da tek pano) IS2 çekimlerini alır 
   4. fotoğrafı termal kareye hizalar (thermal_alignment.align + sıcak-cihaz teyidi)
   5. cihaz bazlı kritiklik (config/esik_tablosu.json): mutlak sınır + ortam farkı + benzer eleman/faz farkı;
      eleman bulunamazsa genel sıcaklık yorumlayıcı (termal tepe noktaları + faz karşılaştırması)
-  6. çıktı: rapor.pdf (paylaşım için) + rapor.xlsx (Bulgular / Çekimler / Eşik tablosu, filtreli)
-           + rapor.html (aynı içerik, tek dosya) + img/
+  6. çıktı: ciktilar/<konum>/<konum> - Termal rapor <tarih>.pdf (yer imli) + .xlsx (Özet / Bulgular / Görseller / …)
+           + .html (aynı içerik, tek dosya) + img/ + rapor.json
 
 Kullanım:
   .venv-ml/Scripts/python.exe -X utf8 fluke_rapor.py "<arşiv>/04-ÜRETIM 2/07- PRES VE KURUTMALAR BÖLGESİ" [--cikti klasör]   (varsayılan ciktilar/rapor_<klasör adı>)
@@ -39,7 +39,7 @@ import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
-from rapor_index import Index, cache_dir, imza, guncel_mi  # noqa: E402
+from rapor_index import Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi  # noqa: E402
 
 MODELS = ['models/runs/A_v12/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
@@ -457,7 +457,7 @@ td.k{white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums;
 .sev{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:12.5px;margin:6px 0}
 .legend{font-size:12px;color:var(--mut);margin:6px 0}.bars{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:4px 0;background:var(--soft);max-width:420px}
 .pano{margin-top:26px;padding-top:8px;border-top:2px solid var(--ink);break-before:page}
-.phead{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}.pano h3{font-size:18px;margin:2px 0}
+.phead{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}.pano h2{font-size:18px;margin:2px 0}h1.alan{font-size:13px;font-weight:600;color:var(--mut);margin:0 0 10px;letter-spacing:0}h1.ek{font-size:20px;margin:0 0 6px}.shot h3{display:inline;font-size:13px;margin:0}
 .shot{margin:12px 0 18px;break-inside:avoid}.shot .hd{font-size:12.5px;margin-bottom:4px}.shot .hd b{font-size:13px}
 .imgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:8px}.imgs img{width:100%;border-radius:3px;display:block}
 .note{color:#7a5b00;font-size:12px;margin:3px 0}.note::before{content:"⚠ "}
@@ -508,7 +508,7 @@ def render_html(out, shots, meta, embed=True):
     nv = sum(1 for s in shots if not s.get('verified', True))
     num = lambda v: f'<td class="n">{v}</td>' if v else '<td class="n z">·</td>'  # noqa: E731
     h = [f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>Termal pano raporu · {e(meta["kapsam"])}</title><style>{CSS}</style></head><body><div class="wrap" id="ozet">',
+         f'<title>{e(meta.get("dosya_adi") or "Termal pano raporu")}</title><style>{CSS}</style></head><body><div class="wrap" id="ozet">',
          f'<div class="crumb">{e(meta["kapsam"])}</div><h1>Termal pano raporu</h1>',
          f'<div class="sub">{e(meta["tarih_araligi"])} · üretim {e(meta["uretim"])} · model {e(meta["model"])}</div>',
          '<div class="kpis">' + ''.join(f'<div class="kpi"><b{st}>{v}</b><span>{t}</span></div>' for v, t, st in
@@ -545,14 +545,19 @@ def render_html(out, shots, meta, embed=True):
             h.append(f'<tr><td>{pill(f["sev"])}</td><td><a href="#{s["anchor"]}">{e(s["panel"])}</a></td><td>{e(s["file"])}</td>'
                      f'<td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td><td>{e(f["aciklama"])}</td></tr>')
         h.append('</table></div></details>')
-    for g, sec, pan, ad, n, c, tm, anc, ss in prow:
+    # PDF kenar çubuğu (yer imleri) başlıklardan üretilir: h1 özet / alan / ek, h2 pano, h3 çekim
+    son_alan = None
+    for g, sec, pan, ad, n, c, tm, anc, ss in sorted(prow, key=lambda r: (r[0], r[1], -r[5]['Acil'], -r[5]['Öncelikli'], -r[5]['İzle'], r[2])):
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), None)
         cs = ' · '.join(f'{c[k]} {k.lower()}' for k in ('Acil', 'Öncelikli', 'İzle') if c[k]) or 'bulgu yok'
-        h.append(f'<section class="pano" id="{anc}"><div class="phead"><div class="crumb">{e(g)} › {e(sec)}</div><a class="sub" href="#ozet">↑ özet</a></div>'
-                 f'<h3>{e(pan)} {pill(ws)}</h3><div class="sub">{e(ad or "Pano adı listede eşleşmedi")} · {n} çekim · {cs}</div>')
+        yeni = (g, sec) != son_alan; son_alan = (g, sec)
+        h.append(f'<section class="pano" id="{anc}">' + (f'<h1 class="alan">{e(g)} › {e(alan_adi(sec))}</h1>' if yeni else '')
+                 + f'<div class="phead"><div class="crumb">{e(g)} › {e(sec)}</div><a class="sub" href="#ozet">↑ özet</a></div>'
+                 f'<h2>{e(pan)}{" · " + e(ad) if ad else ""}{" " + pill(ws) if ws else ""}</h2><div class="sub">{"" if ad else "Pano adı listede eşleşmedi · "}{n} çekim · {cs}</div>')
         for s in ss:
             hz = '' if s['align'] == 'kabul' else (' · <span class="note" style="margin:0">hizalama yok: eleman sıcaklıkları okunmadı</span>')
-            h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><b>{e(s["file"])}</b> <span class="sub">· {e(s["date"][:16])} · '
+            sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
+            h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><h3>{e(s["file"])}{" " + pill(sw) if sw else ""}</h3> <span class="sub">· {e(s["date"][:16])} · '
                      f'ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C</span>{hz}</div>'
                      f'<div class="imgs"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" loading="lazy" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}">'
                      f'<img src="{_src(out, s["stem"] + "_t.jpg", embed)}" loading="lazy" alt="termal"></div>')
@@ -576,9 +581,9 @@ def render_html(out, shots, meta, embed=True):
                 h.append('</table></div></details>')
             h.append('</div>')
         h.append('</section>')
-    h.append('<section class="pano">' + method_html() + '</section>')
+    h.append('<section class="pano" id="ek">' + method_html() + '</section>')
     h.append('</div></body></html>')
-    (out / 'rapor.html').write_text(''.join(h), encoding='utf-8')
+    (out / f'{meta["dosya_adi"]}.html').write_text(''.join(h), encoding='utf-8')
 
 
 def method_html():
@@ -588,7 +593,7 @@ def method_html():
                    f'<td>{"evet" if v["ortam"] else "hayır"}</td><td>{e(v.get("not", ""))}</td><td>{e(v["kaynak"])}</td></tr>'
                    for k, v in ESIK['siniflar'].items())
     src = ''.join(f'<li><b>{e(k)}</b>: {e(v)}</li>' for k, v in ESIK['_kaynaklar'].items())
-    return ('<h2>Kritiklik ölçütleri</h2><p class="sub">Her bulgunun seviyesi üç ölçütün en kötüsüdür; gerekçe bulgu satırında yazılıdır. '
+    return ('<h1 class="ek">Ek: kritiklik ölçütleri ve yöntem</h1><p class="sub">Her bulgunun seviyesi üç ölçütün en kötüsüdür; gerekçe bulgu satırında yazılıdır. '
             '<b>Eşikler taslaktır</b>, bakım ekibi onayına kadar değiştirilebilir (config/esik_tablosu.json).</p><ol class="sub">'
             f'<li><b>Mutlak sıcaklık</b>, cihaz türüne göre (tablo). Eleman bulunamadığında genel satır kullanılır. '
             f'Sıcaklık türün İzle sınırının altındaysa aşağıdaki iki fark ölçütü <b>bir seviye düşürülür</b> (sınırın altında kalan ısınma tek başına uyarı vermez).</li>'
@@ -606,7 +611,7 @@ def method_html():
             'elemana sıcaklık yazılmaz, yalnız genel sıcaklık kuralı çalışır.</li><li>Bu bir prototiptir; bulgular yerinde doğrulanmalıdır.</li></ul>')
 
 
-def render_xlsx(out, shots):
+def render_xlsx(out, shots, base):
     """Excel: Özet (pano tablosu) · Bulgular (süzülebilir; her satırdan görsele bağlantı) · Görseller (çekim başına fotoğraf + termal)
     · Çekimler · Eşik tablosu."""
     from openpyxl import Workbook
@@ -682,7 +687,7 @@ def render_xlsx(out, shots):
         we.append([k, v])
     for c in we[1]:
         c.font = bold
-    wb.save(out / 'rapor.xlsx')
+    wb.save(out / f'{base}.xlsx')
 
 
 # ---------------------------------------------------------------- ana akış
@@ -732,7 +737,12 @@ def build(out, items, meta, idx):
     dates = sorted(s['date'] for s in shots if s['date'])
     meta['tarih_araligi'] = f'Çekimler {dates[0][:10]} – {dates[-1][:10]}' if dates else ''
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
-    render_html(out, shots, meta); render_xlsx(out, shots); make_pdf(out)
+    meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
+    base = meta['dosya_adi'] = f"{meta['konum']} - Termal rapor {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}"
+    for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
+        if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
+            f.unlink(missing_ok=True)
+    render_html(out, shots, meta); render_xlsx(out, shots, base); make_pdf(out, base)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
     idx.put_report(out.name, meta['kapsam'], [s['sha'] for s in shots], Counter(f['sev'] for s in shots for f in s['findings']))
@@ -756,18 +766,19 @@ def main():
     first = pathlib.Path(sources[0]); root = find_root((first if first.is_absolute() or first.exists() else pathlib.Path.cwd()).resolve())
     sources = [s if pathlib.Path(s).is_absolute() or pathlib.Path(s).exists() else str(root / s) for s in sources]
     sources = [str(pathlib.Path(s).resolve()) for s in sources]
-    import hashlib
-    name = pathlib.Path(sources[0]).name if len(sources) == 1 else 'birlesik_' + hashlib.sha1('|'.join(sorted(sources)).encode()).hexdigest()[:8]
-    out = pathlib.Path(a.cikti or ROOT / 'ciktilar' / ('rapor_' + name.replace(' ', '_'))).resolve()
+    out = pathlib.Path(a.cikti).resolve() if a.cikti else None   # verilmediyse konum adından (kaynaklar okunduktan sonra)
     weights = MODELS if a.ensemble else [a.model]
     mkey = '+'.join(pathlib.Path(w).parent.parent.name for w in weights) + (f'|limit{a.limit}' if a.limit else '')
-    if not a.zorla and guncel_mi(out, sources, mkey):
-        print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {out / "rapor.pdf"}')
-        return
+    if out and not a.zorla and guncel_mi(out, sources, mkey):
+        return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag)
     strata, _ = tp.inventory(root, diag, ROOT / 'ciktilar')
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
+    if out is None:
+        out = klasor_sec(konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor', sources).resolve()
+        if not a.zorla and guncel_mi(out, sources, mkey):
+            return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
     det, items, t0, yeni = None, [], time.time(), 0
     for i, (cap, row) in enumerate(rows, 1):
@@ -792,29 +803,40 @@ def main():
     shots = build(out, items, meta, idx)
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
-    print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni} önbellekten), {time.time() - t0:.0f} s → {out / "rapor.pdf"}')
+    son_rapor(out)
+    print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni} önbellekten), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf")}')
+
+
+def son_rapor(out):
+    """Rapor.cmd'nin açacağı HTML yolu."""
+    (ROOT / 'ciktilar' / '_son_rapor.txt').write_text(str(rapor_dosya(out, '.html')), encoding='utf-8')
+
+
+def guncel_cikis(out):
+    son_rapor(out)
+    print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {rapor_dosya(out, ".pdf")}')
 
 
 EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
         pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
 
 
-def make_pdf(out):
-    """rapor.html → rapor.pdf (Edge başsız yazdırma; izlenecek bulgular açık). Edge yoksa atlanır."""
+def make_pdf(out, base):
+    """<ad>.html → <ad>.pdf (Edge başsız yazdırma). Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır."""
     import subprocess
     edge = next((e for e in EDGE if e.exists()), None)
     if not edge:
         print('Edge bulunamadı; PDF atlandı (HTML tarayıcıdan PDF olarak yazdırılabilir).'); return
     tmp = out / '_yazdir.html'
-    tmp.write_text((out / 'rapor.html').read_text(encoding='utf-8'), encoding='utf-8')
+    tmp.write_text((out / f'{base}.html').read_text(encoding='utf-8'), encoding='utf-8')
     import shutil, tempfile
     prof = tempfile.mkdtemp(prefix='fluke_edge_')   # ayrı profil: açık bir Edge oturumu işi yutmasın (PDF yazılmadan dönüyordu)
-    pdf = (out / 'rapor.pdf').resolve(); before = pdf.stat().st_mtime if pdf.exists() else 0
-    r = subprocess.run([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', f'--user-data-dir={prof}',
+    pdf = (out / f'{base}.pdf').resolve(); before = pdf.stat().st_mtime if pdf.exists() else 0
+    r = subprocess.run([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', f'--user-data-dir={prof}',
                     f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], capture_output=True, timeout=900, text=True, errors='replace')
     tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
     if not pdf.exists() or pdf.stat().st_mtime <= before:
-        print('UYARI: PDF üretilemedi; rapor.html tarayıcıdan PDF olarak yazdırılabilir.', r.returncode, (r.stdout + r.stderr)[-500:])
+        print('UYARI: PDF üretilemedi; HTML raporu tarayıcıdan PDF olarak yazdırılabilir.', r.returncode, (r.stdout + r.stderr)[-500:])
 
 
 def rerender(out):
