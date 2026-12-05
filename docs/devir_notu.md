@@ -267,3 +267,10 @@ Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanl�
   "eksik yok" sonucu yanlıştı (örnek azdı). Ham veri: scratchpad blind2/ (kaybolabilir).
 - Açık karar: tüm veri setini gözden geçirme (kullanıcıya soruldu). Öneri: önce kondansatörlü (ADP/kompanzasyon) ve
   kalabalık (≥12 kutu) karelerden başlamak.
+
+## 14. Uçtan uca rapor prototipi (05.12.2026)
+- `fluke_rapor.py`: arşivdeki bir klasör (fabrika/alan/pano) → pano eşleştirme (termal_pilot) + sıcaklık (is2_temp) + tespit (A_v12 ya da `--ensemble` ile A_v12+A_v13L+A_v15 WBF) + hizalama (thermal_alignment.align + sıcak-cihaz teyidi) + sıcak bölge kuralı → `rapor.html` (görseller gömülü, tek dosya), `rapor.xlsx` (Bulgular/Çekimler, filtreli), `rapor.json`. `--yeniden <klasör>` HTML'i json'dan yeniden üretir.
+- `Rapor.cmd`: klasörü üzerine sürükle-bırak → `ciktilar/rapor_<ad>/`, bitince raporu açar.
+- PDF: `msedge --headless=new --no-pdf-header-footer --print-to-pdf=<pdf> file:///<rapor.html>` (her pano yeni sayfada).
+- Demo: Ü4 "7- PRES VE KURUTMALAR" 68 çekim / 45 pano, 152 s (3 model); hizalama kabul 45, belirsiz 11, uyumsuz 12; bulgu acil 5, öncelikli 17, izle 142 (izle katlanır). Pano adlarının hepsi Excel'le eşleşti. Çıktı `ciktilar/prototip_U4_pres/`.
+- Açık: ΔT eşikleri taslak (kare medyanına göre); "izle" çok kalabalık → benzer-eleman ΔT'sine geçiş ya da eşik onayı; fuse/terminal ısıları çoğu zaman "eleman tanınamadı" kalıyor.
