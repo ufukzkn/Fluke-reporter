@@ -63,18 +63,19 @@ def _lvl(v, lims):
 
 def judge(cls, tmax, amb, dt_peer=None, peer_kind='benzerlerine göre'):
     """Cihaz bazlı kritiklik: mutlak sınır, pano içi ortama fark (NETA), benzer eleman/faz farkı (NETA uyarlaması).
+    Fark ölçütleri, sıcaklık türün İzle sınırının altındaysa bir seviye düşürülür (ör. 41 °C'lik kontaktör ortamın
+    +15 °C üstünde diye uyarı almaz; ancak +21 °C ve üstü fark İzle, +41 °C ve üstü Öncelikli olur).
     Döner: (seviye | None, [gerekçeler]). Sınıf tabloda yoksa '_genel' kuralı (eleman bulunamadığında da bu)."""
     c = ESIK['siniflar'].get(cls) or ESIK['siniflar']['_genel']
     lim = lambda d: [d['izle'], d['oncelikli'], d['acil']]  # noqa: E731
+    alt = tmax < c['mutlak'][0]
+    dus = lambda l: (None if l in (None, 'İzle') else LV[LV.index(l) - 1]) if alt and ESIK.get('fark_dusur', True) else l  # noqa: E731
     lv = _lvl(tmax, c['mutlak'])
     crit = [(lv, f"{tmax:.0f} °C ≥ {c['mutlak'][LV.index(lv)] if lv else c['mutlak'][0]} °C sınırı")]
     if c['ortam']:
-        crit.append((_lvl(tmax - amb, lim(ESIK['ortam'])), f"ortamın {tmax - amb:+.0f} °C üstü"))
+        crit.append((dus(_lvl(tmax - amb, lim(ESIK['ortam']))), f"ortamın {tmax - amb:+.0f} °C üstü"))
     if dt_peer is not None and c.get('benzer', True):
-        lv = _lvl(dt_peer, lim(ESIK['benzer']))
-        if lv == 'Acil' and tmax < c['mutlak'][0]:
-            lv = 'Öncelikli'   # mutlak sıcaklık düşükken yalnız fark yüzünden Acil verilmez
-        crit.append((lv, f"{peer_kind} {dt_peer:+.0f} °C"))
+        crit.append((dus(_lvl(dt_peer, lim(ESIK['benzer']))), f"{peer_kind} {dt_peer:+.0f} °C"))
     worst = min((l for l, _ in crit), key=lambda l: SEV_ORDER[l])
     return worst, [t for l, t in crit if l == worst and l]
 
@@ -166,6 +167,14 @@ def analyze(path, det):
     T, info = is2_temp.temperature(str(path))
     med = float(np.median(T))
     amb = float(np.percentile(T, AMB_PCT))
+    thumb = Image.open(io.BytesIO(thumb_b)).convert('RGB'); doymus = ekran_doymus(thumb)
+    if doymus:
+        # Kamera Manuel aralıkta kalmış, sahne aralık dışında: ekran tek renk ve hizalamanın önizleme tanığı çalışamaz.
+        # Kamera ekranı IR karesinin tamamını birebir gösterir (6 çekimde ölçek 1,00, kayma 0 px), bu yüzden yerine
+        # ölçümden çizilen termal konur; ekran yazıları (Fluke logosu vb.) olmadığından eşleşme yalnız daha temiz olur.
+        thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
+                                                               .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
+        bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
     al = ta.align(vis_b, thumb_b, T)
     preds = det(vis) if al['status'] != 'uyumsuz' else []
     ta.hot_device_confirm(al, T, [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H]
@@ -236,14 +245,14 @@ def analyze(path, det):
         notes.append('Kamera iç sıcaklığı doğrulama aralığı dışında: sıcaklıklar DOĞRULANMADI.')
     lo, hi = float(np.percentile(T, 1)), float(max(np.percentile(T, 99.8), np.percentile(T, 1) + 5))
     th = cv2.applyColorMap(np.clip((T - lo) / (hi - lo) * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
-    imgs = {'v': vis.resize((880, round(880 * H / W))), 'k': Image.open(io.BytesIO(thumb_b)).convert('RGB'),
+    imgs = {'v': vis.resize((880, round(880 * H / W))), 'k': thumb,
             't': Image.fromarray(cv2.cvtColor(th, cv2.COLOR_BGR2RGB))}
     dr = al.get('direct') or {}
     an = dict(surum=ANALIZ_SURUM, W=W, H=H, med=round(med, 1), amb=round(amb, 1), tmax=round(float(T.max()), 1), tmin=round(float(T.min()), 1),
               lo=lo, hi=hi, align=al['status'], align_reason=al['reason'], affine=al['affine'], aday_affine=cand,
               hiza_skor=dr.get('score'), hiza_ikinci=dr.get('second'), hiza_W=dr.get('W'), hiza_fark=al.get('disagreement'),
               onizleme_benzerlik=(al.get('fit') or {}).get('similarity'), aday_var=bool(al.get('fallback')),
-              bright=round(bright), sharp=round(sharp, 4), dets=dets, peaks=tepe, notes=notes, emis=info.get('emissivity'),
+              kamera_doymus=doymus, bright=round(bright), sharp=round(sharp, 4), dets=dets, peaks=tepe, notes=notes, emis=info.get('emissivity'),
               verified=not (info.get('extrapolated') or suspect), suspect=suspect, extrap=bool(info.get('extrapolated')))
     return _js(an), imgs
 
@@ -334,17 +343,24 @@ def scale_bar(th, lo, hi):
     return canvas
 
 
-def kamera_doymus(sha):
+def ekran_doymus(img):
     """Kamera ekranı görüntüsü tek renk mi? (Kamera Manuel aralıkta ve sahne aralığın dışındaysa ekran doymuş görünür;
     radyometrik veri etkilenmez, ama ekran görüntüsü bilgi taşımaz.)"""
-    g = np.asarray(Image.open(cache_dir(sha) / 'k.jpg').convert('L'), np.float32)
+    g = np.asarray(img.convert('L'), np.float32)
     h, w = g.shape; c = g[int(h * .2):int(h * .8), int(w * .08):int(w * .85)]
     return float(np.mean(np.abs(c - np.median(c)) < 10)) > 0.8   # 92 çekimde: doymuş ekranlar 0,86–0,87, diğerleri ≤ 0,70
 
 
+def kamera_doymus(an, sha):
+    """Analizde işaretlendiyse ondan; eski önbellek kayıtlarında kamera ekranı görüntüsünden."""
+    if 'kamera_doymus' in an:
+        return an['kamera_doymus']
+    return ekran_doymus(Image.open(cache_dir(sha) / 'k.jpg'))
+
+
 def ekran_mi(an, sha):
     """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (fotoğraf uyumsuz ya da sıcaklık şüpheli; ekran doymamışsa)."""
-    return (an['align'] == 'uyumsuz' or an['suspect']) and not kamera_doymus(sha)
+    return (an['align'] == 'uyumsuz' or an['suspect']) and not kamera_doymus(an, sha)
 
 
 def draw_images(an, sha):
@@ -574,7 +590,8 @@ def method_html():
     src = ''.join(f'<li><b>{e(k)}</b>: {e(v)}</li>' for k, v in ESIK['_kaynaklar'].items())
     return ('<h2>Kritiklik ölçütleri</h2><p class="sub">Her bulgunun seviyesi üç ölçütün en kötüsüdür; gerekçe bulgu satırında yazılıdır. '
             '<b>Eşikler taslaktır</b>, bakım ekibi onayına kadar değiştirilebilir (config/esik_tablosu.json).</p><ol class="sub">'
-            f'<li><b>Mutlak sıcaklık</b>, cihaz türüne göre (tablo). Eleman bulunamadığında genel satır kullanılır.</li>'
+            f'<li><b>Mutlak sıcaklık</b>, cihaz türüne göre (tablo). Eleman bulunamadığında genel satır kullanılır. '
+            f'Sıcaklık türün İzle sınırının altındaysa aşağıdaki iki fark ölçütü <b>bir seviye düşürülür</b> (sınırın altında kalan ısınma tek başına uyarı vermez).</li>'
             f'<li><b>Pano içi ortama fark</b> (NETA ortam sütunu): +{o["izle"]} İzle, +{o["oncelikli"]} Öncelikli, +{o["acil"]} °C Acil. '
             f'Ortam, karenin %{AMB_PCT} yüzdelik sıcaklığından tahmin edilir (IS2 dosyasında ortam ölçümü yok). Normalde sıcak çalışan cihazlarda kullanılmaz.</li>'
             f'<li><b>Benzer eleman / faz farkı</b> (NETA benzer eleman sütunundan uyarlandı): aynı türden diğer elemanların ya da aynı hizadaki '

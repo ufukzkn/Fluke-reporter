@@ -132,7 +132,7 @@ class State:
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
         return {'an': an, 'dosya': d, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,))],
-                'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(sha)}
+                'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(an, sha)}
 
     def pano(self, grup, kod):
         """Rapor üretmeden pano görünümü: panonun çekimleri, güncel eşiklerle bulgular (analiz önbellekten)."""
