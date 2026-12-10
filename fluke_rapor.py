@@ -123,15 +123,28 @@ def find_root(p):
 
 
 # ---------------------------------------------------------------- tespit
+def cihaz_sec(istek='oto'):
+    """YOLO'nun çalışacağı cihaz: 'gpu' / 'cpu' / 'oto' (CUDA varsa GPU). (cihaz, okunur ad) döner."""
+    import torch
+    var = torch.cuda.is_available()
+    if istek == 'gpu' and not var:
+        print('UYARI GPU istendi ama bu Python ortamında CUDA yok (torch ' + torch.__version__ + '); CPU kullanılıyor.', flush=True)
+    if var and istek != 'cpu':
+        return 0, 'GPU · ' + torch.cuda.get_device_name(0)
+    return 'cpu', 'CPU'
+
+
 class Detector:
-    def __init__(self, weights):
+    def __init__(self, weights, cihaz='oto'):
         from ultralytics import YOLO
         self.models = [YOLO(str(ROOT / w)) for w in weights]
+        self.device, ad = cihaz_sec(cihaz)
+        print('CIHAZ ' + ad, flush=True)
 
     def __call__(self, img):
         per = []
         for m in self.models:
-            r = m.predict(img, imgsz=960, conf=0.05 if len(self.models) > 1 else CONF, verbose=False)[0]
+            r = m.predict(img, imgsz=960, conf=0.05 if len(self.models) > 1 else CONF, verbose=False, device=self.device)[0]
             per.append([(m.names[int(c)], b, float(s)) for c, b, s in
                         zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())])
         if len(per) == 1:
@@ -792,7 +805,9 @@ def build(out, items, meta, idx):
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
             f.unlink(missing_ok=True)
-    render_html(out, shots, meta); render_xlsx(out, shots, base); make_pdf(out, base)
+    print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta)
+    print('ASAMA Excel', flush=True); render_xlsx(out, shots, base)
+    print('ASAMA PDF', flush=True); make_pdf(out, base)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
     idx.put_report(out.name, meta['kapsam'], [s['sha'] for s in shots], Counter(f['sev'] for s in shots for f in s['findings']))
@@ -807,6 +822,7 @@ def main():
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
     ap.add_argument('--model', default=MODELS[0])
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
+    ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
     a = ap.parse_args()
     sources = list(a.kaynak)
     if a.liste:
@@ -831,11 +847,19 @@ def main():
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
     det, items, t0, yeni = None, [], time.time(), 0
+    dur = out / '_duraklat'          # arayüzün "Duraklat" isteği: o anki çekim bitince güvenle çık
+    dur.unlink(missing_ok=True)
+    print(f'TOPLAM {len(rows)}', flush=True)
     for i, (cap, row) in enumerate(rows, 1):
-        an = idx.analysis(row['sha'], key)
+        if dur.exists():
+            dur.unlink(missing_ok=True)
+            print(f'DURAKLATILDI {i - 1}/{len(rows)} (analizler önbellekte; devam edince kaldığı yerden sürer)', flush=True)
+            sys.exit(3)
+        an = idx.analysis(row['sha'], key); kay = 'önbellek'
         if an is None:
+            kay = 'yeni'
             if det is None:
-                det = Detector(weights)
+                det = Detector(weights, a.cihaz)
             try:
                 an, imgs = analyze(cap.path, det)
             except Exception as ex:  # noqa: BLE001
@@ -844,7 +868,7 @@ def main():
             imgs['v'].save(cd / 'v.jpg', quality=82); imgs['k'].save(cd / 'k.jpg', quality=85); imgs['t'].save(cd / 't.jpg', quality=88)
             idx.put_analysis(row['sha'], key, an); yeni += 1
         items.append((row, an))
-        print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])}', flush=True)
+        print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),

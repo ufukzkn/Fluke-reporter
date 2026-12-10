@@ -36,18 +36,16 @@ from urllib.parse import quote  # noqa: E402
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
 PY = sys.executable
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
+ISLER_F = OUT / '_isler.json'
+TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
 ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
-
-
-class _Bitti:
-    """Rapor zaten günceldi: süreç başlatılmadı, iş bitmiş sayılır."""
-    def poll(self):
-        return 0
 
 
 class State:
     def __init__(self, arsiv):
-        self.root = arsiv; self.jobs = {}; self.idx = Index(); self.lock = threading.Lock(); self.refresh()
+        self.root = arsiv; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
+        self.sistem = {'denetleniyor': True}
+        threading.Thread(target=self.sistem_denetle, daemon=True).start()
 
     def refresh(self):
         diag = []
@@ -165,6 +163,43 @@ class State:
         fr.classify(an); v, th, _ = fr.draw_images(an, sha)
         b = io.BytesIO(); (v if t == 'v' else th).save(b, 'JPEG', quality=80); return b.getvalue()
 
+    def tgrid(self, sha):
+        """Çekimin sıcaklık matrisi (sensör çözünürlüğü, °C×10, int16, base64): canlı °C okuma ve palet için. Bellekte önbelleklenir."""
+        if sha in self._tg:
+            return self._tg[sha]
+        d = self.idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol LIMIT 1', (sha,))
+        if not d or not (self.root / d[0]['yol']).exists():
+            return None
+        import base64
+        import numpy as np
+        T, _ = _fr().is2_temp.temperature(str(self.root / d[0]['yol']))
+        h, w = T.shape[0] // 2 * 2, T.shape[1] // 2 * 2
+        T = T[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3))
+        q = np.clip(np.round(T * 10), -32768, 32767).astype('<i2')
+        r = {'w': int(q.shape[1]), 'h': int(q.shape[0]), 'lo': float(np.percentile(T, 1)), 'hi': float(T.max()),
+             'd': base64.b64encode(q.tobytes()).decode()}
+        if len(self._tg) > 40:
+            self._tg.pop(next(iter(self._tg)))
+        self._tg[sha] = r
+        return r
+
+    def cimg(self, sha, t, ayd=False):
+        """Önbellekteki temel görseller (v: fotoğraf, t: termal, k: kamera ekranı); ayd=True: karanlık fotoğraf yalnız gösterim
+        için aydınlatılır (CLAHE + gamma). Model tespiti her zaman ham fotoğrafta yapılır."""
+        f = cache_dir(sha) / f'{t}.jpg'
+        if t not in ('v', 't', 'k') or not f.exists():
+            return None
+        if not ayd or t != 'v':
+            return f.read_bytes()
+        import cv2
+        import numpy as np
+        im = cv2.imdecode(np.fromfile(str(f), np.uint8), cv2.IMREAD_COLOR)
+        lab = cv2.cvtColor(im, cv2.COLOR_BGR2LAB)
+        lab[..., 0] = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(lab[..., 0])
+        im = cv2.cvtColor(lab, cv2.COLOR_LAB2BGR)
+        im = cv2.LUT(im, np.array([255 * (i / 255) ** 0.75 for i in range(256)], np.uint8))
+        return cv2.imencode('.jpg', im, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
     def dimg(self, sha, t):
         fr = _fr()
         an = self.idx.load_analysis(sha); d = self.idx.q('SELECT yol FROM dosya WHERE sha=? LIMIT 1', (sha,))
@@ -177,8 +212,19 @@ class State:
             return None
         b = io.BytesIO(); im.save(b, 'JPEG', quality=85); return b.getvalue()
 
-    # -- işler
-    def start(self, yollar, kapsam, ensemble, zorla=False):
+    # -- işler (diskte kalıcı: ciktilar/_isler.json; uygulama kapanıp açılsa da görünür ve devam ettirilebilir)
+    def _isler_yukle(self):
+        try:
+            self.jobs = {j['id']: j for j in json.loads(ISLER_F.read_text(encoding='utf-8'))}
+        except Exception:  # noqa: BLE001
+            self.jobs = {}
+        self.procs, self.hiz = {}, {}
+
+    def _isler_yaz(self):
+        keep = sorted(self.jobs.values(), key=lambda j: j['id'], reverse=True)[:30]
+        ISLER_F.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding='utf-8')
+
+    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None):
         for y in yollar:
             if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).exists():
                 raise ValueError('geçersiz yol: ' + y)
@@ -187,29 +233,135 @@ class State:
                if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
         abs_y = [str((self.root / y).resolve()) for y in yollar]
         out = klasor_sec(konum_adi(kon) if kon else 'Seçim', abs_y); name = out.name
-        jid = str(int(time.time() * 1000))
+        jid = jid or str(int(time.time() * 1000))
         mkey = 'A_v12+A_v13L+A_v15' if ensemble else 'A_v12'
+        j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble,
+             'zorla': zorla, 'cihaz': cihaz, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         if not zorla and guncel_mi(out, abs_y, mkey):
-            self.jobs[jid] = {'proc': _Bitti(), 'log': out / '_yok', 'rapor': name, 'kapsam': kapsam or ', '.join(yollar[:3]),
-                              'basla': time.strftime('%H:%M'), 'hazir': True, 'yenilendi': True}
-            return jid
+            j.update(durum='guncel', bitis=time.time())
+            self.jobs[jid] = j; self._isler_yaz(); return jid
         out.mkdir(parents=True, exist_ok=True)
         (out / 'kaynaklar.txt').write_text('\n'.join(yollar), encoding='utf-8')
-        log = out / 'uretim.log'
+        (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
-               '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim')] + (['--ensemble'] if ensemble else [])             + (['--zorla'] if zorla else [])
-        proc = subprocess.Popen(cmd, stdout=open(log, 'w', encoding='utf-8'), stderr=subprocess.STDOUT, cwd=self.root)
-        self.jobs[jid] = {'proc': proc, 'log': log, 'rapor': name, 'kapsam': kapsam or ', '.join(yollar[:3]), 'basla': time.strftime('%H:%M')}
+               '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
+            + (['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else [])
+        proc = subprocess.Popen(cmd, stdout=open(out / 'uretim.log', 'w', encoding='utf-8'), stderr=subprocess.STDOUT, cwd=self.root,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        j.update(durum='calisiyor', pid=proc.pid, bitis=None)
+        self.jobs[jid] = j; self.procs[jid] = proc; self.hiz.pop(jid, None); self._isler_yaz()
         return jid
 
+    def duraklat(self, jid):
+        j = self.jobs[jid]
+        if j.get('durum') == 'calisiyor':
+            (pathlib.Path(j['log']).parent / '_duraklat').write_text('1', encoding='utf-8')
+            j['durum'] = 'duraklatiliyor'; self._isler_yaz()
+
+    def devam(self, jid):
+        j = self.jobs[jid]
+        if j.get('durum') in ('calisiyor', 'duraklatiliyor'):
+            return jid
+        return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid)
+
+    def kaldir(self, jid):
+        j = self.jobs.get(jid)
+        if j and j.get('durum') not in ('calisiyor', 'duraklatiliyor'):
+            del self.jobs[jid]; self._isler_yaz()
+
+    def _canli(self, jid):
+        """Süreç hâlâ çalışıyor mu? (uygulama yeniden açıldıysa Popen yok; PID'ye bakılır)"""
+        p = self.procs.get(jid)
+        if p is not None:
+            return p.poll() is None, p.poll()
+        pid = self.jobs[jid].get('pid')
+        if not pid:
+            return False, None
+        import ctypes
+        k = ctypes.windll.kernel32; h = k.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False, None
+        code = ctypes.c_ulong(); k.GetExitCodeProcess(h, ctypes.byref(code)); k.CloseHandle(h)
+        return code.value == 259, None   # STILL_ACTIVE
+
     def job(self, jid):
-        j = self.jobs[jid]; lines = j['log'].read_text(encoding='utf-8', errors='replace').splitlines() if j['log'].exists() else []
-        prog = [l for l in lines if l.split(' ')[0].replace('/', '').isdigit() and '/' in l.split(' ')[0]]
-        rc = j['proc'].poll()
-        if rc is not None and not j.get('yenilendi'):
-            j['yenilendi'] = True; self.refresh()
-        return {'rapor': j['rapor'], 'kapsam': j['kapsam'], 'basla': j['basla'], 'bitti': rc is not None, 'kod': rc,
-                'ilerleme': prog[-1] if prog else '', 'son': lines[-3:], 'hazir': bool(j.get('hazir'))}
+        j = self.jobs[jid]; log = pathlib.Path(j['log'])
+        lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() and j['durum'] != 'guncel' else []
+        r = {k: j.get(k) for k in ('id', 'rapor', 'kapsam', 'ensemble', 'cihaz')}
+        r.update(basla=time.strftime('%d.%m %H:%M', time.localtime(j['basla'])), toplam=0, yapilan=0, yeni=0, onbellek=0,
+                 hiza={'kabul': 0, 'belirsiz': 0, 'uyumsuz': 0}, simdiki='', asama='Arşiv okunuyor', cihaz_ad='', uyari='', hata='')
+        for l in lines:
+            w = l.split(' ')
+            if w[0] == 'TOPLAM':
+                r['toplam'] = int(w[1]); r['asama'] = 'Çekimler analiz ediliyor'
+            elif w[0] == 'CIHAZ':
+                r['cihaz_ad'] = l[6:]
+            elif w[0] == 'UYARI':
+                r['uyari'] = l[6:]
+            elif w[0] == 'ASAMA':
+                r['asama'] = 'Rapor yazılıyor: ' + l[6:]
+            elif '/' in w[0] and w[0].replace('/', '').isdigit() and len(w) >= 3:
+                r['yapilan'] = int(w[0].split('/')[0]); kv = dict(x.split('=', 1) for x in w if '=' in x)
+                r['simdiki'] = w[1] + ' · ' + ' '.join(x for x in w[2:] if '=' not in x)
+                r['hiza'][kv.get('hiza', '')] = r['hiza'].get(kv.get('hiza', ''), 0) + 1
+                r['yeni' if kv.get('kaynak') == 'yeni' else 'onbellek'] += 1
+            elif l.startswith('Traceback') or 'Error' in w[0]:
+                r['hata'] = l
+        if r['hata'] and lines:
+            r['hata'] = lines[-1][:300]
+        durum = j['durum']
+        if durum in ('calisiyor', 'duraklatiliyor'):
+            canli, kod = self._canli(jid)
+            if not canli:
+                son = lines[-1] if lines else ''
+                durum = ('duraklatildi' if any(l.startswith('DURAKLATILDI') for l in lines[-3:]) else
+                         'bitti' if (' çekim (' in son or son.startswith('Rapor güncel')) else
+                         'hata' if r['hata'] or kod not in (None, 0) else 'yarim')
+                j['durum'] = durum; j['bitis'] = time.time(); self._isler_yaz()
+                if durum == 'bitti':
+                    self.refresh()
+        bit = j.get('bitis') or time.time(); r['sure'] = int(bit - j['basla'])
+        # hız: son ~2 dakikadaki ilerlemeden (önbellekten gelenler hızlı, yeniler yavaş; ikisi birlikte)
+        h = self.hiz.setdefault(jid, []); now = time.time()
+        if durum == 'calisiyor' and r['toplam']:
+            h.append((now, r['yapilan'])); h[:] = [x for x in h if now - x[0] < 120]
+            if len(h) > 1 and h[-1][1] > h[0][1]:
+                r['kalan'] = int((r['toplam'] - r['yapilan']) * (h[-1][0] - h[0][0]) / (h[-1][1] - h[0][1]))
+        r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata')
+        r['hazir'] = durum in ('bitti', 'guncel') and rapor_dosya(OUT / j['rapor'], '.pdf').exists()
+        return r
+
+    # -- sistem: GPU denetimi ve (istenirse) CUDA'lı torch kurulumu
+    def sistem_denetle(self):
+        kod = ('import json,torch;c=torch.cuda.is_available();print(json.dumps({"torch":torch.__version__,"cuda":c,'
+               '"cuda_surum":torch.version.cuda,"gpu":torch.cuda.get_device_name(0) if c else None}))')
+        d = {'torch': None, 'cuda': False, 'gpu': None, 'nvidia': None}
+        try:
+            r = subprocess.run([PY, '-c', kod], capture_output=True, text=True, timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            d.update(json.loads(r.stdout.strip().splitlines()[-1]))
+        except Exception as ex:  # noqa: BLE001
+            d['hata'] = 'torch denetlenemedi: ' + str(ex)[:200]
+        try:
+            r = subprocess.run(['nvidia-smi', '--query-gpu=name', '--format=csv,noheader'], capture_output=True, text=True, timeout=20,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            d['nvidia'] = r.stdout.strip().splitlines()[0] if r.returncode == 0 and r.stdout.strip() else None
+        except Exception:  # noqa: BLE001
+            pass
+        d['kurulum'] = self.sistem.get('kurulum') if hasattr(self, 'sistem') else None
+        self.sistem = d
+
+    def gpu_kur(self):
+        if self.sistem.get('kurulum') == 'calisiyor':
+            return
+        log = OUT / '_gpu_kurulum.log'
+        self.sistem['kurulum'] = 'calisiyor'
+
+        def isle():
+            with open(log, 'w', encoding='utf-8') as f:
+                r = subprocess.run([PY, '-m', 'pip', 'install', '--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL],
+                                   stdout=f, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
+        threading.Thread(target=isle, daemon=True).start()
 
     def zip(self, rapor):
         d = (OUT / rapor).resolve()
@@ -271,6 +423,12 @@ def make_handler(st):
             if p == '/api/rimg':
                 b = st.rimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg', {'Cache-Control': 'max-age=300'}) if b else self.send(404, '{"hata":"yok"}')
+            if p == '/api/tgrid':
+                r = st.tgrid(a.get('sha', ''))
+                return self.js(r) if r else self.send(404, '{"hata":"yok"}')
+            if p == '/api/cimg':
+                b = st.cimg(a.get('sha', ''), a.get('t', 'v'), a.get('ayd') == '1')
+                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'max-age=600'}) if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/dimg':
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
@@ -283,6 +441,8 @@ def make_handler(st):
                 return self.js(rs)
             if p == '/api/isler':
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
+            if p == '/api/sistem':
+                return self.js(st.sistem)
             if p == '/api/esik':
                 return self.send(200, ESIK_F.read_bytes())
             if p.startswith('/zip/'):
@@ -305,10 +465,24 @@ def make_handler(st):
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
             if self.path == '/api/uret':
                 try:
-                    jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')))
+                    jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
+                                   body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto')
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path in ('/api/is/duraklat', '/api/is/devam', '/api/is/kaldir'):
+                jid = str(body.get('is', ''))
+                if jid not in st.jobs:
+                    return self.js({'hata': 'iş bulunamadı'})
+                try:
+                    {'/api/is/duraklat': st.duraklat, '/api/is/devam': st.devam, '/api/is/kaldir': st.kaldir}[self.path](jid)
+                except ValueError as ex:
+                    return self.js({'hata': str(ex)})
+                return self.js({'ok': True})
+            if self.path == '/api/sistem/kur':
+                st.gpu_kur(); return self.js({'ok': True})
+            if self.path == '/api/sistem/denetle':
+                st.sistem_denetle(); return self.js(st.sistem)
             if self.path == '/api/not':
                 if body.get('id'):
                     st.idx.set_note(int(body['id']), body.get('durum', 'çözüldü'))
