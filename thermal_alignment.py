@@ -119,15 +119,38 @@ def refine_to_ir(visible, temperature, fit, radius=80):
             'boundary': x in (0, 2 * radius) or y in (0, 2 * radius)}
 
 
+def _t_norm(t, mode):
+    """Termal → 0..255. 'ptp': min–maks (tek sıcak nokta kenarları bastırabilir); 'p2p98': %2–%98 kırpma + CLAHE."""
+    if mode == 'p2p98':
+        lo, hi = np.percentile(t, [2, 98])
+        if hi - lo < 1.0:
+            lo, hi = float(t.min()), float(t.max())
+        u8 = np.clip((t - lo) / (hi - lo + 1e-6) * 255, 0, 255).astype(np.uint8)
+        return cv.createCLAHE(clipLimit=2.0, tileGridSize=(6, 6)).apply(u8).astype(np.float32)
+    return (t - t.min()) / (np.ptp(t) + 1e-6) * 255
+
+
+def _vis_norm(vl):
+    """Karanlık fotoğrafta (ortalama < 65) gamma + CLAHE (yalnız eşleme özelliği için)."""
+    b = float(vl.mean())
+    u8 = np.clip(vl, 0, 255).astype(np.uint8)
+    if b < 65:
+        u8 = np.clip((u8 / 255.0) ** (0.65 if b < 42 else 0.80) * 255, 0, 255).astype(np.uint8)
+    return cv.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(u8).astype(np.float32)
+
+
 def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590), margin=12,
-                 cands=None):
+                 cands=None, opt=None):
     """Önizlemeye bakmadan görünür fotoğrafı (1280×960'a indirgenmiş) doğrudan sıcaklık kenarlarına eşler.
     IR karesinin görünür fotoğraftaki ayak izi: genişlik W, sol üst (x0, y0). 200 arşiv çekiminde güvenilir
     eşleşmelerde W medyan 850 (830–860), merkez x 643±8, merkez y 387–469 bulundu (yakın çekimde 548 görüldü) (kameranın VLImageInfo'ya
     yazdığı 800 px / 246 / y değeri gerçek paralaksla ilişkisiz). Aralıklar bu dağılımın genişletilmiş hâlidir."""
+    opt = opt or {}
     vl = np.asarray(Image.open(io.BytesIO(visible)).convert('L').resize((1280, 960)), np.float32)
+    if opt.get('vis'):
+        vl = _vis_norm(vl)
     t = cv.resize(np.asarray(temperature, np.float32), (384, 288), interpolation=cv.INTER_AREA)
-    t = (t - t.min()) / (np.ptp(t) + 1e-6) * 255
+    t = _t_norm(t, opt.get('tn', 'ptp'))
     tpl = _orient_features(t, 1.2)[margin:288 - margin, margin:384 - margin]
     tn = np.linalg.norm(tpl)
     best = None
@@ -150,7 +173,8 @@ def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580
                     cands[b] = {'score': float(s[jj, ii]), 'W': W, 'x0': float(x0[jj, ii]), 'y0': float(y0[jj, ii])}
         j, i = np.unravel_index(score.argmax(), score.shape)
         if best is None or score[j, i] > best['score']:
-            second = float(np.where(np.abs(ys - j) > 12, score, -1).max())
+            far = np.hypot(ys - j, xs - i) > 22 if opt.get('m2') else np.abs(ys - j) > 12   # m2: 2B maske (tepenin omzu ikinci tepe sayılmaz)
+            second = float(np.where(far, score, -1).max())
             best = {'score': float(score[j, i]), 'second': second, 'W': W, 'x0': float(x0[j, i]), 'y0': float(y0[j, i])}
     return best
 
@@ -184,17 +208,25 @@ def _affine_768(fit=None, ref=None, direct=None):
     return a, 1.2 * (fit['tx'] + ref['dx']), a, 1.2 * (fit['ty'] + ref['dy'])
 
 
-def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.25, margin=.05, fb_margin=.02):
+# 10.12.2026 varsayılanı (tools/hiza_deney.py varyant D; 372 çekim: 80 belirsizden 20 yeni kabul, gözle 16 doğru / 3 belirsiz /
+# 0 yanlış; 250 kabulden 2 kayıp, kalanların konumu medyan 1,5 px değişti): 2B ikinci-tepe maskesi, termalde %2–%98 + CLAHE,
+# karanlık fotoğrafta gamma + CLAHE, tekil tepe eşiği .20 / fark .04 (önceki: maske yok, min–maks, .25 / .05).
+VARSAYILAN = {'m2': True, 'tn': 'p2p98', 'vis': True}
+
+
+def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None):
     """Hizalama kararı. Dönüşüm her zaman doğrudan IR eşlemesinden (direct_to_ir) gelir; ölçeği gerçek
     ayak izine göre bulur. Önizleme yöntemi (fit_preview + refine_to_ir) kameranın 800 px varsayımını
     taşıdığı için kenarlarda sistematik ~%6 ölçek hatası yapar; bu yüzden yalnız bağımsız tanık olarak,
     kare merkezinde (ölçekten etkilenmeyen nokta) karşılaştırılır.
     'kabul': merkezde iki yöntem agree_px içinde uyuşuyor, ya da doğrudan eşleşme güçlü (≥ strong) ve tekil
     (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural."""
+    if opt is None:
+        opt = VARSAYILAN
     fit = fit_preview(visible, preview)
     ref = refine_to_ir(visible, temperature, fit) if fit else None
     cands = {}
-    direct = direct_to_ir(visible, temperature, cands=cands)
+    direct = direct_to_ir(visible, temperature, cands=cands, opt=opt)
     B = _affine_768(direct=direct)
     out = {'fit': fit, 'ref': ref, 'direct': direct, 'status': 'belirsiz', 'affine': None, 'disagreement': None, 'reason': ''}
     if fit and ref:

@@ -103,12 +103,18 @@ def phase_ref(x, y, pk):
             best = peers
     return float(np.median(best)) if best else None
 NO_TEMP = {'device_row', 'mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 'relay_row', 'fuse_row', 'capacitor_row'}
+# Sıra kutusu tek eleman değildir (sıcaklığı ölçülmez), ama içine düşen sahipsiz sıcak nokta sıraya bağlanır ve
+# sıranın temel türünün eşiği uygulanır (device_row: karışık sıra → genel kural).
+ROW_BASE = {'mcb_row': 'mcb', 'rcd_row': 'rcd', 'mpcb_row': 'mpcb', 'contactor_row': 'contactor', 'relay_row': 'relay',
+            'fuse_row': 'fuse', 'capacitor_row': 'capacitor', 'device_row': '_genel'}
 TR = {'mcb': 'Otomat (MCB)', 'rcd': 'Kaçak akım rölesi', 'mccb': 'Kompakt şalter', 'acb': 'Hava devre kesici',
       'contactor': 'Kontaktör', 'mpcb': 'Motor koruma şalteri', 'relay': 'Röle', 'special_relay': 'Özel röle',
       'plc': 'PLC / modül', 'vfd': 'Sürücü (VFD)', 'psu': 'Güç kaynağı', 'transformer': 'Trafo', 'fuse': 'Sigorta',
       'switch_disconnector': 'Yük ayırıcı', 'terminal_block': 'Klemens', 'busbar': 'Bara', 'capacitor': 'Kondansatör',
       'reactive_relay': 'Reaktif güç rölesi', 'fan': 'Fan', 'socket': 'Priz', 'current_transformer': 'Akım trafosu',
-      'device_row': 'Cihaz sırası', 'mcb_row': 'Otomat sırası', 'contactor_row': 'Kontaktör sırası', 'unknown': 'Tanımsız eleman'}
+      'device_row': 'Cihaz sırası', 'mcb_row': 'Otomat sırası', 'contactor_row': 'Kontaktör sırası', 'unknown': 'Tanımsız eleman',
+      'rcd_row': 'Kaçak akım rölesi sırası', 'mpcb_row': 'Motor koruma şalteri sırası', 'relay_row': 'Röle sırası',
+      'fuse_row': 'Sigorta sırası', 'capacitor_row': 'Kondansatör sırası'}
 
 
 def sev_color(name):
@@ -156,7 +162,7 @@ class Detector:
 
 
 # ---------------------------------------------------------------- tek çekim analizi (eşikten bağımsız; önbelleğe girer)
-ANALIZ_SURUM = 'a3-2026-12-05'   # a3: tepe noktası ↔ eleman ilişkisi sıcak bölge örtüşmesiyle
+ANALIZ_SURUM = 'a5-2026-12-10'   # a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
 
 
 def _js(o):
@@ -181,7 +187,7 @@ def tepeler(T, amb, dets, ok):
     tepe = []
     for x, y, tmax in pk:
         ref_f = phase_ref(x, y, pk)
-        owner = alt = near = None; bolge = False
+        owner = alt = near = sira = None; bolge = False
         if ok:
             for di, d in enumerate(dets):
                 q = d.get('ir')
@@ -206,26 +212,26 @@ def tepeler(T, amb, dets, ok):
                 alt = next((di for di, d in enumerate(dets) if di != owner and d.get('ir') and
                             d['ir'][0] - BAND <= x <= d['ir'][2] + BAND and d['ir'][1] - BAND <= y <= d['ir'][3] + BAND), None)
             else:
+                rs = [di for di, d in enumerate(dets) if d.get('ir_sira') and d['ir_sira'][0] - 6 <= x <= d['ir_sira'][2] + 6
+                      and d['ir_sira'][1] - 6 <= y <= d['ir_sira'][3] + 6]
+                if rs:   # birden çok sıra üst üste: en küçük kutu (en özgül)
+                    sira = min(rs, key=lambda di: (dets[di]['ir_sira'][2] - dets[di]['ir_sira'][0]) * (dets[di]['ir_sira'][3] - dets[di]['ir_sira'][1]))
                 dist = [(max(d['ir'][0] - x, 0, x - d['ir'][2]) ** 2 + max(d['ir'][1] - y, 0, y - d['ir'][3]) ** 2, di)
                         for di, d in enumerate(dets) if d.get('ir')]
-                if dist and min(dist)[0] <= 50 ** 2:
+                if dist and min(dist)[0] <= 50 ** 2 and sira is None:
                     near = min(dist)[1]
         tepe.append({'x': x, 'y': y, 'tmax': round(tmax, 1), 'dt': round(tmax - amb, 1),
                      'dt_faz': round(tmax - ref_f, 1) if ref_f is not None else None, 'owner': owner, 'alt': alt, 'near': near,
-                     'bolge': bolge})
+                     'bolge': bolge, 'sira': sira})
     return tepe
 
 
-def analyze(path, det):
-    """Tek IS2 çekiminin eşikten bağımsız analizi. Döner: (analiz sözlüğü, temel görseller {'v','k','t'})."""
+def hazirla(path):
+    """Analizin GPU gerektirmeyen ağır kısmı (IS2 okuma, sıcaklık, hizalama ~4 s işlemci). İşçi süreçte çalışabilir."""
     z = zipfile.ZipFile(path); names = z.namelist()
     main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
     vis_b = z.read(main); thumb_b = z.read(next(n for n in names if n.startswith('Thumbnails/')))
-    vis = Image.open(io.BytesIO(vis_b)).convert('RGB'); W, H = vis.size
-    bright = float(np.asarray(vis.convert('L')).mean())
     T, info = is2_temp.temperature(str(path))
-    med = float(np.median(T))
-    amb = float(np.percentile(T, AMB_PCT))
     thumb = Image.open(io.BytesIO(thumb_b)).convert('RGB'); doymus = ekran_doymus(thumb)
     if doymus:
         # Kamera Manuel aralıkta kalmış, sahne aralık dışında: ekran tek renk ve hizalamanın önizleme tanığı çalışamaz.
@@ -234,7 +240,19 @@ def analyze(path, det):
         thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
                                                                .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
-    al = ta.align(vis_b, thumb_b, T)
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=ta.align(vis_b, thumb_b, T))
+
+
+def analyze(path, det, hazir=None):
+    """Tek IS2 çekiminin eşikten bağımsız analizi. Döner: (analiz sözlüğü, temel görseller {'v','k','t'}).
+    hazir: hazirla(path) sonucu (işçi süreçte önceden hesaplanmış); yoksa burada hesaplanır."""
+    hz = hazir or hazirla(path)
+    vis_b, thumb_b, T, info, doymus, al = hz['vis_b'], hz['thumb_b'], hz['T'], hz['info'], hz['doymus'], hz['al']
+    vis = Image.open(io.BytesIO(vis_b)).convert('RGB'); W, H = vis.size
+    bright = float(np.asarray(vis.convert('L')).mean())
+    med = float(np.median(T))
+    amb = float(np.percentile(T, AMB_PCT))
+    thumb = Image.open(io.BytesIO(thumb_b)).convert('RGB')
     preds = det(vis) if al['status'] != 'uyumsuz' else []
     ta.hot_device_confirm(al, T, [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H]
                                   for c, b, s in preds if c not in ta.HOT_EXCLUDE])
@@ -255,6 +273,8 @@ def analyze(path, det):
                 sub = T[q[1]:q[3], q[0]:q[2]]
                 d.update(ir=q, tmax=round(float(sub.max()), 1))
                 d['dt'] = round(d['tmax'] - amb, 1)
+        elif ok:
+            d['ir_sira'] = to_ir(b, al['affine'])   # sıra kutusu: sıcaklığı ölçülmez, sahipsiz tepeleri toplar
         elif cand is not None and c not in NO_TEMP:
             d['ir_aday'] = to_ir(b, cand)   # yalnız inceleme modunda gösterilir (aday hizalamayla nereye düşerdi)
         dets.append(d)
@@ -314,6 +334,10 @@ def classify(an):
             faz_ok = (ESIK['siniflar'].get(d['cls']) or ESIK['siniflar']['_genel']).get('faz', True)   # tek gövdeli cihazlarda (trafo, sürücü …) faz yok
             pd, kind = (d.get('dt_benzer'), 'benzerlerine göre') if d.get('dt_benzer') is not None else ((dt_f, 'faz komşularına göre') if faz_ok else (None, ''))
             sp['sev'], sp['neden'] = judge(d['cls'], sp['tmax'], amb, pd, kind)
+        elif sp.get('sira') is not None:   # sıra kutusunun içinde: sıranın temel türü
+            base = ROW_BASE.get(an['dets'][sp['sira']]['cls'], '_genel')
+            faz_ok = (ESIK['siniflar'].get(base) or ESIK['siniflar']['_genel']).get('faz', True)
+            sp['sev'], sp['neden'] = judge(base, sp['tmax'], amb, dt_f if faz_ok else None, 'faz komşularına göre')
         else:
             sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, dt_f, 'faz komşularına göre')
         spots.append(sp)
@@ -356,7 +380,15 @@ def findings(a):
             out.append(dict(sev=sp['sev'], eleman=f"{d['ad']} #{sp['owner'] + 1}", no=sp['owner'] + 1, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt))
         else:
             txt = '; '.join(sp['neden'])
-            if sp.get('near') is not None:
+            if sp.get('sira') is not None:
+                if ('s', sp['sira']) in seen:
+                    continue  # aynı sıranın ikinci sıcak noktası: en kötüsü zaten yazıldı
+                seen.add(('s', sp['sira']))
+                rd = a['dets'][sp['sira']]; elem = f"S{i} · {rd['ad']} #{sp['sira'] + 1} içinde"
+                n = sum(1 for o in a['spots'] if o.get('sira') == sp['sira'] and o['owner'] is None and o['sev'])
+                if n > 1:
+                    txt += f' · sırada {n} sıcak nokta'
+            elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
             else:
@@ -820,6 +852,8 @@ def main():
     ap.add_argument('--liste', help='kaynak yollarını (arşive göre) satır satır içeren metin dosyası')
     ap.add_argument('--cikti', default=''); ap.add_argument('--kapsam', default='')
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
+    import os
+    ap.add_argument('--isci', type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)), help='hizalama için işçi süreç sayısı (1: paralel yok)')
     ap.add_argument('--model', default=MODELS[0])
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
@@ -850,18 +884,41 @@ def main():
     dur = out / '_duraklat'          # arayüzün "Duraklat" isteği: o anki çekim bitince güvenle çık
     dur.unlink(missing_ok=True)
     print(f'TOPLAM {len(rows)}', flush=True)
+    # Hizalama işlemcide ~4 s/çekim: önbellekte olmayan çekimlerin hazırlığı işçi süreçlerde önden yürür, GPU tespiti
+    # ana süreçte sırayla yapılır (10.12.2026). Bellek için en çok 3×işçi çekim önde bekler.
+    onb = {i: idx.analysis(row['sha'], key) for i, (cap, row) in enumerate(rows, 1)}
+    bekle = [i for i, v in onb.items() if v is None]
+    isci = max(1, min(a.isci, len(bekle)))
+    havuz = None; gelecek = {}
+    if isci > 1 and len(bekle) > 2:
+        import concurrent.futures as cf
+        havuz = cf.ProcessPoolExecutor(isci)
+
+    def doldur(simdi):
+        for j in bekle:
+            if len(gelecek) >= 3 * isci:
+                break
+            if j >= simdi and j not in gelecek:
+                gelecek[j] = havuz.submit(hazirla, rows[j - 1][0].path)
     for i, (cap, row) in enumerate(rows, 1):
         if dur.exists():
             dur.unlink(missing_ok=True)
+            if havuz:
+                havuz.shutdown(wait=False, cancel_futures=True)
             print(f'DURAKLATILDI {i - 1}/{len(rows)} (analizler önbellekte; devam edince kaldığı yerden sürer)', flush=True)
             sys.exit(3)
-        an = idx.analysis(row['sha'], key); kay = 'önbellek'
+        an = onb.pop(i); kay = 'önbellek'
         if an is None:
             kay = 'yeni'
             if det is None:
                 det = Detector(weights, a.cihaz)
             try:
-                an, imgs = analyze(cap.path, det)
+                hz = None
+                if havuz:
+                    doldur(i)
+                    hz = gelecek.pop(i).result()
+                    doldur(i + 1)
+                an, imgs = analyze(cap.path, det, hz)
             except Exception as ex:  # noqa: BLE001
                 diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
             cd = cache_dir(row['sha']); cd.mkdir(parents=True, exist_ok=True)
@@ -869,6 +926,8 @@ def main():
             idx.put_analysis(row['sha'], key, an); yeni += 1
         items.append((row, an))
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
+    if havuz:
+        havuz.shutdown()
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),

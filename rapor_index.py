@@ -89,7 +89,7 @@ def klasor_sec(ad, yollar):
         eski = set(json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta'].get('kaynak_yollar') or [])
     except Exception:  # noqa: BLE001
         return d
-    if eski == set(yollar):
+    if not eski or eski == set(yollar):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
         return d
     return OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
 
