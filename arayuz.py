@@ -246,8 +246,9 @@ class State:
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
                '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
             + (['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else [])
-        proc = subprocess.Popen(cmd, stdout=open(out / 'uretim.log', 'w', encoding='utf-8'), stderr=subprocess.STDOUT, cwd=self.root,
-                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        with open(out / 'uretim.log', 'w', encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
+            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=self.root,
+                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         j.update(durum='calisiyor', pid=proc.pid, bitis=None)
         self.jobs[jid] = j; self.procs[jid] = proc; self.hiz.pop(jid, None); self._isler_yaz()
         return jid
@@ -267,7 +268,7 @@ class State:
     def kaldir(self, jid):
         j = self.jobs.get(jid)
         if j and j.get('durum') not in ('calisiyor', 'duraklatiliyor'):
-            del self.jobs[jid]; self._isler_yaz()
+            del self.jobs[jid]; self.procs.pop(jid, None); self.hiz.pop(jid, None); self._isler_yaz()
 
     def _canli(self, jid):
         """Süreç hâlâ çalışıyor mu? (uygulama yeniden açıldıysa Popen yok; PID'ye bakılır)"""
@@ -516,7 +517,10 @@ def pencere(url):
         webbrowser.open(url); return None
     prof = OUT / '_uygulama_profil'
     return subprocess.Popen([str(edge), f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
-                             '--no-first-run', '--no-default-browser-check', '--disable-features=Translate'])
+                             '--no-first-run', '--no-default-browser-check', '--disable-features=Translate',
+                             # profil şişmesin (10.12.2026: eklenti/bileşen indirmeleriyle 907 MB olmuştu): yalnız bu sayfa için gerekenler
+                             '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-component-update',
+                             '--disable-sync', '--disable-background-networking', '--disk-cache-size=52428800'])
 
 
 def main():
