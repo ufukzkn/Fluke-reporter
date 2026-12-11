@@ -130,7 +130,7 @@ class State:
         fr.classify(an)
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
         return {'an': an, 'dosya': d, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
-                'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,))],
+                'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
                 'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(an, sha)}
 
     def pano(self, grup, kod):
@@ -154,6 +154,20 @@ class State:
             shots.append(rec)
         shots.sort(key=lambda r: (min((fr.SEV_ORDER[f['sev']] for f in r.get('findings', [])), default=3), r['dosya']))
         return {'pano': info, 'cekimler': shots, 'aksiyon': fr.AKSIYON}
+
+    def analiz_tek(self, yol):
+        """Tek çekimi rapor üretmeden analiz et (önbelleğe yazar). Döner: sha ya da hata metni."""
+        yol = str(yol)
+        if not any(yol in v for v in self.kaynak.values()):
+            raise ValueError('bilinmeyen çekim')
+        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--ensemble', '--yalniz-analiz', '--isci', '1'],
+                           cwd=self.root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        sat = next((l for l in r.stdout.splitlines() if l.startswith('ANALIZ ')), '')
+        sha = sat.split()[1] if len(sat.split()) > 1 else None
+        if not sha:
+            raise ValueError('analiz başarısız: ' + (r.stdout + r.stderr).strip().splitlines()[-1][:200] if (r.stdout + r.stderr).strip() else 'analiz başarısız')
+        return sha
 
     def rimg(self, sha, t):
         """Rapor görseli (sade, güncel eşiklerle)."""
@@ -436,7 +450,7 @@ def make_handler(st):
             if p == '/api/notlar':
                 return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
-                rs = st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC')
+                rs = [r for r in st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC') if (OUT / r['ad']).is_dir()]   # silinmiş klasörler listelenmez
                 for r in rs:
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists()
                 return self.js(rs)
@@ -480,6 +494,11 @@ def make_handler(st):
                 except ValueError as ex:
                     return self.js({'hata': str(ex)})
                 return self.js({'ok': True})
+            if self.path == '/api/analiz':
+                try:
+                    return self.js({'sha': st.analiz_tek(body.get('yol', ''))})
+                except (ValueError, subprocess.TimeoutExpired) as ex:
+                    return self.js({'hata': str(ex)})
             if self.path == '/api/sistem/kur':
                 st.gpu_kur(); return self.js({'ok': True})
             if self.path == '/api/sistem/denetle':
@@ -523,18 +542,36 @@ def pencere(url):
                              '--disable-sync', '--disable-background-networking', '--disk-cache-size=52428800'])
 
 
+def webview_pencere(url, ikon=None):
+    """Yerel pencere (pywebview + Windows'un hazır Edge WebView2 motoru; ayrı tarayıcı profili yok). Pencere kapanana dek
+    bekler. pywebview kurulu değilse False döner (Edge 'uygulama' penceresine düşülür)."""
+    try:
+        import webview
+    except ImportError:
+        return False
+    webview.settings['ALLOW_DOWNLOADS'] = True                 # Excel / zip indirmeleri
+    webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True  # yeni sekmede açılan PDF/HTML varsayılan tarayıcıda
+    webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True)
+    webview.start(private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI')); ap.add_argument('--port', type=int, default=8770)
     ap.add_argument('--tarayici-acma', action='store_true', help='pencere açma (yalnız sunucu)')
     ap.add_argument('--tarayici', action='store_true', help='uygulama penceresi yerine varsayılan tarayıcıda aç')
+    ap.add_argument('--edge', action='store_true', help='yerel pencere (pywebview) yerine Edge uygulama penceresi')
     a = ap.parse_args()
     url = f'http://127.0.0.1:{a.port}/'
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)
     except OSError:   # zaten çalışıyor: yalnız pencereyi aç
         if not a.tarayici_acma:
-            (webbrowser.open(url) if a.tarayici else pencere(url))
+            if a.tarayici:
+                webbrowser.open(url)
+            elif a.edge or not webview_pencere(url):
+                pencere(url)
         return
     st = State(pathlib.Path(a.arsiv).resolve())
     srv.RequestHandlerClass = make_handler(st)
@@ -545,6 +582,8 @@ def main():
     if a.tarayici:
         webbrowser.open(url); srv.serve_forever(); return
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if not a.edge and webview_pencere(url):   # pencere kapanınca uygulama da kapanır
+        srv.shutdown(); return
     w = pencere(url)
     if w is None:
         threading.Event().wait()

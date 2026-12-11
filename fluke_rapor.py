@@ -123,6 +123,8 @@ def sev_color(name):
 
 def find_root(p):
     for q in [p, *p.parents]:
+        if not q.is_dir():   # tek IS2 dosyası verildiyse klasöründen başla
+            continue
         if any(x.name.startswith('01') and 'PANO' in x.name.upper() for x in q.iterdir() if x.is_dir()):
             return q
     raise SystemExit('Arşiv kökü (01-PANO LİSTELERİ klasörünü içeren) bulunamadı: ' + str(p))
@@ -857,6 +859,7 @@ def main():
     ap.add_argument('--model', default=MODELS[0])
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
+    ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args()
     sources = list(a.kaynak)
     if a.liste:
@@ -869,7 +872,7 @@ def main():
     out = pathlib.Path(a.cikti).resolve() if a.cikti else None   # verilmediyse konum adından (kaynaklar okunduktan sonra)
     weights = MODELS if a.ensemble else [a.model]
     mkey = '+'.join(pathlib.Path(w).parent.parent.name for w in weights) + (f'|limit{a.limit}' if a.limit else '')
-    if out and not a.zorla and guncel_mi(out, sources, mkey):
+    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
         return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag)
@@ -877,7 +880,7 @@ def main():
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
         out = klasor_sec(konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor', sources).resolve()
-        if not a.zorla and guncel_mi(out, sources, mkey):
+        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
     det, items, t0, yeni = None, [], time.time(), 0
@@ -928,6 +931,10 @@ def main():
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
     if havuz:
         havuz.shutdown()
+    if a.yalniz_analiz:
+        print('ANALIZ ' + ' '.join(row['sha'] for row, _ in items), flush=True)
+        print(f'{len(items)} çekim analiz edildi ({yeni} yeni), rapor üretilmedi', flush=True)
+        return
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
