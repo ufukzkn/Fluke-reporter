@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -551,6 +552,14 @@ def webview_pencere(url, ikon=None):
         return False
     webview.settings['ALLOW_DOWNLOADS'] = True                 # Excel / zip indirmeleri
     webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True  # yeni sekmede açılan PDF/HTML varsayılan tarayıcıda
+    if ikon is None and (ROOT / 'assets' / 'fluke_reporter.ico').exists():
+        ikon = str(ROOT / 'assets' / 'fluke_reporter.ico')
+    if os.name == 'nt':   # görev çubuğunda Python değil kendi simgesi ve ayrı grup
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('FlukeReporter.Uygulama')
+        except Exception:
+            pass
     webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True)
     webview.start(private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
     return True
