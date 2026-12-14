@@ -573,7 +573,15 @@ def webview_pencere(url, ikon=None):
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('FlukeReporter.Uygulama')
         except Exception:
             pass
-    webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True)
+    kok = url.split('#')[0].rstrip('/')
+
+    class Api:   # arayüzdeki "yeni sekmede aç" bağlantıları (PDF/HTML rapor) uygulamanın kendi penceresinde açılır
+        def ac(self, adres, baslik=''):
+            if not str(adres).startswith(kok):   # dış bağlantı: varsayılan tarayıcı
+                import webbrowser
+                webbrowser.open(adres); return
+            webview.create_window(baslik or 'Fluke Reporter', adres, width=1200, height=900, text_select=True, zoomable=True)
+    webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True, js_api=Api())
     webview.start(private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
     return True
 

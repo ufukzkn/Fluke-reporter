@@ -389,7 +389,7 @@ function agacAra(q){q=q.trim().toLocaleLowerCase('tr');const T=$('.tree');T.quer
 function secili(){const out=[];document.querySelectorAll('.tree input:checked').forEach(c=>{const par=c.closest('details')?.parentElement?.closest('details');const pc=par?.querySelector(':scope>summary input');if(pc&&pc.checked&&pc!==c)return;out.push(...c.dataset.y.split('|'))});return uniq(out)}
 async function uretSecili(){const Y=secili();if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');await istek({yollar:Y,kapsam:$('#uk').value,ensemble:$('#ue').value==='1',hizli:$('#ue').value==='h',cihaz:$('#uc').value,zorla:$('#uz').checked});jobs()}
 /* rapor güncelse süreç başlamaz, PDF hemen açılır */
-async function istek(b){const r=await J('api/uret',b);if(r.hata)alert(r.hata);else if(r.hazir){window.open(pdfu(r.rapor),'_blank');toast('Rapor güncel; mevcut PDF açıldı')}return r}
+async function istek(b){const r=await J('api/uret',b);if(r.hata)alert(r.hata);else if(r.hazir){{const u=new URL(pdfu(r.rapor),location.href).href;window.pywebview&&window.pywebview.api?window.pywebview.api.ac(u,r.rapor):window.open(u,'_blank')}toast('Rapor güncel; mevcut PDF açıldı')}return r}
 const sure=s=>{if(s==null)return '—';s=Math.round(s);if(s<60)return s+' sn';const m=Math.round(s/60);return m<60?m+' dk':Math.floor(m/60)+' sa '+String(m%60).padStart(2,'0')+' dk'};
 const JD={calisiyor:['Çalışıyor','run'],duraklatiliyor:['Duraklatılıyor — bu çekim bitince durur','wait'],duraklatildi:['Duraklatıldı','wait'],yarim:['Yarıda kaldı','wait'],bitti:['Bitti','ok'],guncel:['Zaten günceldi','ok'],hata:['Hata','err']};
 function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y=j.yapilan||0,yaz=j.asama.startsWith('Rapor yazılıyor');
@@ -423,4 +423,8 @@ async function esikKaydet(){const E=window._E;document.querySelectorAll('[data-i
  document.querySelectorAll('[data-o]').forEach(i=>E.siniflar[i.dataset.k].ortam=i.checked);document.querySelectorAll('[data-g]').forEach(i=>E[i.dataset.g][i.dataset.l]=+i.value);E.fark_dusur=$('#fdus').checked;
  $('#es').textContent='Kaydediliyor ve raporlar yeniden üretiliyor…';const r=await J('api/esik',E);$('#es').textContent=r.mesaj;load()}
 temaGoster();load();
+/* pywebview penceresinde: yeni sekmede açılan yerel PDF/HTML bağlantıları uygulama içinde ayrı pencerede (Excel/zip indirilir) */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[target=_blank]');if(!a||!window.pywebview||!window.pywebview.api)return;
+ const h=a.href;if(!h.startsWith(location.origin)||/\.xlsx($|\?)|\/zip\//.test(h))return;e.preventDefault();
+ window.pywebview.api.ac(h,(a.textContent||'').trim()||decodeURIComponent(h.split('/').pop()))},true);
 </script></body></html>
