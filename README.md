@@ -4,21 +4,14 @@ Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktı
 
 ## Yeni bilgisayara kurulum (şirket PC'si, ThinkPad vb.)
 
-PowerShell'i aç (Başlat → "PowerShell"), aşağıdaki bloğu yapıştırıp Enter'a bas. Program `C:\FlukeReporter` klasörüne kurulur (istersen ilk satırdaki yolu değiştir). Termal görüntülerin nerede olduğu kurulumda sorulmaz: uygulama açılınca **Ayarlar** sekmesinden seçilir.
+Programın duracağı klasörde PowerShell aç ve çalıştır:
 
 ```powershell
-$yer = "C:\FlukeReporter"   # programın kurulacağı klasör
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-    winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements
-    $env:Path += ";$env:ProgramFiles\Git\cmd"
-}
-New-Item -ItemType Directory -Force $yer | Out-Null
-git config --global --add safe.directory (("$yer\Fluke-reporter") -replace '\\','/')   # "dubious ownership" uyarısını önler
-if (Test-Path "$yer\Fluke-reporter\.git") { git -C "$yer\Fluke-reporter" pull } else { git clone -b claude/devir-notu https://github.com/ufukzkn/Fluke-reporter.git "$yer\Fluke-reporter" }
-& "$yer\Fluke-reporter\Kur.cmd"
+git clone -b claude/devir-notu https://github.com/ufukzkn/Fluke-reporter.git
+cd Fluke-reporter
+.\Kur.cmd
 ```
 
-- "detected dubious ownership" uyarısı: klasörün sahibi farklı kullanıcı görünüyor (BT/yönetici oluşturduysa). Zararsız; bloktaki `safe.directory` satırı bunu çözer.
 - Repo özel olduğu için ilk `git clone`'da GitHub giriş penceresi açılır; kendi hesabınla gir.
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
   1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
@@ -27,8 +20,10 @@ if (Test-Path "$yer\Fluke-reporter\.git") { git -C "$yer\Fluke-reporter" pull } 
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
   5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; masaüstüne "Fluke Reporter" kısayolu koyar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
-- Güncellemek için aynı bloğu yeniden çalıştır (`git pull` + eksik paketler).
+- Güncellemek: klasörde `git pull`, sonra gerekirse `.\Kur.cmd`.
 - **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.
+
+> Ek not: Git "detected dubious ownership" derse, hata mesajının sonundaki `git config --global --add safe.directory …` komutunu bir kez çalıştırıp tekrar dene.
 
 Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
 
