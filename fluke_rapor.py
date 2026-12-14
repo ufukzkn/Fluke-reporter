@@ -40,7 +40,7 @@ import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
-from rapor_index import Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
+from rapor_index import OUT, Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
 
 MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
@@ -1089,7 +1089,7 @@ def main():
         return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag)
-    strata, _ = tp.inventory(root, diag, ROOT / 'ciktilar')
+    strata, _ = tp.inventory(root, diag, OUT)
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
         out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
@@ -1163,7 +1163,7 @@ def main():
 
 def son_rapor(out):
     """Rapor.cmd'nin açacağı HTML yolu."""
-    (ROOT / 'ciktilar' / '_son_rapor.txt').write_text(str(rapor_dosya(out, '.html')), encoding='utf-8')
+    (OUT / '_son_rapor.txt').write_text(str(rapor_dosya(out, '.html')), encoding='utf-8')
 
 
 def guncel_cikis(out):

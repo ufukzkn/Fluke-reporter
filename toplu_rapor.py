@@ -27,7 +27,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from rapor_index import OUT, rapor_dosya  # noqa: E402
+from rapor_index import AYAR, OUT, rapor_dosya  # noqa: E402
 
 PY = sys.executable
 ATLA = ('01-PANO', 'RAPORLAR')
@@ -83,6 +83,54 @@ def birimler(root, kapsamlar):
     return [(b, uy) for b, uy in out if uy]
 
 
+KILIT_OMUR = 900   # sn: bu süredir yenilenmeyen kilit sahipsiz sayılır (çöken/kapanan bilgisayar)
+
+
+def kilit_oku(kf):
+    """Toplu üretim kilidi: {pc, kullanici, pid, basla}; yoksa ya da bayatsa None."""
+    try:
+        if time.time() - kf.stat().st_mtime > KILIT_OMUR:
+            return None
+        return json.loads(kf.read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def kilit_al(kf):
+    """Aynı çıktı klasöründe aynı anda tek toplu üretim (ortak klasörde başka bilgisayar da olabilir)."""
+    import platform
+    ben = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
+           'basla': time.strftime('%d.%m.%Y %H:%M')}
+    for _ in range(2):
+        try:
+            fd = os.open(kf, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            if kilit_oku(kf) is None:   # bayat: sahibi çökmüş
+                kf.unlink(missing_ok=True); continue
+            return kilit_oku(kf)
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            json.dump(ben, f, ensure_ascii=False)
+        return None
+    return kilit_oku(kf) or {'pc': '?', 'basla': '?'}
+
+
+def yaz_atomik(yol, metin):   # önce geçici ad, sonra tek hamlede asıl ad: okuyan yarım dosya görmez
+    tmp = yol.with_name(yol.name + '.yaziliyor')
+    tmp.write_text(metin, encoding='utf-8'); os.replace(tmp, yol)
+
+
+def kopyala_atomik(kaynak, hedef_dosya):
+    tmp = hedef_dosya.with_name(hedef_dosya.name + '.yaziliyor')
+    shutil.copy2(kaynak, tmp)
+    for i in range(5):
+        try:
+            os.replace(tmp, hedef_dosya); return True
+        except PermissionError:   # dosya birinde açık
+            time.sleep(2)
+    tmp.unlink(missing_ok=True)
+    return False
+
+
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
     return x.get('birim') or x['yol'].rsplit('/', 1)[0]
 
@@ -108,7 +156,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('kapsam', nargs='*', help='arşive göre grup ya da alan klasörü (boş: tüm arşiv)')
     try:   # arayüzde seçilen arşiv kökü (ciktilar/_ayarlar.json); yoksa depo klasörünün yanındaki "2026 KAYITLARI"
-        varsayilan = json.loads((OUT / '_ayarlar.json').read_text(encoding='utf-8')).get('arsiv')
+        varsayilan = json.loads((AYAR).read_text(encoding='utf-8')).get('arsiv')
     except Exception:  # noqa: BLE001
         varsayilan = None
     ap.add_argument('--arsiv', default=varsayilan or str(ROOT.parent / '2026 KAYITLARI'))
@@ -127,6 +175,23 @@ def main():
     hedef = (pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR') / ('Tam analiz' if a.tam else 'Hızlı tarama')
     is_kok = OUT / '_toplu' / mod
     hedef.mkdir(parents=True, exist_ok=True)
+    kf = hedef / '_kilit.json'
+    sahip = kilit_al(kf)
+    if sahip:
+        print(f"KILITLI {sahip.get('pc')} bilgisayarında {sahip.get('kullanici', '')} çalıştırıyor ({sahip.get('basla')} başladı); "
+              f"aynı anda ikinci üretim başlatılmadı.", flush=True)
+        sys.exit(4)
+    import atexit
+    atexit.register(lambda: kf.unlink(missing_ok=True) if (kilit_oku(kf) or {}).get('pid') == os.getpid() else None)
+    nabiz_dur = threading.Event()
+
+    def nabiz():   # kilidi canlı tut (başka bilgisayar bayat sanmasın)
+        while not nabiz_dur.wait(60):
+            try:
+                os.utime(kf)
+            except OSError:
+                pass
+    threading.Thread(target=nabiz, daemon=True).start()
     try:
         eski_dizin = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
     except Exception:  # noqa: BLE001
@@ -188,7 +253,10 @@ def main():
             for ext in ('.pdf', '.xlsx'):
                 f = rapor_dosya(wd, ext)
                 if f.exists():
-                    shutil.copy2(f, hd / f.name); uretilen.append(f.name)
+                    if kopyala_atomik(f, hd / f.name):
+                        uretilen.append(f.name)
+                    else:
+                        yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)')
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             if 'güncel' not in son[0] and n >= 20:
                 with kilit:
@@ -241,7 +309,7 @@ def main():
     eski = eski_dizin   # kısmi çalıştırmada (tek alan vb.) diğer birimlerin kayıtları korunur
     islenen = {birim_of(x) for x in dizin}   # yalnız bu çalıştırmada üretilen birimlerin eski kayıtları değişir
     dizin = [x for x in eski if birim_of(x) not in islenen and (hedef / x['yol']).exists()] + dizin
-    (hedef / '_dizin.json').write_text(json.dumps(dizin, ensure_ascii=False, indent=1), encoding='utf-8')
+    yaz_atomik(hedef / '_dizin.json', json.dumps(dizin, ensure_ascii=False, indent=1))
     dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
 
@@ -262,7 +330,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         rows.append(f'<tr><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a></td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
     baslik = 'Tam analiz' if mod == 'tam' else 'Hızlı tarama'
-    (hedef / 'Dizin.html').write_text(
+    yaz_atomik(hedef / 'Dizin.html',
         '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Termal raporlar — ' + baslik + '</title><style>'
         'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'
         'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8}'
@@ -273,7 +341,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
         '<table><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
-        + '<th>MB</th></tr>' + ''.join(rows) + '</table></body></html>', encoding='utf-8')
+        + '<th>MB</th></tr>' + ''.join(rows) + '</table></body></html>')
 
 
 if __name__ == '__main__':

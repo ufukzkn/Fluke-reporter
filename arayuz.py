@@ -19,6 +19,7 @@ import io
 import json
 import os
 import pathlib
+import platform
 import subprocess
 import sys
 import threading
@@ -31,7 +32,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import termal_pilot as tp  # noqa: E402
-from rapor_index import Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
+from rapor_index import AYAR, Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
 from urllib.parse import quote  # noqa: E402
 
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
@@ -45,7 +46,7 @@ TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve
 ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
 
 
-AYAR_F = OUT / '_ayarlar.json'   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
+AYAR_F = AYAR   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
 
 
 def ayar_oku():
@@ -56,7 +57,7 @@ def ayar_oku():
 
 
 def ayar_yaz(**kw):
-    d = ayar_oku(); d.update(kw); AYAR_F.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
+    d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True); AYAR_F.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
 def _git(*a, zaman=90):
@@ -123,6 +124,14 @@ def yeniden_baslat():
                       sys.executable, '-X', 'utf8', str(ROOT / 'arayuz.py'), *sys.argv[1:]],
                      cwd=str(ROOT), creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     threading.Timer(0.8, os._exit, (0,)).start()
+
+
+def kilit_bilgi(d):   # toplu_rapor'un _kilit.json'u; 15 dk yenilenmemişse sahipsiz (None)
+    kf = d / '_kilit.json'
+    try:
+        return None if time.time() - kf.stat().st_mtime > 900 else json.loads(kf.read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 class State:
@@ -572,6 +581,9 @@ class State:
                 bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU '))
                 r['calisiyor'] = benim or (bool(son) and not bitti and time.time() - g.stat().st_mtime < 900)
                 r['durduruluyor'] = r['calisiyor'] and (d / '_durdur').exists()
+                kl = kilit_bilgi(d)
+                if kl and kl.get('pc') != platform.node():   # ortak klasörde başka bilgisayar üretiyor
+                    r['calisiyor'] = True; r['baska_pc'] = f"{kl.get('pc')} ({kl.get('kullanici', '')})"
                 r['son'] = [x[11:] for x in son[-6:]]
                 if son:
                     import re as _re
@@ -608,6 +620,9 @@ class State:
     def toplu_baslat(self, mod, kapsam, zorla, cihaz):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
+        kl = kilit_bilgi(self.cikti_kok() / self.TOPLU[mod])
+        if kl:
+            return {'hata': f"{kl.get('pc')} bilgisayarında {kl.get('kullanici', '')} bu üretimi çalıştırıyor ({kl.get('basla')} başladı)."}
         if any(m.get('calisiyor') for m in self.toplu_durum()['modlar'] if m['mod'] == mod):
             return {'hata': 'bu tür zaten çalışıyor'}
         for k in kapsam:

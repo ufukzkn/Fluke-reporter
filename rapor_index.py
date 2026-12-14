@@ -14,12 +14,33 @@ Kritiklik analizde değil rapor anında hesaplanır; eşik tablosu değişince I
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sqlite3
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
-OUT = ROOT / 'ciktilar'
+
+
+def _ag_yolu(p):
+    """Program ağ klasöründe mi (\\\\sunucu\\… ya da eşlenmiş ağ sürücüsü)?"""
+    s = str(p)
+    if s.startswith('\\\\'):
+        return True
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.GetDriveTypeW(s[:3]) == 4   # DRIVE_REMOTE
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# Ayarlar (arşiv/çıktı klasörü) programın yanında: program ortak klasördeyse herkes aynı ayarı görür.
+AYAR = ROOT / 'ciktilar' / '_ayarlar.json'
+# Önbellek, veritabanı, ara dosyalar: program ağ klasöründeyse kullanıcının kendi diskinde (SQLite ağda güvenli değil,
+# binlerce küçük dosya ağda yavaş). FLUKE_CIKTI ortam değişkeniyle elle de verilebilir.
+_yerel = os.environ.get('FLUKE_CIKTI')
+OUT = pathlib.Path(_yerel) if _yerel else (
+    pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'FlukeReporter' / 'ciktilar' if _ag_yolu(ROOT) else ROOT / 'ciktilar')
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
 

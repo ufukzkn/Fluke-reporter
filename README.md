@@ -28,6 +28,11 @@ cd Fluke-reporter
 - **Güncellemek:** uygulamada **Ayarlar → Program güncellemesi → Güncelle**, ardından **Yeniden başlat**. (Elle: klasörde `git pull`.) Paket listesi değiştiyse uygulama söyler; o zaman `.\Kur.cmd`'yi bir kez çalıştır.
 - **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.
 
+**Ortak (sunucu) kullanım:**
+- Programı her bilgisayarda **yerel diske** kurmak daha hızlıdır. Görüntüler ve raporlar sunucuda kalabilir; yavaşlığı programın kendi binlerce küçük dosyası yaratır.
+- Program sunucuya kurulursa da çalışır: analiz önbelleği ve ara dosyalar kendiliğinden her kullanıcının diskine (`%LOCALAPPDATA%\FlukeReporter`) yazılır, ayarlar sunucuda ortak kalır.
+- Aynı rapor klasörüne aynı anda tek toplu üretim yapılır: başka bilgisayar üretirken uygulama "X bilgisayarında çalışıyor" der ve başlatmaz (kilit 15 dk yenilenmezse sahipsiz sayılır). Raporlar önce geçici adla yazılıp bitince yerine konur; açık olan rapor güncellenemezse günlükte yazar.
+
 > Ek not: Git "detected dubious ownership" derse, hata mesajının sonundaki `git config --global --add safe.directory …` komutunu bir kez çalıştırıp tekrar dene.
 
 Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
