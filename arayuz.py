@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import termal_pilot as tp  # noqa: E402
-from rapor_index import Index, OUT, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
+from rapor_index import Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
 from urllib.parse import quote  # noqa: E402
 
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
@@ -63,7 +63,7 @@ class State:
         panels = {}
         for (g, sec), folders in strata.items():
             for folder, caps in folders.items():
-                code = tp.short_code(folder.name, g) or folder.name
+                code = tp.short_code(folder.name, g) or kod_okunur(folder.name)
                 rel = folder.relative_to(self.root).parts
                 names = sorted(books.get(tp.CATALOGUES[g], {}).get(tp.token(code), ()))
                 p = panels.setdefault((g, tp.token(code)), {'grup': tp.GROUPS[g], 'alan': sec, 'kod': code, 'ad': names[0] if len(names) == 1 else '',
@@ -155,6 +155,21 @@ class State:
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT 3000")
         return self.idx.q(sql, v)
+
+    def ozet(self):
+        """Durum sayfasının üst şeridi: önem derecelerine göre bulgu/çekim/pano sayıları, en sıcak Acil'ler, fabrika dağılımı."""
+        J = "JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha)"
+        say = {r['sev']: r for r in self.idx.q(
+            f"SELECT o.sev, COUNT(*) bulgu, COUNT(DISTINCT o.sha) cekim, COUNT(DISTINCT d.grup||'|'||d.pano) pano FROM olcum o {J} "
+            "WHERE o.sev!='Normal' GROUP BY o.sev")}
+        fab = self.idx.q(f"SELECT d.grup, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, SUM(o.sev='İzle') izle FROM olcum o {J} "
+                         "WHERE o.sev!='Normal' GROUP BY d.grup ORDER BY d.grup")
+        # en sıcak Acil'ler: çekim başına bir satır (en sıcak bulgusu)
+        top = self.idx.q(f"SELECT o.sha, MAX(o.tmax) tmax, o.eleman, o.aciklama, d.grup, d.pano, d.ad, d.yol, "
+                         f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil') n FROM olcum o {J} "
+                         "WHERE o.sev='Acil' GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")
+        return {'say': say, 'fabrika': fab, 'en_sicak': top,
+                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n']}
 
     def incele(self, sha):
         fr = _fr()
@@ -473,6 +488,8 @@ def make_handler(st):
                                 'alan': [r['alan'] for r in q('SELECT DISTINCT alan FROM dosya ORDER BY 1')],
                                 'eleman': [r['eleman'] for r in q("SELECT DISTINCT eleman FROM olcum WHERE tur!='_nokta' ORDER BY 1")],
                                 'etiketler': ETIKETLER})
+            if p == '/api/ozet':
+                return self.js(st.ozet())
             if p == '/api/cekimler':
                 return self.js(st.cekimler(a))
             if p == '/api/incele':
@@ -504,8 +521,8 @@ def make_handler(st):
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
             if p == '/api/sistem':
                 return self.js(st.sistem)
-            if p == '/api/esik':
-                return self.send(200, ESIK_F.read_bytes())
+            if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
+                return self.js({**json.loads(ESIK_F.read_text(encoding='utf-8')), '_tr': _fr().TR})
             if p.startswith('/zip/'):
                 b = st.zip(p[5:])
                 return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.send(404, '{}')

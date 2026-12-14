@@ -67,11 +67,31 @@ def dosya_guvenli(t):
     return ''.join('-' if ch in r'<>:"/\|?*' else ch for ch in t).strip(' .')[:150]
 
 
+def kod_okunur(ad):
+    """Arşivde QR kodu içeriğiyle adlandırılmış klasörler ('%7B%22CODE_TYPE…', 'https%3A%2F%2Fdrive…') için okunur ad.
+    Kaynak klasör değiştirilmez; yalnız gösterilen ve rapor adında kullanılan ad."""
+    ad = str(ad or '')
+    if '%' not in ad and not ad.lower().startswith('http'):
+        return ad
+    import urllib.parse
+    t = urllib.parse.unquote_plus(ad).strip()
+    try:
+        j = json.loads(t)
+        no = j.get('EQUNR') or j.get('MAT_M')
+        if no:
+            return f'Ekipman {no}'
+    except (ValueError, AttributeError):
+        pass
+    if t.lower().startswith('http'):
+        return 'QR bağlantısı (' + urllib.parse.urlparse(t).netloc.replace('www.', '') + ')'
+    return t[:40]
+
+
 def konum_adi(items):
     """[(grup, alan, pano)] → raporun konumunu anlatan ad (klasör ve dosya adlarında kullanılır).
     Tek pano: 'Üretim 4 - Pres ve Kurutmalar Bölgesi - OCT-07005'; tek alan: 'Üretim 4 - Pres ve Kurutmalar Bölgesi - 45 pano';
     tek grup birden çok alan: 'Üretim 4 - 3 alan - 60 pano'; birden çok grup: 'Üretim 2 + Üretim 4 - 70 pano'."""
-    items = {(g or '?', a or '', p or '') for g, a, p in items}
+    items = {(g or '?', a or '', kod_okunur(p or '')) for g, a, p in items}
     gs = sorted({g for g, _, _ in items}); ps = {(g, p) for g, _, p in items}
     if len(gs) > 1:
         return dosya_guvenli((' + '.join(gs) if len(gs) <= 3 else f'{len(gs)} grup') + f' - {len(ps)} pano')
