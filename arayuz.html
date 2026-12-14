@@ -575,15 +575,16 @@ async function uretPost(b){let r=await J('api/uret',b);
  return r}
 async function istek(b){const r=await uretPost(b);if(r.iptal)return null;if(r.hata)dlg({baslik:'Başlatılamadı',metin:r.hata,iptal:false});else if(r.hazir){{const u=new URL(pdfu(r.rapor),location.href).href;window.pywebview&&window.pywebview.api?window.pywebview.api.ac(u,r.rapor):window.open(u,'_blank')}toast('Rapor güncel; mevcut PDF açıldı')}return r}
 const sure=s=>{if(s==null)return '—';s=Math.round(s);if(s<60)return s+' sn';const m=Math.round(s/60);return m<60?m+' dk':Math.floor(m/60)+' sa '+String(m%60).padStart(2,'0')+' dk'};
-const JD={calisiyor:['Çalışıyor','run'],duraklatiliyor:['Duraklatılıyor — bu çekim bitince durur','wait'],duraklatildi:['Duraklatıldı','wait'],yarim:['Yarıda kaldı','wait'],bitti:['Bitti','ok'],guncel:['Zaten günceldi','ok'],hata:['Hata','err']};
+const JD={calisiyor:['Çalışıyor','run'],duraklatiliyor:['Duraklatılıyor…','wait'],duraklatildi:['Duraklatıldı','wait'],yarim:['Yarıda kaldı','wait'],bitti:['Bitti','ok'],guncel:['Zaten günceldi','ok'],hata:['Hata','err']};
 function cihazCip(j,aktif){const a=j.cihaz_ad||'';
  if(a.startsWith('GPU'))return `<span class="cip gpu" title="${esc(a.slice(6))}">${IC.cip||''}Ekran kartı (GPU)</span>`;
  if(a==='CPU')return `<span class="cip cpu" title="Ekran kartı kullanılmıyor; analiz daha yavaş">İşlemci (CPU)</span>`;
+ if(j.hizli)return `<span class="cip" title="Hızlı taramada eleman tespiti yapılmaz; ekran kartı kullanılmaz, iş işlemcide yürür">İşlemci · model yok (hızlı tarama)</span>`;
  if(aktif)return `<span class="cip" title="Model yüklenince belli olur">cihaz belirleniyor…</span>`;
  return j.durum==='guncel'?'':`<span class="cip" title="Bütün çekimler daha önce analiz edilmişti; model çalıştırılmadı">model gerekmedi</span>`}
 function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y=j.yapilan||0,yaz=j.asama.startsWith('Rapor yazılıyor');
  const pc=T?Math.floor(100*Y/T):0,cw=T?100*j.onbellek/T:0,yw=T?100*j.yeni/T:0,aktif=j.durum==='calisiyor'||j.durum==='duraklatiliyor';
- const acts=[aktif&&j.durum==='calisiyor'?`<button class="btn sm" onclick="isEylem('duraklat','${j.id}')" title="O anki çekim bitince durur; analizler kaybolmaz">${IC.duraklat}Duraklat</button>`:'',
+ const acts=[aktif&&j.durum==='calisiyor'?`<button class="btn sm" onclick="isEylem('duraklat','${j.id}')" title="Birkaç saniye içinde durur; biten analizler kaybolmaz">${IC.duraklat}Duraklat</button>`:'',
   j.devam_edebilir?`<button class="btn sm pr" onclick="isEylem('devam','${j.id}')" title="Analiz edilmiş çekimler önbellekten gelir; kaldığı yerden sürer">${IC.oynat}Devam et</button>`:'',
   !aktif?`<button class="btn sm" onclick="isEylem('kaldir','${j.id}')" title="Listeden kaldır (rapor ve analizler silinmez)">${IC.kapat}Kaldır</button>`:''].join('');
  const govde=j.durum==='guncel'?'':`<div class="jn"><span class="big">${Y.toLocaleString('tr')}<small> / ${T?T.toLocaleString('tr'):'—'} çekim</small></span><span class="ph">${esc(!aktif&&j.durum!=='hata'?'':j.asama)}</span>${T?`<span class="pct">%${yaz&&j.durum==='bitti'?100:pc}</span>`:''}</div>
@@ -595,7 +596,7 @@ function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y
  return `<div class="card job${vg?' yeni':''}" data-is="${j.id}"><div class="jh"><b class="kis" style="max-width:520px;-webkit-line-clamp:2" title="${esc(kodOku(j.kapsam))}">${esc(kodOku(j.kapsam))}</b><span class="jst ${cl}"><i></i>${ad}</span>${cihazCip(j,aktif)}<span class="sub">${esc(j.basla)}</span><span class="sp"></span>${acts}</div>${govde}${j.hazir?'<div style="margin-top:10px">'+links(j.rapor)+'</div>':''}</div>`}
 async function isEylem(e,id){const r=await J('api/is/'+e,{is:id});if(r.hata)toast(r.hata);
  else if(e==='kaldir')aksiyon('İş listeden kaldırıldı (rapor ve analizler duruyor)','Geri al',async()=>{await J('api/is/geri',{is:id});jobs()});
- else toast({duraklat:'Bu çekim bitince duracak',devam:'Kaldığı yerden sürüyor'}[e]);jobs()}
+ else toast({duraklat:'Birkaç saniye içinde duracak',devam:'Kaldığı yerden sürüyor'}[e]);jobs()}
 /* düğmeli kısa bildirim (Geri al vb.) */
 function aksiyon(m,dug,fn,ms=6000){document.querySelector('.akb')?.remove();const d=document.createElement('div');d.className='akb';d.setAttribute('role','status');
  d.innerHTML=`<span>${esc(m)}</span><button class="btn sm">${esc(dug)}</button>`;d.querySelector('button').onclick=()=>{d.remove();fn()};document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}

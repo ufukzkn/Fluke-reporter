@@ -946,11 +946,26 @@ def shot_record(row, an, stem):
     return s
 
 
+DURAKLAT = None   # arayüzün "Duraklat" isteği dosyası (main kurar); analiz, görsel ve rapor aşamalarının hepsinde bakılır
+
+
+class Duraklatildi(Exception):
+    pass
+
+
+def duraklat_bak(nerede):
+    if DURAKLAT is not None and DURAKLAT.exists():
+        DURAKLAT.unlink(missing_ok=True)
+        raise Duraklatildi(nerede)
+
+
 def build(out, items, meta, idx):
     """items: [(indeks satırı, analiz)] → sınıflama, görseller, HTML/Excel/PDF, indeks kaydı."""
     (out / 'img').mkdir(parents=True, exist_ok=True)
+    (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     shots, seen = [], set()
     for row, an in items:
+        duraklat_bak('rapor görselleri')
         if row['sha'] in seen:
             continue   # bayt bayt aynı kopya ("(2)" dosyaları)
         seen.add(row['sha'])
@@ -969,9 +984,9 @@ def build(out, items, meta, idx):
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
             f.unlink(missing_ok=True)
-    print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta)
-    print('ASAMA Excel', flush=True); render_xlsx(out, shots, base)
-    print('ASAMA PDF', flush=True); make_pdf(out, base)
+    duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta)
+    duraklat_bak('Excel'); print('ASAMA Excel', flush=True); render_xlsx(out, shots, base)
+    duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
     idx.put_report(out.name, meta['kapsam'], [s['sha'] for s in shots], Counter(f['sev'] for s in shots for f in s['findings']))
@@ -1015,8 +1030,9 @@ def main():
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights))
     det, items, t0, yeni = None, [], time.time(), 0
-    dur = out / '_duraklat'          # arayüzün "Duraklat" isteği: o anki çekim bitince güvenle çık
-    dur.unlink(missing_ok=True)
+    global DURAKLAT
+    dur = DURAKLAT = out / '_duraklat'   # arayüzün "Duraklat" isteği; dosyayı başlatmadan önce arayüz siler. Burada silinmez:
+    # hazırlık (envanter, özet) sırasında basılan Duraklat da geçerli kalır (14.12.2026'da kayboluyordu)
     print(f'TOPLAM {len(rows)}', flush=True)
     # Hizalama işlemcide ~4 s/çekim: önbellekte olmayan çekimlerin hazırlığı işçi süreçlerde önden yürür, GPU tespiti
     # ana süreçte sırayla yapılır (10.12.2026). Bellek için en çok 3×işçi çekim önde bekler.
@@ -1103,8 +1119,20 @@ def make_pdf(out, base):
     import shutil, tempfile
     prof = tempfile.mkdtemp(prefix='fluke_edge_')   # ayrı profil: açık bir Edge oturumu işi yutmasın (PDF yazılmadan dönüyordu)
     pdf = (out / f'{base}.pdf').resolve(); before = pdf.stat().st_mtime if pdf.exists() else 0
-    r = subprocess.run([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', f'--user-data-dir={prof}',
-                    f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], capture_output=True, timeout=900, text=True, errors='replace')
+    pr = subprocess.Popen([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', f'--user-data-dir={prof}',
+                           f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    t0 = time.time()
+    try:
+        while pr.poll() is None:   # büyük raporda dakikalar sürer: Duraklat'a bu sırada da bak
+            if time.time() - t0 > 900:
+                raise subprocess.TimeoutExpired(pr.args, 900)
+            duraklat_bak('PDF')
+            time.sleep(0.5)
+    except BaseException:
+        subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True)
+        tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
+        raise
+    r = subprocess.CompletedProcess(pr.args, pr.returncode, pr.stdout.read(), '')
     tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
     if not pdf.exists() or pdf.stat().st_mtime <= before:
         print('UYARI: PDF üretilemedi; HTML raporu tarayıcıdan PDF olarak yazdırılabilir.', r.returncode, (r.stdout + r.stderr)[-500:])
@@ -1131,4 +1159,8 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['--yeniden']:
         rerender(sys.argv[2])
     else:
-        main()
+        try:
+            main()
+        except Duraklatildi as e:
+            print(f'DURAKLATILDI ({e} aşamasında; analizler önbellekte, devam edince hızla kaldığı yere gelir)', flush=True)
+            sys.exit(3)
