@@ -77,6 +77,9 @@ body:has(.sepbar:not([hidden]):not(.satir)) .akb{bottom:84px}
 #kopuk .btn{margin-left:auto;background:#fff;color:#c62828;border-color:#fff}
 tr.yenir td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .pill.yeni{background:var(--acc);color:var(--acc-ink);font-size:11px;padding:0 7px;border-radius:999px;font-weight:700}
+.cip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:1px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.cip.gpu{border-color:color-mix(in srgb,#2e9d4f 55%,transparent);color:#2e9d4f;background:color-mix(in srgb,#2e9d4f 10%,transparent)}
+.cip.cpu{border-color:color-mix(in srgb,#d9a400 60%,transparent);color:#b08500;background:color-mix(in srgb,#d9a400 10%,transparent)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}.ozk .dot,.kpi .dot{margin-right:6px}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 10px}.filters label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
 .sp{flex:1}
@@ -559,6 +562,11 @@ async function uretPost(b){let r=await J('api/uret',b);
 async function istek(b){const r=await uretPost(b);if(r.iptal)return null;if(r.hata)dlg({baslik:'Başlatılamadı',metin:r.hata,iptal:false});else if(r.hazir){{const u=new URL(pdfu(r.rapor),location.href).href;window.pywebview&&window.pywebview.api?window.pywebview.api.ac(u,r.rapor):window.open(u,'_blank')}toast('Rapor güncel; mevcut PDF açıldı')}return r}
 const sure=s=>{if(s==null)return '—';s=Math.round(s);if(s<60)return s+' sn';const m=Math.round(s/60);return m<60?m+' dk':Math.floor(m/60)+' sa '+String(m%60).padStart(2,'0')+' dk'};
 const JD={calisiyor:['Çalışıyor','run'],duraklatiliyor:['Duraklatılıyor — bu çekim bitince durur','wait'],duraklatildi:['Duraklatıldı','wait'],yarim:['Yarıda kaldı','wait'],bitti:['Bitti','ok'],guncel:['Zaten günceldi','ok'],hata:['Hata','err']};
+function cihazCip(j,aktif){const a=j.cihaz_ad||'';
+ if(a.startsWith('GPU'))return `<span class="cip gpu" title="${esc(a.slice(6))}">${IC.cip||''}Ekran kartı (GPU)</span>`;
+ if(a==='CPU')return `<span class="cip cpu" title="Ekran kartı kullanılmıyor; analiz daha yavaş">İşlemci (CPU)</span>`;
+ if(aktif)return `<span class="cip" title="Model yüklenince belli olur">cihaz belirleniyor…</span>`;
+ return j.durum==='guncel'?'':`<span class="cip" title="Bütün çekimler daha önce analiz edilmişti; model çalıştırılmadı">model gerekmedi</span>`}
 function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y=j.yapilan||0,yaz=j.asama.startsWith('Rapor yazılıyor');
  const pc=T?Math.floor(100*Y/T):0,cw=T?100*j.onbellek/T:0,yw=T?100*j.yeni/T:0,aktif=j.durum==='calisiyor'||j.durum==='duraklatiliyor';
  const acts=[aktif&&j.durum==='calisiyor'?`<button class="btn sm" onclick="isEylem('duraklat','${j.id}')" title="O anki çekim bitince durur; analizler kaybolmaz">${IC.duraklat}Duraklat</button>`:'',
@@ -566,11 +574,11 @@ function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y
   !aktif?`<button class="btn sm" onclick="isEylem('kaldir','${j.id}')" title="Listeden kaldır (rapor ve analizler silinmez)">${IC.kapat}Kaldır</button>`:''].join('');
  const govde=j.durum==='guncel'?'':`<div class="jn"><span class="big">${Y.toLocaleString('tr')}<small> / ${T?T.toLocaleString('tr'):'—'} çekim</small></span><span class="ph">${esc(!aktif&&j.durum!=='hata'?'':j.asama)}</span>${T?`<span class="pct">%${yaz&&j.durum==='bitti'?100:pc}</span>`:''}</div>
   <div class="pbar" title="Soluk kısım: daha önce analiz edilmiş, önbellekten gelen çekimler · parlak kısım: bu işte yeni analiz edilenler"><span class="c" style="width:${cw}%"></span><span class="y" style="left:${cw}%;width:${yw}%"></span></div>
-  <div class="jm"><span>Geçen <b>${sure(j.sure)}</b></span>${j.durum==='calisiyor'&&!yaz?`<span>Kalan ≈ <b>${sure(j.kalan)}</b></span>`:''}<span><i class="dot" style="background:var(--acc);margin-right:5px"></i><b>${j.yeni}</b> yeni analiz · <i class="dot" style="background:color-mix(in srgb,var(--acc) 35%,transparent);margin:0 5px 0 4px"></i><b>${j.onbellek}</b> daha önce analiz edilmiş</span><span>${esc(j.cihaz_ad||(j.cihaz==='cpu'?'CPU':j.yeni?'':'model yüklenmedi (hepsi önbellekten)'))}${j.hizli?' · hızlı tarama':j.ensemble?' · 3 model':' · tek model'}${j.analiz?' · yalnız analiz (rapor yok)':''}</span>
+  <div class="jm"><span>Geçen <b>${sure(j.sure)}</b></span>${j.durum==='calisiyor'&&!yaz?`<span>Kalan ≈ <b>${sure(j.kalan)}</b></span>`:''}<span><i class="dot" style="background:var(--acc);margin-right:5px"></i><b>${j.yeni}</b> yeni analiz · <i class="dot" style="background:color-mix(in srgb,var(--acc) 35%,transparent);margin:0 5px 0 4px"></i><b>${j.onbellek}</b> daha önce analiz edilmiş</span><span>${j.hizli?'hızlı tarama':j.ensemble?'3 model':'tek model'}${j.analiz?' · yalnız analiz (rapor yok)':''}</span>
   <span class="hz3">${['kabul','belirsiz','uyumsuz'].map(k=>`<span><i class="dot" style="background:${HZ[k]}"></i>${k} <b>${j.hiza[k]||0}</b></span>`).join('')}</span></div>
   ${aktif&&j.simdiki&&!yaz?`<div class="jcur">Şu an: ${esc(j.simdiki)}</div>`:''}${j.uyari?`<div class="note">${esc(j.uyari)}</div>`:''}${j.durum==='hata'?`<div class="jerr">${esc(j.hata||'Süreç beklenmedik biçimde bitti; ayrıntı uretim.log dosyasında.')}</div>`:''}${j.durum==='yarim'?`<div class="sub" style="margin-top:6px">Uygulama ya da bilgisayar kapanınca iş kesilmiş. Devam edince analiz edilmiş çekimler önbellekten gelir.</div>`:''}`;
  const vg=window._vurgu&&window._vurgu.id===j.id&&Date.now()<window._vurgu.son;
- return `<div class="card job${vg?' yeni':''}" data-is="${j.id}"><div class="jh"><b class="kis" style="max-width:520px;-webkit-line-clamp:2" title="${esc(kodOku(j.kapsam))}">${esc(kodOku(j.kapsam))}</b><span class="jst ${cl}"><i></i>${ad}</span><span class="sub">${esc(j.basla)}</span><span class="sp"></span>${acts}</div>${govde}${j.hazir?'<div style="margin-top:10px">'+links(j.rapor)+'</div>':''}</div>`}
+ return `<div class="card job${vg?' yeni':''}" data-is="${j.id}"><div class="jh"><b class="kis" style="max-width:520px;-webkit-line-clamp:2" title="${esc(kodOku(j.kapsam))}">${esc(kodOku(j.kapsam))}</b><span class="jst ${cl}"><i></i>${ad}</span>${cihazCip(j,aktif)}<span class="sub">${esc(j.basla)}</span><span class="sp"></span>${acts}</div>${govde}${j.hazir?'<div style="margin-top:10px">'+links(j.rapor)+'</div>':''}</div>`}
 async function isEylem(e,id){const r=await J('api/is/'+e,{is:id});if(r.hata)toast(r.hata);
  else if(e==='kaldir')aksiyon('İş listeden kaldırıldı (rapor ve analizler duruyor)','Geri al',async()=>{await J('api/is/geri',{is:id});jobs()});
  else toast({duraklat:'Bu çekim bitince duracak',devam:'Kaldığı yerden sürüyor'}[e]);jobs()}
