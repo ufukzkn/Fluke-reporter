@@ -88,7 +88,8 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;f
 .fig{position:relative;background:#0b0d10;border-radius:8px;overflow:hidden;aspect-ratio:4/3;cursor:zoom-in;user-select:none}
 .fig .st{position:absolute;inset:0;transform-origin:0 0}.fig .st>img,.fig .st>canvas,.fig .st>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fig .pw{position:absolute;inset:0;overflow:hidden;pointer-events:none}.fig .pw img{position:absolute;max-width:none}.fig .pl{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 4px #000;pointer-events:none}
-.fig svg .b{fill:none;stroke:#4fc3f7;stroke-width:2;vector-effect:non-scaling-stroke}.fig svg .b.row{stroke:#aab2bf;stroke-dasharray:5 4}.fig svg .b.ok{stroke:#81c784}
+.fig svg .b{fill:transparent;pointer-events:all;stroke:#4fc3f7;stroke-width:2;vector-effect:non-scaling-stroke;transition:fill .12s}
+svg .b:hover{fill:rgba(79,195,247,.22);stroke-width:3.5}.fig svg .b.row{stroke:#aab2bf;stroke-dasharray:5 4}.fig svg .b.ok{stroke:#81c784}
 .fig svg .b.yeni{stroke:#22d3ee;stroke-width:2.5;stroke-dasharray:8 5;fill:rgba(34,211,238,.12)}.fig svg .b.aday{stroke:#ffd740;stroke-dasharray:6 5}
 .fig #kcan{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.fig .pw canvas{max-width:none}
 .fig svg .b.Acil{stroke:#ff5252;stroke-width:3}.fig svg .b.Öncelikli{stroke:#ff9100;stroke-width:3}.fig svg .b.İzle{stroke:#ffd740;stroke-width:3}
@@ -148,7 +149,7 @@ function pgSirala(key,k){const o=PG[key];if(o.sk!==k){o.sk=k;o.sd=1}else if(o.sd
 /* süzgeç temizle düğmesi: varsayılandan farklı süzgeç varsa görünür */
 function suzVar(D){return Object.entries(D).some(([id,v])=>{const e=$(id);return e&&(e.type==='checkbox'?e.checked!==v:e.value!==v)})}
 function suzSifirla(D,fn){Object.entries(D).forEach(([id,v])=>{const e=$(id);if(e)e.type==='checkbox'?e.checked=v:e.value=v});fn()}
-const AD={'#ag':'','#aa':'','#at':'','#as':'b','#am':'','#aq':'','#an':false},ID={'#ih':'','#iu':'','#iq':'','#is':false,'#in':false};
+const AD={'#ag':'','#aa':'','#at':'','#as':'b','#am':'','#aq':'','#an':false},ID={'#ih':'','#iu':'','#iv':'','#iq':'','#is':false,'#in':false};
 function thSus(key){const o=PG[key],ths=o.el.querySelectorAll('table tr:first-child th');
  ths.forEach((th,k)=>{if(!o.sorts[k])return;const on=o.sk===k,ar=document.createElement('span');ar.className='ar';ar.setAttribute('aria-hidden','true');
   ar.textContent=on&&o.sd===-1?'▼':'▲';th.classList.add('srt');th.tabIndex=0;th.title='Sırala';
@@ -231,9 +232,10 @@ async function aramaUret(){const Y=uniq(AR.map(r=>r.yol));if(!Y.length)return to
 function inceleme(){$('#main').innerHTML=`<h1>İnceleme</h1><p class="lead">Analiz edilmiş her çekim. Sorunlu görüntüleri bulmak için süz; satıra tıklayınca çekim açılır; sorunlar oradan işaretlenir. Uyarı rozetlerinin üstüne gelince açıklaması görünür.</p>
  <div class="filters"><label>Hizalama<select id="ih"><option value="">Tümü</option><option>kabul</option><option>belirsiz</option><option>uyumsuz</option></select></label>
  <label>Uyarı<select id="iu"><option value="">—</option><option value="karanlık">karanlık fotoğraf</option><option value="bulanık">termal bulanık</option><option value="DOĞRULANMADI">sıcaklık doğrulanmadı</option><option value="Kimlik">kimlik/okuma sorunu</option></select></label>
+ <label>En yüksek<select id="iv"><option value="">Tümü</option><option value="0">yalnız Acil</option><option value="1">Öncelikli ve üstü</option><option value="2">bulgusu olan</option></select></label>
  <label style="flex:1 1 200px;max-width:320px">Pano / dosya<input id="iq" type="search"></label><label class="chk"><input type="checkbox" id="is"> sıcaklık şüpheli</label><label class="chk"><input type="checkbox" id="in"> açık notu olan</label><button class="btn ghost" id="itm" hidden onclick="suzSifirla(ID,il)">${IC.kapat}Süzgeçleri temizle</button></div><div id="il"></div><h2>Notlar (inceleme kuyruğu)</h2><div id="nl"></div>`;
- ['#ih','#iu','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;il();nl()}
-async function il(){$('#itm').hidden=!suzVar(ID);const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
+ ['#ih','#iu','#iv','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;il();nl()}
+async function il(){$('#itm').hidden=!suzVar(ID);const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,sev:$('#iv').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
  paged('incl',$('#il'),R,'<tr><th>Pano</th><th>Dosya</th><th>Hizalama</th><th>En yüksek</th><th class="n">Tmin–Tmax</th><th class="n">Eleman</th><th class="n">Not</th><th>Uyarılar</th></tr>',
  r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','#1a5fb4'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${(r.notlar||'').split(' | ').filter(Boolean).map(rozet).join('')}</td></tr>`,'Bu süzgece uyan çekim yok.',
  [r=>r.pano,r=>r.yol.split('/').pop(),r=>HZR[r.hiza],r=>r.en==null?null:SEVR[SEVN[r.en]],r=>r.tmax,r=>r.eleman,r=>r.notsay||0,null]);
@@ -293,9 +295,10 @@ async function incele(sha){$('#main').innerHTML='<p class="empty">Çekim yüklen
 /* kutular ve sıcak noktalar (vektör; büyütünce keskin kalır) */
 function ciz(){const a=IX.a,fsv=Math.round(a.W/48),fst=18;const rows=new Set(['device_row','mcb_row','rcd_row','mpcb_row','contactor_row','relay_row','fuse_row','capacitor_row']);
  const kut=(b,i,d,fs)=>`<g data-k="d${i}"><rect class="b ${d.sev||(rows.has(d.cls)?'row':'')}" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}"></rect>${GOR.no?`<text x="${b[0]+3}" y="${b[1]+fs}" font-size="${fs}">${i+1}</text>`:''}<title>#${i+1} ${esc(d.ad)}${d.tmax!=null?' · '+d.tmax+' °C':''}</title></g>`;
- $('#sv').innerHTML=a.dets.map((d,i)=>kut(d.xyxy,i,d,fsv)).join('');
+ const buyukOnce=L=>L.map(([b,h])=>[(b[2]-b[0])*(b[3]-b[1]),h]).sort((x,y)=>y[0]-x[0]).map(x=>x[1]).join('');   /* küçük kutu üstte: üzerine gelince o seçilsin */
+ $('#sv').innerHTML=buyukOnce(a.dets.map((d,i)=>[d.xyxy,kut(d.xyxy,i,d,fsv)]));
  const sp=GOR.tepe?a.peaks.map((p,i)=>({p,k:'p'+i,l:'P'+(i+1),c:'p'})):(a.spots||[]).map((p,i)=>({p,k:'s'+(i+1),l:'S'+(i+1),c:p.sev})).filter(x=>x.c);
- $('#st').innerHTML=a.dets.map((d,i)=>d.ir||d.ir_sira?kut(d.ir||d.ir_sira,i,d,fst):GOR.aday&&d.ir_aday?kut(d.ir_aday,i,{...d,sev:'aday'},fst):'').join('')+sp.map(({p,k,l,c})=>`<g data-k="${k}"><circle class="s ${c}" cx="${p.x}" cy="${p.y}" r="9"></circle><text x="${p.x+9}" y="${p.y-6}" font-size="${fst}">${l}</text><title>${l} · ${p.tmax} °C</title></g>`).join('');
+ $('#st').innerHTML=buyukOnce(a.dets.map((d,i)=>{const b=d.ir||d.ir_sira||(GOR.aday&&d.ir_aday);return b?[b,d.ir||d.ir_sira?kut(b,i,d,fst):kut(b,i,{...d,sev:'aday'},fst)]:null}).filter(Boolean))+sp.map(({p,k,l,c})=>`<g data-k="${k}"><circle class="s ${c}" cx="${p.x}" cy="${p.y}" r="9"></circle><text x="${p.x+9}" y="${p.y-6}" font-size="${fst}">${l}</text><title>${l} · ${p.tmax} °C</title></g>`).join('');
  document.querySelectorAll('#sv g,#st g').forEach(g=>{g.onmouseenter=()=>hl(g.dataset.k);g.onmouseleave=()=>hl()})}
 function hl(k){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(!k)return;document.querySelectorAll(`[data-k="${k}"]`).forEach(e=>{e.tagName==='g'?e.querySelectorAll('rect,circle').forEach(x=>x.classList.add('hl')):e.classList.add('hl')})}
 /* fotoğraf üstünde termal: o an seçili paletteki termal, hizalama dönüşümünün tersiyle fotoğrafa oturtulur */

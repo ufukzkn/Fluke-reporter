@@ -66,11 +66,15 @@ def judge(cls, tmax, amb, dt_peer=None, peer_kind='benzerlerine göre'):
     """Cihaz bazlı kritiklik: mutlak sınır, pano içi ortama fark (NETA), benzer eleman/faz farkı (NETA uyarlaması).
     Fark ölçütleri, sıcaklık türün İzle sınırının altındaysa bir seviye düşürülür (ör. 41 °C'lik kontaktör ortamın
     +15 °C üstünde diye uyarı almaz; ancak +21 °C ve üstü fark İzle, +41 °C ve üstü Öncelikli olur).
+    Acil yalnız mutlak sınırdan gelir; ortam ve benzer/faz farkı tek başına en çok Öncelikli verir (esikler.json
+    'acil_yalniz_mutlak': false ile eski davranış).
     Döner: (seviye | None, [gerekçeler]). Sınıf tabloda yoksa '_genel' kuralı (eleman bulunamadığında da bu)."""
     c = ESIK['siniflar'].get(cls) or ESIK['siniflar']['_genel']
     lim = lambda d: [d['izle'], d['oncelikli'], d['acil']]  # noqa: E731
     alt = tmax < c['mutlak'][0]
-    dus = lambda l: (None if l in (None, 'İzle') else LV[LV.index(l) - 1]) if alt and ESIK.get('fark_dusur', True) else l  # noqa: E731
+    dus0 = lambda l: (None if l in (None, 'İzle') else LV[LV.index(l) - 1]) if alt and ESIK.get('fark_dusur', True) else l  # noqa: E731
+    # Acil yalnız mutlak sınırdan (14.12 kullanıcı kararı, seçenek C): göreli farklar tek başına en çok Öncelikli
+    dus = lambda l: 'Öncelikli' if dus0(l) == 'Acil' and ESIK.get('acil_yalniz_mutlak', True) else dus0(l)  # noqa: E731
     lv = _lvl(tmax, c['mutlak'])
     crit = [(lv, f"{tmax:.0f} °C ≥ {c['mutlak'][LV.index(lv)] if lv else c['mutlak'][0]} °C sınırı")]
     if c['ortam']:
