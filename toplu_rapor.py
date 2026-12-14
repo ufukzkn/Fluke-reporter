@@ -233,7 +233,7 @@ def main():
             (wd / '_duraklat').unlink(missing_ok=True)
             (wd / 'kaynaklar.txt').write_text('\n'.join(d.relative_to(root).as_posix() for d, _ in parca), encoding='utf-8')
             cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
-                   '--kapsam', rel.as_posix(), '--cihaz', a.cihaz, '--isci', str(isci)] \
+                   '--kok', str(root), '--kapsam', rel.as_posix(), '--cihaz', a.cihaz, '--isci', str(isci)] \
                 + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
                 + (['--ensemble'] if a.tam and a.ensemble else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else [])
             ts = time.time()

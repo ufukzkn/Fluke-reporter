@@ -97,13 +97,15 @@ def inventory(root, diagnostics, output_dir):
         if not parts:
             continue
         prefix = parts[0][:2]
-        if prefix not in GROUPS:
-            for name in sorted(files):
-                if name.lower().endswith('.is2'):
-                    diagnostics.append({'durum': 'Grup eşleşmedi', 'yol': (folder / name).relative_to(root).as_posix()})
-            continue
+        genel = prefix not in GROUPS or not re.match(r'^\d\d[- ]', parts[0])
+        if genel:   # tanınmayan klasör yapısı: en üst klasör grup, altındaki klasör alan, IS2'nin klasörü pano
+            if not any(n.lower().endswith('.is2') for n in files):
+                continue
+            prefix = parts[0]; GROUPS.setdefault(prefix, parts[0])
         groups_found.add(prefix)
-        if prefix == '02':
+        if genel:
+            section = parts[1] if len(parts) >= 3 else parts[0]
+        elif prefix == '02':
             adp = ADP_CODE.fullmatch(parts[-1]) if len(parts) >= 2 else None
             section = adp[1].rstrip('- ') if adp and adp[1] else 'Diğer ADP / kompanzasyon'
         else:
@@ -282,7 +284,7 @@ def read_capture(capture, root, books, seen, exports=None):
     folder_code = short_code(capture.panel, capture.group)
     asset_code = short_code(asset, capture.group)
     code = folder_code or asset_code
-    entries = sorted(books.get(CATALOGUES[capture.group], {}).get(token(code), ()))
+    entries = sorted(books.get(CATALOGUES.get(capture.group, ''), {}).get(token(code), ()))
     if folder_code and asset_code and token(folder_code) != token(asset_code):
         match = 'Klasör ve dosya kimliği farklı'
         panel_name = ''

@@ -1067,6 +1067,7 @@ def main():
     ap.add_argument('--parca', default='', help='toplu üretimde bölüm bilgisi, ör. 1/3 (dosya adına ve başlığa eklenir)')
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
     import os
+    ap.add_argument('--kok', help='arşiv kökü (verilmezse 01-PANO LİSTELERİ klasörü aranır)')
     ap.add_argument('--isci', type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)), help='hizalama için işçi süreç sayısı (1: paralel yok)')
     ap.add_argument('--model', default=MODELS[0])
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
@@ -1079,7 +1080,8 @@ def main():
         sources += [l.strip() for l in pathlib.Path(a.liste).read_text(encoding='utf-8').splitlines() if l.strip()]
     if not sources:
         raise SystemExit('kaynak verilmedi')
-    first = pathlib.Path(sources[0]); root = find_root((first if first.is_absolute() or first.exists() else pathlib.Path.cwd()).resolve())
+    first = pathlib.Path(sources[0])
+    root = pathlib.Path(a.kok).resolve() if a.kok else find_root((first if first.is_absolute() or first.exists() else pathlib.Path.cwd()).resolve())
     sources = [s if pathlib.Path(s).is_absolute() or pathlib.Path(s).exists() else str(root / s) for s in sources]
     sources = [str(pathlib.Path(s).resolve()) for s in sources]
     out = pathlib.Path(a.cikti).resolve() if a.cikti else None   # verilmediyse konum adından (kaynaklar okunduktan sonra)

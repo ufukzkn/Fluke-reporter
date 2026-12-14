@@ -159,7 +159,7 @@ class State:
             for folder, caps in folders.items():
                 code = tp.short_code(folder.name, g) or kod_okunur(folder.name)
                 rel = folder.relative_to(self.root).parts
-                names = sorted(books.get(tp.CATALOGUES[g], {}).get(tp.token(code), ()))
+                names = sorted(books.get(tp.CATALOGUES.get(g, ''), {}).get(tp.token(code), ()))
                 p = panels.setdefault((g, tp.token(code)), {'grup': tp.GROUPS[g], 'alan': sec, 'kod': code, 'ad': names[0] if len(names) == 1 else '',
                                                             'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:2]) if len(rel) >= 3 else rel[0],
                                                             'grup_yol': rel[0]})
@@ -314,7 +314,7 @@ class State:
         yol = str(yol)
         if not any(yol in v for v in self.kaynak.values()):
             raise ValueError('bilinmeyen çekim')
-        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--yalniz-analiz', '--isci', '1'],
+        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--kok', str(self.root), '--yalniz-analiz', '--isci', '1'],
                            cwd=self.root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300,
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         sat = next((l for l in r.stdout.splitlines() if l.startswith('ANALIZ ')), '')
@@ -415,7 +415,7 @@ class State:
         (out / 'kaynaklar.txt').write_text('\n'.join(yollar), encoding='utf-8')
         (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
-               '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
+               '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
             + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else [])
         with open(out / 'uretim.log', 'w', encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=self.root,
@@ -690,8 +690,10 @@ class State:
     def arsiv_degis(self, yol, sec):
         if sec:
             kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
-                   'print(f.askdirectory(title="2026 KAYITLARI gibi arşiv kök klasörünü seçin", initialdir=sys.argv[1]) or "")')
-            r = subprocess.run([PY, '-c', kod, str(self.root if self.root.is_dir() else ROOT.parent)], capture_output=True, text=True, encoding='utf-8')
+                   'print(f.askdirectory(title="Termal görüntülerin (IS2) bulunduğu klasörü seçin", initialdir=sys.argv[1]) or "")')
+            r = subprocess.run([PY, '-c', kod, str(self.root if self.root.is_dir() else pathlib.Path.home())], capture_output=True, text=True, encoding='utf-8')
+            if r.returncode:
+                return {'hata': 'Klasör seçme penceresi açılamadı; "Yolu yaz…" ile klasör yolunu yapıştırın.'}
             yol = (r.stdout or '').strip()
             if not yol:
                 return {'iptal': True}
@@ -699,13 +701,15 @@ class State:
         if not p.is_dir():
             return {'hata': 'klasör bulunamadı'}
         p = p.resolve()
-        if not any(x.is_dir() and x.name.startswith('01-PANO') for x in p.iterdir()):
-            alt = [x for x in p.iterdir() if x.is_dir() and any(y.is_dir() and y.name.startswith('01-PANO') for y in x.iterdir())]
-            return {'hata': 'Bu bir arşiv kökü değil (içinde "01-PANO LİSTELERİ" yok).'
-                    + (' Şunlardan birini seçin: ' + ', '.join(x.name for x in alt[:4]) if alt else '')}
+        # Her klasör seçilebilir: altındaki IS2'ler taranır, başka dosyalar yok sayılır. Pano listeleri (01-PANO…) yoksa
+        # panolar klasör adıyla anılır.
+        if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
+            return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
         ayar_yaz(arsiv=str(p))
         self.root = p; self.refresh()
-        return {'ok': True, 'arsiv': str(p)}
+        uyari = '' if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in p.iterdir()) \
+            else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
+        return {'ok': True, 'arsiv': str(p), 'uyari': uyari}
 
     def zip(self, rapor):
         d = (OUT / rapor).resolve()
