@@ -101,15 +101,20 @@ def yaz_atomik(yol, metin):   # önce geçici ad, sonra tek hamlede asıl ad: ok
     tmp.write_text(metin, encoding='utf-8'); os.replace(tmp, yol)
 
 
+def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin klasör ağaçları)
+    s = str(pathlib.Path(p).resolve())
+    return '\\\\?\\' + s if os.name == 'nt' and len(s) > 240 and not s.startswith('\\\\') else s
+
+
 def kopyala_atomik(kaynak, hedef_dosya):
-    tmp = hedef_dosya.with_name(hedef_dosya.name + '.yaziliyor')
+    tmp = uzun(hedef_dosya.with_name(hedef_dosya.name + '.yaziliyor'))
     shutil.copy2(kaynak, tmp)
     for i in range(5):
         try:
-            os.replace(tmp, hedef_dosya); return True
+            os.replace(tmp, uzun(hedef_dosya)); return True
         except PermissionError:   # dosya birinde açık
             time.sleep(2)
-    tmp.unlink(missing_ok=True)
+    pathlib.Path(tmp).unlink(missing_ok=True)
     return False
 
 
@@ -207,12 +212,14 @@ def main():
         rel = b.relative_to(root)
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
-        hd = hedef / rel if a.yapi == 'agac' else hedef; hd.mkdir(parents=True, exist_ok=True)
+        hd = hedef / rel if a.yapi == 'agac' else hedef; os.makedirs(uzun(hd), exist_ok=True)
         uretilen = []
         for pi, parca in enumerate(parcalar, 1):
             if durdur.exists():
                 return
-            wd = is_kok / rel / (f'bolum-{pi}' if len(parcalar) > 1 else '_')
+            # ara klasör kısa ve sabit ad: derin klasör ağaçlarında Windows'un 260 karakter yol sınırına takılmasın
+            import hashlib
+            wd = is_kok / hashlib.sha1(rel.as_posix().encode('utf-8')).hexdigest()[:12] / (f'b{pi}' if len(parcalar) > 1 else '_')
             wd.mkdir(parents=True, exist_ok=True)
             (wd / '_duraklat').unlink(missing_ok=True)
             (wd / 'kaynaklar.txt').write_text('\n'.join(d.relative_to(root).as_posix() for d, _ in parca), encoding='utf-8')

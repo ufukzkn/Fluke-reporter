@@ -85,17 +85,47 @@ def is_drive_link(value):
         return False
 
 
-def inventory(root, diagnostics, output_dir):
+def liste_koku(root, derinlik=3):
+    """Pano listesi klasörünü (01-…PANO…) içeren klasör: seçilen klasör daha üstteyse (ör. İndirilenler) asıl arşiv kökü.
+    Bulunamazsa seçilen klasörün kendisi."""
+    root = Path(root); katman = [root]
+    for _ in range(derinlik + 1):
+        for d in katman:
+            try:
+                if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in d.iterdir()):
+                    return d
+            except OSError:
+                pass
+        katman = [x for d in katman for x in (d.iterdir() if d.is_dir() else []) if x.is_dir() and not x.name.startswith(('.', '_'))]
+        if len(katman) > 200:
+            break
+    return root
+
+
+def _yuru(starts, onerror):
+    gorulen = set()
+    for st in starts:
+        for current, folders, files in os.walk(st, onerror=onerror):
+            if current in gorulen:
+                folders[:] = []; continue
+            gorulen.add(current)
+            yield current, folders, files
+
+
+def inventory(root, diagnostics, output_dir, sadece=None):
+    """sadece: yalnız bu klasör/dosyaların altı taranır (ağdaki arşivde tek birim için tüm ağacı gezmemek için)."""
     strata = defaultdict(lambda: defaultdict(list))
     groups_found = set()
-    for current, folders, files in os.walk(root, onerror=lambda exc: diagnostics.append(
+    ad_koku = liste_koku(root)   # adlandırma (grup/alan) bu kökten; tarama seçilen klasörün tamamı
+    starts = [str(root)] if not sadece else sorted({str(Path(x) if Path(x).is_dir() else Path(x).parent) for x in sadece})
+    for current, folders, files in _yuru(starts, lambda exc: diagnostics.append(
             {'durum': 'Klasör okunamadı', 'yol': Path(exc.filename).name, 'ayrıntı': exc.strerror})):
         folder = Path(current)
         folders[:] = sorted(name for name in folders if token(name) != 'RAPORLAR'
                             and (folder / name) != output_dir)
-        parts = folder.relative_to(root).parts
         if not any(n.lower().endswith('.is2') for n in files):
             continue
+        parts = folder.relative_to(ad_koku if folder.is_relative_to(ad_koku) else root).parts
         # Yapı klasör adlarından değil ağaçtan: en üst klasör grup, IS2'nin klasörü pano, onun üst klasörü alan.
         # Adı bilinen bir numarayla başlayan grup (02-…06-) yalnız görünen ad ve pano listesi için eşlenir.
         top = parts[0] if parts else root.name
@@ -119,8 +149,31 @@ def inventory(root, diagnostics, output_dir):
     return strata, groups_found
 
 
-def load_catalogues(root, diagnostics):
+def load_catalogues(root, diagnostics, onbellek=None):
+    """Pano listeleri (01-… klasöründeki Excel'ler). onbellek: dosya imzası değişmedikçe Excel'ler yeniden açılmaz."""
+    import json
+    if onbellek:
+        try:
+            dirs = [p for p in liste_koku(root).iterdir() if p.is_dir() and p.name.startswith('01')]
+            imza = sorted([str(f), f.stat().st_size, f.stat().st_mtime] for d in dirs for f in d.glob('*.xlsx'))
+            o = json.loads(Path(onbellek).read_text(encoding='utf-8'))
+            if o.get('kok') == str(root) and o.get('imza') == imza:
+                return {k: defaultdict(set, {t: set(v) for t, v in b.items()}) for k, b in o['books'].items()}
+        except Exception:  # noqa: BLE001
+            imza = None
+        books = _load_catalogues(root, diagnostics)
+        try:
+            Path(onbellek).write_text(json.dumps({'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
+                                                 ensure_ascii=False), encoding='utf-8')
+        except Exception:  # noqa: BLE001
+            pass
+        return books
+    return _load_catalogues(root, diagnostics)
+
+
+def _load_catalogues(root, diagnostics):
     books = {}
+    root = liste_koku(root)
     directories = [p for p in root.iterdir() if p.is_dir() and p.name.startswith('01')]
     for folder in sorted(directories):
         for file in sorted(folder.glob('*.xlsx')):

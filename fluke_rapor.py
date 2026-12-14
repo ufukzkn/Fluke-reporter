@@ -988,6 +988,8 @@ def collect(sources, root, books, strata, idx, limit=0):
     for cap in caps:
         st = cap.path.stat(); rel = cap.path.relative_to(root).as_posix()
         row = idx.file(rel, st.st_size, st.st_mtime)
+        if row and (row['grup'] != tp.GROUPS.get(cap.group, cap.group) or row['alan'] != cap.stratum):
+            row = None   # klasör kökü/yapısı değişti (ör. başka üst klasör seçildi): grup/alan adı yeniden çıkarılır
         if not row:
             try:
                 info, _ = tp.read_capture(cap, root, books, {})
@@ -1090,8 +1092,8 @@ def main():
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
         return guncel_cikis(out)
     idx = Index(); diag = []
-    books = tp.load_catalogues(root, diag)
-    strata, _ = tp.inventory(root, diag, OUT)
+    books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
+    strata, _ = tp.inventory(root, diag, OUT, sadece=[s if pathlib.Path(s).is_absolute() else root / s for s in sources])
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
         out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
@@ -1212,14 +1214,19 @@ def make_pdf(out, base):
             duraklat_bak('PDF')
             boy = pdf.stat().st_size if pdf.exists() else None
             if bitmis() and boy == son:
-                subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True); pr.wait(30); break
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True)
+                try:   # PDF tamam; Edge kapanmakta direnirse (başka Edge süreçleriyle boru çakışması) beklemeden devam
+                    pr.wait(30)
+                except subprocess.TimeoutExpired:
+                    pr.kill()
+                break
             son = boy
             time.sleep(0.5)
     except BaseException:
         subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True)
         tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
         raise
-    r = subprocess.CompletedProcess(pr.args, pr.returncode, gl.read_text(encoding='utf-8', errors='replace'), '')
+    r = subprocess.CompletedProcess(pr.args, pr.returncode if pr.returncode is not None else 0, gl.read_text(encoding='utf-8', errors='replace'), '')
     try:
         gl.unlink(missing_ok=True)
     except PermissionError:   # öldürülen Edge'in bir alt süreci günlüğü birkaç saniye tutabiliyor; PDF hazır, önemsiz
