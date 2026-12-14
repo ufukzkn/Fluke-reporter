@@ -41,7 +41,7 @@ import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
 from rapor_index import Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
 
-MODELS = ['models/runs/A_v12/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
+MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
 ESIK = json.loads((ROOT / 'config' / 'esik_tablosu.json').read_text(encoding='utf-8'))   # cihaz bazlı TASLAK eşikler
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]

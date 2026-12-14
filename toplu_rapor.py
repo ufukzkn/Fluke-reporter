@@ -103,7 +103,7 @@ def main():
     ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI'))
     ap.add_argument('--hedef', default='', help='rapor kökü (varsayılan: arşiv kökünde RAPORLAR; kaynak klasörlere dokunulmaz)')
     ap.add_argument('--tam', action='store_true', help='modelli tam analiz (varsayılan: hızlı tarama)')
-    ap.add_argument('--ensemble', action='store_true', help='tam analizde tek model (A_v12) yerine 3 model birleşik (≈3 kat yavaş)')
+    ap.add_argument('--ensemble', action='store_true', help='tam analizde tek model (A_v12_tum) yerine 3 model birleşik (≈3 kat yavaş)')
     ap.add_argument('--max-mb', type=float, default=40, help='bir PDF en çok bu kadar olsun (MB); aşacaksa bölümlenir')
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
@@ -165,6 +165,12 @@ def main():
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
             if f.is_file() and f.suffix in ('.pdf', '.xlsx') and f.name not in uretilen and uretilen:
                 f.unlink()
+    try:   # kısmi çalıştırmada (tek alan vb.) diğer birimlerin kayıtları korunur
+        eski = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        eski = []
+    islenen = {b.relative_to(root).as_posix() for b, _ in bl}
+    dizin = [x for x in eski if x['yol'].rsplit('/', 1)[0] not in islenen and (hedef / x['yol']).exists()] + dizin
     (hedef / '_dizin.json').write_text(json.dumps(dizin, ensure_ascii=False, indent=1), encoding='utf-8')
     dizin_html(hedef, dizin, mod)
     yaz(f'BITTI {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')

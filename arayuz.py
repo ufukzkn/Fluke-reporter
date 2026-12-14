@@ -311,7 +311,7 @@ class State:
             out = OUT / '_analiz' / jid; name = '_analiz/' + jid; hizli = False
         else:
             out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y); name = out.name
-        mkey = 'hizli' if hizli else ('A_v12+A_v13L+A_v15' if ensemble else 'A_v12')
+        mkey = 'hizli' if hizli else ('A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum')
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
              'zorla': zorla, 'cihaz': cihaz, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         if not zorla and not analiz and guncel_mi(out, abs_y, mkey):
