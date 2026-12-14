@@ -432,6 +432,8 @@ def findings(a):
             elif (h := hat(a, sp)) is not None:
                 hd, yon = h; elem = f"S{i} · {a['dets'][hd]['ad']} #{hd + 1} {yon}"
                 txt += ' · aynı hatta bağlantı/kablo olabilir'
+                out.append(dict(sev=sp['sev'], eleman=elem, no=None, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt, _hat=(hd, yon)))
+                continue
             elif sp.get('yakin'):
                 elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak bölge'}.get(a['align'], 'hizalama yok')
                 txt += f" · yakınında {sp['yakin']} sıcak nokta daha"
@@ -441,6 +443,12 @@ def findings(a):
     for k, d in enumerate(a['dets']):
         if k not in seen and d.get('sev'):
             out.append(dict(sev=d['sev'], eleman=f"{d['ad']} #{k + 1}", no=k + 1, tmax=d['tmax'], dt=d['dt'], aciklama='; '.join(d['neden'])))
+    # bulgusu olan elemanın hattındaki (altı/üstü) sıcak kablo ayrı bulgu değil, o elemanın bulgusuna not olarak eklenir
+    for f in [f for f in out if f.get('_hat')]:
+        hd, yon = f.pop('_hat'); ana = next((o for o in out if o.get('no') == hd + 1), None)
+        if ana and SEV_ORDER[f['sev']] >= SEV_ORDER[ana['sev']]:   # kablo elemandan daha kritikse ayrı kalır
+            ana['aciklama'] += f" · {'altındaki' if yon == 'altında' else 'üstündeki'} kablo/bağlantı da {f['tmax']:.0f} °C"
+            out.remove(f)
     return sorted(out, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
 
 
