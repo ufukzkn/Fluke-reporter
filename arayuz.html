@@ -116,9 +116,9 @@ details.tech{margin-top:16px;padding:10px 14px}details.tech>summary{cursor:point
 <main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
 const SC={'Acil':'#c62828','Öncelikli':'#e8590c','İzle':'#d9a400','Normal':'#8a919c'};
-const ST={'Raporlandı':'#2e7d32','Kısmen':'#d9a400','Raporlanmadı':'#e8590c','Ölçülmedi':'#8a919c'};
+const ST={'Raporlandı':'#2e7d32','Kısmen':'#d9a400','Analiz edildi':'#1a73e8','Raporlanmadı':'#e8590c','Ölçülmedi':'#8a919c'};
 const HZ={'kabul':'#2e7d32','belirsiz':'#d9a400','uyumsuz':'#8a919c'};const SEVN=['Acil','Öncelikli','İzle','Normal'];
-const SEVR={'Normal':0,'İzle':1,'Öncelikli':2,'Acil':3},HZR={'uyumsuz':0,'belirsiz':1,'kabul':2},STR={'Ölçülmedi':0,'Raporlanmadı':1,'Kısmen':2,'Raporlandı':3};
+const SEVR={'Normal':0,'İzle':1,'Öncelikli':2,'Acil':3},HZR={'uyumsuz':0,'belirsiz':1,'kabul':2},STR={'Ölçülmedi':0,'Raporlanmadı':1,'Analiz edildi':2,'Kısmen':3,'Raporlandı':4};
 let D={durum:[]},OPT={},tab='durum';const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pill=(t,c)=>`<span class="pill" style="background:${c}">${esc(t)}</span>`;
@@ -152,7 +152,7 @@ function pgSirala(key,k){const o=PG[key];if(o.sk!==k){o.sk=k;o.sd=1}else if(o.sd
 /* süzgeç temizle düğmesi: varsayılandan farklı süzgeç varsa görünür */
 function suzVar(D){return Object.entries(D).some(([id,v])=>{const e=$(id);return e&&(e.type==='checkbox'?e.checked!==v:e.value!==v)})}
 function suzSifirla(D,fn){Object.entries(D).forEach(([id,v])=>{const e=$(id);if(e)e.type==='checkbox'?e.checked=v:e.value=v});fn()}
-const AD={'#ag':'','#aa':'','#at':'','#ay':'','#as':'b','#am':'','#ad':'','#aq':''},ID={'#ih':'','#iu':'','#iv':'','#iq':'','#is':false,'#in':false};
+const AD={'#ag':'','#aa':'','#at':'','#ay':'','#as':'b','#am':'','#ad':'','#aq':''},ID={'#ih':'','#iu':'','#it':'','#iv':'','#iq':'','#is':false,'#in':false};
 function thSus(key){const o=PG[key],ths=o.el.querySelectorAll('table tr:first-child th');
  ths.forEach((th,k)=>{if(!o.sorts[k])return;const on=o.sk===k,ar=document.createElement('span');ar.className='ar';ar.setAttribute('aria-hidden','true');
   ar.textContent=on&&o.sd===-1?'▼':'▲';th.classList.add('srt');th.tabIndex=0;th.title='Sırala';
@@ -180,24 +180,29 @@ window.onhashchange=route;
 /* ---------------- Durum */
 const F={g:'',d:'',q:''};let DL=[];
 function durum(){const P=D.durum;const c=k=>P.filter(p=>p.durum==k).length;const by={};
- P.forEach(p=>{const v=(by[p.grup]=by[p.grup]||{t:0,'Raporlandı':0,'Kısmen':0,'Raporlanmadı':0,'Ölçülmedi':0});v.t++;v[p.durum]++});
+ P.forEach(p=>{const v=(by[p.grup]=by[p.grup]||Object.fromEntries([['t',0],...Object.keys(ST).map(k=>[k,0])]));v.t++;v[p.durum]++});
+ const DA={'Raporlandı':'Tüm çekimleri en az bir raporda','Kısmen':'Çekimlerinin bir kısmı raporda','Analiz edildi':'Analiz edildi (önbellekte) ama hiçbir raporda değil; rapor üretilince hemen çıkar','Raporlanmadı':'Çekimi var, henüz analiz edilmedi','Ölçülmedi':'Excel listesinde var, arşivde çekimi yok'};
+ const ac=P.reduce((t,p)=>t+(p.analizli||0),0),cs=P.reduce((t,p)=>t+p.cekim,0);
  const kp=[['','Tüm panolar',P.length,'var(--ink)'],...Object.keys(ST).map(k=>[k,k=='Ölçülmedi'?'Hiç ölçülmedi':k,c(k),ST[k]])];
- $('#main').innerHTML=`<div class="phead"><div><h1>Raporlama durumu</h1><p class="lead">Pano listeleri (Excel) ile arşivdeki çekimler ve üretilmiş raporlar karşılaştırılır. Bir panoya tıklayınca bulguları rapor üretmeden açılır.</p></div></div>
- <div class="kpis">${kp.map(([k,t,v,col])=>`<button class="kpi ${F.d==k?'on':''}" onclick="F.d='${k}';durum()"><b>${v}</b><i><span class="dot" style="background:${col}"></span>${t}</i></button>`).join('')}</div>
+ $('#main').innerHTML=`<div class="phead"><div><h1>Raporlama durumu</h1><p class="lead">Pano listeleri (Excel) ile arşivdeki çekimler ve üretilmiş raporlar karşılaştırılır. Bir panoya tıklayınca bulguları rapor üretmeden açılır. <b>Analiz kapsamı: ${ac.toLocaleString('tr')} / ${cs.toLocaleString('tr')} çekim</b>${cs>ac?` · kalan ${(cs-ac).toLocaleString('tr')} çekim aşağıdaki "Listelenenleri analiz et" ile işlenir`:''}.</p></div></div>
+ <div class="kpis">${kp.map(([k,t,v,col])=>`<button class="kpi ${F.d==k?'on':''}" ${v||F.d==k?'':'disabled style="opacity:.45;cursor:default"'} title="${esc(DA[k]||'Bütün panolar')}" onclick="F.d='${k}';durum()"><b>${v}</b><i><span class="dot" style="background:${col}"></span>${t}</i></button>`).join('')}</div>${F.g?`<p class="sub" style="margin:-4px 0 10px">Grup süzgeci: <b>${esc(F.g)}</b> · <a href="javascript:void 0" onclick="F.g='';durum()">kaldır</a></p>`:''}
  <div class="tbl" style="margin-bottom:16px"><table><tr><th>Grup</th><th class="n">Pano</th>${Object.keys(ST).map(k=>`<th class="n">${k}</th>`).join('')}<th style="width:34%">Dağılım</th></tr>`+
  Object.entries(by).map(([g,v])=>`<tr class="click" onclick="F.g=F.g=='${esc(g)}'?'':'${esc(g)}';durum()" ${F.g==g?'style="outline:2px solid var(--acc);outline-offset:-2px"':''}><td class="k">${esc(g)}</td><td class="n">${v.t}</td>${Object.keys(ST).map(k=>v[k]?`<td class="n">${v[k]}</td>`:'<td class="n z">·</td>').join('')}<td><div class="bar">${Object.keys(ST).map(n=>`<div style="width:${v[n]/v.t*100}%;background:${ST[n]}" title="${n}: ${v[n]}"></div>`).join('')}</div></td></tr>`).join('')+'</table></div>'+
- `<div class="filters"><label>Grup<select id="fg">${opts(uniq(P.map(p=>p.grup)),'Tümü',F.g)}</select></label><label>Durum<select id="fd">${opts(Object.keys(ST),'Tümü',F.d)}</select></label><label style="flex:1 1 240px;max-width:360px">Ara<input id="fq" type="search" placeholder="kod, pano adı, alan" value="${esc(F.q)}"></label><span class="sp"></span><button class="btn" onclick="secUret()" title="Listede görünen, çekimi olan panoların hepsi tek PDF + Excel">${IC.rapor}Listelenenlerden tek rapor</button></div><div id="dl"></div>`;
+ `<div class="filters"><label>Grup<select id="fg">${opts(uniq(P.map(p=>p.grup)),'Tümü',F.g)}</select></label><label>Durum<select id="fd">${opts(Object.keys(ST),'Tümü',F.d)}</select></label><label style="flex:1 1 240px;max-width:360px">Ara<input id="fq" type="search" placeholder="kod, pano adı, alan" value="${esc(F.q)}"></label><span class="sp"></span><button class="btn" onclick="secAnaliz()" title="Listede görünen panoların analiz edilmemiş çekimlerini analiz eder; rapor üretmez (sonra rapor üretmek anında olur)">${IC.oynat}Listelenenleri analiz et</button><button class="btn" onclick="secUret()" title="Listede görünen, çekimi olan panoların hepsi tek PDF + Excel">${IC.rapor}Listelenenlerden tek rapor</button></div><div id="dl"></div>`;
  $('#fg').onchange=e=>{F.g=e.target.value;durum()};$('#fd').onchange=e=>{F.d=e.target.value;durum()};$('#fq').oninput=e=>{F.q=e.target.value;dl()};dl()}
 function dl(){const q=F.q.toLocaleLowerCase('tr');
  DL=D.durum.filter(p=>(!F.g||p.grup==F.g)&&(!F.d||p.durum==F.d)&&(!q||(p.kod+' '+p.ad+' '+p.alan).toLocaleLowerCase('tr').includes(q)));
  paged('durum',$('#dl'),DL,'<tr><th>Pano</th><th>Grup › alan</th><th class="n">Raporlu / çekim</th><th>Durum</th><th>Rapor</th><th></th></tr>',
- (p,i)=>`<tr class="${p.cekim?'click':''}" ${p.cekim?`onclick="openP(${i})"`:''}><td><b>${esc(p.kod)}</b><br><span class="sub">${esc(p.ad)||'—'}</span></td><td class="sub">${esc(p.grup)}<br>${esc(p.alan)}</td><td class="n">${p.raporlu} / ${p.cekim}</td><td>${pill(p.durum,ST[p.durum])}</td>
+ (p,i)=>`<tr class="${p.cekim?'click':''}" ${p.cekim?`onclick="openP(${i})"`:''}><td><b>${esc(p.kod)}</b><br><span class="sub">${esc(p.ad)||'—'}</span></td><td class="sub">${esc(p.grup)}<br>${esc(p.alan)}</td><td class="n" title="analiz edilen: ${p.analizli||0}">${p.raporlu} / ${p.cekim}</td><td>${pill(p.durum,ST[p.durum])}</td>
  <td>${p.raporlar.slice(-2).map(r=>`<a href="${pdfu(r)}" target="_blank" onclick="event.stopPropagation()">${esc(r)}</a>`).join('<br>')}</td><td class="n">${p.yollar.length?`<button class="btn sm" onclick="event.stopPropagation();uretTek(${i})">${p.durum=='Raporlandı'?'PDF':'Rapor üret'}</button>`:''}</td></tr>`,
  'Bu süzgece uyan pano yok.',[p=>p.kod,p=>p.grup+' '+p.alan,p=>p.cekim,p=>STR[p.durum],null,null])}
 function openP(i){const p=DL[i];go('pano/'+encodeURIComponent(p.grup)+'/'+encodeURIComponent(p.kod))}
 async function analizEt(btn,i){const s=window._PC[i];btn.disabled=true;btn.innerHTML=IC.yukle+'Analiz ediliyor…';
  const r=await J('api/analiz',{yol:s.yol});if(r.hata){btn.disabled=false;btn.innerHTML=IC.oynat+'Analiz et ve incele';return toast(r.hata)}go('incele/'+r.sha)}
 async function uretTek(i){const p=DL[i];const r=await istek({yollar:p.yollar,kapsam:p.kod+' '+p.ad,ensemble:true});if(r&&!r.hazir&&!r.hata){toast('Rapor üretimi başladı');go('uret')}}
+async function secAnaliz(){const L=DL.filter(p=>p.cekim>(p.analizli||0)),Y=L.flatMap(p=>p.yollar);if(!Y.length)return toast('Listedeki panoların hepsi zaten analiz edilmiş');
+ const n=L.reduce((t,p)=>t+p.cekim-(p.analizli||0),0);if(!confirm(`${L.length} panonun ${n} çekimi analiz edilecek (rapor üretilmez). Çekim başına birkaç saniye sürer; iş Rapor üret sayfasında izlenir, duraklatılabilir. Başlatılsın mı?`))return;
+ const r=await J('api/uret',{yollar:Y,kapsam:`Analiz: ${L.length} pano`,ensemble:true,analiz:true});if(r.hata)return toast(r.hata);go('uret')}
 async function secUret(){const Y=DL.flatMap(p=>p.yollar);if(!Y.length)return toast('Listede ölçülmüş pano yok');const k=prompt(`${DL.filter(p=>p.yollar.length).length} pano tek raporda birleşecek. Rapor adı:`,'Seçili panolar');if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:true});if(r&&!r.hazir&&!r.hata)go('uret')}
 /* ---------------- Pano görünümü (rapor üretmeden) */
 async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükleniyor…</p>';
@@ -217,7 +222,7 @@ async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükle
  ${s.findings.length?`<div class="tbl" style="margin-top:8px"><table><tr><th style="width:90px">Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>${s.findings.map(f=>`<tr><td>${pill(f.sev,SC[f.sev])}</td><td class="k">${esc(f.eleman)}</td><td class="n">${f.tmax} °C</td><td class="n">${f.dt>0?'+':''}${f.dt}</td><td>${esc(f.aciklama)}</td></tr>`).join('')}</table></div>`:'<p class="sub" style="margin:8px 0 0">Eşik üstü bulgu yok.</p>'}</div>`).join('')}`;window.scrollTo(0,0)}
 /* ---------------- Arama */
 let AR=[];
-function arama(){$('#main').innerHTML=`<h1>Arama</h1><p class="lead">Analiz edilmiş tüm çekimlerdeki eleman ölçümleri ve bulgular. Örnek: Grup = Üretim 1, Eleman = PLC / modül, Kritiklik = Öncelikli ve üstü. Satıra tıkla: çekimi incele.</p>
+function arama(){$('#main').innerHTML=`<h1>Arama <span class="sub" style="font-size:14px;font-weight:400">· bulgu listesi</span></h1><p class="lead">Satır başına bir ölçüm ya da bulgu (bir çekimde birden çok olabilir); çekim bazında süzmek için İnceleme sayfası. Örnek: Grup = Üretim 1, Eleman = PLC / modül, Kritiklik = Öncelikli ve üstü. Satıra tıkla: çekimi incele.</p>
  <div class="filters"><label>Grup<select id="ag">${opts(OPT.grup,'Tümü')}</select></label><label>Alan<select id="aa">${opts(OPT.alan,'Tümü')}</select></label>
  <label>Eleman türü<select id="at">${opts(OPT.eleman,'Tümü')}</select></label>
  <label>Kritiklik<select id="as"><option value="">Tümü</option><option value="b" selected>Yalnız bulgular</option><option value="Öncelikli">Öncelikli ve üstü</option><option value="Acil">Acil</option><option value="Normal">Normal</option></select></label>
@@ -233,13 +238,14 @@ async function al(){$('#atm').hidden=!suzVar(AD);const p={grup:$('#ag').value,al
  [r=>SEVR[r.sev],r=>r.pano,r=>r.grup+' '+r.alan,r=>r.eleman,r=>r.tmax,r=>r.dt,r=>r.tarih,null])}
 async function aramaUret(){const Y=uniq(AR.map(r=>r.yol));if(!Y.length)return toast('Sonuç yok');const k=prompt(`${Y.length} çekim tek raporda birleşecek. Rapor adı:`,'Arama sonucu');if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:true});if(r&&!r.hazir&&!r.hata)go('uret')}
 /* ---------------- İnceleme listesi */
-function inceleme(){$('#main').innerHTML=`<h1>İnceleme</h1><p class="lead">Analiz edilmiş her çekim. Sorunlu görüntüleri bulmak için süz; satıra tıklayınca çekim açılır; sorunlar oradan işaretlenir. Uyarı rozetlerinin üstüne gelince açıklaması görünür.</p>
+function inceleme(){$('#main').innerHTML=`<h1>İnceleme <span class="sub" style="font-size:14px;font-weight:400">· çekim listesi</span></h1><p class="lead">Analiz edilmiş her çekim, satır başına bir fotoğraf. Bulgu bazında arama için Arama sayfası. Sorunlu görüntüleri bulmak için süz; satıra tıklayınca çekim açılır; sorunlar oradan işaretlenir. Uyarı rozetlerinin üstüne gelince açıklaması görünür.</p>
  <div class="filters"><label>Hizalama<select id="ih"><option value="">Tümü</option><option>kabul</option><option>belirsiz</option><option>uyumsuz</option></select></label>
  <label>Uyarı<select id="iu"><option value="">—</option><option value="karanlık">karanlık fotoğraf</option><option value="bulanık">termal bulanık</option><option value="DOĞRULANMADI">sıcaklık doğrulanmadı</option><option value="Kimlik">kimlik/okuma sorunu</option></select></label>
+ <label title="Bulguların tanınan elemanlara bağlanıp bağlanamadığına göre">Eleman tanıma<select id="it"><option value="">Tümü</option><option value="yok">Hiç eleman tanınmadı (yalnız sıcaklıktan)</option><option value="hepsi">Bulguların hepsi elemana bağlı</option><option value="karisik">Karışık: bir kısmı bağlı, bir kısmı bağlanamadı</option><option value="hicbiri">Hiçbir bulgu elemana bağlanamadı</option></select></label>
  <label>En yüksek<select id="iv"><option value="">Tümü</option><option value="0">yalnız Acil</option><option value="1">Öncelikli ve üstü</option><option value="2">bulgusu olan</option></select></label>
  <label style="flex:1 1 200px;max-width:320px">Pano / dosya<input id="iq" type="search"></label><label class="chk"><input type="checkbox" id="is"> sıcaklık şüpheli</label><label class="chk"><input type="checkbox" id="in"> açık notu olan</label><button class="btn ghost" id="itm" hidden onclick="suzSifirla(ID,il)">${IC.kapat}Süzgeçleri temizle</button></div><div id="il"></div><h2>Notlar (inceleme kuyruğu)</h2><div id="nl"></div>`;
- ['#ih','#iu','#iv','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;il();nl()}
-async function il(){$('#itm').hidden=!suzVar(ID);const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,sev:$('#iv').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
+ ['#ih','#iu','#it','#iv','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;il();nl()}
+async function il(){$('#itm').hidden=!suzVar(ID);const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,tani:$('#it').value,sev:$('#iv').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
  paged('incl',$('#il'),R,'<tr><th>Pano</th><th>Dosya</th><th>Hizalama</th><th>En yüksek</th><th class="n">Tmin–Tmax</th><th class="n">Eleman</th><th class="n">Not</th><th>Uyarılar</th></tr>',
  r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','#1a5fb4'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${(r.notlar||'').split(' | ').filter(Boolean).map(rozet).join('')}</td></tr>`,'Bu süzgece uyan çekim yok.',
  [r=>r.pano,r=>r.yol.split('/').pop(),r=>HZR[r.hiza],r=>r.en==null?null:SEVR[SEVN[r.en]],r=>r.tmax,r=>r.eleman,r=>r.notsay||0,null]);
@@ -383,7 +389,7 @@ function uret(){const P=D.durum.filter(p=>p.yollar.length);const T={};
  $('#main').innerHTML=`<h1>Rapor üret</h1><p class="lead">Fabrika, alan ya da pano seç; seçilenler tek PDF + Excel raporunda birleşir. Daha önce analiz edilen çekimler önbellekten gelir; rapor zaten güncelse hemen açılır.</p>
  <div class="card sys" id="sys"><span class="sub">Ekran kartı denetleniyor…</span></div>
  <div class="filters"><label style="flex:1 1 240px;max-width:380px">Rapor adı<input id="uk" placeholder="ör. Üretim 4 pres + fırın"></label>
- <label>Model<select id="ue"><option value="1">3 model birleşik (en kapsamlı)</option><option value="">Tek model (daha hızlı)</option><option value="h">Hızlı genel tarama (modelsiz, en hızlı)</option></select></label>
+ <label>Model<select id="ue"><option value="1">3 model birleşik (en kapsamlı)</option><option value="">Tek model (daha hızlı)</option><option value="h">Hızlı genel tarama (modelsiz, en hızlı)</option><option value="a">Yalnız analiz et (rapor üretme)</option></select></label>
  <label>İşlemci<select id="uc"><option value="oto">Otomatik</option><option value="gpu">Ekran kartı (GPU)</option><option value="cpu">İşlemci (CPU)</option></select></label>
  <label class="chk" title="Kaynak dosyalar, eşikler ve kod değişmediyse rapor yeniden üretilmez, mevcut PDF açılır"><input type="checkbox" id="uz"> güncel olsa da yeniden üret</label>
  <span class="sp"></span><span class="sub" id="usay"></span><button class="btn pr" onclick="uretSecili()">${IC.rapor}Seçilenlerden rapor üret</button></div>
@@ -412,7 +418,7 @@ function hizliSec(d){const T=$('.tree');T.querySelectorAll('input').forEach(i=>i
 function agacAra(q){q=q.trim().toLocaleLowerCase('tr');const T=$('.tree');T.querySelectorAll('.pn').forEach(p=>p.hidden=!!q&&!p.dataset.q.includes(q));
  [...T.querySelectorAll('details')].reverse().forEach(x=>{const v=!q||[...x.querySelectorAll('.pn')].some(p=>!p.hidden);x.hidden=!v;x.open=!!q&&v})}
 function secili(){const out=[];document.querySelectorAll('.tree input:checked').forEach(c=>{const par=c.closest('details')?.parentElement?.closest('details');const pc=par?.querySelector(':scope>summary input');if(pc&&pc.checked&&pc!==c)return;out.push(...c.dataset.y.split('|'))});return uniq(out)}
-async function uretSecili(){const Y=secili();if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');await istek({yollar:Y,kapsam:$('#uk').value,ensemble:$('#ue').value==='1',hizli:$('#ue').value==='h',cihaz:$('#uc').value,zorla:$('#uz').checked});jobs()}
+async function uretSecili(){const Y=secili();if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');await istek({yollar:Y,kapsam:$('#uk').value,ensemble:['1','a'].includes($('#ue').value),hizli:$('#ue').value==='h',analiz:$('#ue').value==='a',cihaz:$('#uc').value,zorla:$('#uz').checked});jobs()}
 /* rapor güncelse süreç başlamaz, PDF hemen açılır */
 async function istek(b){const r=await J('api/uret',b);if(r.hata)alert(r.hata);else if(r.hazir){{const u=new URL(pdfu(r.rapor),location.href).href;window.pywebview&&window.pywebview.api?window.pywebview.api.ac(u,r.rapor):window.open(u,'_blank')}toast('Rapor güncel; mevcut PDF açıldı')}return r}
 const sure=s=>{if(s==null)return '—';s=Math.round(s);if(s<60)return s+' sn';const m=Math.round(s/60);return m<60?m+' dk':Math.floor(m/60)+' sa '+String(m%60).padStart(2,'0')+' dk'};
@@ -424,7 +430,7 @@ function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y
   !aktif?`<button class="btn sm" onclick="isEylem('kaldir','${j.id}')" title="Listeden kaldır (rapor ve analizler silinmez)">${IC.kapat}Kaldır</button>`:''].join('');
  const govde=j.durum==='guncel'?'':`<div class="jn"><span class="big">${Y.toLocaleString('tr')}<small> / ${T?T.toLocaleString('tr'):'—'} çekim</small></span><span class="ph">${esc(yaz&&!aktif&&j.durum!=='hata'?'':j.asama)}</span>${T?`<span class="pct">%${yaz&&j.durum==='bitti'?100:pc}</span>`:''}</div>
   <div class="pbar" title="Açık kısım: önbellekten gelen çekimler · koyu kısım: bu işte yeni analiz edilenler"><span class="c" style="width:${cw}%"></span><span class="y" style="left:${cw}%;width:${yw}%"></span></div>
-  <div class="jm"><span>Geçen <b>${sure(j.sure)}</b></span>${j.durum==='calisiyor'&&!yaz?`<span>Kalan ≈ <b>${sure(j.kalan)}</b></span>`:''}<span><b>${j.yeni}</b> yeni analiz · <b>${j.onbellek}</b> önbellekten</span><span>${esc(j.cihaz_ad||(j.cihaz==='cpu'?'CPU':j.yeni?'':'model yüklenmedi (hepsi önbellekten)'))}${j.hizli?' · hızlı tarama':j.ensemble?' · 3 model':' · tek model'}</span>
+  <div class="jm"><span>Geçen <b>${sure(j.sure)}</b></span>${j.durum==='calisiyor'&&!yaz?`<span>Kalan ≈ <b>${sure(j.kalan)}</b></span>`:''}<span><b>${j.yeni}</b> yeni analiz · <b>${j.onbellek}</b> önbellekten</span><span>${esc(j.cihaz_ad||(j.cihaz==='cpu'?'CPU':j.yeni?'':'model yüklenmedi (hepsi önbellekten)'))}${j.hizli?' · hızlı tarama':j.ensemble?' · 3 model':' · tek model'}${j.analiz?' · yalnız analiz (rapor yok)':''}</span>
   <span class="hz3">${['kabul','belirsiz','uyumsuz'].map(k=>`<span><i class="dot" style="background:${HZ[k]}"></i>${k} <b>${j.hiza[k]||0}</b></span>`).join('')}</span></div>
   ${aktif&&j.simdiki&&!yaz?`<div class="jcur">Şu an: ${esc(j.simdiki)}</div>`:''}${j.uyari?`<div class="note">${esc(j.uyari)}</div>`:''}${j.durum==='hata'?`<div class="jerr">${esc(j.hata||'Süreç beklenmedik biçimde bitti; ayrıntı uretim.log dosyasında.')}</div>`:''}${j.durum==='yarim'?`<div class="sub" style="margin-top:6px">Uygulama ya da bilgisayar kapanınca iş kesilmiş. Devam edince analiz edilmiş çekimler önbellekten gelir.</div>`:''}`;
  return `<div class="card job"><div class="jh"><b class="kis" style="max-width:520px;-webkit-line-clamp:2" title="${esc(j.kapsam)}">${esc(j.kapsam)}</b><span class="jst ${cl}"><i></i>${ad}</span><span class="sub">${esc(j.basla)}</span><span class="sp"></span>${acts}</div>${govde}${j.hazir?'<div style="margin-top:10px">'+links(j.rapor)+'</div>':''}</div>`}

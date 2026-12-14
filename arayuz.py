@@ -36,6 +36,9 @@ from urllib.parse import quote  # noqa: E402
 
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
 PY = sys.executable
+# olcum'da elemana bağlanamayan sıcak nokta (eleman metni: "S1 · eleman tanınamadı" vb.)
+BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman alanı dışında' OR o.eleman LIKE '%hizalama yok' "
+               "OR o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')")
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
 ISLER_F = OUT / '_isler.json'
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
@@ -53,6 +56,7 @@ class State:
         books = tp.load_catalogues(self.root, diag)
         strata, _ = tp.inventory(self.root, diag, OUT)
         sha_of = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
+        anl = {r['sha'] for r in self.idx.q("SELECT DISTINCT sha FROM analiz")}
         rep = {}
         for r in self.idx.q('SELECT sha, rapor FROM rapor_oge'):
             rep.setdefault(r['sha'], set()).add(r['rapor'])
@@ -75,8 +79,10 @@ class State:
         for p in panels.values():
             self.kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
-            p.update(cekim=n, raporlu=r, raporlar=sorted(set().union(*rs)) if rs else [],
-                     durum='Ölçülmedi' if n == 0 else 'Raporlandı' if r == n else 'Kısmen' if r else 'Raporlanmadı')
+            an = sum(1 for k in p['kaynak'] if sha_of.get(k) in anl)
+            # Analiz edildi: tüm çekimler analizli (önbellekte) ama hiçbiri bir raporda değil; rapor üretilince hemen çıkar
+            p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [],
+                     durum='Ölçülmedi' if n == 0 else 'Raporlandı' if r == n else 'Kısmen' if r else 'Analiz edildi' if an == n else 'Raporlanmadı')
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
         self.status = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])); self.t = time.strftime('%d.%m.%Y %H:%M:%S')
 
@@ -124,6 +130,14 @@ class State:
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
         if a.get('uyari'):
             w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
+        tani = {   # çekim bazında eleman tanıma: bulguların elemana bağlanıp bağlanamadığı (olcum: tur='_nokta' ve eleman metni)
+            'yok': "(a.eleman=0 OR a.hiza!='kabul')",
+            'hepsi': "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal') AND NOT EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND o.tur='_nokta' AND " + BAGLANAMADI + ")",
+            'karisik': "a.eleman>0 AND EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND o.tur='_nokta' AND " + BAGLANAMADI + ") AND EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND NOT (o.tur='_nokta' AND " + BAGLANAMADI + "))",
+            'hicbiri': "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal') AND NOT EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND NOT (o.tur='_nokta' AND " + BAGLANAMADI + "))",
+        }.get(a.get('tani', ''))
+        if tani:
+            w.append(f'({tani})')
         if a.get('sev') in ('0', '1', '2'):   # en yüksek seviye: 0 Acil, 1 Öncelikli+, 2 İzle+
             w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
         if a.get('q'):
@@ -267,7 +281,7 @@ class State:
         keep = sorted(self.jobs.values(), key=lambda j: j['id'], reverse=True)[:30]
         ISLER_F.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding='utf-8')
 
-    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None, hizli=False):
+    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None, hizli=False, analiz=False):
         for y in yollar:
             if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).exists():
                 raise ValueError('geçersiz yol: ' + y)
@@ -275,12 +289,15 @@ class State:
         kon = {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
                if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
         abs_y = [str((self.root / y).resolve()) for y in yollar]
-        out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y); name = out.name
         jid = jid or str(int(time.time() * 1000))
+        if analiz:   # yalnız analiz: rapor klasörü açılmaz, iş günlüğü ciktilar/_analiz altında
+            out = OUT / '_analiz' / jid; name = '_analiz/' + jid; hizli = False
+        else:
+            out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y); name = out.name
         mkey = 'hizli' if hizli else ('A_v12+A_v13L+A_v15' if ensemble else 'A_v12')
-        j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli,
+        j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
              'zorla': zorla, 'cihaz': cihaz, 'basla': time.time(), 'log': str(out / 'uretim.log')}
-        if not zorla and guncel_mi(out, abs_y, mkey):
+        if not zorla and not analiz and guncel_mi(out, abs_y, mkey):
             j.update(durum='guncel', bitis=time.time())
             self.jobs[jid] = j; self._isler_yaz(); return jid
         out.mkdir(parents=True, exist_ok=True)
@@ -288,7 +305,7 @@ class State:
         (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
                '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
-            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else [])
+            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else [])
         with open(out / 'uretim.log', 'w', encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=self.root,
                                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -306,7 +323,7 @@ class State:
         j = self.jobs[jid]
         if j.get('durum') in ('calisiyor', 'duraklatiliyor'):
             return jid
-        return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False))
+        return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False), j.get('analiz', False))
 
     def kaldir(self, jid):
         j = self.jobs.get(jid)
@@ -359,7 +376,7 @@ class State:
             if not canli:
                 son = lines[-1] if lines else ''
                 durum = ('duraklatildi' if any(l.startswith('DURAKLATILDI') for l in lines[-3:]) else
-                         'bitti' if (' çekim (' in son or son.startswith('Rapor güncel')) else
+                         'bitti' if (' çekim (' in son or son.startswith('Rapor güncel') or 'rapor üretilmedi' in son) else
                          'hata' if r['hata'] or kod not in (None, 0) else 'yarim')
                 j['durum'] = durum; j['bitis'] = time.time(); self._isler_yaz()
                 if durum == 'bitti':
@@ -445,7 +462,7 @@ def make_handler(st):
         def do_GET(self):
             u = urlparse(self.path); p = unquote(u.path); a = {k: v[0] for k, v in parse_qs(u.query).items()}
             if p in ('/', '/incele'):
-                return self.send(200, (ROOT / 'arayuz.html').read_text(encoding='utf-8'), 'text/html; charset=utf-8')
+                return self.send(200, (ROOT / 'arayuz.html').read_text(encoding='utf-8'), 'text/html; charset=utf-8', {'Cache-Control': 'no-cache'})   # güncellemeden sonra eski sayfa kalmasın
             if p == '/api/durum':
                 return self.js({'t': st.t, 'durum': st.status})
             if p == '/api/ara':
@@ -510,7 +527,8 @@ def make_handler(st):
             if self.path == '/api/uret':
                 try:
                     jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
-                                   body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', hizli=bool(body.get('hizli')))
+                                   body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', hizli=bool(body.get('hizli')),
+                                   analiz=bool(body.get('analiz')))
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
