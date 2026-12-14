@@ -290,7 +290,7 @@ class State:
             self.jobs = {j['id']: j for j in json.loads(ISLER_F.read_text(encoding='utf-8'))}
         except Exception:  # noqa: BLE001
             self.jobs = {}
-        self.procs, self.hiz = {}, {}
+        self.procs, self.hiz, self.kaldirilan = {}, {}, {}
 
     def _isler_yaz(self):
         keep = sorted(self.jobs.values(), key=lambda j: j['id'], reverse=True)[:30]
@@ -343,7 +343,30 @@ class State:
     def kaldir(self, jid):
         j = self.jobs.get(jid)
         if j and j.get('durum') not in ('calisiyor', 'duraklatiliyor'):
-            del self.jobs[jid]; self.procs.pop(jid, None); self.hiz.pop(jid, None); self._isler_yaz()
+            self.kaldirilan[jid] = self.jobs.pop(jid); self.procs.pop(jid, None); self.hiz.pop(jid, None); self._isler_yaz()
+
+    def geri(self, jid):   # "Kaldır"ı geri al (yalnız bu oturumda kaldırılanlar)
+        if jid in self.kaldirilan:
+            self.jobs[jid] = self.kaldirilan.pop(jid); self._isler_yaz()
+
+    def calisanlar(self):
+        """Şu an çalışan işler (durumları süreçten güncellenir)."""
+        out = []
+        for jid in list(self.jobs):
+            if self.jobs[jid].get('durum') in ('calisiyor', 'duraklatiliyor'):
+                try:
+                    if self.job(jid)['durum'] in ('calisiyor', 'duraklatiliyor'):
+                        out.append(self.jobs[jid])
+                except Exception:  # noqa: BLE001
+                    pass
+        return out
+
+    def cakisan(self, yollar):
+        """Verilen yollarla aynı panoları kapsayan, çalışan işlerin adları."""
+        def ort(a, b):
+            a, b = a.rstrip('/'), b.rstrip('/')
+            return a == b or a.startswith(b + '/') or b.startswith(a + '/')
+        return [j['kapsam'] for j in self.calisanlar() if any(ort(y, x) for y in yollar for x in j.get('yollar', []))]
 
     def _canli(self, jid):
         """Süreç hâlâ çalışıyor mu? (uygulama yeniden açıldıysa Popen yok; PID'ye bakılır)"""
@@ -543,12 +566,16 @@ def make_handler(st):
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
             if self.path == '/api/uret':
                 try:
+                    if not body.get('cakisma_tamam') and (c := st.cakisan(body.get('yollar', []))):
+                        return self.js({'cakisma': c})
                     jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
                                    body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', hizli=bool(body.get('hizli')),
                                    analiz=bool(body.get('analiz')))
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path == '/api/is/geri':
+                st.geri(str(body.get('is', ''))); return self.js({'ok': True})
             if self.path in ('/api/is/duraklat', '/api/is/devam', '/api/is/kaldir'):
                 jid = str(body.get('is', ''))
                 if jid not in st.jobs:
@@ -606,7 +633,7 @@ def pencere(url):
                              '--disable-sync', '--disable-background-networking', '--disk-cache-size=52428800'])
 
 
-def webview_pencere(url, ikon=None):
+def webview_pencere(url, ikon=None, st=None):
     """Yerel pencere (pywebview + Windows'un hazır Edge WebView2 motoru; ayrı tarayıcı profili yok). Pencere kapanana dek
     bekler. pywebview kurulu değilse False döner (Edge 'uygulama' penceresine düşülür)."""
     # WebView2 her açılışta Windows'un otomatik proxy aramasını (WPAD) yapıyor; bazı ağlarda ~45 sn sürüp pencere o süre
@@ -653,6 +680,46 @@ def webview_pencere(url, ikon=None):
             gosterildi.set(); w.show()
     w.events.loaded += goster
     threading.Timer(8, goster).start()
+
+    def hwnd():
+        try:
+            return int(w.native.Handle.ToInt64())
+        except Exception:  # noqa: BLE001
+            import ctypes
+            return ctypes.windll.user32.FindWindowW(None, 'Fluke Reporter')
+
+    def kapaniyor():   # iş sürerken kapatma: sor (iş arka planda sürer ama bitişi görülmez)
+        if st is None or os.name != 'nt':
+            return True
+        c = st.calisanlar()
+        if not c:
+            return True
+        import ctypes
+        ad = '\n'.join('• ' + kod_okunur(str(j.get('kapsam', ''))) for j in c[:5])
+        m = (f'{len(c)} iş çalışıyor:\n{ad}\n\nPencereyi kapatırsanız iş arka planda sürer, ama bittiğinde bildirim gelmez. '
+             'Bilgisayar kapanırsa iş yarım kalır (sonra "Devam et" ile sürdürülür).\n\nYine de kapatılsın mı?')
+        return ctypes.windll.user32.MessageBoxW(hwnd(), m, 'Fluke Reporter', 0x4 | 0x30 | 0x100) == 6   # Evet/Hayır, uyarı, varsayılan Hayır
+    w.events.closing += kapaniyor
+
+    def izle():   # iş bitince pencere önde değilse görev çubuğu simgesi yanıp söner
+        import ctypes
+        onceki = set()
+        while True:
+            time.sleep(3)
+            try:
+                simdi = {j['id'] for j in st.calisanlar()}
+                h = hwnd()
+                if onceki - simdi and h and ctypes.windll.user32.GetForegroundWindow() != h:
+                    class FW(ctypes.Structure):
+                        _fields_ = [('cbSize', ctypes.c_uint), ('hwnd', ctypes.c_void_p), ('dwFlags', ctypes.c_uint),
+                                    ('uCount', ctypes.c_uint), ('dwTimeout', ctypes.c_uint)]
+                    f = FW(ctypes.sizeof(FW), h, 0x3 | 0xC, 0, 0)   # başlık + simge, pencere öne gelene dek
+                    ctypes.windll.user32.FlashWindowEx(ctypes.byref(f))
+                onceki = simdi
+            except Exception:  # noqa: BLE001
+                pass
+    if st is not None and os.name == 'nt':
+        threading.Thread(target=izle, daemon=True).start()
     webview.start(private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
     return True
 
@@ -683,7 +750,7 @@ def main():
     if a.tarayici:
         webbrowser.open(url); srv.serve_forever(); return
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    if not a.edge and webview_pencere(url):   # pencere kapanınca uygulama da kapanır
+    if not a.edge and webview_pencere(url, st=st):   # pencere kapanınca uygulama da kapanır
         srv.shutdown(); return
     w = pencere(url)
     if w is None:

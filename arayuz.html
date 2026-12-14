@@ -70,6 +70,13 @@ body:has(.sepbar:not([hidden]):not(.satir)) #toast{bottom:84px}body:has(.sepbar:
 .bld{position:fixed;right:18px;bottom:18px;z-index:30;display:grid;gap:4px;width:min(360px,calc(100vw - 36px));background:var(--surf);border:1px solid var(--line);border-left:4px solid #2e9d4f;border-radius:10px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.3);animation:sepGel2 260ms cubic-bezier(.34,1.56,.64,1)}
 .bld.err{border-left-color:#c62828}.bld span{color:var(--mut);font-size:13px}.bld div{display:flex;gap:6px;margin-top:6px}
 @keyframes sepGel2{from{opacity:0;transform:translateY(14px)}}
+.akb{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:8px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);animation:sepGel2 200ms ease}
+.akb .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
+body:has(.sepbar:not([hidden]):not(.satir)) .akb{bottom:84px}
+#kopuk{position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#c62828;color:#fff;padding:10px max(4vw,16px);font-size:13.5px}
+#kopuk .btn{margin-left:auto;background:#fff;color:#c62828;border-color:#fff}
+tr.yenir td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.pill.yeni{background:var(--acc);color:var(--acc-ink);font-size:11px;padding:0 7px;border-radius:999px;font-weight:700}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}.ozk .dot,.kpi .dot{margin-right:6px}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 10px}.filters label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
 .sp{flex:1}
@@ -172,7 +179,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pill=(t,c)=>`<span class="pill" style="background:${c}">${esc(t)}</span>`;
 const uniq=a=>[...new Set(a)].filter(x=>x!==''&&x!=null).sort((a,b)=>String(a).localeCompare(String(b),'tr'));
 const opts=(a,all,sel)=>`<option value="">${all}</option>`+a.map(x=>`<option${x==sel?' selected':''}>${esc(x)}</option>`).join('');
-const J=async(u,b)=>(await fetch(u,b?{method:'POST',body:JSON.stringify(b)}:undefined)).json();
+const J=async(u,b)=>{let r;try{r=await fetch(u,b?{method:'POST',body:JSON.stringify(b)}:undefined)}catch(e){baglanti(false);throw e}baglanti(true);return r.json()};
+function baglanti(ok){let e=$('#kopuk');if(ok){if(e){e.remove();if(window._kop){window._kop=0;toast('Bağlantı yeniden kuruldu')}}return}
+ window._kop=1;if(e)return;document.body.insertAdjacentHTML('afterbegin',`<div id="kopuk" role="alert"><span><b>Bağlantı kesildi.</b> Uygulamanın arka plan sunucusu yanıt vermiyor; çalışan işler sürüyor olabilir. Birkaç saniye içinde düzelmezse uygulamayı kapatıp yeniden açın.</span><button class="btn sm" onclick="location.reload()">Yeniden dene</button></div>`)}
 const qs=o=>new URLSearchParams(Object.entries(o).filter(([k,v])=>v!==''&&v!=null)).toString();
 const pdfu=r=>'rapor/'+encodeURIComponent(r)+'/rapor.pdf';
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms)}
@@ -184,7 +193,7 @@ const SIS=matchMedia('(prefers-color-scheme: dark)');const etkin=()=>document.do
 function temaGoster(){const t=etkin(),b=$('#tema');if(!b.querySelector('.orb'))b.innerHTML='<span class="orb"></span>';b.dataset.mode=t;b.setAttribute('aria-pressed',String(t==='dark'));$('#ren').innerHTML=IC.yenile;b.title=(t==='dark'?'Koyu tema':'Açık tema')+' · değiştirmek için tıkla'}
 SIS.addEventListener('change',temaGoster);
 $('#tema').onclick=()=>{const n=etkin()==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('tema',n)}catch(e){}temaGoster()};
-$('#ren').onclick=async()=>{const b=$('#ren');if(b.classList.contains('calis'))return;b.classList.remove('ok');b.classList.add('calis');b.setAttribute('aria-busy','true');toast('Arşiv yeniden taranıyor…');try{await J('api/yenile',{});await load();b.classList.add('ok');toast('Arşiv güncel')}finally{b.classList.remove('calis');b.removeAttribute('aria-busy');setTimeout(()=>b.classList.remove('ok'),1100)}};
+$('#ren').onclick=async()=>{const b=$('#ren');if(b.classList.contains('calis'))return;b.classList.remove('ok');b.classList.add('calis');b.setAttribute('aria-busy','true');toast('Arşiv yeniden taranıyor…');try{const O=ozetSay(D);await J('api/yenile',{});await load();b.classList.add('ok');toast(farkYaz(O,ozetSay(D)),5000)}finally{b.classList.remove('calis');b.removeAttribute('aria-busy');setTimeout(()=>b.classList.remove('ok'),1100)}};
 /* ---------------- sayfalama: tablo verisi istemcide, sayfa sayfa çizilir */
 const PG={};
 /* sorts: başlık sütunlarıyla aynı sırada, sütunun sıralama değeri (r=>…) ya da null. Sıralama dizinin kendisinde yapılır,
@@ -224,6 +233,11 @@ const TABS={durum:'Özet',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler
 const SAYFA={durum:'durum',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik'};   // sayfa → menüde vurgulanan
 const ALT={inceleme:[['inceleme','Çekimler','satır başına bir fotoğraf'],['arama','Bulgu listesi','satır başına bir bulgu']],raporlar:[['uret','Rapor üret','fabrika, alan ya da pano seç'],['raporlar','Üretilmiş raporlar','PDF, Excel, paket']]};
 isIzle();
+function ozetSay(d){const m={};(d?.durum||[]).forEach(p=>m[p.grup+'|'+p.kod]=p);return m}
+function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.cekim||0,b=B[k].cekim||0;if(b>a){c+=b-a;pn.add(k);if(!a)yp++}}
+ const g=Object.keys(A).filter(k=>!B[k]).length;
+ if(!c&&!g)return 'Arşiv güncel · değişiklik yok';
+ return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
 async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route()}
 function go(t){location.hash=t}
 function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);const t=parts[0]||'durum';
@@ -274,7 +288,7 @@ function sepBar(){document.querySelectorAll('.sepbar').forEach(b=>{const np=sepN
 const sepBarHTML=()=>`<div class="sepbar" hidden><span class="sept"></span><span class="sp"></span><button class="btn sm" onclick="sepAnaliz()">${IC.oynat}Seçilenleri analiz et</button><button class="btn sm pr" onclick="sepUret()">${IC.rapor}Seçilenlerden rapor</button><button class="btn sm ghost" onclick="sepTemizle()">${IC.kapat}Seçimi temizle</button></div>`;
 async function sepAnaliz(){const Y=sepYollar();if(!Y.length)return;const P=Object.values(SEP.p),yeni=P.reduce((t,x)=>t+Math.max(0,(x.c||0)-(x.a||0)),0)+sepNC();
  if(!await dlg({baslik:'Seçilenleri analiz et',metin:'Rapor üretilmez; analizi hazır olan çekimler önbellekten gelir.',ozet:[sepNP()?[sepNP(),'pano']:null,sepNC()?[sepNC(),'çekim (İnceleme)']:null,[yeni,'yeni analiz'],[sureTah(yeni),'süre']],not:'İş Raporlar › Rapor üret sayfasında izlenir; duraklatılabilir.',tamam:'Analizi başlat'}))return;
- const r=await J('api/uret',{yollar:Y,kapsam:'Analiz: '+[Object.keys(SEP.p).length?Object.keys(SEP.p).length+' pano':'',sepNC()?sepNC()+' çekim':''].filter(Boolean).join(' + '),ensemble:true,analiz:true});if(r.hata)return toast(r.hata);isGit(r)}
+ const r=await uretPost({yollar:Y,kapsam:'Analiz: '+[Object.keys(SEP.p).length?Object.keys(SEP.p).length+' pano':'',sepNC()?sepNC()+' çekim':''].filter(Boolean).join(' + '),ensemble:true,analiz:true});if(r.iptal)return;if(r.hata)return toast(r.hata);isGit(r)}
 async function sepUret(){const Y=sepYollar();if(!Y.length)return;const k=await dlg({baslik:'Seçilenlerden rapor',metin:'Seçilenler tek PDF + Excel raporunda birleşir.',ozet:[sepNP()?[sepNP(),'pano']:null,sepNC()?[sepNC(),'çekim']:null],girdi:'Seçili panolar',etiket:'Rapor adı',tamam:'Rapor üret'});if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:true});if(r&&!r.hazir&&!r.hata)isGit(r)}
 /* QR kodu içeriğiyle adlandırılmış klasör yolları için okunur ad (sunucudaki kod_okunur ile aynı) */
 function kodOku(t){return String(t||'').split('/').map(x=>{if(!x.includes('%')&&!/^https?:/i.test(x))return x;let d=x;try{d=decodeURIComponent(x.replace(/\+/g,' '))}catch(e){}
@@ -312,7 +326,7 @@ async function ozetCiz(){const el=$('#ozet');if(!el)return;const O=window._OZ||(
  <p class="sub" style="margin:8px 0 0">Analiz edilmiş ${O.cekim_analiz.toLocaleString('tr')} çekimden; kalanlar analiz edilince sayılar artabilir.</p></div></div>`}
 async function secAnaliz(){const L=DL.filter(p=>p.cekim>(p.analizli||0)),Y=L.flatMap(p=>p.yollar);if(!Y.length)return toast('Listedeki panoların hepsi zaten analiz edilmiş');
  const n=L.reduce((t,p)=>t+p.cekim-(p.analizli||0),0);if(!await dlg({baslik:'Listelenenleri analiz et',metin:'Listedeki panoların henüz analiz edilmemiş çekimleri analiz edilir; rapor üretilmez.',ozet:[[L.length,'pano'],[n,'yeni analiz'],[sureTah(n),'süre']],not:'Bu sürede bilgisayar yavaşlayabilir. İş Raporlar › Rapor üret sayfasında izlenir; duraklatılabilir.',tamam:'Analizi başlat'}))return;
- const r=await J('api/uret',{yollar:Y,kapsam:`Analiz: ${L.length} pano`,ensemble:true,analiz:true});if(r.hata)return toast(r.hata);isGit(r)}
+ const r=await uretPost({yollar:Y,kapsam:`Analiz: ${L.length} pano`,ensemble:true,analiz:true});if(r.iptal)return;if(r.hata)return toast(r.hata);isGit(r)}
 async function secUret(){const Y=DL.flatMap(p=>p.yollar);if(!Y.length)return toast('Listede ölçülmüş pano yok');const k=await dlg({baslik:'Listelenenlerden tek rapor',metin:'Listede görünen, çekimi olan panolar tek PDF + Excel raporunda birleşir.',ozet:[[DL.filter(p=>p.yollar.length).length,'pano'],[DL.reduce((t,p)=>t+p.cekim,0),'çekim']],girdi:'Seçili panolar',etiket:'Rapor adı',tamam:'Rapor üret'});if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:true});if(r&&!r.hazir&&!r.hata)isGit(r)}
 /* ---------------- Pano görünümü (rapor üretmeden) */
 async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükleniyor…</p>';
@@ -539,7 +553,10 @@ function secili(){const out=[];document.querySelectorAll('.tree input:checked').
  while(d){const u=d.querySelector(':scope>summary input');if(u&&u.checked)return;d=d.parentElement?.closest('details')}out.push(...c.dataset.y.split('|'))});return uniq(out)}
 async function uretSecili(){let r;const Y=uniq([...secili(),...Object.values(SEP.c).map(x=>x.y)]);if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');r=await istek({yollar:Y,kapsam:$('#uk').value,ensemble:['1','a'].includes($('#ue').value),hizli:$('#ue').value==='h',analiz:$('#ue').value==='a',cihaz:$('#uc').value,zorla:$('#uz').checked});if(r&&!r.hazir&&!r.hata)isGit(r);else jobs()}
 /* rapor güncelse süreç başlamaz, PDF hemen açılır */
-async function istek(b){const r=await J('api/uret',b);if(r.hata)dlg({baslik:'Başlatılamadı',metin:r.hata,iptal:false});else if(r.hazir){{const u=new URL(pdfu(r.rapor),location.href).href;window.pywebview&&window.pywebview.api?window.pywebview.api.ac(u,r.rapor):window.open(u,'_blank')}toast('Rapor güncel; mevcut PDF açıldı')}return r}
+async function uretPost(b){let r=await J('api/uret',b);
+ if(r.cakisma){if(!await dlg({baslik:'Bu panolar şu an zaten işleniyor',metin:'Seçiminizdeki panoların bir kısmı çalışan bir işte: '+r.cakisma.map(k=>'“'+kodOku(k)+'”').join(', ')+'. Aynı çekimler iki kez analiz edilmez (önbellek), ama iş gereksiz uzar.',not:'Çalışan iş bitince başlatmak daha hızlıdır.',tamam:'Yine de başlat'}))return{iptal:1};r=await J('api/uret',{...b,cakisma_tamam:true})}
+ return r}
+async function istek(b){const r=await uretPost(b);if(r.iptal)return null;if(r.hata)dlg({baslik:'Başlatılamadı',metin:r.hata,iptal:false});else if(r.hazir){{const u=new URL(pdfu(r.rapor),location.href).href;window.pywebview&&window.pywebview.api?window.pywebview.api.ac(u,r.rapor):window.open(u,'_blank')}toast('Rapor güncel; mevcut PDF açıldı')}return r}
 const sure=s=>{if(s==null)return '—';s=Math.round(s);if(s<60)return s+' sn';const m=Math.round(s/60);return m<60?m+' dk':Math.floor(m/60)+' sa '+String(m%60).padStart(2,'0')+' dk'};
 const JD={calisiyor:['Çalışıyor','run'],duraklatiliyor:['Duraklatılıyor — bu çekim bitince durur','wait'],duraklatildi:['Duraklatıldı','wait'],yarim:['Yarıda kaldı','wait'],bitti:['Bitti','ok'],guncel:['Zaten günceldi','ok'],hata:['Hata','err']};
 function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y=j.yapilan||0,yaz=j.asama.startsWith('Rapor yazılıyor');
@@ -554,7 +571,12 @@ function jobKart(j){const[ad,cl]=JD[j.durum]||[j.durum,''];const T=j.toplam||0,Y
   ${aktif&&j.simdiki&&!yaz?`<div class="jcur">Şu an: ${esc(j.simdiki)}</div>`:''}${j.uyari?`<div class="note">${esc(j.uyari)}</div>`:''}${j.durum==='hata'?`<div class="jerr">${esc(j.hata||'Süreç beklenmedik biçimde bitti; ayrıntı uretim.log dosyasında.')}</div>`:''}${j.durum==='yarim'?`<div class="sub" style="margin-top:6px">Uygulama ya da bilgisayar kapanınca iş kesilmiş. Devam edince analiz edilmiş çekimler önbellekten gelir.</div>`:''}`;
  const vg=window._vurgu&&window._vurgu.id===j.id&&Date.now()<window._vurgu.son;
  return `<div class="card job${vg?' yeni':''}" data-is="${j.id}"><div class="jh"><b class="kis" style="max-width:520px;-webkit-line-clamp:2" title="${esc(kodOku(j.kapsam))}">${esc(kodOku(j.kapsam))}</b><span class="jst ${cl}"><i></i>${ad}</span><span class="sub">${esc(j.basla)}</span><span class="sp"></span>${acts}</div>${govde}${j.hazir?'<div style="margin-top:10px">'+links(j.rapor)+'</div>':''}</div>`}
-async function isEylem(e,id){const r=await J('api/is/'+e,{is:id});if(r.hata)toast(r.hata);else toast({duraklat:'Bu çekim bitince duracak',devam:'Kaldığı yerden sürüyor',kaldir:'Listeden kaldırıldı'}[e]);jobs()}
+async function isEylem(e,id){const r=await J('api/is/'+e,{is:id});if(r.hata)toast(r.hata);
+ else if(e==='kaldir')aksiyon('İş listeden kaldırıldı (rapor ve analizler duruyor)','Geri al',async()=>{await J('api/is/geri',{is:id});jobs()});
+ else toast({duraklat:'Bu çekim bitince duracak',devam:'Kaldığı yerden sürüyor'}[e]);jobs()}
+/* düğmeli kısa bildirim (Geri al vb.) */
+function aksiyon(m,dug,fn,ms=6000){document.querySelector('.akb')?.remove();const d=document.createElement('div');d.className='akb';d.setAttribute('role','status');
+ d.innerHTML=`<span>${esc(m)}</span><button class="btn sm">${esc(dug)}</button>`;d.querySelector('button').onclick=()=>{d.remove();fn()};document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 /* yeni iş: bildirim + Rapor üret sayfasında işin kartına kaydır ve birkaç saniye vurgula */
 function isGit(r){window._vurgu={id:r.is,son:Date.now()+5000,kay:true};toast(`“${kodOku(r.kapsam||'')}” ${r.analiz?'analizi':'raporu'} başladı · Raporlar › Rapor üret › İşler bölümünden takip edebilirsiniz; bitince bildirim gelir`,6000);isIzle();
  if(location.hash==='#uret')jobs();else go('uret')}
@@ -568,18 +590,18 @@ async function isIzle(){clearTimeout(window._ji);let JS=[];try{JS=await J('api/i
 function isRozet(){const b=document.querySelector('#nav button[data-k="raporlar"]');if(!b)return;b.querySelector('.isr')?.remove();
  if(window._akt)b.insertAdjacentHTML('beforeend',`<span class="isr" title="${window._akt} iş çalışıyor"><i></i>${window._akt}</span>`)}
 function bildir(j){const ok=j.durum==='bitti'||j.durum==='guncel',d=document.createElement('div');d.className='bld '+(ok?'ok':'err');
- d.innerHTML=`<b>${ok?(j.analiz?'✓ Analiz bitti':'✓ Rapor hazır'):'İş durdu: '+esc((JD[j.durum]||[j.durum])[0])}</b><span>${esc(kodOku(j.kapsam))}</span><div>${ok&&!j.analiz&&j.hazir?`<a class="btn sm pr" href="${pdfu(j.rapor)}" target="_blank">${IC.pdf}PDF</a>`:''}<button class="btn sm" onclick="go('uret');this.closest('.bld').remove()">İşler</button><button class="btn sm ghost" onclick="this.closest('.bld').remove()" aria-label="Kapat">${IC.kapat}</button></div>`;
+ d.innerHTML=`<b>${ok?(j.analiz?'✓ Analiz bitti':'✓ Rapor hazır'):'İş durdu: '+esc((JD[j.durum]||[j.durum])[0])}</b><span>${esc(kodOku(j.kapsam))}</span><div>${ok&&!j.analiz&&j.hazir?`<a class="btn sm pr" href="${pdfu(j.rapor)}" target="_blank">${IC.pdf}PDF</a>`:''}${ok&&!j.analiz?`<button class="btn sm" onclick="window._yeniRapor='${esc(j.rapor)}';go('raporlar');this.closest('.bld').remove()">Raporlarda gör</button>`:`<button class="btn sm" onclick="go('uret');this.closest('.bld').remove()">İşler</button>`}<button class="btn sm ghost" onclick="this.closest('.bld').remove()" aria-label="Kapat">${IC.kapat}</button></div>`;
  document.body.appendChild(d);setTimeout(()=>d.remove(),12000)}
 async function jobs(){const el=$('#jobs');if(!el)return;clearTimeout(window._jt);const JS=await J('api/isler');
- el.innerHTML=JS.length?JS.map(jobKart).join(''):'<div class="card empty">Henüz iş yok.</div>';
+ el.innerHTML=JS.length?JS.map(jobKart).join(''):`<div class="card empty">Henüz iş yok. Yukarıdan fabrika, alan ya da pano seçip <b>Rapor üret</b>'e basın; ya da <a href="#durum">Durum</a> veya <a href="#inceleme">Çekimler</a> sayfasında satırları işaretleyip alttaki çubuktan başlatın.</div>`;
  const V=window._vurgu;if(V&&V.kay){const c=el.querySelector(`[data-is="${V.id}"]`);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});V.kay=false}}
  if(JS.some(j=>j.durum==='calisiyor'||j.durum==='duraklatiliyor'))window._jt=setTimeout(jobs,2000);else if(JS.length&&!window._yen){window._yen=1;D=await J('api/durum')}}
 const links=r=>`<span class="dl"><a href="${pdfu(r)}" target="_blank">${IC.pdf}PDF</a><a href="rapor/${encodeURIComponent(r)}/rapor.xlsx">${IC.tablo}Excel</a><a href="rapor/${encodeURIComponent(r)}/rapor.html" target="_blank">${IC.web}HTML</a><a href="zip/${encodeURIComponent(r)}" title="PDF + Excel + HTML tek zip">${IC.paket}Paket (zip)</a></span>`;
 /* ---------------- Raporlar */
-async function raporlar(){const R=await J('api/raporlar');
+async function raporlar(){const R=await J('api/raporlar');if(window._yeniRapor){const i=R.findIndex(r=>r.ad===window._yeniRapor);if(i>0)R.unshift(...R.splice(i,1));setTimeout(()=>{document.querySelector('tr.yenir')?.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>window._yeniRapor=null,8000)},100)}
  $('#main').innerHTML=`<h1>Üretilmiş raporlar</h1><p class="lead">Üretilmiş raporlar. Paylaşım paketi: PDF + Excel + HTML tek zip.</p><div id="rl"></div>`;
  paged('rap',$('#rl'),R,'<tr><th>Rapor</th><th>Kapsam</th><th>Tarih</th><th class="n">Çekim</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th>Dosyalar</th></tr>',
- r=>`<tr><td class="k"><div class="kis" title="${esc(r.ad)}">${esc(r.ad)}</div></td><td><div class="kis" style="max-width:190px" title="${esc(kodOku(r.kapsam))}">${esc(kodOku(r.kapsam))}</div></td><td class="sub" style="white-space:nowrap">${esc(r.olusma)}</td><td class="n">${r.cekim}</td><td class="n">${r.acil||'·'}</td><td class="n">${r.oncelikli||'·'}</td><td class="n">${r.izle||'·'}</td><td>${links(r.ad)}</td></tr>`,'Henüz rapor yok.',[r=>r.ad,r=>r.kapsam,r=>r.olusma,r=>r.cekim,r=>r.acil||0,r=>r.oncelikli||0,r=>r.izle||0,null])}
+ r=>`<tr${r.ad===window._yeniRapor?' class="yenir"':''}><td class="k"><div class="kis" title="${esc(r.ad)}">${r.ad===window._yeniRapor?'<span class="pill yeni">yeni</span> ':''}${esc(r.ad)}</div></td><td><div class="kis" style="max-width:190px" title="${esc(kodOku(r.kapsam))}">${esc(kodOku(r.kapsam))}</div></td><td class="sub" style="white-space:nowrap">${esc(r.olusma)}</td><td class="n">${r.cekim}</td><td class="n">${r.acil||'·'}</td><td class="n">${r.oncelikli||'·'}</td><td class="n">${r.izle||'·'}</td><td>${links(r.ad)}</td></tr>`,'Henüz rapor yok. <a href="#uret">Rapor üret</a> sayfasından ilk raporu oluşturun.',[r=>r.ad,r=>r.kapsam,r=>r.olusma,r=>r.cekim,r=>r.acil||0,r=>r.oncelikli||0,r=>r.izle||0,null])}
 /* ---------------- Eşikler */
 async function esik(){const E=await J('api/esik');const TRA=E._tr||{};delete E._tr;const S=E.siniflar;window._E=E;const ed=!!window._esikDuz;
  $('#main').innerHTML=`<div style="display:flex;gap:12px;align-items:flex-start"><div><h1>Eşikler</h1><p class="lead">Her eleman türü için sıcaklık sınırları (°C). Acil yalnız mutlak sınırdan çıkar; farklar en çok Öncelikli yapar. <span class="sub" title="${esc(E._aciklama)}" style="cursor:help">ⓘ ayrıntı</span></p></div><span class="sp"></span>${ed?`<button class="btn" onclick="window._esikDuz=0;esik()">Vazgeç</button>`:`<button class="btn" onclick="window._esikDuz=1;esik()" title="Değerler yanlışlıkla değişmesin diye düzenleme kapalı gelir">${IC.kaydet}Düzenle</button>`}</div><div class="tbl"><table><tr><th>Tür</th><th>İzle ≥</th><th>Öncelikli ≥</th><th>Acil ≥</th><th>Ortam farkı</th><th>Benzer farkı</th><th>Faz farkı</th><th>Not</th></tr>`+
