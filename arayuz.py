@@ -583,7 +583,7 @@ def pencere(url):
         webbrowser.open(url); return None
     prof = OUT / '_uygulama_profil'
     return subprocess.Popen([str(edge), f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
-                             '--no-first-run', '--no-default-browser-check', '--disable-features=Translate',
+                             '--no-first-run', '--no-proxy-server', '--no-default-browser-check', '--disable-features=Translate',
                              # profil şişmesin (10.12.2026: eklenti/bileşen indirmeleriyle 907 MB olmuştu): yalnız bu sayfa için gerekenler
                              '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-component-update',
                              '--disable-sync', '--disable-background-networking', '--disk-cache-size=52428800'])
@@ -592,6 +592,9 @@ def pencere(url):
 def webview_pencere(url, ikon=None):
     """Yerel pencere (pywebview + Windows'un hazır Edge WebView2 motoru; ayrı tarayıcı profili yok). Pencere kapanana dek
     bekler. pywebview kurulu değilse False döner (Edge 'uygulama' penceresine düşülür)."""
+    # WebView2 her açılışta Windows'un otomatik proxy aramasını (WPAD) yapıyor; bazı ağlarda ~45 sn sürüp pencere o süre
+    # boş/siyah kalıyordu. Uygulama yalnız yerel sunucuya (127.0.0.1) bağlanır; dış bağlantılar varsayılan tarayıcıda açılır.
+    os.environ.setdefault('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS', '--no-proxy-server')
     try:
         import webview
     except ImportError:
