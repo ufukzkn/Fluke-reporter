@@ -55,7 +55,9 @@ if ($LASTEXITCODE -eq 0 -and $tv -and -not ($nvidia -and $tv -match ' cpu$')) {
 } else {
     $url = if ($nvidia) { 'https://download.pytorch.org/whl/cu128' } else { 'https://download.pytorch.org/whl/cpu' }
     Bilgi ($(if ($nvidia) { "NVIDIA ekran kartı var: CUDA 12.8 sürümü kuruluyor" } else { "Ekran kartı yok: işlemci sürümü kuruluyor" }))
-    & $venvPy -m pip install --disable-pip-version-check --upgrade pip | Out-Null
+    Bilgi "pip güncelleniyor..."
+    & $venvPy -m pip install --disable-pip-version-check --upgrade pip
+    Bilgi ("torch indiriliyor (" + $(if ($nvidia) { '~2,5 GB' } else { '~200 MB' }) + "); ağ hızına göre 5-20 dk sürebilir, pencereyi kapatmayın...")
     & $venvPy -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url $url
     if ($LASTEXITCODE) { throw "torch kurulamadı (şirket ağı engelliyorsa BT'den download.pytorch.org erişimi isteyin)." }
 }
