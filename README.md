@@ -13,10 +13,12 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     $env:Path += ";$env:ProgramFiles\Git\cmd"
 }
 New-Item -ItemType Directory -Force $yer | Out-Null
+git config --global --add safe.directory (("$yer\Fluke-reporter") -replace '\\','/')   # "dubious ownership" uyarısını önler
 if (Test-Path "$yer\Fluke-reporter\.git") { git -C "$yer\Fluke-reporter" pull } else { git clone -b claude/devir-notu https://github.com/ufukzkn/Fluke-reporter.git "$yer\Fluke-reporter" }
 & "$yer\Fluke-reporter\Kur.cmd"
 ```
 
+- "detected dubious ownership" uyarısı: klasörün sahibi farklı kullanıcı görünüyor (BT/yönetici oluşturduysa). Zararsız; bloktaki `safe.directory` satırı bunu çözer.
 - Repo özel olduğu için ilk `git clone`'da GitHub giriş penceresi açılır; kendi hesabınla gir.
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
   1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
