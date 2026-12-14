@@ -7,7 +7,7 @@ Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktı
 Programın duracağı klasörde PowerShell aç ve çalıştır:
 
 ```powershell
-git clone -b claude/devir-notu https://github.com/ufukzkn/Fluke-reporter.git
+git clone https://github.com/ufukzkn/Fluke-reporter.git
 cd Fluke-reporter
 .\Kur.cmd
 ```
@@ -25,7 +25,7 @@ cd Fluke-reporter
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
   5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "Fluke Reporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
-- Güncellemek: klasörde `git pull`, sonra gerekirse `.\Kur.cmd`.
+- **Güncellemek:** uygulamada **Ayarlar → Program güncellemesi → Güncelle**, ardından **Yeniden başlat**. (Elle: klasörde `git pull`.) Paket listesi değiştiyse uygulama söyler; o zaman `.\Kur.cmd`'yi bir kez çalıştır.
 - **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.
 
 > Ek not: Git "detected dubious ownership" derse, hata mesajının sonundaki `git config --global --add safe.directory …` komutunu bir kez çalıştırıp tekrar dene.
