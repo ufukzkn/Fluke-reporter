@@ -1,7 +1,7 @@
 """Toplu rapor: arşivin klasör yapısını birebir koruyarak alan klasörü başına rapor üretir (otomatik kullanım).
 
     python toplu_rapor.py                      # tüm arşiv, hızlı tarama
-    python toplu_rapor.py "06-ÜRETİM 4" --tam   # yalnız Üretim 4, modelli tam analiz (3 model)
+    python toplu_rapor.py "06-ÜRETİM 4" --tam   # yalnız Üretim 4, modelli tam analiz (tek model; --ensemble: 3 model)
     python toplu_rapor.py --tam --max-mb 30
 
 Her alan klasörü (ör. 06-ÜRETİM 4/9- FIRINLAR BÖLGESİ) bir rapordur; PDF belirlenen boyutu aşacaksa panolar bölünmeden
@@ -103,7 +103,7 @@ def main():
     ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI'))
     ap.add_argument('--hedef', default='', help='rapor kökü (varsayılan: arşiv kökünde RAPORLAR; kaynak klasörlere dokunulmaz)')
     ap.add_argument('--tam', action='store_true', help='modelli tam analiz (varsayılan: hızlı tarama)')
-    ap.add_argument('--tek-model', action='store_true', help='tam analizde 3 model yerine yalnız A_v12')
+    ap.add_argument('--ensemble', action='store_true', help='tam analizde tek model (A_v12) yerine 3 model birleşik (≈3 kat yavaş)')
     ap.add_argument('--max-mb', type=float, default=40, help='bir PDF en çok bu kadar olsun (MB); aşacaksa bölümlenir')
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
@@ -135,7 +135,7 @@ def main():
             (wd / 'kaynaklar.txt').write_text('\n'.join(d.relative_to(root).as_posix() for d, _ in parca), encoding='utf-8')
             cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
                    '--kapsam', rel.as_posix(), '--cihaz', a.cihaz] + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
-                + ([] if a.tam and a.tek_model else ['--ensemble'] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else [])
+                + (['--ensemble'] if a.tam and a.ensemble else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else [])
             ts = time.time()
             with open(wd / 'uretim.log', 'w', encoding='utf-8') as lf:
                 r = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=root)

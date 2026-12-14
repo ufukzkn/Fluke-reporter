@@ -220,7 +220,7 @@ class State:
         yol = str(yol)
         if not any(yol in v for v in self.kaynak.values()):
             raise ValueError('bilinmeyen çekim')
-        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--ensemble', '--yalniz-analiz', '--isci', '1'],
+        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--yalniz-analiz', '--isci', '1'],
                            cwd=self.root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300,
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         sat = next((l for l in r.stdout.splitlines() if l.startswith('ANALIZ ')), '')
