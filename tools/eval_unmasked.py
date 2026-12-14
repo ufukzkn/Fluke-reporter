@@ -15,7 +15,6 @@ import pathlib
 import sys
 
 import numpy as np
-from ultralytics import YOLO
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import build_v2 as v2  # noqa: E402
@@ -87,6 +86,7 @@ def main():
     weights = sys.argv[1]  # virgülle ayrılmış birden çok ağırlık → WBF topluluğu; EVAL_AUGMENT=1 → TTA
     imgsz = int(sys.argv[2]) if len(sys.argv) > 2 else 960
     conf_thr = float(sys.argv[3]) if len(sys.argv) > 3 else 0.25
+    from ultralytics import YOLO   # tembel: wbf/iou kullanan modüller (fluke_rapor) yüklemeyi ödemesin
     models = [YOLO(w) for w in weights.split(',')]
     model = models[0]
     names = model.names

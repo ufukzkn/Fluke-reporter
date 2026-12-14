@@ -16,7 +16,6 @@ import zipfile
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from ultralytics import YOLO
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tools'))
@@ -91,6 +90,7 @@ def shots():
 
 
 def main():
+    from ultralytics import YOLO   # yalnız burada: fluke_rapor bu modülü içe aktarırken 15 s'lik yüklemeyi ödemesin
     model = YOLO(sys.argv[1]); out = pathlib.Path(sys.argv[2]); (out / 'img').mkdir(parents=True, exist_ok=True)
     font = ImageFont.truetype('arial.ttf', 17); small = ImageFont.truetype('arial.ttf', 14)
     recs = []

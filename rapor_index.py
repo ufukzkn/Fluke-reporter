@@ -160,6 +160,10 @@ class Index:
 
     # -- analizler
     def analysis(self, sha, key):
+        if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz
+            f = cache_dir(sha) / 'analiz_hizli.json'
+            an = json.loads(f.read_text(encoding='utf-8')) if f.exists() else None
+            return an if an and an.get('surum') == key.split('|')[0] else None
         r = self.db.execute('SELECT anahtar FROM analiz WHERE sha=?', (sha,)).fetchone()
         f = cache_dir(sha) / 'analiz.json'
         if r and r['anahtar'] == key and f.exists():
@@ -172,6 +176,9 @@ class Index:
 
     def put_analysis(self, sha, key, an):
         d = cache_dir(sha); d.mkdir(parents=True, exist_ok=True)
+        if key.endswith('|hizli'):
+            (d / 'analiz_hizli.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
+            return
         (d / 'analiz.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
         self.db.execute('REPLACE INTO analiz VALUES(?,?,?,?,?,?,?,?,?)',
                         (sha, key, time.strftime('%Y-%m-%d %H:%M'), an['align'], int(an['suspect']), an['tmin'], an['tmax'],

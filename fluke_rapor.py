@@ -228,8 +228,12 @@ def tepeler(T, amb, dets, ok):
     return tepe
 
 
-def hazirla(path):
-    """Analizin GPU gerektirmeyen ağır kısmı (IS2 okuma, sıcaklık, hizalama ~4 s işlemci). İşçi süreçte çalışabilir."""
+HIZLI_AL = dict(status='atlandi', reason='hızlı tarama: hizalama ve eleman tanıma yapılmadı', affine=None, direct=None)
+
+
+def hazirla(path, hizli=False):
+    """Analizin GPU gerektirmeyen ağır kısmı (IS2 okuma, sıcaklık, hizalama ~4 s işlemci). İşçi süreçte çalışabilir.
+    hizli: hizalama atlanır (modelsiz genel tarama; yalnız termal sıcak noktalar ve genel kural)."""
     z = zipfile.ZipFile(path); names = z.namelist()
     main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
     vis_b = z.read(main); thumb_b = z.read(next(n for n in names if n.startswith('Thumbnails/')))
@@ -242,7 +246,7 @@ def hazirla(path):
         thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
                                                                .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
-    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=ta.align(vis_b, thumb_b, T))
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
 
 
 def analyze(path, det, hazir=None):
@@ -255,9 +259,11 @@ def analyze(path, det, hazir=None):
     med = float(np.median(T))
     amb = float(np.percentile(T, AMB_PCT))
     thumb = Image.open(io.BytesIO(thumb_b)).convert('RGB')
-    preds = det(vis) if al['status'] != 'uyumsuz' else []
-    ta.hot_device_confirm(al, T, [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H]
-                                  for c, b, s in preds if c not in ta.HOT_EXCLUDE])
+    hizli = al['status'] == 'atlandi'
+    preds = det(vis) if al['status'] not in ('uyumsuz', 'atlandi') else []
+    if not hizli:
+        ta.hot_device_confirm(al, T, [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H]
+                                      for c, b, s in preds if c not in ta.HOT_EXCLUDE])
     ok = al['status'] == 'kabul'
 
     def to_ir(b, A):
@@ -292,9 +298,9 @@ def analyze(path, det, hazir=None):
     if al['status'] == 'uyumsuz':
         notes.append('Görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş). Termal ölçüm geçerli; '
                      'yalnız genel sıcaklık kuralı uygulandı, kamera ekran görüntüsü gösteriliyor.')
-    elif not ok:
+    elif not ok and not hizli:
         notes.append('Fotoğraf termal kareye güvenle hizalanamadı; elemanlara sıcaklık atanmadı, yalnız genel sıcaklık kuralı uygulandı.')
-    if bright < DARK:
+    if bright < DARK and not hizli:
         notes.append(f'Görünür fotoğraf karanlık ({bright:.0f}/255); eleman tanıma güvenilmez.')
     sharp = thermal_sharpness(T)
     if sharp < BLUR_T:
@@ -394,7 +400,7 @@ def findings(a):
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
             else:
-                elem = f"S{i} · " + ('eleman tanınamadı' if a['align'] == 'kabul' else 'hizalama yok')
+                elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak nokta'}.get(a['align'], 'hizalama yok')
             out.append(dict(sev=sp['sev'], eleman=elem, no=None, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt))
     for k, d in enumerate(a['dets']):
         if k not in seen and d.get('sev'):
@@ -536,6 +542,7 @@ td.k{white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums;
 .band{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:3px;margin-bottom:6px;font-size:12px;color:var(--mut)}
 .band h1.alan,.band span{font-size:12px;font-weight:600;color:var(--mut);margin:0;letter-spacing:0}
 .ph h2,.ph .h2{font-size:17px;font-weight:700;margin:0;line-height:1.25}.ph{margin-bottom:6px}
+.yorum{margin:5px 0 2px;padding:5px 9px;border-left:4px solid #2e7d32;background:var(--soft);font-size:12.5px;line-height:1.35}.yr{font-size:11.5px;color:var(--mut);line-height:1.3;margin-top:2px}
 h1.ek{font-size:20px;margin:0 0 6px}
 .shot{margin:8px 0 10px;padding-top:6px;border-top:1px solid var(--line)}.shot .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
 .shot h3{font-size:13.5px;margin:0}.warn{color:#b26a00;font-weight:600}.ok{color:#2e7d32}
@@ -583,21 +590,49 @@ def panel_summary(shots):
     return rows
 
 
+PANO_ICI_SICAK = 40   # IEC 61439-1: pano çevresi havası en çok +40 °C (24 saat ort. ≤ 35 °C); pano içi bunu aşıyorsa soğutma sorgulanır
+YORUM_BASI = {'Acil': 'Acil müdahale gerekli', 'Öncelikli': 'Planlı duruşta onarılmalı', 'İzle': 'Genel durum iyi, hafif ısınma izlenmeli'}
+
+
+def pano_yorum(ss):
+    """Pano başına tek cümlelik genel değerlendirme: (seviye | None, cümle). Eleman tanımaya bağlı değildir; çekimlerin
+    bulgularını ve pano içi sıcaklığı özetler. Yeni uyarı üretmez — seviye, bulguların en kötüsüdür; pano içi sıcaklık
+    cümlesi bilgi amaçlıdır."""
+    ok = [s for s in ss if not s.get('suspect')]
+    if not ok:
+        return None, 'Sıcaklık doğrulanamadı; kamera ekran görüntüsüne bakılmalı.'
+    amb = max(s.get('amb', s['med']) for s in ok); tmax = max(s['tmax'] for s in ok)
+    ek = f' Pano içi sıcak (≈{amb:.0f} °C, normal en çok {PANO_ICI_SICAK} °C): havalandırma/fan kontrol edilmeli.' if amb >= PANO_ICI_SICAK else ''
+    fs = [f for s in ok for f in s['findings']]
+    if not fs:
+        return None, f'Normal: eşik üstü ısınma yok (en sıcak nokta {tmax:.0f} °C, pano içi ≈{amb:.0f} °C).' + ek
+    f0 = min(fs, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
+    yer = f0['eleman'].split(' · ', 1)[-1] if f0['eleman'].startswith('S') and ' · ' in f0['eleman'] else f0['eleman']
+    if yer in ('eleman tanınamadı', 'hizalama yok', 'sıcak nokta'):
+        yer = 'bir sıcak nokta'
+    neden = f0['aciklama'].split(' · ')[0].split('; ')[0]
+    n = len(fs)
+    return f0['sev'], (f"{YORUM_BASI[f0['sev']]}: {yer}, {neden}." + (f' Toplam {n} bulgu.' if n > 1 else '') + ek)
+
+
 def render_html(out, shots, meta, embed=True):
     """Rapor: 1. sayfa özet (acil bulgular + pano tablosu, bağlantılı), sonra pano sayfaları, en sonda ölçütler."""
     e = html.escape
     allf = [(s, f) for s in shots for f in s['findings']]
     cnt = Counter(f['sev'] for _, f in allf)
     prow = panel_summary(shots)
+    yorum = {r[7]: pano_yorum(r[8]) for r in prow}
     al = Counter(s['align'] for s in shots); tot = max(1, len(shots))
+    hizli = al['atlandi'] == len(shots) and shots
     nv = sum(1 for s in shots if not s.get('verified', True))
     num = lambda v: f'<td class="n">{v}</td>' if v else '<td class="n z">·</td>'  # noqa: E731
     h = [f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>{e(meta.get("dosya_adi") or "Termal pano raporu")}</title><style>{CSS}</style></head><body><div class="wrap" id="ozet">',
-         f'<div class="crumb">{e(meta["kapsam"])}</div><h1>Termal pano raporu</h1>',
+         f'<div class="crumb">{e(meta["kapsam"])}</div><h1>Termal pano raporu{" — hızlı tarama" if all(s["align"] == "atlandi" for s in shots) and shots else ""}</h1>',
          f'<div class="sub">{e(meta["tarih_araligi"])} · üretim {e(meta["uretim"])} · model {e(meta["model"])}</div>',
          '<div class="kpis">' + ''.join(f'<div class="kpi"><b{st}>{v}</b><span>{t}</span></div>' for v, t, st in
-                                        ((len(prow), 'pano', ''), (len(shots), 'çekim', ''),
+                                        ((len(prow), 'pano', ''), (sum(1 for r in prow if not any(r[5].values())), 'normal pano', ''),
+                                         (len(shots), 'çekim', ''),
                                          (cnt['Acil'], 'acil', f' style="color:{sev_color("Acil")}"'),
                                          (cnt['Öncelikli'], 'öncelikli', f' style="color:{sev_color("Öncelikli")}"'),
                                          (cnt['İzle'], 'izlenecek', ''))) + '</div>',
@@ -613,12 +648,17 @@ def render_html(out, shots, meta, embed=True):
     h.append('<h2>Panolar</h2><div class="tbl"><table><tr><th>Pano</th><th>Ad</th>' + ('' if tek_alan else '<th>Alan</th>') + '<th class="n">Çekim</th>'
              '<th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th class="n">En sıcak bulgu</th></tr>')
     for g, sec, pan, ad, n, c, tm, anc, _ in prow:
-        h.append(f'<tr><td class="k"><a href="#{anc}"><b>{e(pan)}</b></a></td><td>{e(ad)}</td>' + ('' if tek_alan else f'<td class="sub">{e(sec)}</td>') + f'<td class="n">{n}</td>'
+        h.append(f'<tr><td class="k"><a href="#{anc}"><b>{e(pan)}</b></a></td><td>{e(ad)}<div class="yr">{e(yorum[anc][1])}</div></td>' + ('' if tek_alan else f'<td class="sub">{e(sec)}</td>') + f'<td class="n">{n}</td>'
                  f'{num(c["Acil"])}{num(c["Öncelikli"])}{num(c["İzle"])}<td class="n">{f"{tm} °C" if tm else ""}</td></tr>')
     h.append('</table></div>')
     bars = ''.join(f'<div style="width:{al[x] / tot * 100:.1f}%;background:{c}"></div>'
                    for x, c in (('kabul', '#2e7d32'), ('belirsiz', '#f9a825'), ('uyumsuz', '#9e9e9e')))
-    h.append(f'<p class="legend"><b>Görseller:</b> renkli çerçeve + numara = bulgu veren eleman; ince beyaz çerçeve = ölçülüp normal bulunan eleman; '
+    if hizli:
+        h.append('<p class="legend"><b>Hızlı tarama:</b> eleman tanıma ve fotoğraf–termal hizalaması yapılmadı. Termal karedeki sıcak noktalar '
+                 '(S1, S2 …) genel sıcaklık kuralı ve faz komşularıyla karşılaştırma ile değerlendirildi. Eleman bazında ayrıntı için tam rapor üretin.'
+                 + (f' {nv} çekimde sıcaklık doğrulanamadı.' if nv else '') + ' Ayrıntılı ve süzülebilir liste Excel dosyasındadır.</p>')
+    else:
+      h.append(f'<p class="legend"><b>Görseller:</b> renkli çerçeve + numara = bulgu veren eleman; ince beyaz çerçeve = ölçülüp normal bulunan eleman; '
              f'S1, S2 … = elemana bağlanamayan sıcak nokta. Ayrıntılı ve süzülebilir liste Excel dosyasındadır.</p>'
              f'<p class="legend"><b>Veri kalitesi:</b> fotoğraf–termal hizalaması {al["kabul"]} çekimde güvenli, {al["belirsiz"]} belirsiz, '
              f'{al["uyumsuz"]} uyumsuz (bunlarda elemana sıcaklık yazılmaz, genel sıcaklık kuralı uygulanır)'
@@ -647,10 +687,12 @@ def render_html(out, shots, meta, embed=True):
                      f'<div class="band">{f"<h1 class={chr(34)}alan{chr(34)}>{yer}</h1>" if yeni_alan else f"<span>{yer}</span>"}'
                      f'<a href="#ozet">↑ özet</a></div>'
                      f'<div class="ph">{f"<h2>{ptitle}</h2>" if pi == 0 else f"<div class={chr(34)}h2{chr(34)}>{ptitle}</div>"}'
-                     f'<div class="sub">{"" if ad else "Pano adı listede eşleşmedi · "}{psub}</div></div>')
+                     f'<div class="sub">{"" if ad else "Pano adı listede eşleşmedi · "}{psub}</div>'
+                     + (f'<div class="yorum"{f" style={chr(34)}border-color:{sev_color(yorum[anc][0])}{chr(34)}" if yorum[anc][0] else ""}><b>Değerlendirme:</b> {e(yorum[anc][1])}</div>' if pi == 0 else '')
+                     + '</div>')
             for s in grup:
                 sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
-                hz = '' if s['align'] == 'kabul' else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>'
+                hz = '' if s['align'] in ('kabul', 'atlandi') else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>'
                 h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><h3>{e(s["file"])}{" " + pill(sw) if sw else ""}</h3>'
                          f'<span class="sub">{e(s["date"][:16])} · ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C{hz}</span></div>'
                          f'<div class="imgs"><div class="im"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}"></div>'
@@ -748,9 +790,9 @@ def render_xlsx(out, shots, base):
     # Özet
     wo.append(['Termal pano raporu']); wo['A1'].font = Font(bold=True, size=14)
     wo.append([f'{len(shots)} çekim · ' + ' · '.join(f'{k}: {v}' for k, v in Counter(f['sev'] for s in shots for f in s['findings']).most_common())])
-    wo.append([]); wo.append(['Pano', 'Pano adı', 'Grup', 'Alan', 'Çekim', 'Acil', 'Öncelikli', 'İzle', 'En sıcak bulgu °C', 'Görseller'])
+    wo.append([]); wo.append(['Pano', 'Pano adı', 'Grup', 'Alan', 'Çekim', 'Acil', 'Öncelikli', 'İzle', 'En sıcak bulgu °C', 'Görseller', 'Değerlendirme'])
     for g, sec, pan, ad, n, c, tm, anc, ss in panel_summary(shots):
-        wo.append([pan, ad, g, sec, n, c['Acil'] or None, c['Öncelikli'] or None, c['İzle'] or None, tm, 'görsel →'])
+        wo.append([pan, ad, g, sec, n, c['Acil'] or None, c['Öncelikli'] or None, c['İzle'] or None, tm, 'görsel →', pano_yorum(ss)[1]])
         x = wo.cell(wo.max_row, 10); git(x, grow[ss[0]['stem']]); x.font = link
     wo.append([]); wo.append(['Kritiklik ne demek?'])
     wo.cell(wo.max_row, 1).font = bold
@@ -829,13 +871,15 @@ def build(out, items, meta, idx):
         classify(an)
         stem = f'{len(shots):04d}'
         ekran = draw(an, row['sha'], out / 'img', stem)
-        idx.put_measurements(row['sha'], measurement_rows(an))
+        if an['align'] != 'atlandi':   # hızlı tarama arama indeksindeki tam ölçümlerin yerini almaz
+            idx.put_measurements(row['sha'], measurement_rows(an))
         shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran
     dates = sorted(s['date'] for s in shots if s['date'])
     meta['tarih_araligi'] = f'Çekimler {dates[0][:10]} – {dates[-1][:10]}' if dates else ''
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
-    base = meta['dosya_adi'] = f"{meta['konum']} - Termal rapor {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}"
+    hizli = bool(shots) and all(s['align'] == 'atlandi' for s in shots)
+    base = meta['dosya_adi'] = f"{meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}"
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
             f.unlink(missing_ok=True)
@@ -859,6 +903,7 @@ def main():
     ap.add_argument('--model', default=MODELS[0])
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
+    ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args()
     sources = list(a.kaynak)
@@ -871,7 +916,7 @@ def main():
     sources = [str(pathlib.Path(s).resolve()) for s in sources]
     out = pathlib.Path(a.cikti).resolve() if a.cikti else None   # verilmediyse konum adından (kaynaklar okunduktan sonra)
     weights = MODELS if a.ensemble else [a.model]
-    mkey = '+'.join(pathlib.Path(w).parent.parent.name for w in weights) + (f'|limit{a.limit}' if a.limit else '')
+    mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '')
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
         return guncel_cikis(out)
     idx = Index(); diag = []
@@ -879,10 +924,10 @@ def main():
     strata, _ = tp.inventory(root, diag, ROOT / 'ciktilar')
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
-        out = klasor_sec(konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor', sources).resolve()
+        out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
         if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
             return guncel_cikis(out)
-    key = ANALIZ_SURUM + '|' + '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
+    key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights))
     det, items, t0, yeni = None, [], time.time(), 0
     dur = out / '_duraklat'          # arayüzün "Duraklat" isteği: o anki çekim bitince güvenle çık
     dur.unlink(missing_ok=True)
@@ -902,7 +947,7 @@ def main():
             if len(gelecek) >= 3 * isci:
                 break
             if j >= simdi and j not in gelecek:
-                gelecek[j] = havuz.submit(hazirla, rows[j - 1][0].path)
+                gelecek[j] = havuz.submit(hazirla, rows[j - 1][0].path, a.hizli)
     for i, (cap, row) in enumerate(rows, 1):
         if dur.exists():
             dur.unlink(missing_ok=True)
@@ -913,7 +958,7 @@ def main():
         an = onb.pop(i); kay = 'önbellek'
         if an is None:
             kay = 'yeni'
-            if det is None:
+            if det is None and not a.hizli:
                 det = Detector(weights, a.cihaz)
             try:
                 hz = None
@@ -921,7 +966,7 @@ def main():
                     doldur(i)
                     hz = gelecek.pop(i).result()
                     doldur(i + 1)
-                an, imgs = analyze(cap.path, det, hz)
+                an, imgs = analyze(cap.path, det, hz or (hazirla(cap.path, True) if a.hizli else None))
             except Exception as ex:  # noqa: BLE001
                 diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
             cd = cache_dir(row['sha']); cd.mkdir(parents=True, exist_ok=True)
@@ -937,7 +982,7 @@ def main():
         return
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
-            'model': ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
+            'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey}
     meta['imza'] = imza(sources, mkey)
     shots = build(out, items, meta, idx)

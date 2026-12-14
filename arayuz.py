@@ -239,7 +239,7 @@ class State:
         keep = sorted(self.jobs.values(), key=lambda j: j['id'], reverse=True)[:30]
         ISLER_F.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding='utf-8')
 
-    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None):
+    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None, hizli=False):
         for y in yollar:
             if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).exists():
                 raise ValueError('geçersiz yol: ' + y)
@@ -247,10 +247,10 @@ class State:
         kon = {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
                if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
         abs_y = [str((self.root / y).resolve()) for y in yollar]
-        out = klasor_sec(konum_adi(kon) if kon else 'Seçim', abs_y); name = out.name
+        out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y); name = out.name
         jid = jid or str(int(time.time() * 1000))
-        mkey = 'A_v12+A_v13L+A_v15' if ensemble else 'A_v12'
-        j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble,
+        mkey = 'hizli' if hizli else ('A_v12+A_v13L+A_v15' if ensemble else 'A_v12')
+        j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli,
              'zorla': zorla, 'cihaz': cihaz, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         if not zorla and guncel_mi(out, abs_y, mkey):
             j.update(durum='guncel', bitis=time.time())
@@ -260,7 +260,7 @@ class State:
         (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
                '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
-            + (['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else [])
+            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else [])
         with open(out / 'uretim.log', 'w', encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=self.root,
                                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -278,7 +278,7 @@ class State:
         j = self.jobs[jid]
         if j.get('durum') in ('calisiyor', 'duraklatiliyor'):
             return jid
-        return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid)
+        return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False))
 
     def kaldir(self, jid):
         j = self.jobs.get(jid)
@@ -303,7 +303,7 @@ class State:
     def job(self, jid):
         j = self.jobs[jid]; log = pathlib.Path(j['log'])
         lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() and j['durum'] != 'guncel' else []
-        r = {k: j.get(k) for k in ('id', 'rapor', 'kapsam', 'ensemble', 'cihaz')}
+        r = {k: j.get(k) for k in ('id', 'rapor', 'kapsam', 'ensemble', 'cihaz', 'hizli')}
         r.update(basla=time.strftime('%d.%m %H:%M', time.localtime(j['basla'])), toplam=0, yapilan=0, yeni=0, onbellek=0,
                  hiza={'kabul': 0, 'belirsiz': 0, 'uyumsuz': 0}, simdiki='', asama='Arşiv okunuyor', cihaz_ad='', uyari='', hata='')
         for l in lines:
@@ -482,7 +482,7 @@ def make_handler(st):
             if self.path == '/api/uret':
                 try:
                     jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
-                                   body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto')
+                                   body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', hizli=bool(body.get('hizli')))
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
