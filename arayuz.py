@@ -634,13 +634,26 @@ def webview_pencere(url, ikon=None):
                 import webbrowser
                 webbrowser.open(adres); return
             webview.create_window(baslik or 'Fluke Reporter', adres, width=1200, height=900, text_select=True, zoomable=True)
-    # açılış: WebView2 hazırlanırken siyah pencere yerine temaya uyan "açılıyor" ekranı, sonra uygulama sayfası
-    acilis = ('<html><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px Segoe UI,sans-serif;'
-              'background:#0f1115;color:#9aa3b2"><div>Fluke Reporter açılıyor…</div>'
-              '<style>@media (prefers-color-scheme: light){body{background:#f6f7f9!important;color:#5f6774!important}}</style></body></html>')
-    w = webview.create_window('Fluke Reporter', html=acilis, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
-                              js_api=Api(), background_color='#0f1115')
-    webview.start(lambda: w.load_url(url), private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
+    # açılış: pencere sayfa çizilene dek gizli kalır (WebView2'nin ilk boş/siyah karesi görünmesin); 8 sn içinde
+    # yüklenmezse yine de gösterilir. Arka plan Windows uygulama temasına göre (açık/koyu).
+    acik = True
+    if os.name == 'nt':
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as k:
+                acik = bool(winreg.QueryValueEx(k, 'AppsUseLightTheme')[0])
+        except OSError:
+            pass
+    w = webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
+                              js_api=Api(), background_color='#f6f7f9' if acik else '#0f1115', hidden=True)
+    gosterildi = threading.Event()
+
+    def goster():
+        if not gosterildi.is_set():
+            gosterildi.set(); w.show()
+    w.events.loaded += goster
+    threading.Timer(8, goster).start()
+    webview.start(private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
     return True
 
 
