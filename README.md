@@ -4,10 +4,29 @@ Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktı
 
 ## Yeni bilgisayara kurulum (şirket PC'si, ThinkPad vb.)
 
-1. Python 3.12'yi kur (python.org; kurulumda "Add python.exe to PATH" işaretli).
-2. Depoyu klonla. En kolayı arşivin yanına: `...\TERMAL KAMERA KONTROLLERİ\Fluke-reporter` (arşiv `...\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI` olduğunda ayar gerekmez).
-3. `Kur.cmd`'yi çift tıkla. Python ortamını (`.venv-ml`) kurar; NVIDIA ekran kartı varsa torch'un CUDA sürümünü, yoksa işlemci sürümünü seçer; masaüstüne "Fluke Reporter" kısayolu koyar. İnternet gerekir (pypi.org, download.pytorch.org).
-4. Kısayolla aç. Arşiv başka bir yerdeyse **Toplu rapor** sekmesinde "Değiştir…" ile arşiv kök klasörünü seç; seçim saklanır.
+PowerShell'i aç (Başlat → "PowerShell"), aşağıdaki bloğu olduğu gibi yapıştırıp Enter'a bas. Repo, arşivin yanına (`Downloads\TERMAL KAMERA KONTROLLERİ\Fluke-reporter`) klonlanır; böylece uygulama `2026 KAYITLARI`'nı kendisi bulur. Yalnız `2026 KAYITLARI` kullanılır; aynı klasördeki `2025 KAYITLARI` vb. okunmaz.
+
+```powershell
+$yer = "$env:USERPROFILE\Downloads\TERMAL KAMERA KONTROLLERİ"   # arşivin bulunduğu klasör; farklıysa bunu değiştir
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements
+    $env:Path += ";$env:ProgramFiles\Git\cmd"
+}
+New-Item -ItemType Directory -Force $yer | Out-Null
+if (Test-Path "$yer\Fluke-reporter\.git") { git -C "$yer\Fluke-reporter" pull } else { git clone -b claude/devir-notu https://github.com/ufukzkn/Fluke-reporter.git "$yer\Fluke-reporter" }
+& "$yer\Fluke-reporter\Kur.cmd"
+```
+
+- Repo özel olduğu için ilk `git clone`'da GitHub giriş penceresi açılır; kendi hesabınla gir.
+- `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
+  1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
+  2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.
+  3. **torch:** kuruluysa atlar; değilse NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümünü kurar.
+  4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
+  5. **Denetim:** model dosyası, Edge (PDF için) ve arşivin yerini denetler; masaüstüne "Fluke Reporter" kısayolu koyar.
+- İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
+- Güncellemek için aynı bloğu yeniden çalıştır (`git pull` + eksik paketler).
+- Arşiv başka bir yerdeyse: uygulama açılınca üstte "Arşiv klasörü bulunamadı" uyarısı çıkar; **Arşiv klasörünü seç…** ile `2026 KAYITLARI`'nı göster (içinde `01-PANO LİSTELERİ` olan klasör). Seçim saklanır.
 
 Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
 
@@ -17,6 +36,8 @@ Uygulamada **Toplu rapor** sekmesi: arşivdeki her alan klasörü için ayrı PD
 
 - **Hızlı tarama:** model yok, yalnız işlemci; sıcak noktaları bulur.
 - **Tam analiz:** eleman tanıma modeliyle; ekran kartı varsa onu kullanır.
+
+Raporların yazılacağı klasör (varsayılan: arşivin `RAPORLAR` klasörü) ve yapısı (arşivle aynı grup/alan klasörleri ya da tek klasör) sekmenin üstünden değiştirilebilir. Birden çok üretim **Sıraya ekle** ile peş peşe çalışır (ör. "Hızlı tarama + tam analiz, sırayla"); sıra uygulama açıkken işler.
 
 Komut satırından aynısı: `Toplu.cmd` (hızlı tarama) veya `Toplu.cmd --tam`; tek grup için `Toplu.cmd "06-ÜRETİM 4" --tam`.
 

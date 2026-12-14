@@ -62,7 +62,8 @@ def ayar_yaz(**kw):
 class State:
     def __init__(self, arsiv):
         self.root = arsiv; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
-        self.toplu_p = {}
+        self.toplu_p = {}; self.kuyruk = []   # toplu iş sırası: biri bitince sıradaki başlar (uygulama açıkken)
+        threading.Thread(target=self._kuyruk_isle, daemon=True).start()
         self.sistem = {'denetleniyor': True}
         threading.Thread(target=self.sistem_denetle, daemon=True).start()
 
@@ -488,7 +489,7 @@ class State:
     def toplu_durum(self):
         modlar = []
         for mod, ad in self.TOPLU.items():
-            d = self.root / 'RAPORLAR' / ad; r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
+            d = self.cikti_kok() / ad; r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
             try:
                 dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
                 r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
@@ -533,30 +534,77 @@ class State:
             modlar.append(r)
         gruplar = sorted(x.name for x in self.root.iterdir() if x.is_dir() and not x.name.startswith(('01-PANO', 'RAPORLAR'))) \
             if self.root.is_dir() else []
-        return {'arsiv': str(self.root), 'arsiv_var': self.root.is_dir(), 'gruplar': gruplar, 'modlar': modlar}
+        a = ayar_oku()
+        return {'arsiv': str(self.root), 'arsiv_var': self.root.is_dir(), 'gruplar': gruplar, 'modlar': modlar,
+                'kuyruk': [{'ad': k['ad'], 'kapsam': ', '.join(k['kapsam']) or 'Tüm arşiv'} for k in self.kuyruk],
+                'cikti': str(self.cikti_kok()), 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac')}
 
     def toplu_baslat(self, mod, kapsam, zorla, cihaz):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
-        if any(m['calisiyor'] for m in self.toplu_durum()['modlar'] if m['mod'] == mod):
+        if any(m.get('calisiyor') for m in self.toplu_durum()['modlar'] if m['mod'] == mod):
             return {'hata': 'bu tür zaten çalışıyor'}
         for k in kapsam:
             if not (self.root / k).resolve().is_relative_to(self.root) or not (self.root / k).is_dir():
                 return {'hata': f'klasör bulunamadı: {k}'}
-        cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz] \
+        cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
+               '--hedef', str(self.cikti_kok()), '--yapi', ayar_oku().get('yapi', 'agac')] \
             + (['--tam'] if mod == 'tam' else []) + (['--zorla'] if zorla else [])
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         return {'ok': True}
 
+    def _kuyruk_isle(self):
+        while True:
+            time.sleep(4)
+            try:
+                if self.kuyruk and not any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
+                    k = self.kuyruk.pop(0)
+                    x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'])
+                    if x.get('hata'):
+                        self.kuyruk_hata = f"{self.TOPLU[k['mod']]}: {x['hata']}"
+            except Exception:  # noqa: BLE001
+                pass
+
+    def toplu_sira(self, mod, kapsam, zorla, cihaz):
+        if mod not in self.TOPLU:
+            return {'hata': 'bilinmeyen tür'}
+        self.kuyruk.append({'mod': mod, 'ad': self.TOPLU[mod], 'kapsam': kapsam, 'zorla': zorla, 'cihaz': cihaz})
+        return {'ok': True, 'sira': len(self.kuyruk)}
+
     def toplu_durdur(self, mod):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
-        d = self.root / 'RAPORLAR' / self.TOPLU[mod]
+        d = self.cikti_kok() / self.TOPLU[mod]
         if d.is_dir():
             (d / '_durdur').touch()
         return {'ok': True}
+
+    def cikti_kok(self):   # toplu raporların kökü: ayarda seçilmişse o, yoksa arşivin içindeki RAPORLAR
+        c = ayar_oku().get('cikti')
+        return pathlib.Path(c) if c else self.root / 'RAPORLAR'
+
+    def cikti_degis(self, yol, sec, varsayilan, yapi):
+        if yapi in ('agac', 'duz'):
+            ayar_yaz(yapi=yapi); return {'ok': True}
+        if varsayilan:
+            ayar_yaz(cikti=None); return {'ok': True}
+        if sec:
+            kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
+                   'print(f.askdirectory(title="Raporların yazılacağı klasörü seçin", initialdir=sys.argv[1]) or "")')
+            r = subprocess.run([PY, '-c', kod, str(self.cikti_kok().parent)], capture_output=True, text=True, encoding='utf-8')
+            yol = (r.stdout or '').strip()
+            if not yol:
+                return {'iptal': True}
+        p = pathlib.Path(str(yol or '')).expanduser()
+        if not p.is_dir():
+            return {'hata': 'klasör bulunamadı'}
+        p = p.resolve()
+        if self.root.is_dir() and p != self.root / 'RAPORLAR' and (p == self.root or (p.is_relative_to(self.root) and not p.is_relative_to(self.root / 'RAPORLAR'))):
+            return {'hata': 'Çıktı, kaynak çekim klasörlerinin içine yazılamaz; arşivin RAPORLAR klasörünü ya da arşiv dışında bir klasör seçin.'}
+        ayar_yaz(cikti=None if p == self.root / 'RAPORLAR' else str(p))
+        return {'ok': True, 'cikti': str(p)}
 
     def arsiv_degis(self, yol, sec):
         if sec:
@@ -570,8 +618,10 @@ class State:
         if not p.is_dir():
             return {'hata': 'klasör bulunamadı'}
         p = p.resolve()
-        if not any(x.is_dir() and any(x.rglob('*.IS2')) for x in p.iterdir() if not x.name.startswith('RAPORLAR')):
-            return {'hata': 'bu klasörde IS2 çekimi bulunamadı'}
+        if not any(x.is_dir() and x.name.startswith('01-PANO') for x in p.iterdir()):
+            alt = [x for x in p.iterdir() if x.is_dir() and any(y.is_dir() and y.name.startswith('01-PANO') for y in x.iterdir())]
+            return {'hata': 'Bu bir arşiv kökü değil (içinde "01-PANO LİSTELERİ" yok).'
+                    + (' Şunlardan birini seçin: ' + ', '.join(x.name for x in alt[:4]) if alt else '')}
         ayar_yaz(arsiv=str(p))
         self.root = p; self.refresh()
         return {'ok': True, 'arsiv': str(p)}
@@ -693,15 +743,25 @@ def make_handler(st):
             if self.path == '/api/toplu/baslat':
                 return self.js(st.toplu_baslat(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                                bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto'))
+            if self.path == '/api/toplu/sira':   # sıraya ekle; {sil: i} sıradan çıkarır
+                if body.get('sil') is not None:
+                    i = int(body['sil'])
+                    if 0 <= i < len(st.kuyruk):
+                        st.kuyruk.pop(i)
+                    return self.js({'ok': True})
+                return self.js(st.toplu_sira(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
+                                             bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto'))
             if self.path == '/api/toplu/durdur':
                 return self.js(st.toplu_durdur(str(body.get('mod', ''))))
+            if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
+                return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
             if self.path == '/api/toplu/ac':
                 ad = str(body.get('ad', ''))
                 if ad not in ('Tam analiz', 'Hızlı tarama'):
                     return self.js({'hata': 'bilinmeyen tür'})
-                d = st.root / 'RAPORLAR' / ad
+                d = st.cikti_kok() / ad
                 if body.get('dizin') and (d / 'Dizin.html').exists():
                     os.startfile(str(d / 'Dizin.html'))
                 elif d.is_dir():

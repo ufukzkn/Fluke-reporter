@@ -83,6 +83,10 @@ def birimler(root, kapsamlar):
     return [(b, uy) for b, uy in out if uy]
 
 
+def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
+    return x.get('birim') or x['yol'].rsplit('/', 1)[0]
+
+
 def parcala(uyeler, sinir):
     """Üyeleri (pano klasörleri) bölmeden en çok ~`sinir` çekimlik eşit parçalara ayırır: [[(yol, çekim sayısı)]]."""
     ogeler = [(d, is2_say(d)) for d in uyeler]
@@ -114,6 +118,8 @@ def main():
     ap.add_argument('--max-mb', type=float, default=40, help='bir PDF en çok bu kadar olsun (MB); aşacaksa bölümlenir')
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
+    ap.add_argument('--yapi', choices=('agac', 'duz'), default='agac',
+                    help='agac: arşivin grup/alan klasörleri korunur (varsayılan); duz: tüm raporlar tek klasörde')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     a = ap.parse_args()
     root = pathlib.Path(a.arsiv).resolve()
@@ -121,6 +127,10 @@ def main():
     hedef = (pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR') / ('Tam analiz' if a.tam else 'Hızlı tarama')
     is_kok = OUT / '_toplu' / mod
     hedef.mkdir(parents=True, exist_ok=True)
+    try:
+        eski_dizin = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        eski_dizin = []
     durdur = hedef / '_durdur'   # arayüzün "Durdur" isteği: yeni birim başlamaz, sürenler önbelleğe yazıp çıkar
     durdur.unlink(missing_ok=True)
     gun = open(hedef / '_uretim_gunlugu.txt', 'a', encoding='utf-8')
@@ -148,7 +158,7 @@ def main():
         rel = b.relative_to(root)
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
-        hd = hedef / rel; hd.mkdir(parents=True, exist_ok=True)
+        hd = hedef / rel if a.yapi == 'agac' else hedef; hd.mkdir(parents=True, exist_ok=True)
         uretilen = []
         for pi, parca in enumerate(parcalar, 1):
             if durdur.exists():
@@ -192,14 +202,23 @@ def main():
                     for f in s_['findings']:
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 with kilit:
-                    dizin.append({'yol': (rel / pdf.name).as_posix(), 'grup': rel.parts[0], 'alan': rel.parts[-1], 'bolum': pi,
+                    dizin.append({'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': rel.parts[0], 'alan': rel.parts[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
                                   'mb': round(mb, 1), **c})
             except Exception:  # noqa: BLE001
                 pass
-        for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
-            if f.is_file() and f.suffix in ('.pdf', '.xlsx') and f.name not in uretilen and uretilen:
-                f.unlink()
+        if not uretilen:
+            return
+        if a.yapi == 'agac':
+            for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
+                if f.is_file() and f.suffix in ('.pdf', '.xlsx') and f.name not in uretilen:
+                    f.unlink()
+        else:   # tek klasörde başka birimlerin dosyaları da var: yalnız bu birimin dizindeki eski kayıtları silinir
+            for x in eski_dizin:
+                if birim_of(x) == rel.as_posix():
+                    for f in (hedef / x['yol'], (hedef / x['yol']).with_suffix('.xlsx')):
+                        if f.name not in uretilen and f.is_file():
+                            f.unlink()
 
     def gozcu():   # durdurma istenince çalışan fluke_rapor süreçlerine duraklatma bayrağı bırakır
         while not biten.is_set():
@@ -219,12 +238,9 @@ def main():
     biten.set()
     durduruldu = durdur.exists()
     durdur.unlink(missing_ok=True)
-    try:   # kısmi çalıştırmada (tek alan vb.) diğer birimlerin kayıtları korunur
-        eski = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
-    except Exception:  # noqa: BLE001
-        eski = []
-    islenen = {x['yol'].rsplit('/', 1)[0] for x in dizin}   # yalnız bu çalıştırmada üretilen birimlerin eski kayıtları değişir
-    dizin = [x for x in eski if x['yol'].rsplit('/', 1)[0] not in islenen and (hedef / x['yol']).exists()] + dizin
+    eski = eski_dizin   # kısmi çalıştırmada (tek alan vb.) diğer birimlerin kayıtları korunur
+    islenen = {birim_of(x) for x in dizin}   # yalnız bu çalıştırmada üretilen birimlerin eski kayıtları değişir
+    dizin = [x for x in eski if birim_of(x) not in islenen and (hedef / x['yol']).exists()] + dizin
     (hedef / '_dizin.json').write_text(json.dumps(dizin, ensure_ascii=False, indent=1), encoding='utf-8')
     dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
