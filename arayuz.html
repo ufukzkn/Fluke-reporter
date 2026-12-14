@@ -188,7 +188,7 @@ details.tech{margin-top:16px;padding:10px 14px}details.tech>summary{cursor:point
 </style></head><body>
 <header><div class="hbar"><a class="brand" href="#durum" title="Ana sayfa" onclick="event.preventDefault();anaSayfa()">Fluke <span>Reporter</span></a><nav id="nav"></nav>
 <div class="hr"><span class="sub" id="upd"></span><button class="ib" id="ren" title="Arşivi yeniden tara" aria-label="Arşivi yeniden tara"></button><button class="ib" id="tema" title="Tema"></button></div></div></header>
-<div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
+<div id="arsivyok" hidden></div><div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
 const SC={'Acil':'#c62828','Öncelikli':'#e8590c','İzle':'#d9a400','Normal':'#8a919c'};
 const ST={'Raporlandı':'#2f7fd0','Kısmen':'#7db3e6','Analiz edildi':'#5cb8c4','Raporlanmadı':'#6b7480','Ölçülmedi':'#b9bfc8'};
@@ -258,7 +258,9 @@ function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.
  const g=Object.keys(A).filter(k=>!B[k]).length;
  if(!c&&!g)return 'Arşiv güncel · değişiklik yok';
  return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
-async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route()}
+async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route();arsivDenetle()}
+async function arsivDenetle(){const T=await J('api/toplu').catch(()=>null);const b=$('#arsivyok');if(!T||T.arsiv_var){b.hidden=true;return}
+ b.innerHTML=`<div class="card" style="margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:#c62828"><b style="color:#c62828">Arşiv klasörü bulunamadı.</b><span class="sub" style="flex:1 1 240px;overflow-wrap:anywhere">${esc(T.arsiv)}</span><button class="btn pr" onclick="arsivSec()">${IC.klasor}Arşiv klasörünü seç…</button></div>`;b.hidden=false}
 function go(t){location.hash=t}
 function anaSayfa(){if(location.hash==='#durum'||!location.hash)route();else go('durum');scrollTo(0,0)}
 function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);const t=parts[0]||'durum';
@@ -632,13 +634,13 @@ async function topluAc(ev,ad,dz){ev.preventDefault();const x=await J('api/toplu/
 async function klasorAc(ev,r){ev.preventDefault();const x=await J('api/klasor',{rapor:r});if(x&&x.hata)toast(x.hata)}
 /* ---------------- Toplu rapor (klasör başına) */
 const TPA={hizli:['Hızlı tarama','Model kullanmaz, yalnız işlemci. Tüm arşiv bu dizüstünde ≈20 dk. Sıcak noktaları bulur, elemanları tanımaz.'],
- tam:['Tam analiz','Eleman tanıma modeliyle (A_v12_tum). Tüm arşiv ekran kartıyla ≈30–40 dk; ekran kartı yoksa birkaç saat sürer.']};
+ tam:['Tam analiz','Eleman tanıma modeliyle (A_v12_tum). Ekran kartı şart değil; işlemcide de hemen hemen aynı hızda. Süre aşağıda kaydedilir.']};
 async function toplu(){const T=await J('api/toplu');if(tab!=='toplu')return;
  const kart=m=>{const[ad,ac]=TPA[m.mod];const yuz=m.birim?Math.round(100*(m.biten||0)/m.birim):0;
   const kalan=m.calisiyor&&m.biten&&m.sure_dk?Math.max(1,Math.round(m.sure_dk/m.biten*(m.birim-m.biten))):null;
   return `<div class="card tp-c"><div class="ust"><h2>${ad}</h2>${m.calisiyor?`<span class="pill" style="background:var(--acc)">${m.durduruluyor?'Durduruluyor…':'Çalışıyor'}</span>`:''}</div><div class="sub">${ac}</div>
-  ${m.rapor!=null?`<div class="tp-say"><div><b>${m.rapor}</b><span class="sub">rapor</span></div><div><b>${m.pano}</b><span class="sub">pano</span></div><div><b>${m.cekim}</b><span class="sub">çekim</span></div><div><b style="color:${m.acil?'#c62828':'inherit'}">${m.acil}</b><span class="sub">acil bulgu</span></div></div><div class="sub">Son üretim ${esc(m.tarih)}${!m.calisiyor&&m.sure_dk>=1?` · ${m.sure_dk} dk sürdü`:''}${m.hata?` · <b style="color:#c62828">${m.hata} klasörde hata</b>`:''}</div>`:'<div class="sub">Henüz üretilmedi.</div>'}
-  ${m.calisiyor?`<div><div class="tp-pb"><i style="width:${yuz}%"></i></div><div class="sub" style="margin-top:4px">${m.biten||0} / ${m.birim||'?'} klasör${kalan?` · kalan ≈${kalan} dk`:''}</div></div>`:''}
+  ${m.rapor!=null?`<div class="tp-say"><div><b>${m.rapor}</b><span class="sub">rapor</span></div><div><b>${m.pano}</b><span class="sub">pano</span></div><div><b>${m.cekim}</b><span class="sub">çekim</span></div><div><b style="color:${m.acil?'#c62828':'inherit'}">${m.acil}</b><span class="sub">acil bulgu</span></div></div><div class="sub">Rapor dizini ${esc(m.tarih)}${m.tum?`<br>Tüm arşiv (${m.tum.birim} klasör): ${esc(m.tum.basla)} başladı, <b>${m.tum.dk} dk</b> sürdü`:''}${!m.calisiyor&&m.basla&&(!m.tum||m.tum.basla!==m.basla)?`<br>Son çalıştırma: ${esc(m.basla)}, ${m.sure_dk<1?'1 dk\'dan kısa':Math.round(m.sure_dk)+' dk'}`:''}${m.hata?` · <b style="color:#c62828">${m.hata} klasörde hata</b>`:''}</div>`:'<div class="sub">Henüz üretilmedi.</div>'}
+  ${m.calisiyor?`<div><div class="tp-pb"><i style="width:${yuz}%"></i></div><div class="sub" style="margin-top:4px">${m.biten||0} / ${m.birim||'?'} klasör · ${esc(m.basla||'')} başladı, ${Math.round(m.sure_dk||0)} dk geçti${kalan?` · kalan ≈${kalan} dk`:''}</div></div>`:''}
   ${m.son&&m.son.length?`<div class="tp-log">${m.son.map(esc).join('\n')}</div>`:''}
   ${m.calisiyor?`<div class="eylem"><button class="btn" ${m.durduruluyor?'disabled':''} onclick="topluDur('${m.mod}')">${IC.kare}Durdur</button><span class="sub">Durdurulan iş yeniden başlatınca kaldığı yerden sürer.</span></div>`:
   `<div class="filters"><label>Kapsam<select id="tk_${m.mod}"><option value="">Tüm arşiv</option>${T.gruplar.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>${m.mod=='tam'?`<label>Cihaz<select id="tc_${m.mod}"><option value="oto">Otomatik</option><option value="gpu">Ekran kartı</option><option value="cpu">İşlemci</option></select></label>`:''}<label class="chk" title="Güncel raporlar da yeniden üretilir"><input type="checkbox" id="tz_${m.mod}"> Hepsini yeniden üret</label></div>
@@ -650,7 +652,7 @@ async function toplu(){const T=await J('api/toplu');if(tab!=='toplu')return;
 async function topluBas(mod){const k=$('#tk_'+mod).value;const x=await J('api/toplu/baslat',{mod,kapsam:k?[k]:[],zorla:$('#tz_'+mod).checked,cihaz:$('#tc_'+mod)?.value||'oto'});
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' başladı');setTimeout(toplu,1500)}}
 async function topluDur(mod){const x=await J('api/toplu/durdur',{mod});if(x.hata)toast(x.hata);else{toast('Durduruluyor; çalışan klasörler birkaç saniye içinde duracak');toplu()}}
-async function arsivSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/arsiv',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata);toast('Arşiv değişti');toplu()}
+async function arsivSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/arsiv',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata);toast('Arşiv değişti');await load()}
 /* ---------------- Raporlar */
 async function raporlar(){const R=await J('api/raporlar');if(window._yeniRapor){const i=R.findIndex(r=>r.ad===window._yeniRapor);if(i>0)R.unshift(...R.splice(i,1));setTimeout(()=>{document.querySelector('tr.yenir')?.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>window._yeniRapor=null,8000)},100)}
  const TP=await J('api/toplu').catch(()=>({modlar:[]}));const tv=TP.modlar.filter(t=>t.var);

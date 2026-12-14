@@ -226,11 +226,11 @@ def main():
     islenen = {x['yol'].rsplit('/', 1)[0] for x in dizin}   # yalnız bu çalıştırmada üretilen birimlerin eski kayıtları değişir
     dizin = [x for x in eski if x['yol'].rsplit('/', 1)[0] not in islenen and (hedef / x['yol']).exists()] + dizin
     (hedef / '_dizin.json').write_text(json.dumps(dizin, ensure_ascii=False, indent=1), encoding='utf-8')
-    dizin_html(hedef, dizin, mod)
+    dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
 
 
-def dizin_html(hedef, dizin, mod):
+def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
     """RAPORLAR/<mod>/Dizin.html: tüm raporların tek sayfalık listesi (bağlantılı, seviye sayılarıyla)."""
     import html
     e = html.escape
@@ -253,7 +253,8 @@ def dizin_html(hedef, dizin, mod):
         '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}</style></head><body>'
         f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
         f'<div style="color:#626a77;margin-bottom:14px">{len(dizin)} rapor · {sum(d["pano"] for d in dizin)} pano · '
-        f'{sum(d["cekim"] for d in dizin)} çekim · üretim {time.strftime("%d.%m.%Y %H:%M")}</div>'
+        f'{sum(d["cekim"] for d in dizin)} çekim · üretim {time.strftime("%d.%m.%Y %H:%M")}'
+        + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
         '<table><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
         + '<th>MB</th></tr>' + ''.join(rows) + '</table></body></html>', encoding='utf-8')

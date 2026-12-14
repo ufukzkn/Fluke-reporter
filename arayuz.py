@@ -67,6 +67,9 @@ class State:
         threading.Thread(target=self.sistem_denetle, daemon=True).start()
 
     def refresh(self):
+        if not self.root.is_dir():   # arşiv bulunamadı (başka bir PC'de farklı yol): uygulama açılır, "Toplu rapor" sekmesinden seçilir
+            self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
+            return
         diag = []
         books = tp.load_catalogues(self.root, diag)
         strata, _ = tp.inventory(self.root, diag, OUT)
@@ -509,6 +512,21 @@ class State:
                     r['biten'] = len({x.split('[', 1)[1].split('/', 1)[0] for x in son if ' TAMAM [' in x})
                     r['hata'] = sum(1 for x in son if ' HATA ' in x)
                     t0 = time.mktime(time.strptime(son[0][:19], '%d.%m.%Y %H:%M:%S'))
+                    r['basla'] = son[0][:16]
+                # tüm arşiv süresi: en çok klasörlü, BITTI ile biten son çalıştırma (sonraki kısmi düzeltmeler sayılmaz)
+                tum = None
+                for i, x in enumerate(sat):
+                    if ' BASLA ' not in x:
+                        continue
+                    mb = _re.search(r'birim=(\d+)', x); n = int(mb.group(1)) if mb else 0
+                    bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y), None)
+                    j = sat.index(bit, i + 1) if bit else i
+                    uretti = any(' TAMAM ' in y and 'güncel' not in y for y in sat[i + 1:j])
+                    if bit and ' BITTI ' in bit and uretti and (tum is None or n >= tum[0]):
+                        tum = (n, x[:16], round((time.mktime(time.strptime(bit[:19], '%d.%m.%Y %H:%M:%S'))
+                                                 - time.mktime(time.strptime(x[:19], '%d.%m.%Y %H:%M:%S'))) / 60))
+                if tum:
+                    r['tum'] = {'birim': tum[0], 'basla': tum[1], 'dk': tum[2]}
                     r['sure_dk'] = round(((time.time() if r['calisiyor'] else time.mktime(time.strptime(son[-1][:19], '%d.%m.%Y %H:%M:%S'))) - t0) / 60, 1)
             except Exception:  # noqa: BLE001
                 pass
