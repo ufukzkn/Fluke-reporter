@@ -23,6 +23,7 @@ import base64
 import html
 import io
 import json
+import os
 import pathlib
 import sys
 import time
@@ -1185,7 +1186,7 @@ def make_pdf(out, base):
     import shutil, tempfile
     prof = tempfile.mkdtemp(prefix='fluke_edge_')   # ayrı profil: açık bir Edge oturumu işi yutmasın (PDF yazılmadan dönüyordu)
     pdf = (out / f'{base}.pdf').resolve(); before = pdf.stat().st_mtime if pdf.exists() else 0
-    gl = out / '_edge.log'
+    gl = out / f'_edge_{os.getpid()}.log'   # önceki çalıştırmadan kalan Edge alt süreci eski günlüğü tutuyor olabilir
     with open(gl, 'w', encoding='utf-8', errors='replace') as lf:
         pr = subprocess.Popen([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', f'--user-data-dir={prof}',
                                f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], stdout=lf, stderr=subprocess.STDOUT)
@@ -1217,7 +1218,10 @@ def make_pdf(out, base):
         tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
         raise
     r = subprocess.CompletedProcess(pr.args, pr.returncode, gl.read_text(encoding='utf-8', errors='replace'), '')
-    gl.unlink(missing_ok=True)
+    try:
+        gl.unlink(missing_ok=True)
+    except PermissionError:   # öldürülen Edge'in bir alt süreci günlüğü birkaç saniye tutabiliyor; PDF hazır, önemsiz
+        pass
     tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
     if not pdf.exists() or pdf.stat().st_mtime <= before:
         print('UYARI: PDF üretilemedi; HTML raporu tarayıcıdan PDF olarak yazdırılabilir.', r.returncode, (r.stdout + r.stderr)[-500:])
