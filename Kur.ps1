@@ -3,8 +3,8 @@
 #  2. .venv-ml ortamı varsa ve çalışıyorsa korur; yoksa oluşturur.
 #  3. torch: yüklü değilse kurar (NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümü).
 #  4. Diğer paketler: hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
-#  5. Model ve Edge (PDF için) denetlenir; masaüstüne ve klasöre "Fluke Reporter" kısayolu konur.
-param([switch]$KisayolYok)
+#  5. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "Fluke Reporter" kısayolu konur, masaüstü için sorulur.
+param([switch]$KisayolYok, [switch]$Masaustu)
 $ErrorActionPreference = 'Continue'   # yerel komutların stderr çıktısı hata sayılmasın; hatalar throw ile
 $kok = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $kok
@@ -79,12 +79,19 @@ Bilgi "Termal görüntü klasörü (ör. 2026 KAYITLARI) uygulamada Ayarlar sekm
 
 if (-not $KisayolYok) {
     Adim "Kısayol"
+    $yerler = @($kok)
+    $msk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Fluke Reporter.lnk'
+    if ($Masaustu -or (Test-Path $msk)) { $yerler += Split-Path $msk }
+    else {
+        $c = Read-Host "  Masaüstüne de kısayol konsun mu? (E/H)"
+        if ($c -match '^[eEyY]') { $yerler += Split-Path $msk }
+    }
     $w = New-Object -ComObject WScript.Shell
-    foreach ($d in @([Environment]::GetFolderPath('Desktop'), $kok)) {
+    foreach ($d in $yerler) {
         $s = $w.CreateShortcut((Join-Path $d 'Fluke Reporter.lnk'))
         $s.TargetPath = Join-Path $kok '.venv-ml\Scripts\pythonw.exe'; $s.Arguments = '-X utf8 arayuz.py'
         $s.WorkingDirectory = $kok; $s.IconLocation = (Join-Path $kok 'assets\fluke_reporter.ico') + ',0'; $s.Save()
+        Bilgi "Kısayol: $(Join-Path $d 'Fluke Reporter.lnk')"
     }
-    Bilgi "Masaüstüne 'Fluke Reporter' kısayolu kondu"
 }
 Write-Host ""; Write-Host "Kurulum tamam." -ForegroundColor Green

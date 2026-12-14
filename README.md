@@ -12,7 +12,7 @@ cd Fluke-reporter
 .\Kur.cmd
 ```
 
-**Sonra programı açmak için:** masaüstündeki **Fluke Reporter** kısayoluna çift tıkla (aynı kısayol repo klasöründe de var). Kısayol yoksa repo klasöründeki `Arayuz.cmd` de aynı şeyi açar. Bundan sonra her şey uygulamanın içinden yapılır; başka bir dosya çalıştırmak gerekmez.
+**Sonra programı açmak için:** `Fluke-reporter` klasöründeki **Fluke Reporter** kısayoluna çift tıkla. Kurulum sırasında "Masaüstüne de kısayol konsun mu?" sorusuna E dersen masaüstünde de olur. `Arayuz.cmd` de aynı şeyi açar. Bundan sonra her şey uygulamanın içinden yapılır; başka bir dosya çalıştırmak gerekmez.
 
 İlk açılışta: **Ayarlar** sekmesinden 2026 görüntü klasörünü seç, sonra **Toplu rapor** sekmesinden **Üret**'e bas.
 
@@ -23,7 +23,7 @@ cd Fluke-reporter
   2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.
   3. **torch:** kuruluysa atlar; değilse NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümünü kurar.
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
-  5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; masaüstüne "Fluke Reporter" kısayolu koyar.
+  5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "Fluke Reporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
 - Güncellemek: klasörde `git pull`, sonra gerekirse `.\Kur.cmd`.
 - **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.
