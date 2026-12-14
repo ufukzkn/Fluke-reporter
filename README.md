@@ -4,10 +4,10 @@ Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktı
 
 ## Yeni bilgisayara kurulum (şirket PC'si, ThinkPad vb.)
 
-PowerShell'i aç (Başlat → "PowerShell"), aşağıdaki bloğu olduğu gibi yapıştırıp Enter'a bas. Repo, arşivin yanına (`Downloads\TERMAL KAMERA KONTROLLERİ\Fluke-reporter`) klonlanır; böylece uygulama `2026 KAYITLARI`'nı kendisi bulur. Yalnız `2026 KAYITLARI` kullanılır; aynı klasördeki `2025 KAYITLARI` vb. okunmaz.
+PowerShell'i aç (Başlat → "PowerShell"), aşağıdaki bloğu yapıştırıp Enter'a bas. Program `C:\FlukeReporter` klasörüne kurulur (istersen ilk satırdaki yolu değiştir). Termal görüntülerin nerede olduğu kurulumda sorulmaz: uygulama açılınca **Ayarlar** sekmesinden seçilir.
 
 ```powershell
-$yer = "$env:USERPROFILE\Downloads\TERMAL KAMERA KONTROLLERİ"   # arşivin bulunduğu klasör; farklıysa bunu değiştir
+$yer = "C:\FlukeReporter"   # programın kurulacağı klasör
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements
     $env:Path += ";$env:ProgramFiles\Git\cmd"
@@ -23,10 +23,10 @@ if (Test-Path "$yer\Fluke-reporter\.git") { git -C "$yer\Fluke-reporter" pull } 
   2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.
   3. **torch:** kuruluysa atlar; değilse NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümünü kurar.
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
-  5. **Denetim:** model dosyası, Edge (PDF için) ve arşivin yerini denetler; masaüstüne "Fluke Reporter" kısayolu koyar.
+  5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; masaüstüne "Fluke Reporter" kısayolu koyar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
 - Güncellemek için aynı bloğu yeniden çalıştır (`git pull` + eksik paketler).
-- Arşiv başka bir yerdeyse: uygulama açılınca üstte "Arşiv klasörü bulunamadı" uyarısı çıkar; **Arşiv klasörünü seç…** ile `2026 KAYITLARI`'nı göster (içinde `01-PANO LİSTELERİ` olan klasör). Seçim saklanır.
+- **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.
 
 Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
 

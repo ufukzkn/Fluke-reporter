@@ -249,8 +249,8 @@ function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o
  o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>25?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
 function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
 /* ---------------- yönlendirme */
-const TABS={durum:'Özet',toplu:'Toplu rapor',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler'};
-const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik'};   // sayfa → menüde vurgulanan
+const TABS={durum:'Özet',toplu:'Toplu rapor',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler',ayarlar:'Ayarlar'};
+const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik',ayarlar:'ayarlar'};   // sayfa → menüde vurgulanan
 const ALT={inceleme:[['inceleme','Çekimler','satır başına bir fotoğraf'],['arama','Bulgu listesi','satır başına bir bulgu']],raporlar:[['uret','Rapor üret / İşler','seç, başlat, ilerlemeyi izle'],['raporlar','Üretilmiş raporlar','PDF, Excel, paket']]};
 isIzle();
 function ozetSay(d){const m={};(d?.durum||[]).forEach(p=>m[p.grup+'|'+p.kod]=p);return m}
@@ -260,7 +260,7 @@ function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.
  return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
 async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route();arsivDenetle()}
 async function arsivDenetle(){const T=await J('api/toplu').catch(()=>null);const b=$('#arsivyok');if(!T||T.arsiv_var){b.hidden=true;return}
- b.innerHTML=`<div class="card" style="margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:#c62828"><b style="color:#c62828">Arşiv klasörü bulunamadı.</b><span class="sub" style="flex:1 1 240px;overflow-wrap:anywhere">${esc(T.arsiv)}</span><button class="btn pr" onclick="arsivSec()">${IC.klasor}Arşiv klasörünü seç…</button></div>`;b.hidden=false}
+ b.innerHTML=`<div class="card" style="margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:#c62828"><b style="color:#c62828">Termal görüntü klasörü seçilmedi ya da bulunamadı.</b><span class="sub" style="flex:1 1 240px;overflow-wrap:anywhere">${esc(T.arsiv)}</span><button class="btn pr" onclick="arsivSec()">${IC.klasor}Klasörü seç…</button></div>`;b.hidden=false}
 function go(t){location.hash=t}
 function anaSayfa(){if(location.hash==='#durum'||!location.hash)route();else go('durum');scrollTo(0,0)}
 function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);const t=parts[0]||'durum';
@@ -268,7 +268,7 @@ function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComp
  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k}')">${v}</button>`).join('');isRozet();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}</button>`).join('')}</div>`:'';
  if(t=='incele'&&parts[1])return incele(parts[1]);if(t=='pano'&&parts[2])return pano(parts[1],parts.slice(2).join('/'));
- clearTimeout(window._tpT);({durum,toplu,arama,inceleme,uret,raporlar,esik})[tab]();window.scrollTo(0,0)}
+ clearTimeout(window._tpT);({durum,toplu,arama,inceleme,uret,raporlar,esik,ayarlar})[tab]();window.scrollTo(0,0)}
 window.onhashchange=route;
 /* ---------------- Durum */
 const F={g:'',d:'',q:''};let DL=[];
@@ -646,8 +646,7 @@ async function toplu(){const T=await J('api/toplu');if(tab!=='toplu')return;cons
   `<div class="filters"><label>Kapsam<select id="tk_${m.mod}"><option value="">Tüm arşiv</option>${T.gruplar.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>${m.mod=='tam'?`<label>Cihaz<select id="tc_${m.mod}"><option value="oto">Otomatik</option><option value="gpu">Ekran kartı</option><option value="cpu">İşlemci</option></select></label>`:''}<label class="chk" title="Güncel raporlar da yeniden üretilir"><input type="checkbox" id="tz_${m.mod}"> Hepsini yeniden üret</label></div>
   <div class="eylem">${mesgul?`<button class="btn pr" ${T.arsiv_var?'':'disabled'} onclick="topluSira('${m.mod}')" title="Çalışan iş bitince başlar">${IC.oynat}Sıraya ekle</button>`:`<button class="btn pr" ${T.arsiv_var?'':'disabled'} onclick="topluBas('${m.mod}')">${IC.oynat}${m.rapor!=null?'Güncelle':'Üret'}</button>`}${m.var?`<button class="btn" onclick="topluAc(event,'${esc(ad)}',0)">${IC.klasor}Klasörü aç</button>`:''}${m.rapor!=null?`<button class="btn" onclick="topluAc(event,'${esc(ad)}',1)">${IC.web}Dizin</button>`:''}</div>`}</div>`};
  $('#main').innerHTML=`<h1>Klasör başına raporlar</h1><p class="lead">Arşivdeki her alan klasörü için ayrı PDF + Excel üretilir ve arşivin <b>RAPORLAR</b> klasörüne aynı klasör yapısıyla yazılır. 40 MB'ı aşan raporlar bölümlere ayrılır. Yalnız değişen klasörler yeniden üretilir.</p>
- <div class="card tp-ar"><span class="sub">Arşiv</span><code>${esc(T.arsiv)}</code>${T.arsiv_var?'':'<b style="color:#c62828">klasör bulunamadı</b>'}<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button></div>
- <div class="card tp-ar" style="margin-top:8px"><span class="sub">Çıktı</span><code>${esc(T.cikti)}</code><label class="sub">Yapı <select onchange="J('api/cikti',{yapi:this.value}).then(()=>toast('Yapı kaydedildi; sonraki üretimde geçerli'))"><option value="agac" ${T.yapi=='agac'?'selected':''}>Arşivle aynı klasörler (grup / alan)</option><option value="duz" ${T.yapi=='duz'?'selected':''}>Tek klasör (düz)</option></select></label>${T.cikti_ozel?`<button class="btn" onclick="J('api/cikti',{varsayilan:true}).then(toplu)">Arşivin RAPORLAR klasörüne dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button></div>
+ ${klasorKart(T)}
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam analiz; tüm arşiv">${IC.oynat}Hızlı tarama + tam analiz, sırayla</button>${T.kuyruk.length?`<span class="sub">Sırada:</span>${T.kuyruk.map((k,i)=>`<span class="pill" style="background:var(--surf2);color:var(--ink)">${i+1}. ${esc(k.ad)} · ${esc(k.kapsam)} <a href="#" onclick="event.preventDefault();J('api/toplu/sira',{sil:${i}}).then(toplu)" title="Sıradan çıkar">×</a></span>`).join(' ')}<span class="sub">Sıra uygulama açıkken işler.</span>`:''}</div>
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>`;
  if(mesgul||T.kuyruk.length)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
@@ -656,7 +655,11 @@ async function topluBas(mod){const k=$('#tk_'+mod).value;const x=await J('api/to
 async function topluSira(mod){const k=$('#tk_'+mod)?.value;const x=await J('api/toplu/sira',{mod,kapsam:k?[k]:[],zorla:!!$('#tz_'+mod)?.checked,cihaz:$('#tc_'+mod)?.value||'oto'});
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' sıraya eklendi ('+x.sira+'.)');toplu()}}
 async function ikisiSira(){await J('api/toplu/sira',{mod:'hizli',kapsam:[]});await J('api/toplu/sira',{mod:'tam',kapsam:[]});toast('Sıraya eklendi: önce hızlı tarama, sonra tam analiz');setTimeout(toplu,800)}
-async function ciktiSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/cikti',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata,6000);toast('Çıktı klasörü değişti');toplu()}
+function klasorKart(T){return `<div class="card tp-ar"><span class="sub">2026 görüntüleri</span><code>${esc(T.arsiv)}</code>${T.arsiv_var?'':'<b style="color:#c62828">klasör bulunamadı</b>'}<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button></div>
+ <div class="card tp-ar" style="margin-top:8px"><span class="sub">Çıktı</span><code>${esc(T.cikti)}</code><label class="sub">Yapı <select onchange="J('api/cikti',{yapi:this.value}).then(()=>toast('Yapı kaydedildi; sonraki üretimde geçerli'))"><option value="agac" ${T.yapi=='agac'?'selected':''}>Arşivle aynı klasörler (grup / alan)</option><option value="duz" ${T.yapi=='duz'?'selected':''}>Tek klasör (düz)</option></select></label>${T.cikti_ozel?`<button class="btn" onclick="J('api/cikti',{varsayilan:true}).then(route)">Arşivin RAPORLAR klasörüne dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button></div>`}
+async function ayarlar(){const T=await J('api/toplu');if(tab!=='ayarlar')return;
+ $('#main').innerHTML=`<h1>Ayarlar</h1><p class="sub" style="max-width:70ch">Termal görüntülerin bulunduğu klasörü (içinde <b>01-PANO LİSTELERİ</b> ve fabrika klasörleri olan, ör. <b>2026 KAYITLARI</b>) buradan seçin. Seçim bu bilgisayarda saklanır; başka yıllar okunmaz. Toplu raporların yazılacağı klasör ve yapısı da buradan değişir.</p>${klasorKart(T)}`}
+async function ciktiSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/cikti',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata,6000);toast('Çıktı klasörü değişti');route()}
 async function topluDur(mod){const x=await J('api/toplu/durdur',{mod});if(x.hata)toast(x.hata);else{toast('Durduruluyor; çalışan klasörler birkaç saniye içinde duracak');toplu()}}
 async function arsivSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/arsiv',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata);toast('Arşiv değişti');await load()}
 /* ---------------- Raporlar */

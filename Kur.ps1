@@ -3,7 +3,7 @@
 #  2. .venv-ml ortamı varsa ve çalışıyorsa korur; yoksa oluşturur.
 #  3. torch: yüklü değilse kurar (NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümü).
 #  4. Diğer paketler: hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
-#  5. Model, Edge (PDF için) denetlenir; masaüstüne ve klasöre "Fluke Reporter" kısayolu konur.
+#  5. Model ve Edge (PDF için) denetlenir; masaüstüne ve klasöre "Fluke Reporter" kısayolu konur.
 param([switch]$KisayolYok)
 $ErrorActionPreference = 'Continue'   # yerel komutların stderr çıktısı hata sayılmasın; hatalar throw ile
 $kok = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -75,8 +75,7 @@ Adim "Denetim"
 if (Test-Path 'models\runs\A_v12_tum\weights\best.pt') { Bilgi "Model: A_v12_tum hazır" } else { Write-Warning "Model dosyası yok (models\runs\A_v12_tum\weights\best.pt): hızlı tarama çalışır, tam analiz çalışmaz." }
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($edge) { Bilgi "Edge (PDF için): var" } else { Write-Warning "Microsoft Edge bulunamadı: PDF üretilemez, yalnız Excel çıkar." }
-$arsiv = Join-Path (Split-Path -Parent $kok) '2026 KAYITLARI'
-if (Test-Path (Join-Path $arsiv '01-PANO LİSTELERİ')) { Bilgi "Arşiv bulundu: $arsiv" } else { Bilgi "Arşiv yanda bulunamadı; uygulamada 'Arşiv klasörünü seç…' ile gösterin." }
+Bilgi "Termal görüntü klasörü (ör. 2026 KAYITLARI) uygulamada Ayarlar sekmesinden seçilir."
 
 if (-not $KisayolYok) {
     Adim "Kısayol"
