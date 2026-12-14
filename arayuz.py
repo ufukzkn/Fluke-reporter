@@ -140,6 +140,8 @@ class State:
             w.append(f'({tani})')
         if a.get('sev') in ('0', '1', '2'):   # en yüksek seviye: 0 Acil, 1 Öncelikli+, 2 İzle+
             w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
+        elif a.get('sev') == 'yok':   # hiç bulgusu (İzle ve üstü) olmayan çekim
+            w.append(f"COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),9)>2")
         if a.get('q'):
             w.append('(d.pano LIKE ? OR d.ad LIKE ? OR d.yol LIKE ?)'); v += [f"%{a['q']}%"] * 3
         # öne çıkanlar (ör. sunum örnekleri): ciktilar/_one_cikan.txt, satır başına bir sha; listede en üstte, ★ ile
