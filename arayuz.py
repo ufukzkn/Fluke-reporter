@@ -542,6 +542,24 @@ def make_handler(st):
                 for r in rs:
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists()
                 return self.js(rs)
+            if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
+                rs = []
+                for ad in ('Tam analiz', 'Hızlı tarama'):
+                    d = st.root / 'RAPORLAR' / ad; r = {'ad': ad, 'var': d.is_dir()}
+                    try:
+                        dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
+                        r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
+                                 acil=sum(x['Acil'] for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((d / '_dizin.json').stat().st_mtime)))
+                    except Exception:  # noqa: BLE001
+                        pass
+                    try:
+                        son = (d / '_uretim_gunlugu.txt').read_text(encoding='utf-8').strip().splitlines()[-1]
+                        r['calisiyor'] = ' BITTI ' not in son and time.time() - (d / '_uretim_gunlugu.txt').stat().st_mtime < 3600
+                        r['son'] = son[20:]
+                    except Exception:  # noqa: BLE001
+                        pass
+                    rs.append(r)
+                return self.js(rs)
             if p == '/api/isler':
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
             if p == '/api/sistem':
@@ -576,6 +594,18 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path == '/api/toplu/ac':
+                ad = str(body.get('ad', ''))
+                if ad not in ('Tam analiz', 'Hızlı tarama'):
+                    return self.js({'hata': 'bilinmeyen tür'})
+                d = st.root / 'RAPORLAR' / ad
+                if body.get('dizin') and (d / 'Dizin.html').exists():
+                    os.startfile(str(d / 'Dizin.html'))
+                elif d.is_dir():
+                    subprocess.Popen(['explorer', str(d)])
+                else:
+                    return self.js({'hata': 'henüz üretilmedi'})
+                return self.js({'ok': True})
             if self.path == '/api/klasor':   # raporun PDF'ini Gezgin'de seçili göster
                 d = (OUT / str(body.get('rapor', ''))).resolve()
                 if not d.is_dir() or OUT.resolve() not in d.parents:
