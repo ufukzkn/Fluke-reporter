@@ -12,6 +12,11 @@ cd Fluke-reporter
 .\Kur.cmd
 ```
 
+**Sonra programı açmak için:** masaüstündeki **Fluke Reporter** kısayoluna çift tıkla (aynı kısayol repo klasöründe de var). Kısayol yoksa repo klasöründeki `Arayuz.cmd` de aynı şeyi açar. Bundan sonra her şey uygulamanın içinden yapılır; başka bir dosya çalıştırmak gerekmez.
+
+İlk açılışta: **Ayarlar** sekmesinden 2026 görüntü klasörünü seç, sonra **Toplu rapor** sekmesinden **Üret**'e bas.
+
+
 - Repo özel olduğu için ilk `git clone`'da GitHub giriş penceresi açılır; kendi hesabınla gir.
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
   1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
@@ -41,7 +46,7 @@ Komut satırından aynısı: `Toplu.cmd` (hızlı tarama) veya `Toplu.cmd --tam`
 ## Eski pilot
 
 
-Windows ve Python 3.10+ ile `Baslat.cmd` dosyasını aç veya komut satırında arşiv kökünü ver:
+(Eski, artık gerekmez.) Windows ve Python 3.10+ ile `Baslat.cmd` dosyasını aç veya komut satırında arşiv kökünü ver:
 
 ```powershell
 .\Baslat.cmd "D:\2026 KAYITLARI"
