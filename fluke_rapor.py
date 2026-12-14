@@ -49,6 +49,7 @@ SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
 LV = ['İzle', 'Öncelikli', 'Acil']
 AMB_PCT = 10          # pano içi ortam tahmini: karenin 10. yüzdeliği
 PEAK_MIN = 5          # tepe adayı: ortamın en az 5 °C üstü
+BIRLESTIR_PX = 80     # hızlı tarama: bu mesafedeki (IR 768 pikseli, ~%10 genişlik) sıcak noktalar tek bulgu
 PEAK_WIN = 41         # tepe ayrımı (IR 768 pikseli)
 TMIN_PLAUSIBLE = 65   # karenin en soğuk noktası bunun üstündeyse çözüm şüpheli. Arşiv taraması (2.947 dosya, tools/scan_tmin.py): sağlam çekimlerde Tmin ≤ 49,2 °C; 3 bozuk çekimde 83–135 °C, üçünde de kamera ekranı çok farklı (ör. IR_02454 kamera 17,6–66,7, çözüm 100–130; ekranda 'Kalibre ediliyor')
 
@@ -327,7 +328,7 @@ def analyze(path, det, hazir=None):
 
 def classify(an):
     """Güncel eşik tablosuyla kritiklik: elemanlar, tepe noktalarından süzülen sıcak noktalar (S1…), bulgular."""
-    amb = an['amb']; gen = ESIK['siniflar']['_genel']['mutlak']
+    amb = an['amb']; gen = ESIK['siniflar']['_genel']['mutlak']; hizli = an['align'] == 'atlandi'
     for d in an['dets']:
         if 'tmax' in d:
             d['sev'], d['neden'] = judge(d['cls'], d['tmax'], amb, d.get('dt_benzer'))
@@ -346,9 +347,18 @@ def classify(an):
             base = ROW_BASE.get(an['dets'][sp['sira']]['cls'], '_genel')
             faz_ok = (ESIK['siniflar'].get(base) or ESIK['siniflar']['_genel']).get('faz', True)
             sp['sev'], sp['neden'] = judge(base, sp['tmax'], amb, dt_f if faz_ok else None, 'faz komşularına göre')
-        else:
-            sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, dt_f, 'faz komşularına göre')
+        else:   # hızlı taramada yalnız mutlak sıcaklık: komşu farkı eleman bilinmeden öznel kalıyor (kullanıcı kararı 14.12.2026)
+            sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, None if hizli else dt_f, 'faz komşularına göre')
         spots.append(sp)
+    if hizli:   # yakın noktaları birleştir: en sıcağı kalır, çevresindekiler sayılır
+        kept = []
+        for sp in sorted((x for x in spots if x['sev']), key=lambda x: -x['tmax']):
+            k = next((o for o in kept if abs(o['x'] - sp['x']) <= BIRLESTIR_PX and abs(o['y'] - sp['y']) <= BIRLESTIR_PX), None)
+            if k:
+                k['yakin'] = k.get('yakin', 0) + 1
+            else:
+                kept.append(sp)
+        spots = kept + [x for x in spots if not x['sev']]
     spots.sort(key=lambda s: (SEV_ORDER[s['sev']], -s['tmax']))
     an['spots'] = spots[:8]
     an['findings'] = findings(an)
@@ -399,6 +409,9 @@ def findings(a):
             elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
+            elif sp.get('yakin'):
+                elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak bölge'}.get(a['align'], 'hizalama yok')
+                txt += f" · yakınında {sp['yakin']} sıcak nokta daha"
             else:
                 elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak nokta'}.get(a['align'], 'hizalama yok')
             out.append(dict(sev=sp['sev'], eleman=elem, no=None, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt))

@@ -116,11 +116,18 @@ class State:
             w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
         if a.get('q'):
             w.append('(d.pano LIKE ? OR d.ad LIKE ? OR d.yol LIKE ?)'); v += [f"%{a['q']}%"] * 3
-        sql = (f"SELECT a.*, d.yol, d.grup, d.alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
+        # öne çıkanlar (ör. sunum örnekleri): ciktilar/_one_cikan.txt, satır başına bir sha; listede en üstte, ★ ile
+        try:
+            one = [x.strip() for x in (OUT / '_one_cikan.txt').read_text(encoding='utf-8').split() if x.strip()]
+        except OSError:
+            one = []
+        onesql = f"(a.sha IN ({','.join('?' * len(one))}))" if one else '0'
+        v = one + v
+        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, d.alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
-               f"ORDER BY notsay DESC, en, d.yol LIMIT 3000")
+               f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT 3000")
         return self.idx.q(sql, v)
 
     def incele(self, sha):
@@ -129,6 +136,12 @@ class State:
         if not an:
             return None
         fr.classify(an)
+        try:   # pano içi (görüntü ortası) parlaklığı: kapı/duvar aydınlık, pano içi karanlık olan çekimlerde de otomatik aydınlatma
+            from PIL import Image
+            g = Image.open(cache_dir(sha) / 'v.jpg').convert('L'); w, h = g.size
+            an['bright_merkez'] = round(sum(g.crop((w // 4, h // 4, 3 * w // 4, 3 * h // 4)).getdata()) / (w * h / 4))
+        except Exception:  # noqa: BLE001
+            pass
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
         return {'an': an, 'dosya': d, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
@@ -468,8 +481,8 @@ def make_handler(st):
                 f = (OUT / p[len('/rapor/'):]).resolve()
                 if f.name in ('rapor.pdf', 'rapor.xlsx', 'rapor.html'):   # kalıcı bağlantı → raporun konum adlı dosyası
                     f = rapor_dosya(f.parent, f.suffix).resolve()
-                if f.is_relative_to(OUT.resolve()) and f.is_file() and f.suffix in ('.html', '.pdf', '.xlsx', '.jpg'):
-                    ct = {'.html': 'text/html; charset=utf-8', '.pdf': 'application/pdf', '.jpg': 'image/jpeg',
+                if f.is_relative_to(OUT.resolve()) and f.is_file() and f.suffix in ('.html', '.pdf', '.xlsx', '.jpg', '.png'):
+                    ct = {'.html': 'text/html; charset=utf-8', '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.png': 'image/png',
                           '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}[f.suffix]
                     disp = 'attachment' if f.suffix == '.xlsx' else 'inline'
                     return self.send(200, f.read_bytes(), ct, {'Content-Disposition': f"{disp}; filename*=UTF-8''{quote(f.name)}"})
