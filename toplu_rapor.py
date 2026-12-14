@@ -30,7 +30,6 @@ sys.path.insert(0, str(ROOT))
 from rapor_index import AYAR, OUT, rapor_dosya  # noqa: E402
 
 PY = sys.executable
-ATLA = ('01-PANO', 'RAPORLAR')
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
 BPS0 = {'hizli': 100_000, 'tam': 110_000}
 
@@ -46,41 +45,24 @@ def _dogrudan(d):
     return any(f.is_file() and f.suffix.lower() == '.is2' for f in d.iterdir())
 
 
-def birimler(root, kapsamlar):
-    """Rapor birimleri [(birim klasörü, [üyeler])], klasör yapısına göre:
-    grup/alan/pano/*.IS2 → alan başına bir rapor (üyeler: pano klasörleri);
-    grup/pano/*.IS2 (ADP gibi alansız gruplar, ya da grubun altındaki tek tük pano klasörleri) → grup başına bir rapor."""
-    out = []
-
-    def grup_isle(g, yalniz=None):
-        alansiz = []
-        for c in sorted(g.iterdir()):
-            if not c.is_dir() or (yalniz and c != yalniz):
-                continue
-            if _dogrudan(c):
-                alansiz.append(c)          # pano klasörü doğrudan grubun altında
-            else:
-                uy = [x for x in sorted(c.iterdir()) if is2_say(x)]
-                if uy:
-                    out.append((c, uy))
-        if alansiz:
-            out.append((g, alansiz))
-
+def birimler(root, kapsamlar, haric=()):
+    """Rapor birimleri [(birim klasörü, [pano klasörleri])], klasör adlarına bakmadan, ağacı tarayarak:
+    içinde doğrudan IS2 olan her klasör bir pano klasörüdür; pano klasörünün üst klasörü rapor birimidir
+    (üst klasör arşiv kökünün kendisiyse pano klasörü kendi biriminde). Çıktı ağacı bu birimlerin yollarını aynen izler.
+    IS2 dışındaki dosyalar ve IS2'siz klasörler yok sayılır; haric (ör. çıktı klasörü) taranmaz."""
+    haric = {pathlib.Path(h).resolve() for h in haric}
+    panolar = []
     for k in kapsamlar:
-        p = (root / k).resolve()
-        derin = len(p.relative_to(root).parts)
-        if derin == 0:
-            for g in sorted(root.iterdir()):
-                if g.is_dir() and not g.name.startswith(ATLA):
-                    grup_isle(g)
-        elif derin == 1:
-            grup_isle(p)
-        elif derin == 2 and _dogrudan(p):
-            out.append((p.parent, [p]))
-        else:
-            uy = [x for x in sorted(p.iterdir()) if is2_say(x)]
-            out.append((p, uy))
-    return [(b, uy) for b, uy in out if uy]
+        for cur, dirs, files in os.walk((root / k).resolve()):
+            c = pathlib.Path(cur)
+            dirs[:] = sorted(d for d in dirs if (c / d).resolve() not in haric and not d.startswith(('.', '_')))
+            if any(f.lower().endswith('.is2') for f in files):
+                panolar.append(c)
+    out = {}
+    for p in dict.fromkeys(panolar):
+        b = p.parent if p != root and p.parent != root else p
+        out.setdefault(b, []).append(p)
+    return sorted(out.items())
 
 
 KILIT_OMUR = 900   # sn: bu süredir yenilenmeyen kilit sahipsiz sayılır (çöken/kapanan bilgisayar)
@@ -155,11 +137,11 @@ def parcala(uyeler, sinir):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('kapsam', nargs='*', help='arşive göre grup ya da alan klasörü (boş: tüm arşiv)')
-    try:   # arayüzde seçilen arşiv kökü (ciktilar/_ayarlar.json); yoksa depo klasörünün yanındaki "2026 KAYITLARI"
+    try:   # arayüzde seçilen görüntü klasörü (ciktilar/_ayarlar.json); tahmin edilmez
         varsayilan = json.loads((AYAR).read_text(encoding='utf-8')).get('arsiv')
     except Exception:  # noqa: BLE001
         varsayilan = None
-    ap.add_argument('--arsiv', default=varsayilan or str(ROOT.parent / '2026 KAYITLARI'))
+    ap.add_argument('--arsiv', default=varsayilan, help='termal görüntü klasörü (varsayılan: arayüzde seçilen)')
     ap.add_argument('--hedef', default='', help='rapor kökü (varsayılan: arşiv kökünde RAPORLAR; kaynak klasörlere dokunulmaz)')
     ap.add_argument('--tam', action='store_true', help='modelli tam analiz (varsayılan: hızlı tarama)')
     ap.add_argument('--ensemble', action='store_true', help='tam analizde tek model (A_v12_tum) yerine 3 model birleşik (≈3 kat yavaş)')
@@ -170,6 +152,8 @@ def main():
                     help='agac: arşivin grup/alan klasörleri korunur (varsayılan); duz: tüm raporlar tek klasörde')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     a = ap.parse_args()
+    if not a.arsiv:
+        raise SystemExit('Termal görüntü klasörü seçilmedi: uygulamada Ayarlar\'dan seçin ya da --arsiv verin.')
     root = pathlib.Path(a.arsiv).resolve()
     mod = 'tam' if a.tam else 'hizli'
     hedef = (pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR') / ('Tam analiz' if a.tam else 'Hızlı tarama')
@@ -206,7 +190,7 @@ def main():
         with kilit:
             print(line, flush=True); gun.write(line + '\n'); gun.flush()
 
-    bl = birimler(root, a.kapsam or [''])
+    bl = birimler(root, a.kapsam or [''], haric=[hedef.parent, hedef])
     # Birim başına iş büyük ölçüde tek çekirdekte (hizalama sonrası görsel çizimi, Edge ile PDF, Excel) yürüdüğünden
     # birimler paralel işlenir. 16 iş parçacığında 4, 8'de (ThinkPad T490s) 2 birim; her birime düşen hizalama işçisi de bölünür.
     cek = os.cpu_count() or 2
@@ -270,7 +254,7 @@ def main():
                     for f in s_['findings']:
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 with kilit:
-                    dizin.append({'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': rel.parts[0], 'alan': rel.parts[-1], 'bolum': pi,
+                    dizin.append({'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
                                   'mb': round(mb, 1), **c})
             except Exception:  # noqa: BLE001

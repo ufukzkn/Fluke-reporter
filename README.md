@@ -39,6 +39,12 @@ Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir;
 
 ## Klasör başına raporlar (normal kullanım)
 
+Program klasör adlarını bilmek zorunda değildir; seçilen klasörün ağacını tarar:
+- İçinde doğrudan IS2 dosyası olan her klasör bir **pano** sayılır; onun üst klasörü bir **rapor birimidir** (birim başına bir PDF + Excel).
+- Çıktı klasöründe girdinin klasör ağacı aynen kurulur (ör. `Girdi\A Fabrikası\Kuzey\Kompresör Odası\Pano K1` → `Çıktı\Hızlı tarama\A Fabrikası\Kuzey\Kompresör Odası\…pdf`).
+- IS2 dışındaki dosyalar ve IS2'siz klasörler yok sayılır. Seçilen klasörün dışı okunmaz.
+- Klasörde `01-PANO LİSTELERİ` (pano kodu → pano adı Excel'leri) varsa raporlarda pano adları oradan alınır; yoksa panolar klasör adıyla anılır.
+
 Uygulamada **Toplu rapor** sekmesi: arşivdeki her alan klasörü için ayrı PDF + Excel üretir, arşivin `RAPORLAR\Hızlı tarama` ve `RAPORLAR\Tam analiz` klasörlerine aynı klasör yapısıyla yazar. 40 MB'ı aşan rapor bölümlere ayrılır; yalnız değişen klasörler yeniden üretilir; durdurulan iş kaldığı yerden sürer. Birden çok klasör aynı anda işlenir (çekirdek sayısına göre: 16 iş parçacığında 4, 8'de 2).
 
 - **Hızlı tarama:** model yok, yalnız işlemci; sıcak noktaları bulur.

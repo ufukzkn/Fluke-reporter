@@ -119,7 +119,7 @@ def konum_adi(items):
     al = sorted({a for _, a, _ in items})
     if len(al) > 1:
         return dosya_guvenli(f'{gs[0]} - {len(al)} alan - {len(ps)} pano')
-    base = gs[0] + (f' - {alan_adi(al[0])}' if al[0] and al[0] != '—' else '')
+    base = gs[0] + (f' - {alan_adi(al[0])}' if al[0] and al[0] != '—' and alan_adi(al[0]) != gs[0] and al[0] != gs[0] else '')
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
 
 

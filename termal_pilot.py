@@ -94,22 +94,19 @@ def inventory(root, diagnostics, output_dir):
         folders[:] = sorted(name for name in folders if token(name) != 'RAPORLAR'
                             and (folder / name) != output_dir)
         parts = folder.relative_to(root).parts
-        if not parts:
+        if not any(n.lower().endswith('.is2') for n in files):
             continue
-        prefix = parts[0][:2]
-        genel = prefix not in GROUPS or not re.match(r'^\d\d[- ]', parts[0])
-        if genel:   # tanınmayan klasör yapısı: en üst klasör grup, altındaki klasör alan, IS2'nin klasörü pano
-            if not any(n.lower().endswith('.is2') for n in files):
-                continue
-            prefix = parts[0]; GROUPS.setdefault(prefix, parts[0])
+        # Yapı klasör adlarından değil ağaçtan: en üst klasör grup, IS2'nin klasörü pano, onun üst klasörü alan.
+        # Adı bilinen bir numarayla başlayan grup (02-…06-) yalnız görünen ad ve pano listesi için eşlenir.
+        top = parts[0] if parts else root.name
+        prefix = top[:2] if top[:2] in GROUPS and re.match(r'^\d\d[- ]', top) else top
+        GROUPS.setdefault(prefix, top)
         groups_found.add(prefix)
-        if genel:
-            section = parts[1] if len(parts) >= 3 else parts[0]
-        elif prefix == '02':
-            adp = ADP_CODE.fullmatch(parts[-1]) if len(parts) >= 2 else None
-            section = adp[1].rstrip('- ') if adp and adp[1] else 'Diğer ADP / kompanzasyon'
+        adp = ADP_CODE.fullmatch(parts[-1]) if parts else None
+        if adp and adp[1]:   # ADP/kompanzasyon pano adından trafo bölgesi (OCT-TR23ADP1 → OCT-TR23)
+            section = adp[1].rstrip('- ')
         else:
-            section = parts[1] if len(parts) >= 3 and re.match(r'^\d+[- .]', parts[1]) else UNCLASSIFIED
+            section = parts[-2] if len(parts) >= 2 else top
         for name in sorted(files):
             if not name.lower().endswith('.is2'):
                 continue

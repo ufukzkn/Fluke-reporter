@@ -136,7 +136,8 @@ def kilit_bilgi(d):   # toplu_rapor'un _kilit.json'u; 15 dk yenilenmemişse sahi
 
 class State:
     def __init__(self, arsiv):
-        self.root = arsiv; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
+        self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
+        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
         self.toplu_p = {}; self.kuyruk = []   # toplu iş sırası: biri bitince sıradaki başlar (uygulama açıkken)
         threading.Thread(target=self._kuyruk_isle, daemon=True).start()
         self.sistem = {'denetleniyor': True}
@@ -161,8 +162,8 @@ class State:
                 rel = folder.relative_to(self.root).parts
                 names = sorted(books.get(tp.CATALOGUES.get(g, ''), {}).get(tp.token(code), ()))
                 p = panels.setdefault((g, tp.token(code)), {'grup': tp.GROUPS[g], 'alan': sec, 'kod': code, 'ad': names[0] if len(names) == 1 else '',
-                                                            'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:2]) if len(rel) >= 3 else rel[0],
-                                                            'grup_yol': rel[0]})
+                                                            'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:-1]) if len(rel) >= 2 else (rel[0] if rel else ''),
+                                                            'grup_yol': rel[0] if rel else ''})
                 p['yollar'].append('/'.join(rel)); p['kaynak'] += [c.path.relative_to(self.root).as_posix() for c in caps]
         for g, cat in tp.CATALOGUES.items():   # listede olup hiç ölçülmemiş panolar
             for tok, names in books.get(cat, {}).items():
@@ -610,12 +611,11 @@ class State:
             except Exception:  # noqa: BLE001
                 pass
             modlar.append(r)
-        gruplar = sorted(x.name for x in self.root.iterdir() if x.is_dir() and not x.name.startswith(('01-PANO', 'RAPORLAR'))) \
-            if self.root.is_dir() else []
+        gruplar = sorted({p['grup_yol'] for p in self.status if p.get('grup_yol')})   # IS2 içeren en üst klasörler (taramadan)
         a = ayar_oku()
-        return {'arsiv': str(self.root), 'arsiv_var': self.root.is_dir(), 'gruplar': gruplar, 'modlar': modlar,
+        return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili, 'gruplar': gruplar, 'modlar': modlar,
                 'kuyruk': [{'ad': k['ad'], 'kapsam': ', '.join(k['kapsam']) or 'Tüm arşiv'} for k in self.kuyruk],
-                'cikti': str(self.cikti_kok()), 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac')}
+                'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac')}
 
     def toplu_baslat(self, mod, kapsam, zorla, cihaz):
         if mod not in self.TOPLU:
@@ -706,7 +706,7 @@ class State:
         if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
             return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
         ayar_yaz(arsiv=str(p))
-        self.root = p; self.refresh()
+        self.root = p; self.secili = True; self.refresh()
         uyari = '' if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in p.iterdir()) \
             else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
         return {'ok': True, 'arsiv': str(p), 'uyari': uyari}
@@ -1019,7 +1019,7 @@ def webview_pencere(url, ikon=None, st=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--arsiv', default=ayar_oku().get('arsiv') or str(ROOT.parent / '2026 KAYITLARI'))
+    ap.add_argument('--arsiv', default=ayar_oku().get('arsiv') or '', help='termal görüntü klasörü (verilmezse Ayarlar\'da seçilen; tahmin edilmez)')
     ap.add_argument('--port', type=int, default=8770)
     ap.add_argument('--tarayici-acma', action='store_true', help='pencere açma (yalnız sunucu)')
     ap.add_argument('--tarayici', action='store_true', help='uygulama penceresi yerine varsayılan tarayıcıda aç')
@@ -1035,7 +1035,7 @@ def main():
             elif a.edge or not webview_pencere(url):
                 pencere(url)
         return
-    st = State(pathlib.Path(a.arsiv).resolve())
+    st = State(pathlib.Path(a.arsiv).resolve() if a.arsiv else '')
     srv.RequestHandlerClass = make_handler(st)
     threading.Thread(target=_fr, daemon=True).start()   # analiz modülünü (torch vb.) önceden yükle: ilk pano/inceleme açılışı beklemesin
     print('Fluke Reporter arayüzü:', url, flush=True)
