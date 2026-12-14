@@ -540,7 +540,7 @@ class State:
                '"cuda_surum":torch.version.cuda,"gpu":torch.cuda.get_device_name(0) if c else None}))')
         d = {'torch': None, 'cuda': False, 'gpu': None, 'nvidia': None}
         try:
-            r = subprocess.run([PY, '-c', kod], capture_output=True, text=True, timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            r = subprocess.run([PY, '-X', 'utf8', '-c', kod], capture_output=True, text=True, timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             d.update(json.loads(r.stdout.strip().splitlines()[-1]))
         except Exception as ex:  # noqa: BLE001
             d['hata'] = 'torch denetlenemedi: ' + str(ex)[:200]
@@ -682,7 +682,7 @@ class State:
         if sec:
             kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
                    'print(f.askdirectory(title="Raporların yazılacağı klasörü seçin", initialdir=sys.argv[1]) or "")')
-            r = subprocess.run([PY, '-c', kod, str(self.cikti_kok().parent)], capture_output=True, text=True, encoding='utf-8')
+            r = subprocess.run([PY, '-X', 'utf8', '-c', kod, str(self.cikti_kok().parent)], capture_output=True, text=True, encoding='utf-8')
             yol = (r.stdout or '').strip()
             if not yol:
                 return {'iptal': True}
@@ -699,7 +699,7 @@ class State:
         if sec:
             kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
                    'print(f.askdirectory(title="Termal görüntülerin (IS2) bulunduğu klasörü seçin", initialdir=sys.argv[1]) or "")')
-            r = subprocess.run([PY, '-c', kod, str(self.root if self.root.is_dir() else pathlib.Path.home())], capture_output=True, text=True, encoding='utf-8')
+            r = subprocess.run([PY, '-X', 'utf8', '-c', kod, str(self.root if self.root.is_dir() else pathlib.Path.home())], capture_output=True, text=True, encoding='utf-8')
             if r.returncode:
                 return {'hata': 'Klasör seçme penceresi açılamadı; "Yolu yaz…" ile klasör yolunu yapıştırın.'}
             yol = (r.stdout or '').strip()
