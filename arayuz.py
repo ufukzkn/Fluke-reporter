@@ -59,6 +59,72 @@ def ayar_yaz(**kw):
     d = ayar_oku(); d.update(kw); AYAR_F.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
 
 
+def _git(*a, zaman=90):
+    r = subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True, text=True, encoding='utf-8', errors='replace',
+                       timeout=zaman, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    return r.returncode, (r.stdout or '').strip(), (r.stderr or '').strip()
+
+
+def _git_hata(e):
+    if 'dubious ownership' in e:
+        return ('Git bu klasöre güvenmiyor (dubious ownership). PowerShell\'de bir kez çalıştırın: '
+                f'git config --global --add safe.directory {ROOT.as_posix()}')
+    return e.splitlines()[-1] if e else 'bilinmeyen git hatası'
+
+
+def guncelleme_durum(getir):
+    """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
+    import shutil
+    if not shutil.which('git'):
+        return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı.'}
+    if not (ROOT / '.git').exists():
+        return {'hata': 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
+    if getir:
+        k, _, e = _git('fetch', '-q', 'origin')
+        if k:
+            return {'hata': _git_hata(e)}
+    k, dal, e = _git('rev-parse', '--abbrev-ref', 'HEAD')
+    if k:
+        return {'hata': _git_hata(e)}
+    _, surum, _ = _git('log', '-1', '--format=%h · %cd · %s', '--date=format:%d.%m.%Y %H:%M')
+    r = {'dal': dal, 'surum': surum, 'ana': 'main'}
+    k, ust, _ = _git('rev-parse', '--abbrev-ref', '@{u}')
+    hedef = ust if (k == 0 and dal == 'main') else 'origin/main'
+    _, n, _ = _git('rev-list', '--count', f'HEAD..{hedef}')
+    _, yeni, _ = _git('log', '-8', '--format=%cd · %s', '--date=format:%d.%m.%Y', f'HEAD..{hedef}')
+    _, degisik, _ = _git('status', '--porcelain', '-uno')
+    r.update(geride=int(n or 0), yeniler=yeni.splitlines() if yeni else [], yerel_degisiklik=bool(degisik))
+    return r
+
+
+def guncelle():
+    """main dalına geçer (gerekirse) ve yalnız ileri sarar (--ff-only); yerel değişiklik varsa dokunmaz."""
+    d = guncelleme_durum(True)
+    if d.get('hata'):
+        return d
+    if d['yerel_degisiklik']:
+        return {'hata': 'Program dosyalarında yerel değişiklik var; güvenlik için otomatik güncellenmedi.'}
+    _, once, _ = _git('rev-parse', 'HEAD')
+    if d['dal'] != 'main':
+        k, _, e = _git('checkout', 'main')
+        if k:
+            return {'hata': _git_hata(e)}
+    k, _, e = _git('pull', '--ff-only', '-q')
+    if k:
+        return {'hata': _git_hata(e)}
+    _, degisen, _ = _git('diff', '--name-only', once, 'HEAD')
+    dg = degisen.splitlines()
+    return {'ok': True, 'degisen': len(dg), 'kur': any(x in ('requirements.txt', 'Kur.ps1') for x in dg),
+            'surum': _git('log', '-1', '--format=%h · %cd · %s', '--date=format:%d.%m.%Y %H:%M')[1]}
+
+
+def yeniden_baslat():
+    subprocess.Popen([sys.executable, '-c', 'import time,subprocess,sys;time.sleep(2);subprocess.Popen(sys.argv[1:])',
+                      sys.executable, '-X', 'utf8', str(ROOT / 'arayuz.py'), *sys.argv[1:]],
+                     cwd=str(ROOT), creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    threading.Timer(0.8, os._exit, (0,)).start()
+
+
 class State:
     def __init__(self, arsiv):
         self.root = arsiv; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
@@ -665,6 +731,8 @@ def make_handler(st):
             u = urlparse(self.path); p = unquote(u.path); a = {k: v[0] for k, v in parse_qs(u.query).items()}
             if p in ('/', '/incele'):
                 return self.send(200, (ROOT / 'arayuz.html').read_text(encoding='utf-8'), 'text/html; charset=utf-8', {'Cache-Control': 'no-cache'})   # güncellemeden sonra eski sayfa kalmasın
+            if p == '/api/guncelleme':   # ?getir=1 → git fetch
+                return self.js(guncelleme_durum(a.get('getir') == '1'))
             if p == '/api/durum':
                 return self.js({'t': st.t, 'durum': st.status})
             if p == '/api/ara':
@@ -753,6 +821,10 @@ def make_handler(st):
                                              bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto'))
             if self.path == '/api/toplu/durdur':
                 return self.js(st.toplu_durdur(str(body.get('mod', ''))))
+            if self.path == '/api/guncelle':
+                return self.js(guncelle())
+            if self.path == '/api/yeniden-baslat':
+                yeniden_baslat(); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
