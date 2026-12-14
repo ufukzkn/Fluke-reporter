@@ -578,7 +578,7 @@ async function isEylem(e,id){const r=await J('api/is/'+e,{is:id});if(r.hata)toas
 function aksiyon(m,dug,fn,ms=6000){document.querySelector('.akb')?.remove();const d=document.createElement('div');d.className='akb';d.setAttribute('role','status');
  d.innerHTML=`<span>${esc(m)}</span><button class="btn sm">${esc(dug)}</button>`;d.querySelector('button').onclick=()=>{d.remove();fn()};document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 /* yeni iş: bildirim + Rapor üret sayfasında işin kartına kaydır ve birkaç saniye vurgula */
-function isGit(r){window._vurgu={id:r.is,son:Date.now()+5000,kay:true};toast(`“${kodOku(r.kapsam||'')}” başladı · ilerlemesi aşağıda`,4500);isIzle();
+function isGit(r){window._vurgu={id:r.is,son:Date.now()+5000,kay:true};toast(`“${kodOku(r.kapsam||'')}” başladı · ilerlemesini Raporlar sayfasından takip edebilirsiniz`,5000);isIzle();
  if(location.hash==='#uret')jobs();else go('uret')}
 /* arka planda iş izleme: menüde çalışan iş rozeti, bitince köşede bildirim */
 const IS_SON={};
