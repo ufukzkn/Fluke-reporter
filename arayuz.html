@@ -78,6 +78,9 @@ body:has(.sepbar:not([hidden]):not(.satir)) #toast{bottom:84px}body:has(.sepbar:
 .bld.err{border-left-color:#c62828}.bld span{color:var(--mut);font-size:13px}.bld div{display:flex;gap:6px;margin-top:6px}
 @keyframes sepGel2{from{opacity:0;transform:translateY(14px)}}
 .akb{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:31;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:8px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.3);animation:sepGel2 200ms ease}
+.btn.yukl{opacity:.75;cursor:progress;pointer-events:none;position:relative}.btn.yukl::after{content:'';width:12px;height:12px;margin-left:6px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;vertical-align:-2px;animation:don .7s linear infinite}
+@keyframes don{to{transform:rotate(360deg)}}body.mesgul{cursor:progress}body.mesgul::before{content:'';position:fixed;top:0;left:0;height:3px;width:40%;background:var(--acc);z-index:99;animation:kay 1s ease-in-out infinite alternate}
+@keyframes kay{from{left:0}to{left:60%}}
 .akb .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
 body:has(.sepbar:not([hidden]):not(.satir)) .akb{bottom:84px}
 #kopuk{position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#c62828;color:#fff;padding:10px max(4vw,16px);font-size:13.5px}
@@ -199,7 +202,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pill=(t,c)=>`<span class="pill" style="background:${c}">${esc(t)}</span>`;
 const uniq=a=>[...new Set(a)].filter(x=>x!==''&&x!=null).sort((a,b)=>String(a).localeCompare(String(b),'tr'));
 const opts=(a,all,sel)=>`<option value="">${all}</option>`+a.map(x=>`<option${x==sel?' selected':''}>${esc(x)}</option>`).join('');
-const J=async(u,b)=>{let r;try{r=await fetch(u,b?{method:'POST',body:JSON.stringify(b)}:undefined)}catch(e){baglanti(false);throw e}baglanti(true);return r.json()};
+// Tıklanan düğme, isteği bitene kadar "çalışıyor" görünür (dönen simge + üstte ilerleme çizgisi); arka plan yoklamaları etkilemez
+let _tik=null,_tikT=0,_bekl=0;document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.btn,a');if(b){_tik=b;_tikT=Date.now()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&document.activeElement){_tik=document.activeElement;_tikT=Date.now()}},true);
+const J=async(u,b)=>{const btn=_tik&&Date.now()-_tikT<1500?_tik:null;if(btn){btn.classList.add('yukl');_bekl++;document.body.classList.add('mesgul')}
+ let r;try{r=await fetch(u,b?{method:'POST',body:JSON.stringify(b)}:undefined)}catch(e){baglanti(false);throw e}
+ finally{if(btn){btn.classList.remove('yukl');if(--_bekl<=0){_bekl=0;document.body.classList.remove('mesgul')}}}baglanti(true);return r.json()};
 function baglanti(ok){let e=$('#kopuk');if(ok){if(e){e.remove();if(window._kop){window._kop=0;toast('Bağlantı yeniden kuruldu')}}return}
  window._kop=1;if(e)return;document.body.insertAdjacentHTML('afterbegin',`<div id="kopuk" role="alert"><span><b>Bağlantı kesildi.</b> Uygulamanın arka plan sunucusu yanıt vermiyor; çalışan işler sürüyor olabilir. Birkaç saniye içinde düzelmezse uygulamayı kapatıp yeniden açın.</span><button class="btn sm" onclick="location.reload()">Yeniden dene</button></div>`)}
 const qs=o=>new URLSearchParams(Object.entries(o).filter(([k,v])=>v!==''&&v!=null)).toString();
@@ -663,7 +671,7 @@ async function gunDurum(getir){const G=await J('api/guncelleme'+(getir?'?getir=1
  if(G.hata){b.innerHTML=`<b style="color:#c62828">${esc(G.hata)}</b><button class="btn" onclick="gunDurum(true)">Yeniden dene</button>`;return}
  const gec=G.dal!==G.ana;
  b.innerHTML=`<div style="flex:1 1 300px;min-width:0"><div>Kurulu sürüm: <code>${esc(G.surum)}</code>${gec?` <span class="sub">(dal: ${esc(G.dal)})</span>`:''}</div>
- <div class="sub" style="margin-top:4px">${G.geride?`<b>${G.geride} yeni değişiklik var.</b>${G.yeniler.length?'<br>'+G.yeniler.map(esc).join('<br>'):''}`:gec?'Ana dala (main) geçilmesi gerekiyor.':'Güncel.'}</div></div>
+ <div class="sub" style="margin-top:4px">Son denetim ${new Date().toLocaleTimeString('tr-TR')} · ${G.geride?`<b>${G.geride} yeni değişiklik var.</b>${G.yeniler.length?'<br>'+G.yeniler.map(esc).join('<br>'):''}`:gec?'Ana dala (main) geçilmesi gerekiyor.':'Güncel.'}</div></div>
  <button class="btn" onclick="gunDurum(true)">Denetle</button>${G.geride||gec?`<button class="btn pr" onclick="gunYap()">${gec?'Ana dala geç ve güncelle':'Güncelle'}</button>`:''}`}
 async function gunYap(){const b=$('#gun');b.innerHTML='<span class="sub">Güncelleniyor…</span>';const x=await J('api/guncelle',{});
  if(x.hata){b.innerHTML=`<b style="color:#c62828">${esc(x.hata)}</b><button class="btn" onclick="gunDurum(true)">Geri</button>`;return}
