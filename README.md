@@ -2,7 +2,26 @@
 
 Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktısı üreten Python pilotu. Yüklenen orijinal çekimler üzerinde yazma yapmaz.
 
-## Çalıştırma
+## Yeni bilgisayara kurulum (şirket PC'si, ThinkPad vb.)
+
+1. Python 3.12'yi kur (python.org; kurulumda "Add python.exe to PATH" işaretli).
+2. Depoyu klonla. En kolayı arşivin yanına: `...\TERMAL KAMERA KONTROLLERİ\Fluke-reporter` (arşiv `...\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI` olduğunda ayar gerekmez).
+3. `Kur.cmd`'yi çift tıkla. Python ortamını (`.venv-ml`) kurar; NVIDIA ekran kartı varsa torch'un CUDA sürümünü, yoksa işlemci sürümünü seçer; masaüstüne "Fluke Reporter" kısayolu koyar. İnternet gerekir (pypi.org, download.pytorch.org).
+4. Kısayolla aç. Arşiv başka bir yerdeyse **Toplu rapor** sekmesinde "Değiştir…" ile arşiv kök klasörünü seç; seçim saklanır.
+
+Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
+
+## Klasör başına raporlar (normal kullanım)
+
+Uygulamada **Toplu rapor** sekmesi: arşivdeki her alan klasörü için ayrı PDF + Excel üretir, arşivin `RAPORLAR\Hızlı tarama` ve `RAPORLAR\Tam analiz` klasörlerine aynı klasör yapısıyla yazar. 40 MB'ı aşan rapor bölümlere ayrılır; yalnız değişen klasörler yeniden üretilir; durdurulan iş kaldığı yerden sürer. Birden çok klasör aynı anda işlenir (çekirdek sayısına göre: 16 iş parçacığında 4, 8'de 2).
+
+- **Hızlı tarama:** model yok, yalnız işlemci; sıcak noktaları bulur.
+- **Tam analiz:** eleman tanıma modeliyle; ekran kartı varsa onu kullanır.
+
+Komut satırından aynısı: `Toplu.cmd` (hızlı tarama) veya `Toplu.cmd --tam`; tek grup için `Toplu.cmd "06-ÜRETİM 4" --tam`.
+
+## Eski pilot
+
 
 Windows ve Python 3.10+ ile `Baslat.cmd` dosyasını aç veya komut satırında arşiv kökünü ver:
 

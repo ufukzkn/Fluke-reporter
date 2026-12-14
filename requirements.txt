@@ -1,7 +1,11 @@
+# Fluke Reporter — Python 3.10–3.13. Kurulum: Kur.cmd (torch'u ekran kartına göre kendisi seçer)
 Pillow>=10.4,<14
 openpyxl>=3.1,<4
-reportlab>=4.2,<5
-opencv-python-headless>=4.10,<5
+reportlab>=4.2,<6
+numpy>=1.26,<3
+opencv-python-headless>=4.10,<6
+ultralytics>=8.3,<9
+# torch / torchvision: Kur.cmd kurar (NVIDIA varsa CUDA 12.8, yoksa işlemci sürümü)
 
 # Uygulama penceresi (isteğe bağlı; yoksa Edge uygulama penceresi kullanılır)
 pywebview>=6.2

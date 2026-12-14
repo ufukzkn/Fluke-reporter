@@ -45,9 +45,24 @@ TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve
 ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
 
 
+AYAR_F = OUT / '_ayarlar.json'   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
+
+
+def ayar_oku():
+    try:
+        return json.loads(AYAR_F.read_text(encoding='utf-8'))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def ayar_yaz(**kw):
+    d = ayar_oku(); d.update(kw); AYAR_F.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
+
+
 class State:
     def __init__(self, arsiv):
         self.root = arsiv; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
+        self.toplu_p = {}
         self.sistem = {'denetleniyor': True}
         threading.Thread(target=self.sistem_denetle, daemon=True).start()
 
@@ -464,6 +479,85 @@ class State:
             self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
         threading.Thread(target=isle, daemon=True).start()
 
+    # ---- Klasör başına toplu raporlar (toplu_rapor.py) ----
+    TOPLU = {'hizli': 'Hızlı tarama', 'tam': 'Tam analiz'}
+
+    def toplu_durum(self):
+        modlar = []
+        for mod, ad in self.TOPLU.items():
+            d = self.root / 'RAPORLAR' / ad; r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
+            try:
+                dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
+                r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
+                         acil=sum(x['Acil'] for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((d / '_dizin.json').stat().st_mtime)))
+            except Exception:  # noqa: BLE001
+                pass
+            pr = self.toplu_p.get(mod)
+            benim = pr is not None and pr.poll() is None
+            try:
+                g = d / '_uretim_gunlugu.txt'
+                sat = g.read_text(encoding='utf-8').strip().splitlines()
+                bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
+                son = sat[bas:] if bas is not None else []
+                bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU '))
+                r['calisiyor'] = benim or (bool(son) and not bitti and time.time() - g.stat().st_mtime < 900)
+                r['durduruluyor'] = r['calisiyor'] and (d / '_durdur').exists()
+                r['son'] = [x[11:] for x in son[-6:]]
+                if son:
+                    import re as _re
+                    mm = _re.search(r'birim=(\d+)', son[0]); r['birim'] = int(mm.group(1)) if mm else None
+                    r['biten'] = len({x.split('[', 1)[1].split('/', 1)[0] for x in son if ' TAMAM [' in x})
+                    r['hata'] = sum(1 for x in son if ' HATA ' in x)
+                    t0 = time.mktime(time.strptime(son[0][:19], '%d.%m.%Y %H:%M:%S'))
+                    r['sure_dk'] = round(((time.time() if r['calisiyor'] else time.mktime(time.strptime(son[-1][:19], '%d.%m.%Y %H:%M:%S'))) - t0) / 60, 1)
+            except Exception:  # noqa: BLE001
+                pass
+            modlar.append(r)
+        gruplar = sorted(x.name for x in self.root.iterdir() if x.is_dir() and not x.name.startswith(('01-PANO', 'RAPORLAR'))) \
+            if self.root.is_dir() else []
+        return {'arsiv': str(self.root), 'arsiv_var': self.root.is_dir(), 'gruplar': gruplar, 'modlar': modlar}
+
+    def toplu_baslat(self, mod, kapsam, zorla, cihaz):
+        if mod not in self.TOPLU:
+            return {'hata': 'bilinmeyen tür'}
+        if any(m['calisiyor'] for m in self.toplu_durum()['modlar'] if m['mod'] == mod):
+            return {'hata': 'bu tür zaten çalışıyor'}
+        for k in kapsam:
+            if not (self.root / k).resolve().is_relative_to(self.root) or not (self.root / k).is_dir():
+                return {'hata': f'klasör bulunamadı: {k}'}
+        cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz] \
+            + (['--tam'] if mod == 'tam' else []) + (['--zorla'] if zorla else [])
+        lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
+        self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
+                                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        return {'ok': True}
+
+    def toplu_durdur(self, mod):
+        if mod not in self.TOPLU:
+            return {'hata': 'bilinmeyen tür'}
+        d = self.root / 'RAPORLAR' / self.TOPLU[mod]
+        if d.is_dir():
+            (d / '_durdur').touch()
+        return {'ok': True}
+
+    def arsiv_degis(self, yol, sec):
+        if sec:
+            kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
+                   'print(f.askdirectory(title="2026 KAYITLARI gibi arşiv kök klasörünü seçin", initialdir=sys.argv[1]) or "")')
+            r = subprocess.run([PY, '-c', kod, str(self.root if self.root.is_dir() else ROOT.parent)], capture_output=True, text=True, encoding='utf-8')
+            yol = (r.stdout or '').strip()
+            if not yol:
+                return {'iptal': True}
+        p = pathlib.Path(str(yol or '')).expanduser()
+        if not p.is_dir():
+            return {'hata': 'klasör bulunamadı'}
+        p = p.resolve()
+        if not any(x.is_dir() and any(x.rglob('*.IS2')) for x in p.iterdir() if not x.name.startswith('RAPORLAR')):
+            return {'hata': 'bu klasörde IS2 çekimi bulunamadı'}
+        ayar_yaz(arsiv=str(p))
+        self.root = p; self.refresh()
+        return {'ok': True, 'arsiv': str(p)}
+
     def zip(self, rapor):
         d = (OUT / rapor).resolve()
         if not d.is_relative_to(OUT.resolve()) or not (d / 'rapor.json').exists():
@@ -543,23 +637,7 @@ def make_handler(st):
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists()
                 return self.js(rs)
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
-                rs = []
-                for ad in ('Tam analiz', 'Hızlı tarama'):
-                    d = st.root / 'RAPORLAR' / ad; r = {'ad': ad, 'var': d.is_dir()}
-                    try:
-                        dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
-                        r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
-                                 acil=sum(x['Acil'] for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((d / '_dizin.json').stat().st_mtime)))
-                    except Exception:  # noqa: BLE001
-                        pass
-                    try:
-                        son = (d / '_uretim_gunlugu.txt').read_text(encoding='utf-8').strip().splitlines()[-1]
-                        r['calisiyor'] = ' BITTI ' not in son and time.time() - (d / '_uretim_gunlugu.txt').stat().st_mtime < 3600
-                        r['son'] = son[20:]
-                    except Exception:  # noqa: BLE001
-                        pass
-                    rs.append(r)
-                return self.js(rs)
+                return self.js(st.toplu_durum())
             if p == '/api/isler':
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
             if p == '/api/sistem':
@@ -594,6 +672,13 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path == '/api/toplu/baslat':
+                return self.js(st.toplu_baslat(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
+                                               bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto'))
+            if self.path == '/api/toplu/durdur':
+                return self.js(st.toplu_durdur(str(body.get('mod', ''))))
+            if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
+                return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
             if self.path == '/api/toplu/ac':
                 ad = str(body.get('ad', ''))
                 if ad not in ('Tam analiz', 'Hızlı tarama'):
@@ -765,7 +850,8 @@ def webview_pencere(url, ikon=None, st=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI')); ap.add_argument('--port', type=int, default=8770)
+    ap.add_argument('--arsiv', default=ayar_oku().get('arsiv') or str(ROOT.parent / '2026 KAYITLARI'))
+    ap.add_argument('--port', type=int, default=8770)
     ap.add_argument('--tarayici-acma', action='store_true', help='pencere açma (yalnız sunucu)')
     ap.add_argument('--tarayici', action='store_true', help='uygulama penceresi yerine varsayılan tarayıcıda aç')
     ap.add_argument('--edge', action='store_true', help='yerel pencere (pywebview) yerine Edge uygulama penceresi')

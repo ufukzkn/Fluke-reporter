@@ -34,6 +34,13 @@ nav button:hover{background:var(--surf2);color:var(--ink)}nav button.on{backgrou
 main{max-width:1320px;margin:0 auto;padding:18px max(3vw,16px) 48px}
 h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:22px 0 8px}h3{font-size:14px;margin:18px 0 6px}
 .sub{color:var(--mut);font-size:12.5px}.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
+.tp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
+.tp-c{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}.tp-c h2{margin:0;font-size:18px}.tp-c .ust{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tp-say{display:flex;gap:18px;flex-wrap:wrap}.tp-say div{font-variant-numeric:tabular-nums}.tp-say b{display:block;font-size:20px;line-height:1.1}
+.tp-pb{height:10px;border-radius:5px;background:var(--surf2);overflow:hidden}.tp-pb i{display:block;height:100%;background:var(--acc);transition:width .4s}
+.tp-log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);background:var(--surf2);border-radius:6px;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:130px;overflow:auto}
+.tp-ar{padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tp-ar code{overflow-wrap:anywhere;flex:1 1 260px}
+.tp-c .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.tp-c .eylem{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .card{background:var(--surf);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh)}
 .oz{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin:0 0 22px}
 .ozs{display:grid;gap:8px}.ozk{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surf);border-radius:10px}
@@ -242,8 +249,8 @@ function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o
  o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>25?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
 function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
 /* ---------------- yönlendirme */
-const TABS={durum:'Özet',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler'};
-const SAYFA={durum:'durum',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik'};   // sayfa → menüde vurgulanan
+const TABS={durum:'Özet',toplu:'Toplu rapor',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler'};
+const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik'};   // sayfa → menüde vurgulanan
 const ALT={inceleme:[['inceleme','Çekimler','satır başına bir fotoğraf'],['arama','Bulgu listesi','satır başına bir bulgu']],raporlar:[['uret','Rapor üret / İşler','seç, başlat, ilerlemeyi izle'],['raporlar','Üretilmiş raporlar','PDF, Excel, paket']]};
 isIzle();
 function ozetSay(d){const m={};(d?.durum||[]).forEach(p=>m[p.grup+'|'+p.kod]=p);return m}
@@ -259,7 +266,7 @@ function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComp
  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k}')">${v}</button>`).join('');isRozet();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}</button>`).join('')}</div>`:'';
  if(t=='incele'&&parts[1])return incele(parts[1]);if(t=='pano'&&parts[2])return pano(parts[1],parts.slice(2).join('/'));
- ({durum,arama,inceleme,uret,raporlar,esik})[tab]();window.scrollTo(0,0)}
+ clearTimeout(window._tpT);({durum,toplu,arama,inceleme,uret,raporlar,esik})[tab]();window.scrollTo(0,0)}
 window.onhashchange=route;
 /* ---------------- Durum */
 const F={g:'',d:'',q:''};let DL=[];
@@ -623,10 +630,31 @@ async function jobs(){const el=$('#jobs');if(!el)return;clearTimeout(window._jt)
 const links=r=>`<span class="dl"><a href="${pdfu(r)}" target="_blank">${IC.pdf}PDF</a><a href="rapor/${encodeURIComponent(r)}/rapor.xlsx">${IC.tablo}Excel</a><a href="rapor/${encodeURIComponent(r)}/rapor.html" target="_blank">${IC.web}HTML</a><a href="zip/${encodeURIComponent(r)}" title="PDF + Excel + HTML tek zip">${IC.paket}Paket (zip)</a><a href="#" data-r="${esc(r)}" onclick="klasorAc(event,this.dataset.r)" title="PDF'in bulunduğu klasörü Gezgin'de açar">${IC.klasor}Konumu aç</a></span>`;
 async function topluAc(ev,ad,dz){ev.preventDefault();const x=await J('api/toplu/ac',{ad,dizin:!!dz});if(x&&x.hata)toast(x.hata)}
 async function klasorAc(ev,r){ev.preventDefault();const x=await J('api/klasor',{rapor:r});if(x&&x.hata)toast(x.hata)}
+/* ---------------- Toplu rapor (klasör başına) */
+const TPA={hizli:['Hızlı tarama','Model kullanmaz, yalnız işlemci. Tüm arşiv bu dizüstünde ≈20 dk. Sıcak noktaları bulur, elemanları tanımaz.'],
+ tam:['Tam analiz','Eleman tanıma modeliyle (A_v12_tum). Tüm arşiv ekran kartıyla ≈30–40 dk; ekran kartı yoksa birkaç saat sürer.']};
+async function toplu(){const T=await J('api/toplu');if(tab!=='toplu')return;
+ const kart=m=>{const[ad,ac]=TPA[m.mod];const yuz=m.birim?Math.round(100*(m.biten||0)/m.birim):0;
+  const kalan=m.calisiyor&&m.biten&&m.sure_dk?Math.max(1,Math.round(m.sure_dk/m.biten*(m.birim-m.biten))):null;
+  return `<div class="card tp-c"><div class="ust"><h2>${ad}</h2>${m.calisiyor?`<span class="pill" style="background:var(--acc)">${m.durduruluyor?'Durduruluyor…':'Çalışıyor'}</span>`:''}</div><div class="sub">${ac}</div>
+  ${m.rapor!=null?`<div class="tp-say"><div><b>${m.rapor}</b><span class="sub">rapor</span></div><div><b>${m.pano}</b><span class="sub">pano</span></div><div><b>${m.cekim}</b><span class="sub">çekim</span></div><div><b style="color:${m.acil?'#c62828':'inherit'}">${m.acil}</b><span class="sub">acil bulgu</span></div></div><div class="sub">Son üretim ${esc(m.tarih)}${!m.calisiyor&&m.sure_dk>=1?` · ${m.sure_dk} dk sürdü`:''}${m.hata?` · <b style="color:#c62828">${m.hata} klasörde hata</b>`:''}</div>`:'<div class="sub">Henüz üretilmedi.</div>'}
+  ${m.calisiyor?`<div><div class="tp-pb"><i style="width:${yuz}%"></i></div><div class="sub" style="margin-top:4px">${m.biten||0} / ${m.birim||'?'} klasör${kalan?` · kalan ≈${kalan} dk`:''}</div></div>`:''}
+  ${m.son&&m.son.length?`<div class="tp-log">${m.son.map(esc).join('\n')}</div>`:''}
+  ${m.calisiyor?`<div class="eylem"><button class="btn" ${m.durduruluyor?'disabled':''} onclick="topluDur('${m.mod}')">${IC.kare}Durdur</button><span class="sub">Durdurulan iş yeniden başlatınca kaldığı yerden sürer.</span></div>`:
+  `<div class="filters"><label>Kapsam<select id="tk_${m.mod}"><option value="">Tüm arşiv</option>${T.gruplar.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>${m.mod=='tam'?`<label>Cihaz<select id="tc_${m.mod}"><option value="oto">Otomatik</option><option value="gpu">Ekran kartı</option><option value="cpu">İşlemci</option></select></label>`:''}<label class="chk" title="Güncel raporlar da yeniden üretilir"><input type="checkbox" id="tz_${m.mod}"> Hepsini yeniden üret</label></div>
+  <div class="eylem"><button class="btn pr" ${T.arsiv_var?'':'disabled'} onclick="topluBas('${m.mod}')">${IC.oynat}${m.rapor!=null?'Güncelle':'Üret'}</button>${m.var?`<button class="btn" onclick="topluAc(event,'${esc(ad)}',0)">${IC.klasor}Klasörü aç</button>`:''}${m.rapor!=null?`<button class="btn" onclick="topluAc(event,'${esc(ad)}',1)">${IC.web}Dizin</button>`:''}</div>`}</div>`};
+ $('#main').innerHTML=`<h1>Klasör başına raporlar</h1><p class="lead">Arşivdeki her alan klasörü için ayrı PDF + Excel üretilir ve arşivin <b>RAPORLAR</b> klasörüne aynı klasör yapısıyla yazılır. 40 MB'ı aşan raporlar bölümlere ayrılır. Yalnız değişen klasörler yeniden üretilir.</p>
+ <div class="card tp-ar"><span class="sub">Arşiv</span><code>${esc(T.arsiv)}</code>${T.arsiv_var?'':'<b style="color:#c62828">klasör bulunamadı</b>'}<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button></div>
+ <div class="tp-g">${T.modlar.map(kart).join('')}</div>`;
+ if(T.modlar.some(m=>m.calisiyor))window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
+async function topluBas(mod){const k=$('#tk_'+mod).value;const x=await J('api/toplu/baslat',{mod,kapsam:k?[k]:[],zorla:$('#tz_'+mod).checked,cihaz:$('#tc_'+mod)?.value||'oto'});
+ if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' başladı');setTimeout(toplu,1500)}}
+async function topluDur(mod){const x=await J('api/toplu/durdur',{mod});if(x.hata)toast(x.hata);else{toast('Durduruluyor; çalışan klasörler birkaç saniye içinde duracak');toplu()}}
+async function arsivSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/arsiv',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata);toast('Arşiv değişti');toplu()}
 /* ---------------- Raporlar */
 async function raporlar(){const R=await J('api/raporlar');if(window._yeniRapor){const i=R.findIndex(r=>r.ad===window._yeniRapor);if(i>0)R.unshift(...R.splice(i,1));setTimeout(()=>{document.querySelector('tr.yenir')?.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>window._yeniRapor=null,8000)},100)}
- const TP=await J('api/toplu').catch(()=>[]);const tv=TP.filter(t=>t.var);
- $('#main').innerHTML=`<h1>Üretilmiş raporlar</h1><p class="lead">Üretilmiş raporlar. Paylaşım paketi: PDF + Excel + HTML tek zip.</p>`+(tv.length?`<div class="card" style="margin-bottom:14px"><b>Klasör başına raporlar</b> <span class="sub">arşivin RAPORLAR klasöründe, alan klasörü başına bir PDF + Excel</span><div class="tbl" style="margin-top:6px"><table>`+tv.map(t=>`<tr><td class="k"><b>${esc(t.ad)}</b></td><td>${t.rapor!=null?`${t.rapor} rapor · ${t.pano} pano · ${t.cekim} çekim${t.acil?` · <b style="color:var(--acil,#c62828)">${t.acil} acil</b>`:''}`:'<span class="sub">dizin henüz yok</span>'}${t.calisiyor?` <span class="sub">· üretiliyor: ${esc(t.son||'')}</span>`:t.tarih?` <span class="sub">· ${esc(t.tarih)}</span>`:''}</td><td style="white-space:nowrap"><span class="dl"><a href="#" onclick="topluAc(event,'${esc(t.ad)}',0)">${IC.klasor}Klasörü aç</a>${t.rapor!=null?`<a href="#" onclick="topluAc(event,'${esc(t.ad)}',1)">${IC.web}Dizin</a>`:''}</span></td></tr>`).join('')+`</table></div></div>`:'')+`<div id="rl"></div>`;
+ const TP=await J('api/toplu').catch(()=>({modlar:[]}));const tv=TP.modlar.filter(t=>t.var);
+ $('#main').innerHTML=`<h1>Üretilmiş raporlar</h1><p class="lead">Üretilmiş raporlar. Paylaşım paketi: PDF + Excel + HTML tek zip.</p>`+(tv.length?`<div class="card" style="margin-bottom:14px"><b>Klasör başına raporlar</b> <span class="sub">arşivin RAPORLAR klasöründe, alan klasörü başına bir PDF + Excel</span><div class="tbl" style="margin-top:6px"><table>`+tv.map(t=>`<tr><td class="k"><b>${esc(t.ad)}</b></td><td>${t.rapor!=null?`${t.rapor} rapor · ${t.pano} pano · ${t.cekim} çekim${t.acil?` · <b style="color:var(--acil,#c62828)">${t.acil} acil</b>`:''}`:'<span class="sub">dizin henüz yok</span>'}${t.calisiyor?` <span class="sub">· üretiliyor (${t.biten||0}/${t.birim||'?'} klasör) · <a href="#toplu">izle</a></span>`:t.tarih?` <span class="sub">· ${esc(t.tarih)}</span>`:''}</td><td style="white-space:nowrap"><span class="dl"><a href="#" onclick="topluAc(event,'${esc(t.ad)}',0)">${IC.klasor}Klasörü aç</a>${t.rapor!=null?`<a href="#" onclick="topluAc(event,'${esc(t.ad)}',1)">${IC.web}Dizin</a>`:''}</span></td></tr>`).join('')+`</table></div></div>`:'')+`<div id="rl"></div>`;
  paged('rap',$('#rl'),R,'<tr><th>Rapor</th><th>Kapsam</th><th>Tarih</th><th class="n">Çekim</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th>Dosyalar</th></tr>',
  r=>`<tr${r.ad===window._yeniRapor?' class="yenir"':''}><td class="k"><div class="kis" title="${esc(r.ad)}">${r.ad===window._yeniRapor?'<span class="pill yeni">yeni</span> ':''}${esc(r.ad)}</div></td><td><div class="kis" style="max-width:190px" title="${esc(kodOku(r.kapsam))}">${esc(kodOku(r.kapsam))}</div></td><td class="sub" style="white-space:nowrap">${esc(r.olusma)}</td><td class="n">${r.cekim}</td><td class="n">${r.acil||'·'}</td><td class="n">${r.oncelikli||'·'}</td><td class="n">${r.izle||'·'}</td><td>${links(r.ad)}</td></tr>`,'Henüz rapor yok. <a href="#uret">Rapor üret</a> sayfasından ilk raporu oluşturun.',[r=>r.ad,r=>r.kapsam,r=>r.olusma,r=>r.cekim,r=>r.acil||0,r=>r.oncelikli||0,r=>r.izle||0,null])}
 /* ---------------- Eşikler */
