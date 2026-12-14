@@ -596,8 +596,13 @@ def webview_pencere(url, ikon=None):
                 import webbrowser
                 webbrowser.open(adres); return
             webview.create_window(baslik or 'Fluke Reporter', adres, width=1200, height=900, text_select=True, zoomable=True)
-    webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True, js_api=Api())
-    webview.start(private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
+    # açılış: WebView2 hazırlanırken siyah pencere yerine temaya uyan "açılıyor" ekranı, sonra uygulama sayfası
+    acilis = ('<html><body style="margin:0;height:100vh;display:grid;place-items:center;font:15px Segoe UI,sans-serif;'
+              'background:#0f1115;color:#9aa3b2"><div>Fluke Reporter açılıyor…</div>'
+              '<style>@media (prefers-color-scheme: light){body{background:#f6f7f9!important;color:#5f6774!important}}</style></body></html>')
+    w = webview.create_window('Fluke Reporter', html=acilis, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
+                              js_api=Api(), background_color='#0f1115')
+    webview.start(lambda: w.load_url(url), private_mode=False, storage_path=str(OUT / '_webview'), icon=ikon)   # tema tercihi (localStorage) kalsın
     return True
 
 
