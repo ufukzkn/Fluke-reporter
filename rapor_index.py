@@ -58,6 +58,8 @@ def alan_adi(sec):
     """Arşiv alan klasörü adı → okunur ad: '7- PRES VE KURUTMALAR BÖLGESİ' → 'Pres ve Kurutmalar Bölgesi'."""
     import re
     t = re.sub(r'^\s*\d+\s*[-.)_]*\s*', '', sec or '').strip() or (sec or '')
+    if re.fullmatch(r'[A-ZÇĞİÖŞÜ0-9_-]+', t) and re.search(r'\d', t):   # kod (ör. OCT-TR23, U1-TR14) olduğu gibi kalır
+        return t
     return tr_baslik(t) if t.isupper() else t
 
 

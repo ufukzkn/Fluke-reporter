@@ -233,6 +233,19 @@ def tepeler(T, amb, dets, ok):
     return tepe
 
 
+def pano_disi(a, sp, pay=40):
+    """Sahipsiz sıcak nokta, tanınan elemanların (≥4) termaldeki kapsama kutusunun pay px dışında mı? Hizalama güvenliyse
+    ve aynı sütunda eleman yoksa (hat) pano dışı (tavan, arka plan, başka makine) olabilir; seviye en çok İzle."""
+    if a.get('align') != 'kabul':
+        return False
+    qs = [d['ir'] for d in a['dets'] if d.get('ir')]
+    if len(qs) < 4 or hat(a, sp) is not None:
+        return False
+    x0, y0 = min(q[0] for q in qs) - pay, min(q[1] for q in qs) - pay
+    x1, y1 = max(q[2] for q in qs) + pay, max(q[3] for q in qs) + pay
+    return not (x0 <= sp['x'] <= x1 and y0 <= sp['y'] <= y1)
+
+
 def hat(a, sp):
     """Sahipsiz sıcak noktayı aynı sütundaki elemana bağlar (kablo çıkışı / giriş bağlantısı): nokta elemanın termal
     kutusunun yatay aralığında (±10 px) ve dikeyde kutu yüksekliğinin en çok 2 katı uzakta. Döner (eleman no, 'altında'/'üstünde') ya da None."""
@@ -369,6 +382,13 @@ def classify(an):
             sp['sev'], sp['neden'] = judge(base, sp['tmax'], amb, dt_f if faz_ok else None, 'faz komşularına göre')
         else:   # hızlı taramada yalnız mutlak sıcaklık: komşu farkı eleman bilinmeden öznel kalıyor (kullanıcı kararı 14.12.2026)
             sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, None if hizli else dt_f, 'faz komşularına göre')
+            if sp['sev'] and sp.get('near') is None and pano_disi(an, sp):
+                sp['disari'] = True
+                if min(sp['x'], sp['y'], 767 - sp['x']) <= 60:   # üst/yan kenarda: tavan, kapı, arka plan (ör. U3-10011) → en çok İzle
+                    sp['sev'] = sp['sev'] if SEV_ORDER[sp['sev']] >= SEV_ORDER['İzle'] else 'İzle'
+                    sp['neden'] = [f"{sp['tmax']:.0f} °C, termal karenin kenarında ve tanınan elemanların dışında: pano dışı olabilir, fotoğrafla kontrol edin"]
+                else:
+                    sp['neden'] = sp['neden'] + ['tanınan elemanların dışında: tanınmayan bir eleman ya da pano dışı olabilir']
         spots.append(sp)
     if hizli:   # yakın noktaları birleştir: en sıcağı kalır, çevresindekiler sayılır
         kept = []
@@ -429,6 +449,8 @@ def findings(a):
             elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
+                out.append(dict(sev=sp['sev'], eleman=elem, no=None, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt, _hat=(sp['near'], 'yanında')))
+                continue
             elif (h := hat(a, sp)) is not None:
                 hd, yon = h; elem = f"S{i} · {a['dets'][hd]['ad']} #{hd + 1} {yon}"
                 txt += ' · aynı hatta bağlantı/kablo olabilir'
@@ -437,6 +459,8 @@ def findings(a):
             elif sp.get('yakin'):
                 elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak bölge'}.get(a['align'], 'hizalama yok')
                 txt += f" · yakınında {sp['yakin']} sıcak nokta daha"
+            elif sp.get('disari'):
+                elem = f"S{i} · eleman alanı dışında"
             else:
                 elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak nokta'}.get(a['align'], 'hizalama yok')
             out.append(dict(sev=sp['sev'], eleman=elem, no=None, tmax=sp['tmax'], dt=sp['dt'], aciklama=txt))
@@ -447,7 +471,7 @@ def findings(a):
     for f in [f for f in out if f.get('_hat')]:
         hd, yon = f.pop('_hat'); ana = next((o for o in out if o.get('no') == hd + 1), None)
         if ana and SEV_ORDER[f['sev']] >= SEV_ORDER[ana['sev']]:   # kablo elemandan daha kritikse ayrı kalır
-            ana['aciklama'] += f" · {'altındaki' if yon == 'altında' else 'üstündeki'} kablo/bağlantı da {f['tmax']:.0f} °C"
+            ana['aciklama'] += f" · {dict(altında='altındaki', üstünde='üstündeki').get(yon, 'yanındaki')} kablo/bağlantı da {f['tmax']:.0f} °C"
             out.remove(f)
     return sorted(out, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
 
@@ -682,6 +706,23 @@ def render_html(out, shots, meta, embed=True):
                                          (cnt['İzle'], 'izlenecek', ''))) + '</div>',
          '<div class="sev">' + ''.join(f'<div>{pill(k)}</div><div>{e(v)}</div>' for k, v in AKSIYON.items()) + '</div>']
     acil = sorted([(s, f) for s, f in allf if f['sev'] == 'Acil'], key=lambda t: -t[1]['tmax'])
+    # aynı çekimde elemana bağlanamayan acil noktalar özette tek satır (ör. "S1–S4 · 4 sıcak nokta (eleman tanınamadı)")
+    _tani = lambda f: f['no'] is None and ' · ' in f['eleman'] and f['eleman'].split(' · ', 1)[1] in ('eleman tanınamadı', 'sıcak nokta', 'sıcak bölge', 'hizalama yok')  # noqa: E731
+    grp = {}
+    for s, f in acil:
+        if _tani(f):
+            grp.setdefault(id(s), []).append(f)
+    yeni = []
+    for s, f in acil:
+        g = grp.get(id(s)) if _tani(f) else None
+        if g and len(g) > 1:
+            if f is not g[0]:
+                continue
+            ad = f['eleman'].split(' · ', 1)[1]; nolar = [x['eleman'].split(' · ')[0] for x in g]
+            f = dict(f, eleman=f"{min(nolar, key=lambda t: int(t[1:]))}–{max(nolar, key=lambda t: int(t[1:]))} · {len(g)} sıcak nokta ({ad})",
+                     aciklama=f"{min(x['tmax'] for x in g):.0f}–{f['tmax']:.0f} °C; " + f['aciklama'].split('; ')[-1])
+        yeni.append((s, f))
+    acil = yeni
     if acil:
         h.append('<h2>Acil bulgular</h2><div class="tbl"><table><tr><th>Pano</th><th>Çekim</th><th>Eleman / yer</th><th>Tmax</th><th>ΔT ortam</th><th>Gerekçe</th></tr>')
         for s, f in acil[:15]:
@@ -704,9 +745,9 @@ def render_html(out, shots, meta, embed=True):
     else:
       h.append(f'<p class="legend"><b>Görseller:</b> renkli çerçeve + numara = bulgu veren eleman; ince beyaz çerçeve = ölçülüp normal bulunan eleman; '
              f'S1, S2 … = elemana bağlanamayan sıcak nokta. Ayrıntılı ve süzülebilir liste Excel dosyasındadır.</p>'
-             f'<p class="legend"><b>Veri kalitesi:</b> fotoğraf–termal hizalaması {al["kabul"]} çekimde güvenli, {al["belirsiz"]} belirsiz, '
+             f'<div style="break-inside:avoid"><p class="legend"><b>Veri kalitesi:</b> fotoğraf–termal hizalaması {al["kabul"]} çekimde güvenli, {al["belirsiz"]} belirsiz, '
              f'{al["uyumsuz"]} uyumsuz (bunlarda elemana sıcaklık yazılmaz, genel sıcaklık kuralı uygulanır)'
-             + (f'; {nv} çekimde sıcaklık doğrulanamadı' if nv else '') + f'.</p><div class="bars">{bars}</div>')
+             + (f'; {nv} çekimde sıcaklık doğrulanamadı' if nv else '') + f'.</p><div class="bars">{bars}</div></div>')
     if allf:   # yalnız HTML'de: tüm bulgular, katlanır
         h.append(f'<details class="noprint" style="margin-top:14px"><summary>Tüm bulgular listesi ({len(allf)})</summary><div class="tbl"><table>'
                  '<tr><th>Kritiklik</th><th>Pano</th><th>Çekim</th><th>Eleman / yer</th><th>Tmax</th><th>Gerekçe</th></tr>')
@@ -748,10 +789,11 @@ def render_html(out, shots, meta, embed=True):
                 if fs:
                     h.append('<table class="bt"><colgroup><col style="width:22mm"><col style="width:52mm"><col style="width:17mm"><col style="width:17mm"><col></colgroup>'
                              '<tr><th>Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>')
-                    for f in fs[:5]:
+                    mx = 12 if len(grup) == 1 else 5   # sayfada tek çekim varsa yer var: daha çok bulgu
+                    for f in fs[:mx]:
                         h.append(f'<tr><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
                                  f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"])}</td></tr>')
-                    h.append('</table>' + (f'<div class="sub">+ {len(fs) - 5} bulgu daha (Excel → Bulgular)</div>' if len(fs) > 5 else ''))
+                    h.append('</table>' + (f'<div class="sub">+ {len(fs) - mx} bulgu daha (Excel → Bulgular)</div>' if len(fs) > mx else ''))
                 else:
                     h.append('<div class="sub ok">Eşik üstü bulgu yok.</div>')
                 el = [(i, d) for i, d in enumerate(s['dets'], 1) if 'tmax' in d]

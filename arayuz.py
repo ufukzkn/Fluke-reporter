@@ -88,6 +88,16 @@ class State:
                 w.append(f'{col}=?'); v.append(a[k])
         if a.get('nokta') == '1':
             w.append("o.tur='_nokta'")
+        yer = {'eleman': "o.tur!='_nokta'",   # bulgu nerede: elemanın kendisi mi, elemana bağlanan nokta mı, bağlanamayan nokta mı
+               'bagli': "o.tur='_nokta' AND (o.eleman LIKE '% içinde' OR o.eleman LIKE '% yanı' OR o.eleman LIKE '% altında' OR o.eleman LIKE '% üstünde')",
+               'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
+               'disari': "o.tur='_nokta' AND o.eleman LIKE '%eleman alanı dışında'",
+               'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
+               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')"}.get(a.get('yer', ''))
+        if yer:
+            w.append(f'({yer})')
+        if a.get('dtmin'):
+            w.append('o.dt>=?'); v.append(float(a['dtmin']))
         s = a.get('sev', '')
         if s == 'b':
             w.append("o.sev!='Normal'")
@@ -148,7 +158,7 @@ class State:
         except Exception:  # noqa: BLE001
             pass
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
-        return {'an': an, 'dosya': d, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
+        return {'an': an, 'dosya': d, 'turler': {k: v for k, v in fr.TR.items() if not k.endswith('_row') and k != 'unknown'}, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
                 'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(an, sha)}
 
