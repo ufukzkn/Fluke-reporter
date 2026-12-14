@@ -96,6 +96,9 @@ svg .b:hover{fill:rgba(79,195,247,.22);stroke-width:3.5}.fig svg .b.row{stroke:#
 .fig svg .s{fill:none;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.fig svg .s.Acil{stroke:#ff5252}.fig svg .s.Öncelikli{stroke:#ff9100}.fig svg .s.İzle{stroke:#ffd740}.fig svg .s.p{stroke:#e0e0e0;stroke-width:1.2}
 .fig svg text{font-weight:700;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:3px;stroke-linejoin:round}
 .fig svg .hl{stroke:#fff!important;stroke-width:4!important}tr.hl td{background:var(--hover)}
+tr.sel td{background:rgba(26,95,180,.22)}tr.sel td:first-child{box-shadow:inset 3px 0 0 #4ea1ff}
+.fig svg .sel{stroke:#4ea1ff!important;stroke-width:5!important;fill:rgba(78,161,255,.25)!important}
+@keyframes flash{0%{background:rgba(78,161,255,.6)}100%{background:rgba(26,95,180,.22)}}tr.flash td{animation:flash 1.2s ease-out}
 .rd{position:absolute;pointer-events:none;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
 .figcap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mut);margin:4px 2px 0}.figcap b{color:var(--ink);font-variant-numeric:tabular-nums}
 .itools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0}.itools .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px}
@@ -290,7 +293,7 @@ async function incele(sha){$('#main').innerHTML='<p class="empty">Çekim yüklen
  <div class="imgs"><figure><img src="api/dimg?sha=${sha}&t=o" loading="lazy" onerror="this.parentNode.innerHTML='<p class=sub>Hizalama kenarları yok (dönüşüm bulunamadı).</p>'"><figcaption>Hizalama kenarları: fotoğraf kenarları termalin üstünde (yeşil: kabul, sarı: aday). Pano çerçevesiyle örtüşmüyorsa hizalama yanlıştır.</figcaption></figure>
  <figure><img src="api/dimg?sha=${sha}&t=k" loading="lazy"><figcaption>${X.kamera_doymus?'Kamera ekranı doymuştu (Manuel aralık); yerine ölçümden çizilen termal gösteriliyor. Ölçülen sıcaklıklar etkilenmez.':'Kamera ekranı (kameranın kaydettiği önizleme)'}</figcaption></figure></div></div></details>`;
  window.scrollTo(0,0);ciz();figBagla($('#fv'),'v');figBagla($('#ft'),'t');fuzyon();kenar();
- $('#main').querySelectorAll('tr[data-k]').forEach(tr=>{if(!tr.dataset.k)return;tr.onmouseenter=()=>hl(tr.dataset.k);tr.onmouseleave=()=>hl()});
+ $('#main').querySelectorAll('tr[data-k]').forEach(tr=>{if(!tr.dataset.k)return;tr.style.cursor='pointer';tr.onmouseenter=()=>hl(tr.dataset.k);tr.onmouseleave=()=>hl();tr.onclick=e=>{if(e.target.closest('button,a,input,select'))return;sec(tr.dataset.k,'tablo')}});
  J('api/tgrid?sha='+sha).then(g=>{if(!IX||IX.sha!==sha||!g||!g.d)return;const b=atob(g.d),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);g.v=new Int16Array(u.buffer);IX.T=g;
   if(!$('#ft'))return;   // sayfadan çıkılmış
   $('#ft').parentNode.querySelector('.cap').textContent='°C okumak için imleci gezdir';if(hz)$('#fv').parentNode.querySelector('.cap').textContent='°C okumak için imleci gezdir';palet()}).catch(()=>{if($('#ft'))$('#ft').parentNode.querySelector('.cap').textContent='sıcaklık okunamadı (IS2 dosyası bulunamadı)'})}
@@ -301,8 +304,18 @@ function ciz(){const a=IX.a,fsv=Math.round(a.W/48),fst=18;const rows=new Set(['d
  $('#sv').innerHTML=!GOR.kut?'':buyukOnce(a.dets.map((d,i)=>[d.xyxy,kut(d.xyxy,i,d,fsv)]));
  const sp=GOR.tepe?a.peaks.map((p,i)=>({p,k:'p'+i,l:'P'+(i+1),c:'p'})):(a.spots||[]).map((p,i)=>({p,k:'s'+(i+1),l:'S'+(i+1),c:p.sev})).filter(x=>x.c);
  $('#st').innerHTML=(!GOR.kut?'':buyukOnce(a.dets.map((d,i)=>{const b=d.ir||d.ir_sira||(GOR.aday&&d.ir_aday);return b?[b,d.ir||d.ir_sira?kut(b,i,d,fst):kut(b,i,{...d,sev:'aday'},fst)]:null}).filter(Boolean)))+(GOR.sn||GOR.tepe?sp:[]).map(({p,k,l,c})=>`<g data-k="${k}"><circle class="s ${c}" cx="${p.x}" cy="${p.y}" r="9"></circle><text x="${p.x+9}" y="${p.y-6}" font-size="${fst}">${l}</text><title>${l} · ${p.tmax} °C</title></g>`).join('');
- document.querySelectorAll('#sv g,#st g').forEach(g=>{g.onmouseenter=()=>hl(g.dataset.k);g.onmouseleave=()=>hl()})}
-function hl(k){document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));if(!k)return;document.querySelectorAll(`[data-k="${k}"]`).forEach(e=>{e.tagName==='g'?e.querySelectorAll('rect,circle').forEach(x=>x.classList.add('hl')):e.classList.add('hl')})}
+ document.querySelectorAll('#sv g,#st g').forEach(g=>{g.onmouseenter=()=>hl(g.dataset.k);g.onmouseleave=()=>hl();g.onclick=e=>{if(IX.ciz)return;e.stopPropagation();sec(satirK(g.dataset.k),'gorsel')}});hl()}
+/* seçim: görseldeki kutuya/noktaya tıklayınca tablodaki satır kaydırılıp vurgulanır; satıra tıklayınca görselde işaretlenir */
+function sec(k,kaynak){IX.sec=IX.sec===k?null:k;hl();if(!IX.sec)return;
+ document.querySelectorAll(`#main tr[data-k="${k}"]`).forEach(tr=>{const c=tr.closest('.tbl');if(c&&kaynak==='gorsel'){const d=tr.getBoundingClientRect().top-c.getBoundingClientRect().top;c.scrollTop=c.scrollTop+d-c.clientHeight/2+tr.offsetHeight/2}
+  const r=tr.getBoundingClientRect();if(kaynak==='gorsel'&&(r.top<0||r.bottom>innerHeight))tr.scrollIntoView({block:'nearest',behavior:'smooth'});tr.classList.remove('flash');void tr.offsetWidth;tr.classList.add('flash')});
+ if(kaynak==='tablo'){const f=$('#fv').getBoundingClientRect();if(f.bottom<60)$('#fv').scrollIntoView({block:'start',behavior:'smooth'})}}
+/* sıcak noktanın kendi satırı yoksa (elemana bağlı nokta) bağlı olduğu elemanın satırı; yoksa tepe noktaları tablosundaki satırı */
+function satirK(k){if(document.querySelector(`#main tr[data-k="${k}"]`))return k;const m=/^s(\d+)$/.exec(k),sp=m&&IX.a.spots[m[1]-1];if(!sp)return k;
+ const d=sp.owner??sp.sira??sp.near??(sp.hat&&sp.hat[0]);if(d!=null&&document.querySelector(`#main tr[data-k="d${d}"]`))return 'd'+d;
+ const pi=IX.a.peaks.findIndex(p=>p.x===sp.x&&p.y===sp.y);return pi>=0?'p'+pi:k}
+function hl(k){document.querySelectorAll('.hl,.sel').forEach(e=>e.classList.remove('hl','sel'));const isle=(k,c)=>document.querySelectorAll(`[data-k="${k}"]`).forEach(e=>{e.tagName==='g'?e.querySelectorAll('rect,circle').forEach(x=>x.classList.add(c)):e.classList.add(c)});
+ if(IX&&IX.sec)isle(IX.sec,'sel');if(!k)return;document.querySelectorAll(`[data-k="${k}"]`).forEach(e=>{e.tagName==='g'?e.querySelectorAll('rect,circle').forEach(x=>x.classList.add('hl')):e.classList.add('hl')})}
 /* 'yalnız termal alanı': fotoğraf, termal kameranın gördüğü bölgeye yakınlaştırılır (kutu içinde kutu yerine) */
 function alanZum(on){const st=$('#fv .st'),FA=IX&&IX.FA,a=IX&&IX.a;if(!st)return;if(!on||!FA){st.style.transform='';return}
  const l=-FA[1]/FA[0]/a.W,t=-FA[3]/FA[2]/a.H,w=768/FA[0]/a.W,h=576/FA[2]/a.H,k=1/Math.max(w,h);
@@ -357,7 +370,7 @@ function buyut(f){const yer=document.createComment('fig'),st=f.querySelector('.s
  const kapat=()=>{st.style.transform='';f.querySelector('.rd').style.display='none';f.onwheel=f.onmousedown=f.ondblclick=null;yer.replaceWith(f);lb.remove();document.removeEventListener('keydown',esc_)};
  const esc_=e=>{if(e.key==='Escape')kapat()};document.addEventListener('keydown',esc_);lb.onclick=e=>{if(e.target===lb)kapat()}}
 document.addEventListener('keydown',e=>{if(!location.hash.startsWith('#incele/')||document.querySelector('.lb')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
- if(e.key==='ArrowLeft'&&IX?.onc)go('incele/'+IX.onc);if(e.key==='ArrowRight'&&IX?.son)go('incele/'+IX.son)});
+ if(e.key==='Escape'&&IX?.sec&&!document.querySelector('.lb')){IX.sec=null;hl()}if(e.key==='ArrowLeft'&&IX?.onc)go('incele/'+IX.onc);if(e.key==='ArrowRight'&&IX?.son)go('incele/'+IX.son)});
 /* tek tıkla işaret: not metni otomatik, istenirse ek açıklama sorulur */
 async function hizli(sha,etiket,metin){const ek=prompt(etiket+' — '+metin+'. Ek not (boş bırakılabilir):','');if(ek==null)return;await J('api/not',{sha,etiket,metin:metin+(ek?' — '+ek:'')});toast('Not kaydedildi');incele(sha)}
 async function notEkle(sha){await J('api/not',{sha,etiket:$('#ne').value,metin:$('#nm').value});toast('Not kaydedildi');incele(sha)}
