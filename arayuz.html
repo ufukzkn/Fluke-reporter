@@ -26,7 +26,7 @@ body{margin:0;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--in
 a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}
 header{position:sticky;top:0;z-index:10;background:var(--surf);border-bottom:1px solid var(--line)}
 .hbar{display:flex;align-items:center;gap:18px;max-width:1320px;margin:0 auto;padding:8px max(3vw,16px);flex-wrap:wrap}
-.brand{font-weight:700;font-size:16px;letter-spacing:-.01em;white-space:nowrap}.brand span{color:var(--acc)}
+.brand{font-weight:700;font-size:16px;letter-spacing:-.01em;white-space:nowrap;color:inherit;text-decoration:none;cursor:pointer;border-radius:6px;padding:2px 6px;margin-left:-6px}.brand:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}.brand:focus-visible{outline:2px solid var(--acc)}.brand span{color:var(--acc)}
 nav{display:flex;gap:2px;flex-wrap:wrap}nav button{border:0;background:none;padding:6px 11px;font:inherit;cursor:pointer;border-radius:6px;color:var(--mut)}
 nav button:hover{background:var(--surf2);color:var(--ink)}nav button.on{background:var(--surf2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)}
 .hr{margin-left:auto;display:flex;align-items:center;gap:6px}.ib{border:1px solid var(--line);background:var(--surf);color:var(--mut);border-radius:6px;height:30px;min-width:30px;padding:0 8px;cursor:pointer;font:inherit}
@@ -179,7 +179,7 @@ details.menu label{display:flex;align-items:center;gap:6px}details.menu select{h
 details.tech{margin-top:16px;padding:10px 14px}details.tech>summary{cursor:pointer}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:min(620px,calc(100vw - 40px));text-align:center;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}#toast.on{opacity:1}
 </style></head><body>
-<header><div class="hbar"><div class="brand">Fluke <span>Reporter</span></div><nav id="nav"></nav>
+<header><div class="hbar"><a class="brand" href="#durum" title="Ana sayfa" onclick="event.preventDefault();anaSayfa()">Fluke <span>Reporter</span></a><nav id="nav"></nav>
 <div class="hr"><span class="sub" id="upd"></span><button class="ib" id="ren" title="Arşivi yeniden tara" aria-label="Arşivi yeniden tara"></button><button class="ib" id="tema" title="Tema"></button></div></div></header>
 <div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
@@ -253,6 +253,7 @@ function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.
  return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
 async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route()}
 function go(t){location.hash=t}
+function anaSayfa(){if(location.hash==='#durum'||!location.hash)route();else go('durum');scrollTo(0,0)}
 function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);const t=parts[0]||'durum';
  tab=SAYFA[t]?t:({incele:'inceleme',pano:'durum'}[t]||'durum');const ust=SAYFA[tab];
  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k}')">${v}</button>`).join('');isRozet();
