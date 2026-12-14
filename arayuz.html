@@ -267,7 +267,9 @@ function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.
  if(!c&&!g)return 'Arşiv güncel · değişiklik yok';
  return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
 async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent='veri '+D.t.slice(0,16);route();arsivDenetle()}
-async function arsivDenetle(){const T=await J('api/toplu').catch(()=>null);const b=$('#arsivyok');if(!T||T.arsiv_var){b.hidden=true;return}
+async function arsivDenetle(){const T=await J('api/toplu').catch(()=>null);const b=$('#arsivyok');
+ if(T&&T.yeniden_baslat){b.innerHTML=`<div class="card" style="margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:var(--acc)"><b>Program güncellendi ama eski sürüm çalışıyor.</b><span class="sub" style="flex:1 1 240px">Yeni özelliklerin çalışması için yeniden başlatın.</span><button class="btn pr" onclick="J('api/yeniden-baslat',{});toast('Uygulama yeniden başlıyor…',8000)">Yeniden başlat</button></div>`;b.hidden=false;return}
+ if(!T||T.arsiv_var){b.hidden=true;return}
  b.innerHTML=`<div class="card" style="margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:#c62828"><b style="color:#c62828">${T.arsiv_secili?'Seçilen termal görüntü klasörüne ulaşılamıyor.':'Termal görüntü klasörü henüz seçilmedi.'}</b><span class="sub" style="flex:1 1 240px;overflow-wrap:anywhere">${T.arsiv_secili?esc(T.arsiv):'Raporlanacak IS2 dosyalarının bulunduğu klasörü seçin.'}</span><button class="btn pr" onclick="arsivSec()">${IC.klasor}Klasörü seç…</button></div>`;b.hidden=false}
 function go(t){location.hash=t}
 function anaSayfa(){if(location.hash==='#durum'||!location.hash)route();else go('durum');scrollTo(0,0)}

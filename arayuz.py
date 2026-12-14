@@ -73,6 +73,13 @@ def _git_hata(e):
     return e.splitlines()[-1] if e else 'bilinmeyen git hatası'
 
 
+def _kod_imzasi():   # çalışan kodun sürümü: .py dosyalarının değişme zamanları (git olmasa da çalışır)
+    return max((f.stat().st_mtime for f in ROOT.glob('*.py')), default=0)
+
+
+BASLANGIC_KODU = _kod_imzasi()
+
+
 def guncelleme_durum(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
     import shutil
@@ -615,6 +622,7 @@ class State:
         a = ayar_oku()
         return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili, 'gruplar': gruplar, 'modlar': modlar,
                 'kuyruk': [{'ad': k['ad'], 'kapsam': ', '.join(k['kapsam']) or 'Tüm arşiv'} for k in self.kuyruk],
+                'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac')}
 
     def toplu_baslat(self, mod, kapsam, zorla, cihaz):
