@@ -25,6 +25,7 @@ cd Fluke-reporter
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
   5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "Fluke Reporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
+- **Program takılırsa / güncelleme sonrası eski gibi davranırsa:** klasördeki `Temiz_Baslat.cmd`'ye çift tıkla (açık arayüzü kapatır, günceller, yeniden açar).
 - **Güncellemek:** uygulamada **Ayarlar → Program güncellemesi → Güncelle**, ardından **Yeniden başlat**. (Elle: klasörde `git pull`.) Paket listesi değiştiyse uygulama söyler; o zaman `.\Kur.cmd`'yi bir kez çalıştır.
 - **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.
 
