@@ -576,6 +576,13 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path == '/api/klasor':   # raporun PDF'ini Gezgin'de seçili göster
+                d = (OUT / str(body.get('rapor', ''))).resolve()
+                if not d.is_dir() or OUT.resolve() not in d.parents:
+                    return self.js({'hata': 'rapor klasörü bulunamadı'})
+                f = rapor_dosya(d, '.pdf')
+                subprocess.Popen(['explorer', '/select,', str(f)] if f.exists() else ['explorer', str(d)])
+                return self.js({'ok': True})
             if self.path == '/api/is/geri':
                 st.geri(str(body.get('is', ''))); return self.js({'ok': True})
             if self.path in ('/api/is/duraklat', '/api/is/devam', '/api/is/kaldir'):

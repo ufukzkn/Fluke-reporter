@@ -1,0 +1,203 @@
+"""Toplu rapor: arşivin klasör yapısını birebir koruyarak alan klasörü başına rapor üretir (otomatik kullanım).
+
+    python toplu_rapor.py                      # tüm arşiv, hızlı tarama
+    python toplu_rapor.py "06-ÜRETİM 4" --tam   # yalnız Üretim 4, modelli tam analiz (3 model)
+    python toplu_rapor.py --tam --max-mb 30
+
+Her alan klasörü (ör. 06-ÜRETİM 4/9- FIRINLAR BÖLGESİ) bir rapordur; PDF belirlenen boyutu aşacaksa panolar bölünmeden
+"Bölüm 1 (toplam 2)" … diye parçalanır. Çıktılar:
+    <hedef>/Hızlı tarama/<grup>/<alan>/<ad>.pdf  (+ .xlsx)
+    <hedef>/Tam analiz/<grup>/<alan>/<ad>.pdf    (+ .xlsx)
+Ara dosyalar (görseller, rapor.json) ciktilar/_toplu/ altında kalır; güncel olan rapor yeniden üretilmez, yarıda kesilen
+toplu iş yeniden çalıştırılınca kaldığı yerden sürer. Kaynak arşive hiçbir şey yazılmaz (hedef ayrı klasördür).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from rapor_index import OUT, rapor_dosya  # noqa: E402
+
+PY = sys.executable
+ATLA = ('01-PANO', 'RAPORLAR')
+# PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
+BPS0 = {'hizli': 100_000, 'tam': 110_000}
+
+
+def is2_say(d):
+    d = pathlib.Path(d)
+    if d.is_file():
+        return int(d.suffix.lower() == '.is2')
+    return sum(1 for f in d.rglob('*') if f.suffix.lower() == '.is2')   # Windows'ta glob büyük/küçük harfe duyarsız: tek tarama
+
+
+def _dogrudan(d):
+    return any(f.is_file() and f.suffix.lower() == '.is2' for f in d.iterdir())
+
+
+def birimler(root, kapsamlar):
+    """Rapor birimleri [(birim klasörü, [üyeler])], klasör yapısına göre:
+    grup/alan/pano/*.IS2 → alan başına bir rapor (üyeler: pano klasörleri);
+    grup/pano/*.IS2 (ADP gibi alansız gruplar, ya da grubun altındaki tek tük pano klasörleri) → grup başına bir rapor."""
+    out = []
+
+    def grup_isle(g, yalniz=None):
+        alansiz = []
+        for c in sorted(g.iterdir()):
+            if not c.is_dir() or (yalniz and c != yalniz):
+                continue
+            if _dogrudan(c):
+                alansiz.append(c)          # pano klasörü doğrudan grubun altında
+            else:
+                uy = [x for x in sorted(c.iterdir()) if is2_say(x)]
+                if uy:
+                    out.append((c, uy))
+        if alansiz:
+            out.append((g, alansiz))
+
+    for k in kapsamlar:
+        p = (root / k).resolve()
+        derin = len(p.relative_to(root).parts)
+        if derin == 0:
+            for g in sorted(root.iterdir()):
+                if g.is_dir() and not g.name.startswith(ATLA):
+                    grup_isle(g)
+        elif derin == 1:
+            grup_isle(p)
+        elif derin == 2 and _dogrudan(p):
+            out.append((p.parent, [p]))
+        else:
+            uy = [x for x in sorted(p.iterdir()) if is2_say(x)]
+            out.append((p, uy))
+    return [(b, uy) for b, uy in out if uy]
+
+
+def parcala(uyeler, sinir):
+    """Üyeleri (pano klasörleri) bölmeden en çok ~`sinir` çekimlik eşit parçalara ayırır: [[(yol, çekim sayısı)]]."""
+    ogeler = [(d, is2_say(d)) for d in uyeler]
+    ogeler = [(d, n) for d, n in ogeler if n]
+    toplam = sum(n for _, n in ogeler)
+    k = max(1, math.ceil(toplam / max(1, sinir)))
+    hedef = toplam / k   # parçalar eşit büyüklükte olsun (son parça küçük kalmasın)
+    parcalar, cur, say = [], [], 0
+    for d, n in ogeler:
+        if cur and say + n > hedef * 1.15 and len(parcalar) < k - 1:
+            parcalar.append(cur); cur, say = [], 0
+        cur.append((d, n)); say += n
+    if cur:
+        parcalar.append(cur)
+    return parcalar
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('kapsam', nargs='*', help='arşive göre grup ya da alan klasörü (boş: tüm arşiv)')
+    ap.add_argument('--arsiv', default=str(ROOT.parent / '2026 KAYITLARI'))
+    ap.add_argument('--hedef', default='', help='rapor kökü (varsayılan: arşiv kökünde RAPORLAR; kaynak klasörlere dokunulmaz)')
+    ap.add_argument('--tam', action='store_true', help='modelli tam analiz (varsayılan: hızlı tarama)')
+    ap.add_argument('--tek-model', action='store_true', help='tam analizde 3 model yerine yalnız A_v12')
+    ap.add_argument('--max-mb', type=float, default=40, help='bir PDF en çok bu kadar olsun (MB); aşacaksa bölümlenir')
+    ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
+    ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
+    a = ap.parse_args()
+    root = pathlib.Path(a.arsiv).resolve()
+    mod = 'tam' if a.tam else 'hizli'
+    hedef = (pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR') / ('Tam analiz' if a.tam else 'Hızlı tarama')
+    is_kok = OUT / '_toplu' / mod
+    hedef.mkdir(parents=True, exist_ok=True)
+    gun = open(hedef / '_uretim_gunlugu.txt', 'a', encoding='utf-8')
+
+    def yaz(m):
+        line = time.strftime('%d.%m.%Y %H:%M:%S ') + m
+        print(line, flush=True); gun.write(line + '\n'); gun.flush()
+
+    bl = birimler(root, a.kapsam or [''])
+    bps = BPS0[mod]
+    yaz(f'BASLA mod={mod} birim={len(bl)} çekim={sum(is2_say(x) for _, uy in bl for x in uy)} hedef={hedef}')
+    dizin, t0 = [], time.time()
+    for bi, (b, uyeler) in enumerate(bl, 1):
+        rel = b.relative_to(root)
+        sinir = max(40, int(a.max_mb * 1e6 * 0.9 / bps))
+        parcalar = parcala(uyeler, sinir)
+        hd = hedef / rel; hd.mkdir(parents=True, exist_ok=True)
+        uretilen = []
+        for pi, parca in enumerate(parcalar, 1):
+            wd = is_kok / rel / (f'bolum-{pi}' if len(parcalar) > 1 else '_')
+            wd.mkdir(parents=True, exist_ok=True)
+            (wd / 'kaynaklar.txt').write_text('\n'.join(d.relative_to(root).as_posix() for d, _ in parca), encoding='utf-8')
+            cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
+                   '--kapsam', rel.as_posix(), '--cihaz', a.cihaz] + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
+                + ([] if a.tam and a.tek_model else ['--ensemble'] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else [])
+            ts = time.time()
+            with open(wd / 'uretim.log', 'w', encoding='utf-8') as lf:
+                r = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=root)
+            son = (wd / 'uretim.log').read_text(encoding='utf-8', errors='replace').strip().splitlines()[-1:] or ['']
+            pdf = rapor_dosya(wd, '.pdf')
+            if r.returncode != 0 or not pdf.exists():
+                yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); continue
+            for ext in ('.pdf', '.xlsx'):
+                f = rapor_dosya(wd, ext)
+                if f.exists():
+                    shutil.copy2(f, hd / f.name); uretilen.append(f.name)
+            n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
+            if 'güncel' not in son[0] and n >= 20:
+                bps = max(BPS0[mod] * 0.5, 0.7 * bps + 0.3 * pdf.stat().st_size / n)
+            yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')
+                + f' · {n} çekim · {mb:.1f} MB · {time.time() - ts:.0f} s' + (' · güncel, yeniden üretilmedi' if 'güncel' in son[0] else ''))
+            try:
+                m = json.loads((wd / 'rapor.json').read_text(encoding='utf-8'))
+                c = {'Acil': 0, 'Öncelikli': 0, 'İzle': 0}
+                for s in m['shots']:
+                    for f in s['findings']:
+                        c[f['sev']] = c.get(f['sev'], 0) + 1
+                dizin.append({'yol': (rel / pdf.name).as_posix(), 'grup': rel.parts[0], 'alan': rel.parts[-1], 'bolum': pi, 'bolumler': len(parcalar),
+                              'pano': len({s['panel'] for s in m['shots']}), 'cekim': len(m['shots']), 'mb': round(mb, 1), **c})
+            except Exception:  # noqa: BLE001
+                pass
+        for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
+            if f.is_file() and f.suffix in ('.pdf', '.xlsx') and f.name not in uretilen and uretilen:
+                f.unlink()
+    (hedef / '_dizin.json').write_text(json.dumps(dizin, ensure_ascii=False, indent=1), encoding='utf-8')
+    dizin_html(hedef, dizin, mod)
+    yaz(f'BITTI {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
+
+
+def dizin_html(hedef, dizin, mod):
+    """RAPORLAR/<mod>/Dizin.html: tüm raporların tek sayfalık listesi (bağlantılı, seviye sayılarıyla)."""
+    import html
+    e = html.escape
+    renk = {'Acil': '#c62828', 'Öncelikli': '#ef6c00', 'İzle': '#f9a825'}
+    rows = []
+    for d in sorted(dizin, key=lambda x: (x['grup'], x['alan'], x['bolum'])):
+        cells = ''
+        for k in ('Acil', 'Öncelikli', 'İzle'):
+            yazi = '#8a6100' if k == 'İzle' else renk[k]
+            st = f'background:{renk[k]}22;color:{yazi};font-weight:700' if d[k] else 'color:#bbb'
+            cells += f'<td class="c" style="{st}">{d[k] or "·"}</td>'
+        ad = e(d['alan']) + (f' · bölüm {d["bolum"]}/{d["bolumler"]}' if d['bolumler'] > 1 else '')
+        rows.append(f'<tr><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a></td><td class="c">{d["pano"]}</td>'
+                    f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
+    baslik = 'Tam analiz' if mod == 'tam' else 'Hızlı tarama'
+    (hedef / 'Dizin.html').write_text(
+        '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Termal raporlar — ' + baslik + '</title><style>'
+        'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'
+        'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8}'
+        '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}</style></head><body>'
+        f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
+        f'<div style="color:#626a77;margin-bottom:14px">{len(dizin)} rapor · {sum(d["pano"] for d in dizin)} pano · '
+        f'{sum(d["cekim"] for d in dizin)} çekim · üretim {time.strftime("%d.%m.%Y %H:%M")}</div>'
+        '<table><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
+        + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
+        + '<th>MB</th></tr>' + ''.join(rows) + '</table></body></html>', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()
