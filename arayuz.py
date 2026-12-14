@@ -123,7 +123,7 @@ class State:
             one = [x.strip() for x in (OUT / '_one_cikan.txt').read_text(encoding='utf-8').split() if x.strip()]
         except OSError:
             one = []
-        onesql = f"(a.sha IN ({','.join('?' * len(one))}))" if one else '0'
+        onesql = ('(CASE a.sha ' + ' '.join(f'WHEN ? THEN {len(one) - k}' for k in range(len(one))) + ' ELSE 0 END)') if one else '0'   # dosyadaki sırayla
         v = one + v
         sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, d.alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
