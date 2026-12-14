@@ -233,6 +233,22 @@ def tepeler(T, amb, dets, ok):
     return tepe
 
 
+def hat(a, sp):
+    """Sahipsiz sıcak noktayı aynı sütundaki elemana bağlar (kablo çıkışı / giriş bağlantısı): nokta elemanın termal
+    kutusunun yatay aralığında (±10 px) ve dikeyde kutu yüksekliğinin en çok 2 katı uzakta. Döner (eleman no, 'altında'/'üstünde') ya da None."""
+    if a.get('align') != 'kabul':
+        return None
+    x, y, best = sp['x'], sp['y'], None
+    for di, d in enumerate(a['dets']):
+        q = d.get('ir')
+        if not q or not (q[0] - 10 <= x <= q[2] + 10):
+            continue
+        g = q[1] - y if y < q[1] else y - q[3] if y > q[3] else 0
+        if 0 < g <= 2 * (q[3] - q[1]) and (best is None or g < best[0]):
+            best = (g, di, 'üstünde' if y < q[1] else 'altında')
+    return best and (best[1], best[2])
+
+
 HIZLI_AL = dict(status='atlandi', reason='hızlı tarama: hizalama ve eleman tanıma yapılmadı', affine=None, direct=None)
 
 
@@ -413,6 +429,9 @@ def findings(a):
             elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
+            elif (h := hat(a, sp)) is not None:
+                hd, yon = h; elem = f"S{i} · {a['dets'][hd]['ad']} #{hd + 1} {yon}"
+                txt += ' · aynı hatta bağlantı/kablo olabilir'
             elif sp.get('yakin'):
                 elem = f"S{i} · " + {'kabul': 'eleman tanınamadı', 'atlandi': 'sıcak bölge'}.get(a['align'], 'hizalama yok')
                 txt += f" · yakınında {sp['yakin']} sıcak nokta daha"

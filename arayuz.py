@@ -138,6 +138,9 @@ class State:
         if not an:
             return None
         fr.classify(an)
+        for p in an.get('peaks', []):   # sahipsiz tepe: aynı sütundaki eleman (kablo çıkışı/girişi)
+            if p.get('owner') is None and p.get('near') is None and p.get('sira') is None and (h := fr.hat(an, p)):
+                p['hat'] = list(h)
         try:   # pano içi (görüntü ortası) parlaklığı: kapı/duvar aydınlık, pano içi karanlık olan çekimlerde de otomatik aydınlatma
             from PIL import Image
             g = Image.open(cache_dir(sha) / 'v.jpg').convert('L'); w, h = g.size
