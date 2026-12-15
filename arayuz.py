@@ -133,7 +133,18 @@ def yeniden_baslat():
     threading.Timer(0.8, os._exit, (0,)).start()
 
 
-def kilit_bilgi(d):   # toplu_rapor'un _kilit.json'u; 15 dk yenilenmemişse sahipsiz (None)
+def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgisayarlar (15 dk yenilenmeyen kayıt bayat)
+    out = []
+    for f in (d / '_calisanlar').glob('*.json') if (d / '_calisanlar').is_dir() else []:
+        try:
+            if time.time() - f.stat().st_mtime < 900:
+                out.append(json.loads(f.read_text(encoding='utf-8')))
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşımı bilmez: o çalışırken başlatılmaz); 15 dk yenilenmemişse yok
     kf = d / '_kilit.json'
     try:
         return None if time.time() - kf.stat().st_mtime > 900 else json.loads(kf.read_text(encoding='utf-8'))
@@ -593,11 +604,15 @@ class State:
                 bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
                 son = sat[bas:] if bas is not None else []
                 bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU '))
-                r['calisiyor'] = benim or (bool(son) and not bitti and time.time() - g.stat().st_mtime < 900)
+                cl = calisanlar(d); ben = platform.node()
+                r['calisiyor'] = benim or any(x.get('pc') == ben for x in cl)   # bu bilgisayarın üretimi (uygulama yeniden açılmış olabilir)
                 r['durduruluyor'] = r['calisiyor'] and (d / '_durdur').exists()
+                diger = [x for x in cl if x.get('pc') != ben]
                 kl = kilit_bilgi(d)
-                if kl and kl.get('pc') != platform.node():   # ortak klasörde başka bilgisayar üretiyor
-                    r['calisiyor'] = True; r['baska_pc'] = f"{kl.get('pc')} ({kl.get('kullanici', '')})"
+                if kl and kl.get('pc') != ben:
+                    diger.append(kl); r['eski_surum'] = True
+                if diger:   # ortak klasörde başka bilgisayar da üretiyor: klasörler paylaşılır, aynı rapor iki kez üretilmez
+                    r['baska_pc'] = ', '.join(f"{x.get('pc')} ({x.get('kullanici', '')})" for x in diger)
                 r['son'] = [x[11:] for x in son[-6:]]
                 if son:
                     import re as _re
@@ -652,7 +667,8 @@ class State:
             return {'hata': e}
         kl = kilit_bilgi(self.cikti_kok() / self.TOPLU[mod])
         if kl:
-            return {'hata': f"{kl.get('pc')} bilgisayarında {kl.get('kullanici', '')} bu üretimi çalıştırıyor ({kl.get('basla')} başladı)."}
+            return {'hata': f"{kl.get('pc')} bilgisayarında {kl.get('kullanici', '')} programın eski sürümüyle üretiyor ({kl.get('basla')} başladı); "
+                            "o bitince ya da o bilgisayar güncellenince başlatın."}
         if any(m.get('calisiyor') for m in self.toplu_durum()['modlar'] if m['mod'] == mod):
             return {'hata': 'bu tür zaten çalışıyor'}
         for k in kapsam:

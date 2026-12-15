@@ -118,6 +118,52 @@ def kopyala_atomik(kaynak, hedef_dosya):
     return False
 
 
+def ortak_imza(root, uyeler, anahtar):
+    """Bilgisayardan bağımsız imza: arşive göre göreli IS2 yolları + boyut + zaman, eşikler, rapor kodu, mod.
+    Ortak çıktı klasöründeki rapor bu imzayı taşıyorsa başka bilgisayar onu yeniden üretmez."""
+    import hashlib
+    h = hashlib.sha256(anahtar.encode())
+    for f in (ROOT / 'config' / 'esik_tablosu.json', ROOT / 'fluke_rapor.py'):
+        h.update(f.read_bytes())
+    dosyalar = sorted({f for d in map(pathlib.Path, uyeler) for f in ([d] if d.is_file() else d.rglob('*')) if f.suffix.lower() == '.is2'})
+    for f in dosyalar:
+        st = f.stat(); h.update(f'{f.relative_to(root).as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
+    return h.hexdigest()[:20]
+
+
+def paylasilan_hazir(hedef, birim, oi, excelsiz, en_erken=0):
+    try:
+        es = [x for x in json.loads((hedef / '_dizin.json').read_text(encoding='utf-8')) if birim_of(x) == birim]
+    except Exception:  # noqa: BLE001
+        return None
+    if not es or any(x.get('oi') != oi or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
+        return None
+    if not all((hedef / x['yol']).exists() and (excelsiz or (hedef / x['yol']).with_suffix('.xlsx').exists()) for x in es):
+        return None
+    return es
+
+
+def dizin_birlestir(hedef, kayitlar):
+    """Ortak _dizin.json'a bu kayıtların birimlerini işler (başka bilgisayar da yazıyor olabilir: kısa kilit, tazeden oku).
+    Diğer birimlerin kayıtları korunur; dosyası silinmiş kayıtlar atılır. Birleşmiş dizini döndürür."""
+    dk = hedef / '_dizin.kilit'
+    for _ in range(120):
+        if kilit_al(dk) is None:
+            break
+        time.sleep(0.5)
+    try:
+        try:
+            eski = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            eski = []
+        islenen = {birim_of(x) for x in kayitlar}
+        yeni = [x for x in eski if birim_of(x) not in islenen and (hedef / x['yol']).exists()] + list(kayitlar)
+        yaz_atomik(hedef / '_dizin.json', json.dumps(yeni, ensure_ascii=False, indent=1))
+        return yeni
+    finally:
+        dk.unlink(missing_ok=True)
+
+
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
     return x.get('birim') or x['yol'].rsplit('/', 1)[0]
 
@@ -169,22 +215,28 @@ def main():
             pass
     is_kok = OUT / '_toplu' / mod
     hedef.mkdir(parents=True, exist_ok=True)
-    kf = hedef / '_kilit.json'
-    sahip = kilit_al(kf)
-    if sahip:
-        print(f"KILITLI {sahip.get('pc')} bilgisayarında {sahip.get('kullanici', '')} çalıştırıyor ({sahip.get('basla')} başladı); "
-              f"aynı anda ikinci üretim başlatılmadı.", flush=True)
+    eski_k = kilit_oku(hedef / '_kilit.json')   # programın eski sürümü (klasör paylaşımını bilmez) çalışıyorsa beklenir
+    if eski_k:
+        print(f"KILITLI {eski_k.get('pc')} bilgisayarında {eski_k.get('kullanici', '')} programın eski sürümüyle çalıştırıyor "
+              f"({eski_k.get('basla')} başladı); o bitince ya da o bilgisayar güncellenince başlatın.", flush=True)
         sys.exit(4)
     import atexit
-    atexit.register(lambda: kf.unlink(missing_ok=True) if (kilit_oku(kf) or {}).get('pid') == os.getpid() else None)
+    import platform
+    (hedef / '_calisanlar').mkdir(exist_ok=True); (hedef / '_kilit').mkdir(exist_ok=True)
+    kf = hedef / '_calisanlar' / f'{platform.node()}_{os.getpid()}.json'   # bilgi: kim çalışıyor (engellemez; klasörler paylaşılır)
+    kf.write_text(json.dumps({'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
+                              'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time()}, ensure_ascii=False), encoding='utf-8')
+    tutulan = set()   # bu çalıştırmanın sahiplendiği klasör kilitleri
+    atexit.register(lambda: [f.unlink(missing_ok=True) for f in [kf, *tutulan]])
     nabiz_dur = threading.Event()
 
-    def nabiz():   # kilidi canlı tut (başka bilgisayar bayat sanmasın)
+    def nabiz():   # kayıt ve klasör kilitleri canlı kalsın (başka bilgisayar bayat sanmasın)
         while not nabiz_dur.wait(60):
-            try:
-                os.utime(kf)
-            except OSError:
-                pass
+            for f in [kf, *list(tutulan)]:
+                try:
+                    os.utime(f)
+                except OSError:
+                    pass
     threading.Thread(target=nabiz, daemon=True).start()
     try:
         eski_dizin = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
@@ -244,10 +296,55 @@ def main():
             lf.write('\nMotor beklenmedik biçimde kapandı (bellek yetmemiş olabilir).\n')
         return subprocess.CompletedProcess(argv, -1)
 
+    ertelenen = []
+
+    def birim_kilidi(b):
+        import hashlib
+        return hedef / '_kilit' / (hashlib.sha1(b.relative_to(root).as_posix().encode('utf-8')).hexdigest()[:12] + '.json')
+
     def birim_isle(bi, b, uyeler):
         if durdur.exists():
             return
         rel = b.relative_to(root)
+        oi = ortak_imza(root, uyeler, mod + ('+ens' if a.tam and a.ensemble else ''))
+
+        def hazir_mi():
+            en_erken = 0
+            if a.zorla:   # yeniden üretimde: yalnız bu (ya da şu an süren ortak) çalıştırmada üretilenler kabul
+                en_erken = t0
+                for f in (hedef / '_calisanlar').glob('*.json'):
+                    try:
+                        if time.time() - f.stat().st_mtime < KILIT_OMUR:
+                            en_erken = min(en_erken, json.loads(f.read_text(encoding='utf-8')).get('basla_ts', t0))
+                    except Exception:  # noqa: BLE001
+                        pass
+            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, a.excelsiz, en_erken)
+            if hazir:   # başka bilgisayarda (ya da önceki çalıştırmada) üretilmiş, kaynaklar değişmemiş
+                with kilit:
+                    dizin.extend(hazir)
+                yaz(f'TAMAM [{bi}/{len(bl)}] {rel} · güncel, ortak klasörde hazır (yeniden üretilmedi)')
+            return bool(hazir)
+        if hazir_mi():
+            return
+        kb = birim_kilidi(b)
+        sahip = kilit_al(kb)
+        if sahip:
+            with kilit:
+                ertelenen.append((bi, b, uyeler))
+            yaz(f"BEKLE {rel}: {sahip.get('pc')} ({sahip.get('kullanici', '')}) bilgisayarında üretiliyor; bitince bakılacak"); return
+        tutulan.add(kb)
+        try:
+            if hazir_mi():   # kilidi alana dek öteki bitirmiş olabilir
+                return
+            birim_uret(bi, b, uyeler, rel, oi)
+            with kilit:
+                benimki = [x for x in dizin if birim_of(x) == rel.as_posix()]
+            if benimki:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
+                dizin_birlestir(hedef, benimki)
+        finally:
+            tutulan.discard(kb); kb.unlink(missing_ok=True)
+
+    def birim_uret(bi, b, uyeler, rel, oi):
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
         hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
@@ -300,7 +397,7 @@ def main():
                 with kilit:
                     dizin.append({'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
-                                  'mb': round(mb, 1), **c})
+                                  'mb': round(mb, 1), 'oi': oi, 'zaman': time.time(), **c})
             except Exception:  # noqa: BLE001
                 pass
         if not uretilen:
@@ -324,6 +421,16 @@ def main():
                 fu.result()
             except Exception as e:  # noqa: BLE001
                 yaz(f'HATA {e!r}'[:300])
+        while ertelenen and not durdur.exists():   # başka bilgisayarın üretmekte olduğu klasörler: bitince ortak sonuç kullanılır
+            sira, ertelenen[:] = list(ertelenen), []
+            bos = [x for x in sira if kilit_oku(birim_kilidi(x[1])) is None]
+            for x in sira:
+                if x not in bos:
+                    ertelenen.append(x)
+            for x in bos:
+                birim_isle(*x)
+            if ertelenen and len(ertelenen) == len(sira):
+                time.sleep(15)
     biten.set()
     for p in isciler:   # kalıcı motorlar: stdin kapanınca kendiliğinden biter
         try:
@@ -332,10 +439,7 @@ def main():
             p.kill()
     durduruldu = durdur.exists()
     durdur.unlink(missing_ok=True)
-    eski = eski_dizin   # kısmi çalıştırmada (tek alan vb.) diğer birimlerin kayıtları korunur
-    islenen = {birim_of(x) for x in dizin}   # yalnız bu çalıştırmada üretilen birimlerin eski kayıtları değişir
-    dizin = [x for x in eski if birim_of(x) not in islenen and (hedef / x['yol']).exists()] + dizin
-    yaz_atomik(hedef / '_dizin.json', json.dumps(dizin, ensure_ascii=False, indent=1))
+    dizin = dizin_birlestir(hedef, dizin)
     dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
 
