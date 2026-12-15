@@ -663,9 +663,32 @@ details>summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 @page{size:A4;margin:10mm 11mm}
 @media print{body{font-size:9.5pt}.wrap{padding:0;max-width:none}.noprint{display:none!important}h1{font-size:20pt}
  thead{display:table-header-group}tr{break-inside:avoid}
- .page{height:276mm;overflow:hidden;margin:0;break-after:page}.im{height:70mm}.shot{margin:2mm 0 3mm;break-inside:avoid}
+ .page{height:276mm;overflow:hidden;margin:0;break-after:page}.page.uzun{height:auto;min-height:276mm;overflow:visible}.page.uzun .shot{break-inside:auto}
+ .im{height:70mm}.shot{margin:2mm 0 3mm;break-inside:avoid}
  table.bt{font-size:8.5pt}table.bt th,table.bt td{padding:2px 5px}}
 """
+
+
+# Pano sayfaları: çekimler bulgu sayısına göre yerleştirilir (sayfada en çok 2 çekim). Yükseklikler mm, PDF ölçüsünden (A4, 10 mm
+# kenar, 9,5 pt): fotoğraf satırı 70 + başlık ≈ 12, bulgu tablosu başlığı 6 + satır başına ≈ 6 (gerekçe iki satıra kayabilir).
+SAYFA, SAYFA_ILK = 250, 228   # kullanılabilir yükseklik: bant + pano başlığı düşülmüş; ilk sayfada değerlendirme kutusu da var
+
+
+def shot_yuk(s):
+    n = len(s['findings'])
+    return 84 + (6 + 6 * n if n else 6) + (5 if s.get('notes') else 0)
+
+
+def sayfala(ss):
+    sayfalar, cur, y = [], [], 0
+    for s in ss:
+        alan = SAYFA_ILK if not sayfalar else SAYFA
+        if cur and (len(cur) >= 2 or y + shot_yuk(s) > alan):
+            sayfalar.append(cur); cur, y = [], 0
+        cur.append(s); y += shot_yuk(s)
+    if cur:
+        sayfalar.append(cur)
+    return sayfalar
 
 
 def pill(s):
@@ -834,13 +857,14 @@ def render_html(out, shots, meta, embed=True):
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), None)
         cs = ' · '.join(f'{c[k]} {k.lower()}' for k in ('Acil', 'Öncelikli', 'İzle') if c[k]) or 'bulgu yok'
         ss = sorted(ss, key=lambda s: (min((SEV_ORDER[f['sev']] for f in s['findings']), default=3), s['date']))
-        sayfalar = [ss[i:i + 2] for i in range(0, len(ss), 2)]
+        sayfalar = sayfala(ss)
         for pi, grup in enumerate(sayfalar):
             yeni_alan = (g, sec) != son_alan; son_alan = (g, sec)
             yer = f'{e(g)} › {e(alan_adi(sec))}'
             ptitle = f'{e(pan)}{" · " + e(ad) if ad else ""}{" " + pill(ws) if ws else ""}'
             psub = f'{n} çekim · {cs}' + (f' · sayfa {pi + 1}/{len(sayfalar)}' if len(sayfalar) > 1 else '')
-            h.append(f'<section class="page"{f" id={chr(34)}{anc}{chr(34)}" if pi == 0 else ""}>'
+            uzun = sum(map(shot_yuk, grup)) > (SAYFA_ILK if pi == 0 else SAYFA)   # tek çekim sayfaya sığmıyor: sonraki sayfaya akar
+            h.append(f'<section class="page{" uzun" if uzun else ""}"{f" id={chr(34)}{anc}{chr(34)}" if pi == 0 else ""}>'
                      f'<div class="band">{f"<h1 class={chr(34)}alan{chr(34)}>{yer}</h1>" if yeni_alan else f"<span>{yer}</span>"}'
                      f'<a href="#ozet">↑ özet</a></div>'
                      f'<div class="ph">{f"<h2>{ptitle}</h2>" if pi == 0 else f"<div class={chr(34)}h2{chr(34)}>{ptitle}</div>"}'
@@ -861,11 +885,10 @@ def render_html(out, shots, meta, embed=True):
                 if fs:
                     h.append('<table class="bt"><colgroup><col style="width:22mm"><col style="width:52mm"><col style="width:17mm"><col style="width:17mm"><col></colgroup>'
                              '<tr><th>Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>')
-                    mx = 12 if len(grup) == 1 else 5   # sayfada tek çekim varsa yer var: daha çok bulgu
-                    for f in fs[:mx]:
+                    for f in fs:   # bütün bulgular (15.12.2026'ya dek 5 / 12'de kesiliyordu; kalanlar yalnız Excel'deydi)
                         h.append(f'<tr><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
                                  f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"])}</td></tr>')
-                    h.append('</table>' + (f'<div class="sub">+ {len(fs) - mx} bulgu daha (Excel → Bulgular)</div>' if len(fs) > mx else ''))
+                    h.append('</table>')
                 else:
                     h.append('<div class="sub ok">Eşik üstü bulgu yok.</div>')
                 el = [(i, d) for i, d in enumerate(s['dets'], 1) if 'tmax' in d]

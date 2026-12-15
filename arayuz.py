@@ -172,12 +172,9 @@ def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgi
     return out
 
 
-def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşımı bilmez: o çalışırken başlatılmaz); 15 dk yenilenmemişse yok
-    kf = d / '_kilit.json'
-    try:
-        return None if time.time() - kf.stat().st_mtime > 900 else json.loads(kf.read_text(encoding='utf-8'))
-    except Exception:  # noqa: BLE001
-        return None
+def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşımı bilmez: o çalışırken başlatılmaz); sahipsizse silinir
+    import toplu_rapor as tr
+    return tr.eski_kilit(d / '_kilit.json')
 
 
 class State:
@@ -687,8 +684,17 @@ class State:
                 r['son_kapsam'] = json.loads((OUT / f'_toplu_{mod}_kapsam.json').read_text(encoding='utf-8'))
             except Exception:  # noqa: BLE001
                 r['son_kapsam'] = []
-            try:
-                dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
+            try:   # sayılar her zaman diskteki ortak dizinden (bütün raporlar); ağda o an okunamazsa son okunan kullanılır
+                import toplu_rapor as tr
+                try:
+                    dz = tr.dizin_oku(d); self._dz_son = {**getattr(self, '_dz_son', {}), mod: (str(d), dz)}
+                except OSError:
+                    o = getattr(self, '_dz_son', {}).get(mod)
+                    if not o or o[0] != str(d):
+                        raise
+                    dz = o[1]; r['dizin_eski'] = True
+                if not dz and not (d / '_dizin.json').exists():
+                    raise FileNotFoundError
                 r['sonlar'] = [{'yol': x['yol'], 'ad': x['yol'].rsplit('/', 1)[-1], 'birim': x.get('birim', '')}
                                for x in sorted(dz, key=lambda x: -x.get('zaman', 0))[:5] if x.get('zaman')]
                 r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
@@ -711,8 +717,10 @@ class State:
                 r['durduruluyor'] = r['calisiyor'] and (d / '_durdur').exists()
                 diger = [x for x in cl if x.get('pc') != ben]
                 kl = kilit_bilgi(d)
-                if kl and kl.get('pc') != ben:
+                if kl and not kl.get('bende'):
                     diger.append(kl); r['eski_surum'] = True
+                elif kl:   # bu bilgisayarda eski sürümle başlatılmış üretim hâlâ sürüyor: arayüzden durdurulabilir
+                    r['eski_bende'] = {'pid': kl.get('pid'), 'basla': kl.get('basla')}
                 if diger:   # ortak klasörde başka bilgisayar da üretiyor: klasörler paylaşılır, aynı rapor iki kez üretilmez
                     r['baska_pc'] = ', '.join(f"{x.get('pc')} ({x.get('kullanici', '')})" for x in diger)
                 r['son'] = [x[11:] for x in son[-6:]]
@@ -852,6 +860,9 @@ class State:
         if e:
             return {'hata': e}
         kl = kilit_bilgi(self.cikti_kok() / self.TOPLU[mod])
+        if kl and kl.get('bende'):
+            return {'hata': f"Bu bilgisayarda programın eski sürümüyle başlatılmış bir üretim sürüyor ({kl.get('basla')} başladı). "
+                            "Bitmesini bekleyin ya da kartındaki “Eski işi durdur” ile durdurun.", 'eski_bende': True}
         if kl:
             return {'hata': f"{kl.get('pc')} bilgisayarında {kl.get('kullanici', '')} programın eski sürümüyle üretiyor ({kl.get('basla')} başladı); "
                             "o bitince ya da o bilgisayar güncellenince başlatın."}
@@ -1135,6 +1146,10 @@ def make_handler(st):
                 return self.js(st.toplu_sira(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                              bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
                                              bool(body.get('ensemble'))))
+            if self.path == '/api/toplu/eski-durdur':   # bu bilgisayardaki eski sürüm üretimini durdur (arayüz onay aldıktan sonra)
+                import toplu_rapor as tr
+                ad = st.TOPLU.get(str(body.get('mod', '')))
+                return self.js(tr.eski_durdur(st.cikti_kok() / ad / '_kilit.json') if ad else {'hata': 'bilinmeyen tür'})
             if self.path == '/api/toplu/durdur':
                 return self.js(st.toplu_durdur(str(body.get('mod', ''))))
             if self.path == '/api/guncelle':

@@ -110,6 +110,57 @@ def pid_canli(pid):   # bu bilgisayarda bu numaralı süreç çalışıyor mu (W
         return True
 
 
+def eski_kilit(kf):
+    """Programın ESKİ sürümünün _kilit.json'u: {pc, kullanici, pid, basla, bende}; yoksa / bayatsa None. Kilit bu bilgisayarınsa
+    ve o süreç artık çalışmıyorsa (ya da o numara artık toplu üretim değilse) kilit sahipsizdir: silinir (15.12.2026: eski
+    sürümle başlatılıp program güncellenince yeni sürüm "eski sürüm çalışıyor" deyip başlatmıyordu)."""
+    import platform
+    k = kilit_oku(kf)
+    if not k:
+        return None
+    k['bende'] = k.get('pc') == platform.node()
+    if k['bende'] and eski_surec(k.get('pid')) is None:
+        sil(kf); return None
+    return k
+
+
+def eski_surec(pid):   # bu bilgisayarda çalışan, verilen numaralı toplu üretim süreci (psutil.Process) ya da None
+    try:
+        import psutil
+        p = psutil.Process(int(pid))
+        return p if p.is_running() and 'toplu_rapor.py' in ' '.join(p.cmdline()) else None
+    except Exception:  # noqa: BLE001   süreç yok, erişilemiyor ya da psutil yok
+        return None if not pid_canli(pid or 0) else _Sahte(int(pid))
+
+
+class _Sahte:   # psutil yoksa: canlı ama ayrıntısı okunamayan süreç
+    def __init__(self, pid):
+        self.pid = pid
+
+
+def eski_durdur(kf):
+    """Bu bilgisayardaki eski sürüm toplu üretimini (ve alt süreçlerini: motor, Edge) durdurur, kilidi siler."""
+    k = kilit_oku(kf)
+    import platform
+    if not k or k.get('pc') != platform.node():
+        return {'hata': 'Durdurulacak eski iş bu bilgisayarda değil.'}
+    p = eski_surec(k.get('pid'))
+    if p is not None:
+        import psutil
+        try:
+            pp = psutil.Process(p.pid); cocuk = pp.children(recursive=True)
+            for x in cocuk + [pp]:
+                try:
+                    x.kill()
+                except psutil.Error:
+                    pass
+            psutil.wait_procs(cocuk + [pp], timeout=10)
+        except psutil.Error:
+            pass
+    sil(kf)
+    return {'ok': True}
+
+
 def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bilgisayar) okuyorsa Windows silmeyi reddeder; kısa aralıkla yeniden dener
     for _ in range(25):
         try:
@@ -168,9 +219,32 @@ def sinir_asan(es, max_mb):   # parça sınırı düşürüldüyse yeni sınır�
     return any(x.get('mb', 0) > max_mb and x.get('pano', 1) > 1 for x in es)
 
 
+def dizin_oku(hedef):
+    """Ortak _dizin.json. Yoksa []. Okunamazsa (ağ kesintisi, başka bilgisayar o an yazıyor) birkaç kez dener, olmazsa OSError:
+    okunamayan dizin "boş" sayılırsa birleştirmede bütün eski kayıtlar silinir (15.12.2026: ağda 45 rapor → 1 rapor)."""
+    f = hedef / '_dizin.json'
+    for i in range(12):
+        try:
+            return json.loads(f.read_text(encoding='utf-8'))
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError):
+            time.sleep(0.5)
+    raise OSError(f'ortak rapor dizini okunamadı: {f}')
+
+
+def var_mi(f):   # dosya gerçekten yok mu? (ağ hatasında "yok" denmez: kayıt silinmesin)
+    try:
+        os.stat(uzun(f)); return True
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
 def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None):
     try:
-        es = [x for x in json.loads((hedef / '_dizin.json').read_text(encoding='utf-8')) if birim_of(x) == birim]
+        es = [x for x in dizin_oku(hedef) if birim_of(x) == birim]
     except Exception:  # noqa: BLE001
         return None
     if not es or any(x.get('oi') != oi or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
@@ -184,23 +258,25 @@ def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None):
 
 def dizin_birlestir(hedef, kayitlar):
     """Ortak _dizin.json'a bu kayıtların birimlerini işler (başka bilgisayar da yazıyor olabilir: kısa kilit, tazeden oku).
-    Diğer birimlerin kayıtları korunur; dosyası silinmiş kayıtlar atılır. Birleşmiş dizini döndürür."""
-    dk = hedef / '_dizin.kilit'
+    Diğer birimlerin kayıtları korunur; dosyası gerçekten silinmiş kayıtlar atılır. Birleşmiş dizini döndürür; ortak dizin
+    okunamazsa hiçbir şey yazmaz ve None döndürür (sonraki birleştirmede yeniden denenir)."""
+    dk = hedef / '_dizin.kilit'; aldim = False
     for _ in range(120):
         if kilit_al(dk) is None:
-            break
+            aldim = True; break
         time.sleep(0.5)
     try:
         try:
-            eski = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
-        except Exception:  # noqa: BLE001
-            eski = []
+            eski = dizin_oku(hedef)
+        except OSError:
+            return None
         islenen = {birim_of(x) for x in kayitlar}
-        yeni = [x for x in eski if birim_of(x) not in islenen and (hedef / x['yol']).exists()] + list(kayitlar)
+        yeni = [x for x in eski if birim_of(x) not in islenen and var_mi(hedef / x['yol'])] + list(kayitlar)
         yaz_atomik(hedef / '_dizin.json', json.dumps(yeni, ensure_ascii=False, indent=1))
         return yeni
     finally:
-        sil(dk)
+        if aldim:   # yalnız kendi aldığı kilidi siler (60 sn bekleyip alamadıysa başkasınınkine dokunmaz)
+            sil(dk)
 
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
@@ -258,7 +334,7 @@ def main():
             pass
     is_kok = OUT / '_toplu' / mod
     hedef.mkdir(parents=True, exist_ok=True)
-    eski_k = kilit_oku(hedef / '_kilit.json')   # programın eski sürümü (klasör paylaşımını bilmez) çalışıyorsa beklenir
+    eski_k = eski_kilit(hedef / '_kilit.json')   # programın eski sürümü (klasör paylaşımını bilmez) çalışıyorsa beklenir
     if eski_k:
         print(f"KILITLI {eski_k.get('pc')} bilgisayarında {eski_k.get('kullanici', '')} programın eski sürümüyle çalıştırıyor "
               f"({eski_k.get('basla')} başladı); o bitince ya da o bilgisayar güncellenince başlatın.", flush=True)
@@ -385,8 +461,8 @@ def main():
             ilerleme()
             with kilit:
                 benimki = [x for x in dizin if birim_of(x) == rel.as_posix()]
-            if benimki:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
-                dizin_birlestir(hedef, benimki)
+            if benimki and dizin_birlestir(hedef, benimki) is None:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
+                yaz(f'UYARI {rel}: ortak rapor dizini okunamadı; kayıt iş sonunda yeniden denenecek')
         finally:
             tutulan.discard(kb); sil(kb)
 
@@ -510,13 +586,16 @@ def main():
             p.kill()
     durduruldu = durdur.exists()
     durdur.unlink(missing_ok=True)
-    dizin = dizin_birlestir(hedef, dizin)
-    dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
+    tum = dizin_birlestir(hedef, dizin)
+    if tum is None:   # ağ: ortak dizin okunamadı; eksik bir dizinle eskisinin üstüne yazılmaz
+        yaz('UYARI ortak rapor dizini okunamadı; Dizin.html bu kez güncellenmedi (raporlar yerinde, sonraki çalıştırmada düzelir)')
+    else:
+        dizin = tum; dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
 
 
 # Dizin.html: başlığa tıklayınca sıralar (ilk tık: metin artan, sayı azalan; ikinci tık ters). Görünüm aynı kalır.
-SIRALA_JS = ('<script>(()=>{const t=document.querySelector("table"),H=[...t.rows[0].cells],C=new Intl.Collator("tr",{numeric:true});'
+SIRALA_JS = ('<script>(()=>{const t=document.getElementById("dz"),H=[...t.rows[0].cells],C=new Intl.Collator("tr",{numeric:true});'
              'H.forEach((h,i)=>{h.insertAdjacentHTML("beforeend","<span class=ok>\u25B2\u25BC</span>");h.title="Sırala";h.onclick=()=>{'
              'const R=[...t.rows].slice(1),v=r=>r.cells[i].textContent.trim(),say=R.every(r=>/^[\\d.,·]*$/.test(v(r))),'
              'n=r=>parseFloat(v(r).replace(",","."))||0,y=h.getAttribute("aria-sort")?(h.getAttribute("aria-sort")==="ascending"?-1:1):(say?-1:1);'
@@ -552,7 +631,13 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         f'<div style="color:#626a77;margin-bottom:14px">{len(dizin)} rapor · {sum(d["pano"] for d in dizin)} pano · '
         f'{sum(d["cekim"] for d in dizin)} çekim · üretim {time.strftime("%d.%m.%Y %H:%M")}'
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
-        '<table><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
+        # toplamlar (öncelikli / izle bilerek yok: kullanıcı isteği 15.12.2026)
+        '<table class="top" style="width:auto;min-width:420px;margin-bottom:16px"><tr>'
+        + ''.join(f'<th style="cursor:default;{st}">{ad}</th>' for ad, st in (('Rapor', ''), ('Pano', ''), ('Çekim', ''), ('Acil', f'background:{renk["Acil"]};color:#fff')))
+        + '</tr><tr>' + ''.join(f'<td class="c" style="font-size:20px;font-weight:700;padding:8px 18px{st}">{v}</td>' for v, st in (
+            (len(dizin), ''), (sum(d['pano'] for d in dizin), ''), (sum(d['cekim'] for d in dizin), ''),
+            (sum(d['Acil'] for d in dizin), f';color:{renk["Acil"]}' if any(d['Acil'] for d in dizin) else ';color:#bbb'))) + '</tr></table>'
+        '<table id="dz"><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
         + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + '</body></html>')
 

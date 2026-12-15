@@ -36,7 +36,9 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .sub{color:var(--mut);font-size:12.5px}.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
 .tp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
 .tp-c{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}.tp-c h2{margin:0;font-size:18px}.tp-c .ust{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.tp-say{display:flex;gap:18px;flex-wrap:wrap}.tp-say div{font-variant-numeric:tabular-nums}.tp-say b{display:block;font-size:20px;line-height:1.1}
+.tp-say{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surf2);padding:10px 0}
+.tp-say div{text-align:center;font-variant-numeric:tabular-nums;min-width:0}.tp-say div+div{border-left:1px solid var(--line)}
+.tp-say b{display:block;font-size:24px;font-weight:650;line-height:1.1;letter-spacing:-.01em}.tp-say span{font-size:12px;color:var(--mut)}
 .tp-pb{height:10px;border-radius:5px;background:var(--surf2);overflow:hidden}.tp-pb i{display:block;height:100%;background:var(--acc);transition:width .4s}
 .tp-log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);background:var(--surf2);border-radius:6px;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:130px;overflow:auto}
 .tp-ar{padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tp-ar code{overflow-wrap:anywhere;flex:1 1 260px}
@@ -184,8 +186,17 @@ tr.sel td{background:rgba(26,95,180,.22)}tr.sel td:first-child{box-shadow:inset 
 .tp-ekl div{display:flex;gap:8px;align-items:center}.tp-ekl span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tp-sira{padding:10px 14px;margin-top:8px}.tp-sr2{display:flex;gap:8px;align-items:center;padding:2px 0}.tp-sr2>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .gnc{display:inline-flex;align-items:center;gap:5px}.gnc i{width:9px;height:9px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:renDon .8s linear infinite}
-.tp-km{display:inline-block}.tp-km>summary{min-width:180px;justify-content:space-between}.tp-km>div{max-height:340px;overflow:auto;gap:4px}.tp-km label{font-size:13px;color:var(--ink)}
+.tp-kap{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}.tp-km{position:relative}
+.tp-km>summary{list-style:none;display:flex;align-items:center;gap:8px;height:32px;min-width:220px;max-width:320px;padding:0 30px 0 10px;border:1px solid var(--line2);border-radius:6px;background:var(--surf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a93a3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--ink);font-size:14px;cursor:pointer}
+.tp-km>summary::-webkit-details-marker{display:none}.tp-km>summary:hover{border-color:var(--mut)}.tp-km[open]>summary{border-color:var(--acc);outline:2px solid color-mix(in srgb,var(--acc) 25%,transparent)}
+.tp-ko{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tp-kc{background:var(--acc);color:var(--acc-ink);border-radius:999px;font-size:11px;font-weight:700;padding:0 7px;line-height:18px}
+.tp-kp{position:absolute;z-index:8;top:38px;left:0;width:min(380px,90vw);background:var(--surf);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:8px;display:grid;gap:6px}
+.tp-kp input[type=search]{width:100%}.tp-kls{max-height:300px;overflow:auto;display:grid;gap:1px}
+.tp-kr{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13px;color:var(--ink);cursor:pointer}.tp-kr:hover{background:var(--hover)}.tp-kr span:first-of-type{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.filters .tp-kr,.tp-kr{flex-direction:row;align-items:center;text-align:left}.tp-kr input{accent-color:var(--acc);margin:0;flex:none}.tp-kt,.tp-kgb{font-weight:600}.tp-ka{padding-left:30px}.tp-kr:has(input:disabled){opacity:.6;cursor:default}
+.tp-kn{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}.tp-kf{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:6px}.tp-kf .sub{flex:1}
 .tp-hr{display:flex;gap:8px;align-items:center;justify-content:space-between}.dlg.dlg-gn{width:min(860px,calc(100vw - 32px))}
+.tp-eski{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tp-hata{margin:8px 0;padding:8px 10px;border:1px solid #c6282855;border-radius:8px;background:#c628280d}.tp-hata .ust{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tp-hata .sub{overflow-wrap:anywhere}.tp-son{margin:6px 0}.tp-son summary{cursor:pointer}.tp-sr{display:flex;gap:6px;align-items:center;margin-top:4px}.tp-sr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 @keyframes flash{0%{background:rgba(78,161,255,.6)}100%{background:rgba(26,95,180,.22)}}tr.flash td{animation:flash 1.2s ease-out}
 .rd{position:absolute;pointer-events:none;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
@@ -678,19 +689,26 @@ const TPS={hizli:{ks:[],z:false},tam:{ks:[],z:false,e:'',c:'oto'}};   // kartlar
 try{Object.assign(TPS.tam,JSON.parse(localStorage.getItem('tp_tam')||'{}'),{ks:[],z:false})}catch(e){}
 const tpSec=(mod,k,v)=>{TPS[mod][k]=v;if(mod==='tam')try{localStorage.setItem('tp_tam',JSON.stringify({e:TPS.tam.e,c:TPS.tam.c}))}catch(e){}tpTahmin(mod)};
 const tpGunluk=()=>{try{return localStorage.getItem('tp_gunluk')!=='0'}catch(e){return true}};
-const tpSay=(n,t,renk)=>`<div><b${renk&&n?` style="color:${renk}"`:''}>${(n||0).toLocaleString('tr')}</b><span class="sub">${t}</span></div>`;
+const tpSay=(n,t,renk)=>`<div><b${renk&&n?` style="color:${renk}"`:''}>${(n||0).toLocaleString('tr')}</b><span>${t}</span></div>`;
 function tpCihaz(m){if(m.mod==='hizli')return `<span class="cip" title="Hızlı taramada model yok; iş işlemcide yürür">İşlemci · model yok</span>`;
  if(m.cihaz_ad)return cihazCip({cihaz_ad:m.cihaz_ad},false);if(m.calisiyor)return `<span class="cip" title="İlk yeni analizde model yüklenince belli olur">cihaz belirleniyor…</span>`;
  return m.basla?`<span class="cip" title="Son çalıştırmada bütün çekimler önceden analiz edilmişti; model çalıştırılmadı">model gerekmedi</span>`:''}
 /* kapsam: birden çok klasör (grup ya da alan) işaretlenebilir; hiçbiri seçili değilse tüm arşiv */
-function tpKapsam(T,mod){const S=TPS[mod],sec=new Set(S.ks),B=T.birimler||[];
- const ozet=!sec.size?'Tüm arşiv':sec.size===1?kodOku([...sec][0]):sec.size+' klasör seçili';
- return `<label>Kapsam<details class="menu tp-km" ${S.acik?'open':''} ontoggle="TPS['${mod}'].acik=this.open"><summary class="btn" title="${esc([...sec].map(kodOku).join('\n'))}">${esc(ozet)} ▾</summary><div>
- <label><input type="checkbox" ${sec.size?'':'checked'} onchange="tpKs('${mod}',null)"> <b>Tüm arşiv</b></label>
- ${T.gruplar.map(g=>{const alt=B.filter(b=>b.startsWith(g+'/')),gs=sec.has(g);return `<label><input type="checkbox" data-k="${esc(g)}" ${gs?'checked':''} onchange="tpKs('${mod}',this.dataset.k,this.checked)"> <b>${esc(kodOku(g))}</b></label>`+
-  alt.map(b=>`<label style="margin-left:20px"><input type="checkbox" data-k="${esc(b)}" ${gs||sec.has(b)?'checked':''} ${gs?'disabled':''} onchange="tpKs('${mod}',this.dataset.k,this.checked)"> ${esc(kodOku(b.slice(g.length+1)))}</label>`).join('')}).join('')}</div></details></label>`}
+function tpKapsam(T,mod){const S=TPS[mod],sec=new Set(S.ks),B=T.birimler||[],N=(window._tpE?.[mod]?.tum)||{};
+ const say=k=>Object.entries(N).reduce((t,[b,n])=>t+(b===k||b.startsWith(k+'/')?n:0),0),sn=k=>{const n=say(k);return n?`<span class="tp-kn">${n.toLocaleString('tr')}</span>`:''};
+ const ozet=!sec.size?'Tüm arşiv':sec.size===1?kodOku([...sec][0]).split('/').pop():sec.size+' klasör';
+ return `<div class="tp-kap"><span class="tp-kl">Kapsam</span><details class="tp-km" ${S.acik?'open':''} ontoggle="TPS['${mod}'].acik=this.open;if(this.open)this.querySelector('input[type=search]')?.focus()">
+ <summary title="${esc([...sec].map(kodOku).join('\n')||'Bütün klasörler')}"><span class="tp-ko">${esc(ozet)}</span>${sec.size?`<span class="tp-kc">${sec.size}</span>`:''}</summary>
+ <div class="tp-kp"><input type="search" placeholder="Klasör ara" value="${esc(S.ara||'')}" oninput="TPS['${mod}'].ara=this.value;tpKara(this)">
+ <div class="tp-kls"><label class="tp-kr tp-kt"><input type="checkbox" ${sec.size?'':'checked'} onchange="tpKs('${mod}',null)"><span>Tüm arşiv</span>${sn('')}</label>
+ ${T.gruplar.map(g=>{const alt=B.filter(b=>b.startsWith(g+'/')),gs=sec.has(g);return `<div class="tp-kg"><label class="tp-kr tp-kgb" data-q="${esc(kodOku(g).toLocaleLowerCase('tr'))}"><input type="checkbox" data-k="${esc(g)}" ${gs?'checked':''} onchange="tpKs('${mod}',this.dataset.k,this.checked)"><span>${esc(kodOku(g))}</span>${sn(g)}</label>`+
+  alt.map(b=>`<label class="tp-kr tp-ka" data-q="${esc(kodOku(b).toLocaleLowerCase('tr'))}"><input type="checkbox" data-k="${esc(b)}" ${gs||sec.has(b)?'checked':''} ${gs?'disabled':''} onchange="tpKs('${mod}',this.dataset.k,this.checked)"><span>${esc(kodOku(b.slice(g.length+1)))}</span>${sn(b)}</label>`).join('')+'</div>'}).join('')}</div>
+ <div class="tp-kf"><span class="sub">${sec.size?sec.size+' klasör seçili':'Hepsi'}</span><button type="button" class="btn sm ghost" onclick="tpKs('${mod}',null)">Temizle</button><button type="button" class="btn sm pr" onclick="TPS['${mod}'].acik=false;this.closest('details').open=false">Tamam</button></div></div></details></div>`}
+function tpKara(inp){const q=inp.value.trim().toLocaleLowerCase('tr');const P=inp.closest('.tp-kp');
+ P.querySelectorAll('.tp-kg').forEach(g=>{let v=false;g.querySelectorAll('.tp-kr').forEach(r=>{const ok=!q||r.dataset.q.includes(q);r.hidden=!ok&&!r.classList.contains('tp-kgb');v=v||ok});g.hidden=!v})}
 function tpKs(mod,k,on){const S=TPS[mod];let s=new Set(k==null?[]:S.ks);if(k!=null){if(on){s.add(k);[...s].forEach(x=>{if(x.startsWith(k+'/'))s.delete(x)})}else s.delete(k)}
- S.ks=[...s];S.acik=true;toplu(window._T)}
+ S.ks=[...s];S.acik=true;toplu(window._T).then(()=>{const i=document.querySelectorAll('.tp-km[open] input[type=search]');i.forEach(x=>{if(x.value)tpKara(x)})})}
+document.addEventListener('click',e=>{document.querySelectorAll('.tp-km[open]').forEach(d=>{if(!d.contains(e.target)){d.open=false;const m=Object.keys(TPS).find(k=>TPS[k].acik);Object.values(TPS).forEach(x=>x.acik=false)}})});
 /* tahmini süre: son üretim yapan çalıştırmanın hızıyla (sn/çekim) × üretilecek klasörlerin çekimi */
 function tpTahmin(mod){const el=$('#tt_'+mod),m=_TM[mod],E=(window._tpE||{})[mod];if(!el)return;if(!E||!E.tum){el.textContent='';return}
  const S=TPS[mod],ic=b=>!S.ks.length||S.ks.some(k=>b===k||b.startsWith(k+'/'));
@@ -701,10 +719,11 @@ function tpTahmin(mod){const el=$('#tt_'+mod),m=_TM[mod],E=(window._tpE||{})[mod
 async function toplu(T0){clearTimeout(window._tpT);const T=T0||await J('api/toplu');$('#gnc').hidden=!(T.guncelleniyor||D.guncelleniyor);T.modlar.forEach(m=>_TM[m.mod]=m);window._T=T;window._tpAkt=T.modlar.filter(m=>m.calisiyor).length;isRozet();if(tab!=='toplu')return;const mesgul=T.modlar.some(m=>m.calisiyor);
  const kart=m=>{const[ad,ac]=TPA[m.mod],S=TPS[m.mod];const yuz=m.birim?Math.round(100*(m.biten||0)/m.birim):0;
   const kalan=m.calisiyor&&m.biten&&m.sure_dk?Math.max(1,Math.round(m.sure_dk/m.biten*(m.birim-m.biten))):null;const I=m.calisiyor&&m.ilerleme;
-  const sayac=I?`<div class="sub">Bu çalıştırma · ${I.uretilen} rapor yeniden üretildi${I.rapor>I.uretilen?`, ${I.rapor-I.uretilen} zaten günceldi`:''}</div><div class="tp-say">${tpSay(I.rapor,'rapor')}${tpSay(I.pano,'pano')}${tpSay(I.cekim,'çekim')}${tpSay(I['Acil'],'Acil',SC.Acil)}${tpSay(I['Öncelikli'],'Öncelikli',SC['Öncelikli'])}${tpSay(I['İzle'],'İzle',SC['İzle'])}</div>`
-   :m.rapor!=null?`<div class="tp-say">${tpSay(m.rapor,'rapor')}${tpSay(m.pano,'pano')}${tpSay(m.cekim,'çekim')}${tpSay(m.acil,'Acil',SC.Acil)}${tpSay(m.oncelikli,'Öncelikli',SC['Öncelikli'])}${tpSay(m.izle,'İzle',SC['İzle'])}</div>`:'';
-  return `<div class="card tp-c"><div class="ust"><h2>${ad}</h2>${m.calisiyor?`<span class="pill" style="background:var(--acc)">${m.durduruluyor?'Duraklatılıyor…':'Çalışıyor'}</span>`:''}${m.calisiyor||m.basla?tpCihaz(m):''}${m.baska_pc?`<div class="sub" style="flex-basis:100%"><b>${esc(m.baska_pc)}</b> da üretiyor. ${m.eski_surum?'O bilgisayar eski sürümde: bitince başlatılabilir.':'Siz de başlatabilirsiniz: klasörler paylaşılır, aynı rapor iki kez üretilmez, onun ürettikleri kullanılır.'}</div>`:''}</div><div class="sub">${ac}</div>
-  ${sayac}${m.rapor!=null&&!I?`<div class="sub">Rapor dizini ${esc(m.tarih)}${m.tum?`<br>Tüm arşiv (${m.tum.birim} klasör): ${esc(m.tum.basla)} başladı, <b>${m.tum.dk} dk</b> sürdü`:''}${!m.calisiyor&&m.basla&&(!m.tum||m.tum.basla!==m.basla)?`<br>Son çalıştırma: ${esc(m.basla)}, ${m.sure_dk<1?'1 dk\'dan kısa':Math.round(m.sure_dk)+' dk'}`:''}${m.hata?` · <b style="color:#c62828">${m.hata} klasörde hata</b>`:''}</div>`:m.rapor==null&&!I?'<div class="sub">Henüz üretilmedi.</div>':''}
+  const sayac=(m.rapor!=null?`<div class="tp-say">${tpSay(m.rapor,'rapor')}${tpSay(m.pano,'pano')}${tpSay(m.cekim,'çekim')}${tpSay(m.acil,'acil',SC.Acil)}</div>`:'')
+   +(I?`<div class="sub">Bu çalıştırma: <b>${I.uretilen}</b> rapor üretildi${I.rapor>I.uretilen?`, ${I.rapor-I.uretilen} zaten günceldi`:''}${I['Acil']?` · <b style="color:${SC.Acil}">${I['Acil']} acil</b>`:''}</div>`:'')
+   +`<div class="sub tp-es" id="tes_${m.mod}"></div>`;
+  return `<div class="card tp-c"><div class="ust"><h2>${ad}</h2>${m.calisiyor?`<span class="pill" style="background:var(--acc)">${m.durduruluyor?'Duraklatılıyor…':'Çalışıyor'}</span>`:''}${m.calisiyor||m.basla?tpCihaz(m):''}${m.baska_pc?`<div class="sub" style="flex-basis:100%"><b>${esc(m.baska_pc)}</b> da üretiyor. ${m.eski_surum?'O bilgisayar eski sürümde: bitince başlatılabilir.':'Siz de başlatabilirsiniz: klasörler paylaşılır, aynı rapor iki kez üretilmez, onun ürettikleri kullanılır.'}</div>`:''}</div>${m.eski_bende?`<div class="note tp-eski"><span>Bu bilgisayarda programın <b>eski sürümüyle</b> başlatılmış bir üretim sürüyor (${esc(m.eski_bende.basla||'')} başladı). O bitmeden yenisi başlatılamaz.</span><button class="btn sm" onclick="eskiDurdur('${m.mod}')">${IC.kapat}Eski işi durdur</button></div>`:''}<div class="sub">${ac}</div>
+  ${sayac}${m.rapor!=null&&!I?`<div class="sub">${m.dizin_eski?'<b>Ortak klasöre şu an ulaşılamıyor; son okunan sayılar.</b> ':''}Rapor dizini ${esc(m.tarih)}${m.tum?`<br>Tüm arşiv (${m.tum.birim} klasör): ${esc(m.tum.basla)} başladı, <b>${m.tum.dk} dk</b> sürdü`:''}${!m.calisiyor&&m.basla&&(!m.tum||m.tum.basla!==m.basla)?`<br>Son çalıştırma: ${esc(m.basla)}, ${m.sure_dk<1?'1 dk\'dan kısa':Math.round(m.sure_dk)+' dk'}`:''}${m.hata?` · <b style="color:#c62828">${m.hata} klasörde hata</b>`:''}</div>`:m.rapor==null&&!I?'<div class="sub">Henüz üretilmedi.</div>':''}
   ${m.calisiyor?`<div><div class="tp-pb"><i style="width:${yuz}%"></i></div><div class="sub" style="margin-top:4px">${m.biten||0} / ${m.birim||'?'} klasör · ${esc(m.basla||'')} başladı, ${sure((m.sure_dk||0)*60)} geçti${kalan?` · kalan ≈${kalan} dk`:''}</div></div>`:''}
   ${m.son&&m.son.length?`<details class="tp-gd" ${tpGunluk()?'open':''} ontoggle="try{localStorage.setItem('tp_gunluk',this.open?'1':'0')}catch(e){}"><summary class="sub">Günlük</summary><div class="tp-log">${m.son.map(esc).join('\n')}</div></details>`:''}
   ${m.calisiyor?`<div class="eylem"><button class="btn" ${m.durduruluyor?'disabled':''} onclick="topluDur('${m.mod}')">${IC.duraklat}Duraklat</button><span class="sub">Sürmekte olan klasörler bitince durur; <b>Sürdür</b> ile kaldığı yerden devam eder.</span></div>`:
@@ -723,7 +742,8 @@ async function toplu(T0){clearTimeout(window._tpT);const T=T0||await J('api/topl
 const NDN={yeni:['hiç üretilmemiş','#2f7fd0'],degisti:['yeni / değişen çekim','#2e9d4f'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü yeni parça sınırını aşıyor','#e8590c'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
 async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var)return;const E={};
  for(const m of T.modlar)E[m.mod]=await J('api/toplu/eksik?mod='+m.mod).catch(()=>null);
- if(!$('#tpeksik'))return;window._tpE=E;T.modlar.forEach(m=>tpTahmin(m.mod));const ks=T.modlar.filter(m=>m.rapor!=null&&E[m.mod]).map(m=>m.mod);if(!ks.length){el.innerHTML='';return}
+ if(!$('#tpeksik'))return;window._tpE=E;T.modlar.forEach(m=>{tpTahmin(m.mod);const el=$('#tes_'+m.mod),B=E[m.mod]?.birimler||[],n=B.filter(b=>b.neden==='surum').length;
+  if(el)el.innerHTML=m.rapor!=null&&n?`<span class="dot" style="background:${NDN.surum[1]};margin-right:6px"></span>${n} klasörün raporu eski sürümle ya da eski eşiklerle üretildi; <b>Güncelle</b> yeniden üretir.`:''});const ks=T.modlar.filter(m=>m.rapor!=null&&E[m.mod]).map(m=>m.mod);if(!ks.length){el.innerHTML='';return}
  const acik=window._tpEA||{};
  el.innerHTML=`<div class="card tp-ek">${ks.map(mod=>{const B=E[mod].birimler,ad=TPA[mod][0];const mesgul=_TM[mod]&&_TM[mod].calisiyor;
   if(!B.length)return `<div class="tp-ekr"><b>${ad}</b><span class="sub">bütün klasörler güncel</span></div>`;
@@ -785,6 +805,8 @@ let _TM={};async function topluTekrar(mod){const m=_TM[mod];if(!m)return;const x
  if(x.hata)toast(x.hata,10000);else{toast(m.hatalar.length+' klasör yeniden deneniyor');setTimeout(toplu,1500)}}
 async function topluSurdur(mod){const m=_TM[mod];const x=await J('api/toplu/baslat',{...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
  if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' sürdürülüyor');setTimeout(toplu,1500)}}
+async function eskiDurdur(mod){if(!await dlg({baslik:'Eski işi durdur',metin:'Programın eski sürümüyle başlatılan üretim ve onun açtığı motor / Edge süreçleri kapatılır.',not:'O an işlenen klasör yarım kalır; bitmiş klasörlerin raporları korunur. Sonra yeni sürümle Güncelle diyerek kalanları üretebilirsiniz.',tamam:'Durdur'}))return;
+ const x=await J('api/toplu/eski-durdur',{mod});if(x.hata)return toast(x.hata,6000);toast('Eski iş durduruldu; artık yeni sürümle başlatabilirsiniz');toplu()}
 async function topluDur(mod){const x=await J('api/toplu/durdur',{mod});if(x.hata)toast(x.hata);else{toast('Duraklatılıyor; çalışan klasörler birkaç saniye içinde duracak');toplu()}}
 async function arsivYaz(){const y=prompt('Termal görüntülerin bulunduğu klasörün yolu (Gezgin adres çubuğundan kopyalayın):');if(!y)return;
  const x=await J('api/arsiv',{yol:y.trim().replace(/^"|"$/g,'')});if(x.hata)return toast(x.hata,6000);toast(x.uyari?'Klasör seçildi. '+x.uyari:'Klasör seçildi',x.uyari?7000:3000);await load()}
