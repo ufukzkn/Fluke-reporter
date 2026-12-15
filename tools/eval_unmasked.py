@@ -17,7 +17,6 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-import build_v2 as v2  # noqa: E402
 
 import os
 LABEL_FILE = os.environ.get('TEST_LABELS', 'claude_labels.json')
@@ -83,6 +82,7 @@ def wbf(preds_per_model, thr=0.55):
 
 
 def main():
+    import build_v2 as v2   # yalnız eğitim/değerlendirme komutunda: rapor üretimi yaml vb. eğitim paketlerine bağlı kalmasın
     weights = sys.argv[1]  # virgülle ayrılmış birden çok ağırlık → WBF topluluğu; EVAL_AUGMENT=1 → TTA
     imgsz = int(sys.argv[2]) if len(sys.argv) > 2 else 960
     conf_thr = float(sys.argv[3]) if len(sys.argv) > 3 else 0.25

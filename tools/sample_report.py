@@ -21,7 +21,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tools'))
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
-import build_v2 as v2  # noqa: E402
 from eval_unmasked import iou, cover  # noqa: E402
 
 CONF = 0.35
@@ -90,6 +89,7 @@ def shots():
 
 
 def main():
+    import build_v2 as v2   # yalnız eğitim/değerlendirme komutunda: rapor üretimi yaml vb. eğitim paketlerine bağlı kalmasın
     from ultralytics import YOLO   # yalnız burada: fluke_rapor bu modülü içe aktarırken 15 s'lik yüklemeyi ödemesin
     model = YOLO(sys.argv[1]); out = pathlib.Path(sys.argv[2]); (out / 'img').mkdir(parents=True, exist_ok=True)
     font = ImageFont.truetype('arial.ttf', 17); small = ImageFont.truetype('arial.ttf', 14)
