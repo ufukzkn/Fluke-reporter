@@ -247,8 +247,13 @@ def kaynak_imza(root, uyeler):
     return h.hexdigest()[:20], len(dosyalar)
 
 
-def sinir_asan(es, max_mb):   # parça sınırı düşürüldüyse yeni sınırı aşan bölüm (birden çok panolu; tek pano bölünemez)
-    return any(x.get('mb', 0) > max_mb and x.get('pano', 1) > 1 for x in es)
+SINIR_PAYI = 1.15   # bölüm boyutu önceden tahminle bölünür, ≈%7 fazla çıkabiliyor: sınırın %15'ine kadar aşım yok sayılır
+
+
+def sinir_asan(es, max_mb):
+    """Yeniden bölünmesi gereken bölüm var mı: parça sınırını %15'ten fazla aşan, birden çok panolu (tek pano bölünemez) ve daha
+    büyük bir sınırla üretilmiş (aynı sınırla zaten bölünmüşse yeniden üretmek bir şey değiştirmez, sonsuz döngü olmasın) bölüm."""
+    return any(x.get('mb', 0) > max_mb * SINIR_PAYI and x.get('pano', 1) > 1 and x.get('max_mb', float('inf')) > max_mb for x in es)
 
 
 def dizin_oku(hedef):
@@ -577,7 +582,7 @@ def main():
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
-                                  'mb': round(mb, 1), 'oi': oi, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
+                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
         # klasörün bütün bölümleri bitti: başkası devralmadıysa hepsi birlikte ortak klasöre (yarım klasör karışık kalmasın)

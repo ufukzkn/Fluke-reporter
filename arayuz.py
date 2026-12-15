@@ -794,7 +794,7 @@ class State:
             return {'birimler': []}
         hedef = self.cikti_kok() / self.TOPLU[mod]; df = hedef / '_dizin.json'
         a = ayar_oku(); bicim = [b for b, on in (('.pdf', a.get('pdf', True) is not False), ('.xlsx', bool(a.get('excel')))) if on]
-        anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), str(self.root), str(hedef), _kod_imzasi())
+        anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), len(a.get('gizli_uyari', [])), str(self.root), str(hedef), _kod_imzasi())
         self._eks = getattr(self, '_eks', {})
         if self._eks.get(mod, (None,))[0] == anahtar:
             return self._eks[mod][1]
@@ -812,7 +812,8 @@ class State:
                 out.append({'birim': rel, 'neden': 'yeni', 'cekim': n, 'yeni': n}); continue
             oi_ok = any(tr.ortak_imza(self.root, uy, k) == es[0].get('oi') for k in ((mod,) if mod == 'hizli' else ('tam', 'tam+ens')))
             eksik = [x for x in bicim if not all((hedef / e['yol']).with_suffix(x).exists() for e in es)]
-            buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15)))
+            buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15))) \
+                and f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}" not in set(a.get('gizli_uyari', []))   # kullanıcı kapattıysa gösterilmez
             if oi_ok and not eksik and not buyuk and len(es) == es[0].get('bolumler', 1):
                 continue
             if es[0].get('ki'):   # kaynak imzası olan kayıt: çekimler değişti mi kesin bilinir
@@ -824,7 +825,7 @@ class State:
                 once = sum(e['cekim'] for e in es); simdi = len({sha_of.get(f, f) for f in fl})
                 degisti = simdi > once; yeni = max(0, simdi - once)
             out.append({'birim': rel, 'neden': 'degisti' if degisti else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'bicim',
-                        'cekim': n, 'yeni': yeni})
+                        'cekim': n, 'yeni': yeni, 'anahtar': f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}"})
         r = {'birimler': out, 'toplam': len(by), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
         self._eks[mod] = (anahtar, r)
         return r
@@ -1181,6 +1182,11 @@ def make_handler(st):
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
+            if self.path == '/api/toplu/uyari-gizle':   # bir uyarıyı kalıcı kapat (aynı durum için bir daha gösterilmez)
+                g = ayar_oku().get('gizli_uyari', []); k = str(body.get('anahtar', ''))[:400]
+                if k and k not in g:
+                    ayar_yaz(gizli_uyari=(g + [k])[-500:])
+                return self.js({'ok': True})
             if self.path == '/api/toplu/dizin-yenile':   # Dizin.html'i ortak dizinden hemen yeniden yaz
                 ad = st.TOPLU.get(str(body.get('mod', '')))
                 return self.js({'ok': tr.dizin_tazele(st.cikti_kok() / ad, body['mod'], zorla=True)} if ad else {'hata': 'bilinmeyen tür'})
