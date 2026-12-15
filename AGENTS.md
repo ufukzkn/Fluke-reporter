@@ -13,6 +13,13 @@ Kullanıcıyla Türkçe konuşulur.
 - Etiket önerisi: `labels/` yerine ayrı bir yama dosyası (`{"train-vN": {"görsel.jpg": {"add": [...], "set": {...}, "del": [...]}}}`).
 - Nadir sınıflar (`current_transformer`, `reactive_relay`, `switch_disconnector`, `acb`, `rcd`) yamada **her zaman `"uncertain": true`** girer; kesinleştirmeyi Claude ya da kullanıcı yapar.
 
+## Sürüm numaraları (rapor_index.py)
+Rapor ve toplu rapor imzaları kodun kendisini değil sürüm numaralarını içerir:
+- Çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte `ANALIZ_SURUM` artırılır.
+- Rapor içeriğini ya da görünümünü değiştiren her değişiklikte `RAPOR_SURUM` artırılır: PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri.
+
+Unutulursa eski raporlar "güncel" sayılır ve yeniden üretilmez. Yalnız arayüz, hız ya da toplu üretim değişikliğinde artırılmaz.
+
 ## Devir notu
 İş bitince kendi klasörüne `DEVIR.md` yaz:
 1. Ne yapıldı (dosya yolları).

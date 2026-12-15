@@ -41,7 +41,7 @@ import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
-from rapor_index import OUT, Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
+from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
 
 MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
@@ -183,7 +183,7 @@ class Detector:
 
 
 # ---------------------------------------------------------------- tek çekim analizi (eşikten bağımsız; önbelleğe girer)
-ANALIZ_SURUM = 'a5-2026-12-10'   # a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+# ANALIZ_SURUM ve RAPOR_SURUM rapor_index.py'de: analizi ya da rapor içeriğini/görünümünü değiştiren her değişiklikte artırın.
 
 
 def _js(o):

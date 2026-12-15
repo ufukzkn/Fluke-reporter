@@ -29,7 +29,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, rapor_dosya  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, rapor_dosya  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -142,12 +142,11 @@ def kopyala_atomik(kaynak, hedef_dosya):
 
 
 def ortak_imza(root, uyeler, anahtar):
-    """Bilgisayardan bağımsız imza: arşive göre göreli IS2 yolları + boyut + zaman, eşikler, rapor kodu, mod.
+    """Bilgisayardan bağımsız imza: arşive göre göreli IS2 yolları + boyut + zaman, eşikler, analiz/rapor sürümü, mod.
     Ortak çıktı klasöründeki rapor bu imzayı taşıyorsa başka bilgisayar onu yeniden üretmez."""
     import hashlib
     h = hashlib.sha256(anahtar.encode())
-    for f in (ROOT / 'config' / 'esik_tablosu.json', ROOT / 'fluke_rapor.py'):
-        h.update(f.read_bytes())
+    h.update((ROOT / 'config' / 'esik_tablosu.json').read_bytes()); h.update(SURUM_IMZASI)   # kod değil sürüm (rapor_index.py)
     dosyalar = sorted({f for d in map(pathlib.Path, uyeler) for f in ([d] if d.is_file() else d.rglob('*')) if f.suffix.lower() == '.is2'})
     for f in dosyalar:
         st = f.stat(); h.update(f'{f.relative_to(root).as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
@@ -165,7 +164,11 @@ def kaynak_imza(root, uyeler):
     return h.hexdigest()[:20], len(dosyalar)
 
 
-def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0):
+def sinir_asan(es, max_mb):   # parça sınırı düşürüldüyse yeni sınırı aşan bölüm (birden çok panolu; tek pano bölünemez)
+    return any(x.get('mb', 0) > max_mb and x.get('pano', 1) > 1 for x in es)
+
+
+def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None):
     try:
         es = [x for x in json.loads((hedef / '_dizin.json').read_text(encoding='utf-8')) if birim_of(x) == birim]
     except Exception:  # noqa: BLE001
@@ -173,6 +176,8 @@ def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0):
     if not es or any(x.get('oi') != oi or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
         return None
     if not all((hedef / x['yol']).with_suffix(b).exists() for x in es for b in bicimler):   # istenen her biçim (PDF / Excel) yerinde
+        return None
+    if max_mb and '.pdf' in bicimler and sinir_asan(es, max_mb):
         return None
     return es
 
@@ -358,7 +363,7 @@ def main():
                             en_erken = min(en_erken, x.get('basla_ts', t0))
                     except Exception:  # noqa: BLE001
                         pass
-            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken)
+            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken, a.max_mb)
             if hazir:   # başka bilgisayarda (ya da önceki çalıştırmada) üretilmiş, kaynaklar değişmemiş
                 with kilit:
                     dizin.extend(hazir)
@@ -398,7 +403,7 @@ def main():
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
         hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
-        uretilen = []
+        uretilen, eksik = [], False
         for pi, parca in enumerate(parcalar, 1):
             if durdur.exists():
                 return
@@ -428,20 +433,21 @@ def main():
             if r.returncode == 3:
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
-                yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); continue
+                yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; continue
             for ext in bicim:
                 f = rapor_dosya(wd, ext)
                 if f.exists():
                     if kopyala_atomik(f, hd / f.name):
                         uretilen.append(f.name)
                     else:
-                        yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)')
+                        yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)'); eksik = True
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             if 'güncel' not in son[0] and n >= 20 and bicim[0] == '.pdf':
                 with kilit:
                     durum['bps'] = max(BPS0[mod] * 0.5, 0.7 * durum['bps'] + 0.3 * pdf.stat().st_size / n)
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')
-                + f' · {n} çekim · {mb:.1f} MB · {time.time() - ts:.0f} s' + (' · güncel, yeniden üretilmedi' if 'güncel' in son[0] else ''))
+                + f' · {n} çekim · {mb:.1f} MB · {time.time() - ts:.0f} s' + (' · güncel, yeniden üretilmedi' if 'güncel' in son[0] else '')
+                + (f' · {ya.group(1)} yeni analiz' if (ya := __import__('re').search(r'\((\d+) yeni analiz', son[0])) else ''))
             try:
                 m = json.loads((wd / 'rapor.json').read_text(encoding='utf-8'))
                 c = {'Acil': 0, 'Öncelikli': 0, 'İzle': 0}
@@ -454,7 +460,7 @@ def main():
                                   'mb': round(mb, 1), 'oi': oi, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
-        if not uretilen:
+        if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)
             return
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
             if f.is_file() and f.suffix in bicim and f.name not in uretilen:   # kapalı biçimin eski dosyalarına dokunulmaz

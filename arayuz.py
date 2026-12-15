@@ -266,6 +266,8 @@ class State:
                     panels[(g, tok)] = {'grup': tp.GROUPS[g], 'alan': '—', 'kod': tok, 'ad': sorted(names)[0], 'yollar': [], 'kaynak': [],
                                         'alan_yol': '', 'grup_yol': ''}
         out = []; kaynak = {}
+        for (g, tok), p in panels.items():   # anahtar: listede olup ölçülmemiş pano 'kod'unu Excel'deki biçimiyle, ölçülmüş olan
+            p['anahtar'] = f'{g}|{tok}'       # klasör adıyla taşır (OCT15006 ↔ OCT-15006); arşiv karşılaştırması bununla yapılır
         for p in panels.values():
             kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
@@ -724,7 +726,7 @@ class State:
                     for x in son:   # bu çalıştırmanın hataları, klasör bazında (yeniden denemek için)
                         mm = _re.search(r' HATA (.+?)(?: bölüm \d+)?: (.*)$', x)
                         if mm and (self.root / mm.group(1)).is_dir():
-                            hat[mm.group(1)] = mm.group(2)[:220]
+                            hat[mm.group(1).replace('\\', '/')] = mm.group(2)[:220]
                     r['hatalar'] = [{'birim': k, 'mesaj': v} for k, v in hat.items()]
                     r['durduruldu'] = ' DURDURULDU ' in son[-1] and not r['calisiyor']
                     t0 = time.mktime(time.strptime(son[0][:19], '%d.%m.%Y %H:%M:%S'))
@@ -743,6 +745,20 @@ class State:
                                                  - time.mktime(time.strptime(x[:19], '%d.%m.%Y %H:%M:%S'))) / 60))
                 if tum:
                     r['tum'] = {'birim': tum[0], 'basla': tum[1], 'dk': tum[2]}
+                # hız (tahmini süre için): üretim yapan son çalıştırmanın süresi / ürettiği çekim (güncel diye atlananlar sayılmaz)
+                for i in reversed([i for i, x in enumerate(sat) if ' BASLA ' in x]):
+                    bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y), None)
+                    if not bit or ' BASLA ' in bit:
+                        continue
+                    j = sat.index(bit, i + 1)
+                    ur = [y for y in sat[i + 1:j] if ' TAMAM ' in y and 'güncel' not in y]
+                    n = sum(int(m_.group(1)) for y in ur for m_ in [_re.search(r' · (\d+) çekim · ', y)] if m_)
+                    ya = sum(int(m_.group(1)) for y in ur for m_ in [_re.search(r' · (\d+) yeni analiz', y)] if m_)
+                    if n >= 10:
+                        sn = time.mktime(time.strptime(bit[:19], '%d.%m.%Y %H:%M:%S')) - time.mktime(time.strptime(sat[i][:19], '%d.%m.%Y %H:%M:%S'))
+                        r['hiz'] = round(max(sn, 1) / n, 2)
+                        r['hiz_yeni'] = ya / n if any(' yeni analiz' in y for y in ur) else None   # ölçülen çalıştırmada yeni analiz oranı
+                        break
                 if son:   # geçen süre: BASLA'dan şimdiye (çalışırken canlı), bitmişse son satıra dek (15.12: tum yoksa hiç hesaplanmıyordu, "0 dk")
                     r['sure_dk'] = round(((time.time() if r['calisiyor'] else time.mktime(time.strptime(son[-1][:19], '%d.%m.%Y %H:%M:%S'))) - t0) / 60, 1)
             except Exception:  # noqa: BLE001
@@ -767,7 +783,7 @@ class State:
             return {'birimler': []}
         hedef = self.cikti_kok() / self.TOPLU[mod]; df = hedef / '_dizin.json'
         a = ayar_oku(); bicim = [b for b, on in (('.pdf', a.get('pdf', True) is not False), ('.xlsx', bool(a.get('excel')))) if on]
-        anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), str(self.root), str(hedef), _kod_imzasi())
+        anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), str(self.root), str(hedef), _kod_imzasi())
         self._eks = getattr(self, '_eks', {})
         if self._eks.get(mod, (None,))[0] == anahtar:
             return self._eks[mod][1]
@@ -778,14 +794,15 @@ class State:
         by = {}
         for x in dz:
             by.setdefault(tr.birim_of(x), []).append(x)
-        out, sha_of = [], None
+        out, sha_of, tum = [], None, {}
         for b, uy in tr.birimler(self.root, [''], haric=[hedef.parent, hedef]):
-            rel = b.relative_to(self.root).as_posix(); es = by.get(rel); ki, n = tr.kaynak_imza(self.root, uy)
+            rel = b.relative_to(self.root).as_posix(); es = by.get(rel); ki, n = tr.kaynak_imza(self.root, uy); tum[rel] = n
             if not es:
                 out.append({'birim': rel, 'neden': 'yeni', 'cekim': n, 'yeni': n}); continue
             oi_ok = any(tr.ortak_imza(self.root, uy, k) == es[0].get('oi') for k in ((mod,) if mod == 'hizli' else ('tam', 'tam+ens')))
             eksik = [x for x in bicim if not all((hedef / e['yol']).with_suffix(x).exists() for e in es)]
-            if oi_ok and not eksik and len(es) == es[0].get('bolumler', 1):
+            buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15)))
+            if oi_ok and not eksik and not buyuk and len(es) == es[0].get('bolumler', 1):
                 continue
             if es[0].get('ki'):   # kaynak imzası olan kayıt: çekimler değişti mi kesin bilinir
                 degisti = es[0]['ki'] != ki; yeni = max(0, n - es[0].get('n_is2', n)) if degisti else 0
@@ -795,10 +812,23 @@ class State:
                 fl = {f.relative_to(self.root).as_posix() for d in uy for f in pathlib.Path(d).rglob('*') if f.suffix.lower() == '.is2'}
                 once = sum(e['cekim'] for e in es); simdi = len({sha_of.get(f, f) for f in fl})
                 degisti = simdi > once; yeni = max(0, simdi - once)
-            out.append({'birim': rel, 'neden': 'degisti' if degisti else 'surum' if not oi_ok else 'bicim', 'cekim': n, 'yeni': yeni})
-        r = {'birimler': out, 'toplam': len(by)}
+            out.append({'birim': rel, 'neden': 'degisti' if degisti else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'bicim',
+                        'cekim': n, 'yeni': yeni})
+        r = {'birimler': out, 'toplam': len(by), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
         self._eks[mod] = (anahtar, r)
         return r
+
+    def toplu_gunluk(self, mod, birim):   # toplu_rapor'un ara klasöründeki (bölüm başına) uretim.log'lar, son 150 satır
+        import hashlib
+        if mod not in self.TOPLU:
+            return {'hata': 'bilinmeyen tür'}
+        d = OUT / '_toplu' / mod / hashlib.sha1(birim.replace('\\', '/').encode('utf-8')).hexdigest()[:12]
+        out = []
+        for f in sorted(d.glob('*/uretim.log')) if d.is_dir() else []:
+            sat = f.read_text(encoding='utf-8', errors='replace').splitlines()
+            out.append({'bolum': f.parent.name.lstrip('b').replace('_', ''), 'metin': '\n'.join(sat[-150:]),
+                        'zaman': time.strftime('%d.%m %H:%M', time.localtime(f.stat().st_mtime))})
+        return {'birim': birim, 'gunlukler': out} if out else {'hata': 'Bu klasörün günlüğü bu bilgisayarda yok (başka bilgisayarda üretilmiş olabilir).'}
 
     def toplu_birimler(self):   # kapsam seçimi için rapor birimleri (alan klasörleri), arşiv taramasından
         return sorted({p['alan_yol'] for p in self.status if p.get('alan_yol') and '/' in p['alan_yol']})
@@ -1057,6 +1087,8 @@ def make_handler(st):
                 return self.js(rs)
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
                 return self.js(st.toplu_durum_api())
+            if p == '/api/toplu/gunluk':   # ?mod=&birim= → o klasörün motor günlüğü (hatayı görmek için)
+                return self.js(st.toplu_gunluk(a.get('mod', ''), a.get('birim', '')))
             if p == '/api/toplu/eksik':   # ?mod=hizli|tam → güncel olmayan klasörler ve nedeni
                 return self.js(st.toplu_eksik(a.get('mod', '')))
             if p == '/api/isler':

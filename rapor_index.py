@@ -42,16 +42,23 @@ AYAR = ROOT / 'ciktilar' / '_ayarlar.json'
 _yerel = os.environ.get('FLUKE_CIKTI')
 OUT = pathlib.Path(_yerel) if _yerel else (
     pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'FlukeReporter' / 'ciktilar' if _ag_yolu(ROOT) else ROOT / 'ciktilar')
+# Sürümler: rapor ve toplu imzaları kodun kendisini değil bunları içerir; böylece programın her güncellemesi bütün
+# raporları "eskimiş" saymaz (15.12.2026'ya dek fluke_rapor.py'nin baytları imzadaydı: her güncellemede tüm arşiv yeniden).
+# ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
+# RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
+# değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
+ANALIZ_SURUM = 'a5-2026-12-10'   # a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+RAPOR_SURUM = 'r1-2026-12-15'
+SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
 
 def imza(yollar, model_anahtari):
-    """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + rapor kodu + model.
+    """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
     Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
     import hashlib
     h = hashlib.sha256(model_anahtari.encode())
-    for f in (ROOT / 'config' / 'esik_tablosu.json', ROOT / 'fluke_rapor.py'):
-        h.update(f.read_bytes())
+    h.update((ROOT / 'config' / 'esik_tablosu.json').read_bytes()); h.update(SURUM_IMZASI)
     files = set()
     for y in yollar:
         p = pathlib.Path(y)
