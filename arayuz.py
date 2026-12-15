@@ -891,6 +891,65 @@ class State:
         self._eks[mod] = (anahtar, r)
         return r
 
+    def toparla_plan(self, mod):
+        """"Toparla": üretim kararı gerektirmeyen bozuklukları toplar (yeni çekim / sürüm değişikliği dahil değil):
+        sınırı aşan bölüm, eksik PDF/Excel, hata veren klasör, dizinde olmayan artık rapor dosyası, bu bilgisayarın sahipsiz
+        kayıtları, eskimiş Dizin.html. Hiçbir şey silinmez: artık dosyalar _eski/, kayıtlar _kapanan/ altına taşınır."""
+        import is_yonetimi
+        if mod not in self.TOPLU or not self.root.is_dir():
+            return {'yeniden': [], 'artik': [], 'kayit': [], 'dizin': False}
+        hedef = self.cikti_kok() / self.TOPLU[mod]
+        E = self.toplu_eksik(mod)['birimler']
+        yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim')}
+        m = next((x for x in self.toplu_durum()['modlar'] if x['mod'] == mod), {})
+        for h in m.get('hatalar') or []:   # okunabilir çekimi olmayan klasör yeniden üretilerek düzelmez (veri sorunu): Toparla'ya girmez
+            if 'Okunabilir IS2' not in h.get('mesaj', ''):
+                yeniden.setdefault(h['birim'].replace('\\', '/'), 'hata')
+        artik = []
+        try:
+            dz = tr.dizin_oku(hedef)
+        except OSError:
+            dz = None
+        if dz is not None:   # dizindeki her klasörde, dizinde adı geçmeyen rapor dosyaları (yarım kalmış / eski bölümler)
+            beklenen = {}
+            for x in dz:
+                beklenen.setdefault(tr.birim_of(x), set()).add(x['yol'].rsplit('/', 1)[-1].rsplit('.', 1)[0])
+            for b, adlar in beklenen.items():
+                d = hedef / b
+                for f in d.iterdir() if d.is_dir() else []:
+                    if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and not f.name.startswith('_'):
+                        artik.append((hedef / b / f.name).relative_to(hedef).as_posix())
+        kayit = [j for j in is_yonetimi.listele(self.cikti_kok(), self.TOPLU)['isler'] if j['mod'] == mod and j['bende'] and j['durum'] == 'sahipsiz']
+        dizin = (hedef / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
+                                                       or (hedef / 'Dizin.html').stat().st_mtime < (hedef / '_dizin.json').stat().st_mtime)
+        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'artik': artik,
+                'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor'))}
+
+    def toparla(self, mod, cihaz='oto', ensemble=False):
+        import is_yonetimi
+        P = self.toparla_plan(mod); hedef = self.cikti_kok() / self.TOPLU[mod]; yap = []
+        if P['artik']:   # silinmez: <tür>/_eski/<zaman>/<aynı yol>
+            ek = hedef / '_eski' / time.strftime('%Y%m%d-%H%M%S')
+            for r in P['artik']:
+                try:
+                    (ek / r).parent.mkdir(parents=True, exist_ok=True); os.replace(hedef / r, ek / r)
+                except OSError:
+                    pass
+            yap.append(f"{len(P['artik'])} artık dosya _eski klasörüne taşındı")
+        for k in P['kayit']:
+            if not is_yonetimi.eylem(self.cikti_kok(), self.TOPLU, 'kapat', mod, k['pc'], k['pid']).get('hata'):
+                yap.append(f"sahipsiz kayıt kapatıldı (pid {k['pid']})")
+        tr.dizin_tazele(hedef, mod, zorla=True)
+        if P['yeniden']:
+            if P['calisiyor']:
+                yap.append(f"{len(P['yeniden'])} klasör çalışan iş bitince yeniden üretilmek üzere sıraya eklendi")
+                self.toplu_sira(mod, [b['birim'] for b in P['yeniden']], False, cihaz, ensemble)
+            else:
+                x = self.toplu_baslat(mod, [b['birim'] for b in P['yeniden']], False, cihaz, ensemble)
+                yap.append(x['hata'] if x.get('hata') else f"{len(P['yeniden'])} klasör yeniden üretiliyor")
+        is_yonetimi._gunluk(self.cikti_kok(), {'eylem': 'toparla', 'mod': mod, 'ayrinti': yap})
+        return {'ok': True, 'yapilan': yap}
+
     def toplu_gunluk(self, mod, birim):   # toplu_rapor'un ara klasöründeki (bölüm başına) uretim.log'lar, son 150 satır
         import hashlib
         if mod not in self.TOPLU:
@@ -1245,6 +1304,11 @@ def make_handler(st):
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
+            if self.path == '/api/toplu/toparla':   # {mod, plan:true} → yapılacaklar; {mod} → uygula (arayüz onay aldıktan sonra)
+                m = str(body.get('mod', ''))
+                if body.get('plan'):
+                    return self.js(st.toparla_plan(m))
+                return self.js(st.toparla(m, body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', bool(body.get('ensemble'))))
             if self.path == '/api/toplu/uyari-gizle':   # bir uyarıyı kalıcı kapat (aynı durum için bir daha gösterilmez)
                 g = ayar_oku().get('gizli_uyari', []); k = str(body.get('anahtar', ''))[:400]
                 if k and k not in g:
