@@ -1260,6 +1260,44 @@ EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.
         pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
 
 
+def _edge_bul(prof):
+    try:
+        import psutil
+    except ImportError:
+        return []
+    anahtar = os.path.normcase(str(prof))
+    out = []
+    for p in psutil.process_iter(['name', 'cmdline']):
+        try:
+            if (p.info['name'] or '').lower() == 'msedge.exe' and anahtar in os.path.normcase(' '.join(p.info['cmdline'] or [])):
+                out.append(p)
+        except (psutil.Error, OSError):
+            pass
+    return out
+
+
+def edge_var(prof):
+    return bool(_edge_bul(prof))
+
+
+def edge_kapat(prof):
+    """Bu PDF için açılan Edge süreçlerini (kendi profil klasörüyle tanınır) kapatır. Edge'in ilk süreci asıl tarayıcıyı
+    başlatıp hemen çıkabiliyor; o zaman süreç ağacı kopar ve taskkill /T geride onlarca Edge bırakıyordu (15.12.2026:
+    tam taramada ~90 açık Edge). Kullanıcının kendi Edge pencereleri bu profili kullanmadığı için etkilenmez."""
+    hedef = _edge_bul(prof)
+    if not hedef:
+        return 0
+    import psutil
+    for p in hedef:
+        try:
+            p.kill()
+        except psutil.Error:
+            pass
+    if hedef:
+        psutil.wait_procs(hedef, timeout=5)
+    return len(hedef)
+
+
 def make_pdf(out, base):
     """<ad>.html → <ad>.pdf (Edge başsız yazdırma). Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır."""
     import subprocess
@@ -1306,8 +1344,20 @@ def make_pdf(out, base):
             time.sleep(0.5)
     except BaseException:
         subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        edge_kapat(prof)
         tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
         raise
+    if pr.poll() is None:
+        pr.kill()
+    else:   # ilk Edge süreci erken çıktı: asıl tarayıcı hâlâ yazıyor olabilir; PDF tamamlanana (ya da Edge bitene) dek bekle
+        t1 = time.time(); son = None
+        while time.time() - t1 < 600 and edge_var(prof):
+            boy = pdf.stat().st_size if pdf.exists() else None
+            if bitmis() and boy == son:
+                break
+            son = boy
+            time.sleep(0.5)
+    edge_kapat(prof)   # ilk süreç erken çıktıysa (döngü hiç kapatmadan biter) asıl Edge süreçleri burada kapanır
     r = subprocess.CompletedProcess(pr.args, pr.returncode if pr.returncode is not None else 0, gl.read_text(encoding='utf-8', errors='replace'), '')
     try:
         gl.unlink(missing_ok=True)
