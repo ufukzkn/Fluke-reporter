@@ -55,13 +55,13 @@ Bilgi "Başlatıldığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' 
 Bilgi "Bilgisayar: $env:COMPUTERNAME | kullanıcı: $env:USERNAME"
 $git = (-not $GitYok) -and [bool](Get-Command git -ErrorAction SilentlyContinue)   # -GitYok: git olmayan bilgisayarı denemek için
 if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Bilgi "git yok. git, programın uygulama içinden güncellenmesini sağlar (önerilir; ~60 MB, 1-3 dk)."
-    if (Evet "Güncellemeleri kolay almak için 'git' aracı kurulsun mu? (önerilir, 1-3 dk)" "git, programın kendi içinden tek tıkla güncellenmesini sağlar. Hayır derseniz program yine kurulur.") {
-        winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements
+    Bilgi "git yok: kuruluyor (programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa program zip olarak kurulur."
+    if ($true) {
+        winget install -e --id Git.Git --silent --accept-source-agreements --accept-package-agreements
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
         foreach ($d in "$env:ProgramFiles\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") { if (Test-Path $d) { $env:Path += ";$d" } }
         $git = [bool](Get-Command git -ErrorAction SilentlyContinue)
-        if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); dosyalar kopyalanacak." }
+        if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); program zip olarak kurulacak." }
     }
 }
 Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu klasörden alınır)' } else { 'yok (program dosyaları bu klasörden kopyalanacak)' }))
