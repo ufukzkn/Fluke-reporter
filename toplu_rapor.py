@@ -150,7 +150,7 @@ def main():
     ap.add_argument('--hedef', default='', help='rapor kökü (varsayılan: arşiv kökünde RAPORLAR; kaynak klasörlere dokunulmaz)')
     ap.add_argument('--tam', action='store_true', help='modelli tam analiz (varsayılan: hızlı tarama)')
     ap.add_argument('--ensemble', action='store_true', help='tam analizde tek model (A_v12_tum) yerine 3 model birleşik (≈3 kat yavaş)')
-    ap.add_argument('--max-mb', type=float, default=40, help='bir PDF en çok bu kadar olsun (MB); aşacaksa bölümlenir')
+    ap.add_argument('--max-mb', type=float, default=15, help='bir PDF en çok bu kadar olsun (MB); aşacaksa pano sınırından bölümlenir. 15: Gmail (25 MB, kodlama payıyla ≈18), Outlook.com (20) ve Exchange Online ekine sığar')
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme, yalnız PDF')
