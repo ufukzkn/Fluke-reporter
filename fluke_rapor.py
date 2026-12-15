@@ -1039,7 +1039,7 @@ def duraklat_bak(nerede):
         raise Duraklatildi(nerede)
 
 
-EXCEL = True   # main --excelsiz ile kapatır
+EXCEL = PDF = True   # main --excelsiz / --pdfsiz ile kapatır
 
 
 def build(out, items, meta, idx):
@@ -1073,7 +1073,12 @@ def build(out, items, meta, idx):
     duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta); sure['html'] = time.time() - t_html
     if EXCEL:
         t = time.time(); duraklat_bak('Excel'); print('ASAMA Excel', flush=True); render_xlsx(out, shots, base); sure['excel'] = time.time() - t
-    t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base); sure['pdf'] = time.time() - t
+    else:
+        (out / f'{base}.xlsx').unlink(missing_ok=True)   # istenmeyen biçimin eski (bayat) kopyası kalmasın
+    if PDF:
+        t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base); sure['pdf'] = time.time() - t
+    else:
+        (out / f'{base}.pdf').unlink(missing_ok=True)
     print('SURELER ' + ' · '.join(f'{k} {v:.1f} s' for k, v in sure.items()), flush=True)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
@@ -1095,6 +1100,7 @@ def main(argv=None):
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme (yalnız PDF; HTML ara dosya olarak kalır)')
+    ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme (yalnız Excel; HTML ara dosya olarak kalır)')
     ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args(argv)
@@ -1108,14 +1114,16 @@ def main(argv=None):
     sources = [s if pathlib.Path(s).is_absolute() or pathlib.Path(s).exists() else str(root / s) for s in sources]
     sources = [str(pathlib.Path(s).resolve()) for s in sources]
     out = pathlib.Path(a.cikti).resolve() if a.cikti else None   # verilmediyse konum adından (kaynaklar okunduktan sonra)
-    global EXCEL
-    EXCEL = not a.excelsiz
+    global EXCEL, PDF
+    EXCEL, PDF = not a.excelsiz, not a.pdfsiz
+    if a.excelsiz and a.pdfsiz:
+        raise SystemExit('PDF ve Excel ikisi birden kapatılamaz; en az biri seçilmeli.')
     weights = MODELS if a.ensemble else [a.model]
     if a.ensemble and not all((ROOT / w).exists() for w in MODELS):   # ek modeller depoda yok (yalnız eğitim makinesinde)
         print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle (A_v12_tum) devam ediliyor.', flush=True)
         weights = [MODELS[0]]
     mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '')
-    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, not a.excelsiz):
+    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF):
         return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
@@ -1123,7 +1131,7 @@ def main(argv=None):
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
         out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
-        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, not a.excelsiz):
+        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF):
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights))
     det, items, t0, yeni = None, [], time.time(), 0
@@ -1192,7 +1200,7 @@ def main(argv=None):
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
     son_rapor(out)
-    print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni} önbellekten), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf")}')
+    print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni} önbellekten), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
 def son_rapor(out):
@@ -1202,7 +1210,7 @@ def son_rapor(out):
 
 def guncel_cikis(out):
     son_rapor(out)
-    print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {rapor_dosya(out, ".pdf")}')
+    print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
 EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),

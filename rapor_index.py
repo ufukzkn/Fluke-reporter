@@ -149,14 +149,15 @@ def rapor_dosya(out, ext):
     return f if f and f.exists() else out / f'rapor{ext}'
 
 
-def guncel_mi(out, yollar, model_anahtari, excel=True):
-    """out/rapor.json imzası güncelse True (PDF ve istendiyse Excel de yerinde olmalı)."""
+def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True):
+    """out/rapor.json imzası güncelse True (istenen biçimler, PDF ve/veya Excel, yerinde olmalı)."""
     out = pathlib.Path(out)
     try:
         m = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))['meta']
     except Exception:  # noqa: BLE001
         return False
-    return rapor_dosya(out, '.pdf').exists() and (not excel or rapor_dosya(out, '.xlsx').exists()) and m.get('imza') == imza(yollar, model_anahtari)
+    return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
+        and m.get('imza') == imza(yollar, model_anahtari)
 
 
 SCHEMA = """

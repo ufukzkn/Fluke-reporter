@@ -3,6 +3,7 @@
     python toplu_rapor.py                      # tüm arşiv, hızlı tarama
     python toplu_rapor.py "06-ÜRETİM 4" --tam   # yalnız Üretim 4, modelli tam analiz (tek model; --ensemble: 3 model)
     python toplu_rapor.py --tam --max-mb 30
+    python toplu_rapor.py --pdfsiz             # yalnız Excel (--excelsiz: yalnız PDF)
 
 Her alan klasörü (ör. 06-ÜRETİM 4/9- FIRINLAR BÖLGESİ) bir rapordur; PDF belirlenen boyutu aşacaksa panolar bölünmeden
 "Bölüm 1 (toplam 2)" … diye parçalanır. Çıktılar:
@@ -97,6 +98,27 @@ def kilit_al(kf):
     return kilit_oku(kf) or {'pc': '?', 'basla': '?'}
 
 
+def pid_canli(pid):   # bu bilgisayarda bu numaralı süreç çalışıyor mu (Windows)
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32; h = k.OpenProcess(0x1000, False, int(pid))   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong(); k.GetExitCodeProcess(h, ctypes.byref(code)); k.CloseHandle(h)
+        return code.value == 259   # STILL_ACTIVE
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bilgisayar) okuyorsa Windows silmeyi reddeder; kısa aralıkla yeniden dener
+    for _ in range(25):
+        try:
+            pathlib.Path(f).unlink(missing_ok=True); return True
+        except PermissionError:
+            time.sleep(0.2)
+    return False
+
+
 def yaz_atomik(yol, metin):   # önce geçici ad, sonra tek hamlede asıl ad: okuyan yarım dosya görmez
     tmp = yol.with_name(yol.name + '.yaziliyor')
     tmp.write_text(metin, encoding='utf-8'); os.replace(tmp, yol)
@@ -132,14 +154,25 @@ def ortak_imza(root, uyeler, anahtar):
     return h.hexdigest()[:20]
 
 
-def paylasilan_hazir(hedef, birim, oi, excelsiz, en_erken=0):
+def kaynak_imza(root, uyeler):
+    """Yalnız kaynak dosyalara bağlı imza ve IS2 sayısı (program/eşik değişikliğinden bağımsız): arayüz "yeni çekim gelen
+    klasör" ile "yalnız program güncellendiği için eskiyen klasörü" bununla ayırır."""
+    import hashlib
+    h = hashlib.sha256()
+    dosyalar = sorted({f for d in map(pathlib.Path, uyeler) for f in ([d] if d.is_file() else d.rglob('*')) if f.suffix.lower() == '.is2'})
+    for f in dosyalar:
+        st = f.stat(); h.update(f'{f.relative_to(root).as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
+    return h.hexdigest()[:20], len(dosyalar)
+
+
+def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0):
     try:
         es = [x for x in json.loads((hedef / '_dizin.json').read_text(encoding='utf-8')) if birim_of(x) == birim]
     except Exception:  # noqa: BLE001
         return None
     if not es or any(x.get('oi') != oi or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
         return None
-    if not all((hedef / x['yol']).exists() and (excelsiz or (hedef / x['yol']).with_suffix('.xlsx').exists()) for x in es):
+    if not all((hedef / x['yol']).with_suffix(b).exists() for x in es for b in bicimler):   # istenen her biçim (PDF / Excel) yerinde
         return None
     return es
 
@@ -162,7 +195,7 @@ def dizin_birlestir(hedef, kayitlar):
         yaz_atomik(hedef / '_dizin.json', json.dumps(yeni, ensure_ascii=False, indent=1))
         return yeni
     finally:
-        dk.unlink(missing_ok=True)
+        sil(dk)
 
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
@@ -201,10 +234,14 @@ def main():
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme, yalnız PDF')
+    ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme, yalnız Excel')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     a = ap.parse_args()
     if not a.arsiv:
         raise SystemExit('Termal görüntü klasörü seçilmedi: uygulamada Ayarlar\'dan seçin ya da --arsiv verin.')
+    if a.excelsiz and a.pdfsiz:
+        raise SystemExit('PDF ve Excel ikisi birden kapatılamaz; en az biri seçilmeli.')
+    bicim = [b for b, kapali in (('.pdf', a.pdfsiz), ('.xlsx', a.excelsiz)) if not kapali]   # ilki dizinde raporun ana dosyası
     root = pathlib.Path(a.arsiv).resolve()
     mod = 'tam' if a.tam else 'hizli'
     kok_r = pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR'
@@ -225,10 +262,11 @@ def main():
     import platform
     (hedef / '_calisanlar').mkdir(exist_ok=True); (hedef / '_kilit').mkdir(exist_ok=True)
     kf = hedef / '_calisanlar' / f'{platform.node()}_{os.getpid()}.json'   # bilgi: kim çalışıyor (engellemez; klasörler paylaşılır)
-    kf.write_text(json.dumps({'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
-                              'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time()}, ensure_ascii=False), encoding='utf-8')
+    kayit = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
+             'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time()}
+    kf.write_text(json.dumps(kayit, ensure_ascii=False), encoding='utf-8')
     tutulan = set()   # bu çalıştırmanın sahiplendiği klasör kilitleri
-    atexit.register(lambda: [f.unlink(missing_ok=True) for f in [kf, *tutulan]])
+    atexit.register(lambda: [sil(f) for f in [kf, *tutulan]])
     nabiz_dur = threading.Event()
 
     def nabiz():   # kayıt ve klasör kilitleri canlı kalsın (başka bilgisayar bayat sanmasın)
@@ -315,18 +353,19 @@ def main():
                 en_erken = t0
                 for f in (hedef / '_calisanlar').glob('*.json'):
                     try:
-                        if time.time() - f.stat().st_mtime < KILIT_OMUR:
-                            en_erken = min(en_erken, json.loads(f.read_text(encoding='utf-8')).get('basla_ts', t0))
+                        x = json.loads(f.read_text(encoding='utf-8')) if time.time() - f.stat().st_mtime < KILIT_OMUR else {}
+                        if x and not (x.get('pc') == platform.node() and not pid_canli(x.get('pid', 0))):   # bitmiş süreç kaydı sayılmaz
+                            en_erken = min(en_erken, x.get('basla_ts', t0))
                     except Exception:  # noqa: BLE001
                         pass
-            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, a.excelsiz, en_erken)
+            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken)
             if hazir:   # başka bilgisayarda (ya da önceki çalıştırmada) üretilmiş, kaynaklar değişmemiş
                 with kilit:
                     dizin.extend(hazir)
                 yaz(f'TAMAM [{bi}/{len(bl)}] {rel} · güncel, ortak klasörde hazır (yeniden üretilmedi)')
             return bool(hazir)
         if hazir_mi():
-            return
+            return ilerleme()
         kb = birim_kilidi(b)
         sahip = kilit_al(kb)
         if sahip:
@@ -336,14 +375,24 @@ def main():
         tutulan.add(kb)
         try:
             if hazir_mi():   # kilidi alana dek öteki bitirmiş olabilir
-                return
+                return ilerleme()
             birim_uret(bi, b, uyeler, rel, oi)
+            ilerleme()
             with kilit:
                 benimki = [x for x in dizin if birim_of(x) == rel.as_posix()]
             if benimki:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
                 dizin_birlestir(hedef, benimki)
         finally:
-            tutulan.discard(kb); kb.unlink(missing_ok=True)
+            tutulan.discard(kb); sil(kb)
+
+    def ilerleme():   # bu çalıştırmanın canlı sayaçları (arayüz çalışırken gösterir): kendi kayıt dosyasına
+        with kilit:
+            c = {k: sum(x.get(k, 0) for x in dizin) for k in ('pano', 'cekim', 'Acil', 'Öncelikli', 'İzle')}
+            c['rapor'] = len(dizin); c['uretilen'] = sum(1 for x in dizin if x.get('zaman', 0) >= t0)
+            try:
+                yaz_atomik(kf, json.dumps({**kayit, 'ilerleme': c, 'cihaz': durum.get('cihaz', '')}, ensure_ascii=False))
+            except OSError:
+                pass
 
     def birim_uret(bi, b, uyeler, rel, oi):
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
@@ -363,20 +412,24 @@ def main():
                    '--kok', str(root), '--kapsam', rel.as_posix(), '--cihaz', a.cihaz, '--isci', str(isci)] \
                 + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
                 + (['--ensemble'] if a.tam and a.ensemble else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else []) \
-                + (['--excelsiz'] if a.excelsiz else [])
+                + (['--excelsiz'] if a.excelsiz else []) + (['--pdfsiz'] if a.pdfsiz else [])
             ts = time.time()
             with kilit:
                 calisan.add(wd)
             r = isci_calistir(cmd, wd / 'uretim.log')
             with kilit:
                 calisan.discard(wd)
-            son = (wd / 'uretim.log').read_text(encoding='utf-8', errors='replace').strip().splitlines()[-1:] or ['']
-            pdf = rapor_dosya(wd, '.pdf')
+            satirlar = (wd / 'uretim.log').read_text(encoding='utf-8', errors='replace').strip().splitlines()
+            son = satirlar[-1:] or ['']
+            ch = next((x[6:].replace(' (model zaten yüklü)', '') for x in satirlar if x.startswith('CIHAZ ')), None)
+            if ch and not durum.get('cihaz'):   # modelin çalıştığı cihaz (ilk yeni analizde belli olur)
+                durum['cihaz'] = ch; yaz('CIHAZ ' + ch)
+            pdf = rapor_dosya(wd, bicim[0])   # ana dosya: PDF, PDF kapalıysa Excel
             if r.returncode == 3:
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); continue
-            for ext in ('.pdf',) if a.excelsiz else ('.pdf', '.xlsx'):
+            for ext in bicim:
                 f = rapor_dosya(wd, ext)
                 if f.exists():
                     if kopyala_atomik(f, hd / f.name):
@@ -384,7 +437,7 @@ def main():
                     else:
                         yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)')
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
-            if 'güncel' not in son[0] and n >= 20:
+            if 'güncel' not in son[0] and n >= 20 and bicim[0] == '.pdf':
                 with kilit:
                     durum['bps'] = max(BPS0[mod] * 0.5, 0.7 * durum['bps'] + 0.3 * pdf.stat().st_size / n)
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')
@@ -398,13 +451,13 @@ def main():
                 with kilit:
                     dizin.append({'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
-                                  'mb': round(mb, 1), 'oi': oi, 'zaman': time.time(), **c})
+                                  'mb': round(mb, 1), 'oi': oi, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
         if not uretilen:
             return
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
-            if f.is_file() and f.suffix in (('.pdf',) if a.excelsiz else ('.pdf', '.xlsx')) and f.name not in uretilen:   # Excel kapalıysa eski Excel'lere dokunulmaz
+            if f.is_file() and f.suffix in bicim and f.name not in uretilen:   # kapalı biçimin eski dosyalarına dokunulmaz
                 f.unlink()
 
     def gozcu():   # durdurma istenince çalışan fluke_rapor süreçlerine duraklatma bayrağı bırakır
@@ -413,6 +466,17 @@ def main():
                 with kilit:
                     for wd in calisan:
                         (wd / '_duraklat').touch()
+            if a.tam and not durum.get('cihaz'):   # model yüklenince cihaz hemen görünsün (klasörün bitmesi beklenmez)
+                with kilit:
+                    sur = list(calisan)
+                for wd in sur:
+                    try:
+                        ch = next((x[6:].replace(' (model zaten yüklü)', '').strip() for x in (wd / 'uretim.log').read_text(encoding='utf-8', errors='replace').splitlines()
+                                   if x.startswith('CIHAZ ')), None)
+                    except OSError:
+                        ch = None
+                    if ch and not durum.get('cihaz'):
+                        durum['cihaz'] = ch; yaz('CIHAZ ' + ch); break
             biten.wait(2)
     biten = threading.Event()
     threading.Thread(target=gozcu, daemon=True).start()
