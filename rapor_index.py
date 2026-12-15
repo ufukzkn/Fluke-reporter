@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import random
 import sqlite3
 import time
 
@@ -148,14 +149,14 @@ def rapor_dosya(out, ext):
     return f if f and f.exists() else out / f'rapor{ext}'
 
 
-def guncel_mi(out, yollar, model_anahtari):
-    """out/rapor.json imzası güncelse True (PDF ve Excel de yerinde olmalı)."""
+def guncel_mi(out, yollar, model_anahtari, excel=True):
+    """out/rapor.json imzası güncelse True (PDF ve istendiyse Excel de yerinde olmalı)."""
     out = pathlib.Path(out)
     try:
         m = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))['meta']
     except Exception:  # noqa: BLE001
         return False
-    return rapor_dosya(out, '.pdf').exists() and rapor_dosya(out, '.xlsx').exists() and m.get('imza') == imza(yollar, model_anahtari)
+    return rapor_dosya(out, '.pdf').exists() and (not excel or rapor_dosya(out, '.xlsx').exists()) and m.get('imza') == imza(yollar, model_anahtari)
 
 
 SCHEMA = """
@@ -184,8 +185,15 @@ class Index:
         OUT.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
-        self.db.execute('PRAGMA journal_mode=WAL')
-        self.db.executescript(SCHEMA)
+        for dene in range(120):   # ilk açılışta paralel birimler aynı anda WAL'a geçirip tablo kurar; WAL geçişi zaman aşımını beklemez
+            try:
+                self.db.execute('PRAGMA journal_mode=WAL')
+                self.db.executescript(SCHEMA)
+                break
+            except sqlite3.OperationalError as ex:
+                if 'locked' not in str(ex) and 'busy' not in str(ex) or dene == 119:
+                    raise
+                time.sleep(0.25 + random.random() * 0.25)
 
     def q(self, sql, args=()):
         return [dict(r) for r in self.db.execute(sql, args)]

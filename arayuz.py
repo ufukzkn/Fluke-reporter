@@ -622,8 +622,9 @@ class State:
         a = ayar_oku()
         return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili, 'gruplar': gruplar, 'modlar': modlar,
                 'kuyruk': [{'ad': k['ad'], 'kapsam': ', '.join(k['kapsam']) or 'Tüm arşiv'} for k in self.kuyruk],
-                'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,   # program dosyaları güncellendi, süreç eski
-                'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac')}
+                'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,
+                'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
+                'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'), 'excel': bool(a.get('excel'))}
 
     def paket_eksik(self):   # üretimden önce: eksik Python paketi varsa açık mesaj (yoksa iş başlar, alt süreçte çöker)
         if getattr(self, '_paket_tamam', False):
@@ -653,7 +654,7 @@ class State:
                 return {'hata': f'klasör bulunamadı: {k}'}
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
                '--hedef', str(self.cikti_kok()), '--yapi', ayar_oku().get('yapi', 'agac')] \
-            + (['--tam'] if mod == 'tam' else []) + (['--zorla'] if zorla else [])
+            + (['--tam'] if mod == 'tam' else []) + (['--zorla'] if zorla else []) + ([] if ayar_oku().get('excel') else ['--excelsiz'])
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -871,6 +872,8 @@ def make_handler(st):
             if self.path == '/api/yeniden-baslat':
                 yeniden_baslat(); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
+                if 'excel' in body:   # toplu üretimde Excel de çıksın mı
+                    ayar_yaz(excel=bool(body['excel'])); return self.js({'ok': True})
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))

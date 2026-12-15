@@ -153,6 +153,7 @@ def main():
     ap.add_argument('--max-mb', type=float, default=40, help='bir PDF en çok bu kadar olsun (MB); aşacaksa bölümlenir')
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
+    ap.add_argument('--excelsiz', action='store_true', help='Excel üretme, yalnız PDF')
     ap.add_argument('--yapi', choices=('agac', 'duz'), default='agac',
                     help='agac: arşivin grup/alan klasörleri korunur (varsayılan); duz: tüm raporlar tek klasörde')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
@@ -226,7 +227,8 @@ def main():
             cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
                    '--kok', str(root), '--kapsam', rel.as_posix(), '--cihaz', a.cihaz, '--isci', str(isci)] \
                 + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
-                + (['--ensemble'] if a.tam and a.ensemble else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else [])
+                + (['--ensemble'] if a.tam and a.ensemble else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else []) \
+                + (['--excelsiz'] if a.excelsiz else [])
             ts = time.time()
             with kilit:
                 calisan.add(wd)
@@ -241,7 +243,7 @@ def main():
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); continue
-            for ext in ('.pdf', '.xlsx'):
+            for ext in ('.pdf',) if a.excelsiz else ('.pdf', '.xlsx'):
                 f = rapor_dosya(wd, ext)
                 if f.exists():
                     if kopyala_atomik(f, hd / f.name):
@@ -270,12 +272,12 @@ def main():
             return
         if a.yapi == 'agac':
             for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
-                if f.is_file() and f.suffix in ('.pdf', '.xlsx') and f.name not in uretilen:
+                if f.is_file() and f.suffix in (('.pdf',) if a.excelsiz else ('.pdf', '.xlsx')) and f.name not in uretilen:   # Excel kapalıysa eski Excel'lere dokunulmaz
                     f.unlink()
         else:   # tek klasörde başka birimlerin dosyaları da var: yalnız bu birimin dizindeki eski kayıtları silinir
             for x in eski_dizin:
                 if birim_of(x) == rel.as_posix():
-                    for f in (hedef / x['yol'], (hedef / x['yol']).with_suffix('.xlsx')):
+                    for f in (hedef / x['yol'],) + (() if a.excelsiz else ((hedef / x['yol']).with_suffix('.xlsx'),)):
                         if f.name not in uretilen and f.is_file():
                             f.unlink()
 

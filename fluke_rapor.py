@@ -1026,9 +1026,13 @@ def duraklat_bak(nerede):
         raise Duraklatildi(nerede)
 
 
+EXCEL = True   # main --excelsiz ile kapatır
+
+
 def build(out, items, meta, idx):
     """items: [(indeks satırı, analiz)] → sınıflama, görseller, HTML/Excel/PDF, indeks kaydı."""
     (out / 'img').mkdir(parents=True, exist_ok=True)
+    t_gorsel = time.time()
     (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     shots, seen = [], set()
     for row, an in items:
@@ -1052,9 +1056,12 @@ def build(out, items, meta, idx):
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
             f.unlink(missing_ok=True)
-    duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta)
-    duraklat_bak('Excel'); print('ASAMA Excel', flush=True); render_xlsx(out, shots, base)
-    duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base)
+    t_html = time.time(); sure = {'görseller': t_html - t_gorsel}
+    duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta); sure['html'] = time.time() - t_html
+    if EXCEL:
+        t = time.time(); duraklat_bak('Excel'); print('ASAMA Excel', flush=True); render_xlsx(out, shots, base); sure['excel'] = time.time() - t
+    t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base); sure['pdf'] = time.time() - t
+    print('SURELER ' + ' · '.join(f'{k} {v:.1f} s' for k, v in sure.items()), flush=True)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
     idx.put_report(out.name, meta['kapsam'], [s['sha'] for s in shots], Counter(f['sev'] for s in shots for f in s['findings']))
@@ -1074,6 +1081,7 @@ def main():
     ap.add_argument('--model', default=MODELS[0])
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
+    ap.add_argument('--excelsiz', action='store_true', help='Excel üretme (yalnız PDF; HTML ara dosya olarak kalır)')
     ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args()
@@ -1087,9 +1095,14 @@ def main():
     sources = [s if pathlib.Path(s).is_absolute() or pathlib.Path(s).exists() else str(root / s) for s in sources]
     sources = [str(pathlib.Path(s).resolve()) for s in sources]
     out = pathlib.Path(a.cikti).resolve() if a.cikti else None   # verilmediyse konum adından (kaynaklar okunduktan sonra)
+    global EXCEL
+    EXCEL = not a.excelsiz
     weights = MODELS if a.ensemble else [a.model]
+    if a.ensemble and not all((ROOT / w).exists() for w in MODELS):   # ek modeller depoda yok (yalnız eğitim makinesinde)
+        print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle (A_v12_tum) devam ediliyor.', flush=True)
+        weights = [MODELS[0]]
     mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '')
-    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
+    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, not a.excelsiz):
         return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
@@ -1097,7 +1110,7 @@ def main():
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
         out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
-        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey):
+        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, not a.excelsiz):
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights))
     det, items, t0, yeni = None, [], time.time(), 0
@@ -1215,10 +1228,11 @@ def make_pdf(out, base):
             boy = pdf.stat().st_size if pdf.exists() else None
             if bitmis() and boy == son:
                 subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True)
-                try:   # PDF tamam; Edge kapanmakta direnirse (başka Edge süreçleriyle boru çakışması) beklemeden devam
-                    pr.wait(30)
+                pr.kill()   # taskkill alt süreçleri kapatıyor ama ana Edge süreci çoğu kez kalıyor: 30 s beklemek yerine hemen (15.12.2026 ölçüm: PDF 1,7 s, bekleme 30 s)
+                try:
+                    pr.wait(5)
                 except subprocess.TimeoutExpired:
-                    pr.kill()
+                    pass
                 break
             son = boy
             time.sleep(0.5)
