@@ -9,7 +9,8 @@ if /i "%~1"=="/deneme" (
 )
 echo Fluke Reporter kapatiliyor...
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name like 'python%%'\" | Where-Object { $_.CommandLine -like '*arayuz.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
-where git >nul 2>nul && (echo Guncelleniyor... & git pull --ff-only)
+if exist ".git" (where git >nul 2>nul && (echo Guncelleniyor... & git pull --ff-only))
+if not exist ".git" if exist "kurulum_bilgisi.json" echo Bu kurulum kopyayla yapildi: guncellemek icin ortak klasordeki Kurulum_Sihirbazi.cmd'yi calistirin.
 if not exist ".venv-ml\Scripts\pythonw.exe" (echo Kurulum yok: once Kur.cmd calistirin. & pause & exit /b 1)
 echo Aciliyor...
 start "" ".venv-ml\Scripts\pythonw.exe" -X utf8 "%~dp0arayuz.py"

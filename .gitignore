@@ -45,3 +45,6 @@ prelabels/
 # Yerel kısayol (mutlak yollar içerir; tools ile yeniden oluşturulur)
 *.lnk
 teshis/
+# Kurulum sihirbazinin yazdigi yerel bilgi
+kurulum_bilgisi.json
+_klon/

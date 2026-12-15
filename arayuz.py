@@ -20,6 +20,7 @@ import json
 import os
 import pathlib
 import platform
+import shutil
 import subprocess
 import sys
 import threading
@@ -86,13 +87,73 @@ def _kod_imzasi():   # çalışan kodun sürümü: .py dosyalarının değişme 
 BASLANGIC_KODU = _kod_imzasi()
 
 
+def program_surumu():
+    """Bu kurulumun sürümü: git varsa son commit (kısa kimlik · tarih), yoksa kurulum bilgisinden (sihirbazın yazdığı)."""
+    try:
+        if shutil.which('git') and (ROOT / '.git').exists():
+            k, s, _ = _git('log', '-1', '--format=%h · %cd', '--date=format:%d.%m.%Y %H:%M', zaman=10)
+            if k == 0 and s:
+                return s
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        return json.loads((ROOT / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('surum', '')
+    except Exception:  # noqa: BLE001
+        return ''
+
+
+KURULUM_ACILIS = time.time()
+
+
+def kurulum_kaydi(st):
+    """Ortak kayıt: çıktı klasöründeki _kurulumlar/<bilgisayar>_<kullanıcı>.json. Kim, hangi sürümü, nereden (yerel/ağ)
+    çalıştırıyor; program açıkken dakikada bir yenilenir (dosyanın değişme zamanı = 'şu an açık' sinyali). Yalnız
+    bilgi içindir: hiçbir işi engellemez, başka bilgisayarın kaydına dokunulmaz."""
+    surum = program_surumu()
+    from rapor_index import ANALIZ_SURUM, RAPOR_SURUM, _ag_yolu
+    while True:
+        try:
+            if st.secili:
+                d = st.cikti_kok() / '_kurulumlar'
+                d.mkdir(parents=True, exist_ok=True)
+                kul = os.environ.get('USERNAME', '')
+                (d / f'{platform.node()}_{kul}.json').write_text(json.dumps({
+                    'pc': platform.node(), 'kullanici': kul, 'program': str(ROOT), 'ag_yolu': _ag_yolu(ROOT),
+                    'surum': surum, 'rapor_surum': RAPOR_SURUM, 'analiz_surum': ANALIZ_SURUM,
+                    'acilis': time.strftime('%d.%m.%Y %H:%M', time.localtime(KURULUM_ACILIS)),
+                    'son': time.strftime('%d.%m.%Y %H:%M')}, ensure_ascii=False, indent=1), encoding='utf-8')
+        except Exception:  # noqa: BLE001
+            pass   # ağ yoksa / yazılamıyorsa sessizce geç: bilgi kaydı
+        time.sleep(60)
+
+
+def kurulumlar(st):
+    """Ortak klasördeki kurulum kayıtları (en yeni önce). acik: son 3 dk içinde yenilenmiş."""
+    out = []
+    d = st.cikti_kok() / '_kurulumlar' if st.secili else None
+    for f in sorted(d.glob('*.json')) if d and d.is_dir() else []:
+        try:
+            x = json.loads(f.read_text(encoding='utf-8')); yas = time.time() - f.stat().st_mtime
+            x['acik'] = yas < 180; x['bu'] = x.get('pc') == platform.node() and x.get('kullanici') == os.environ.get('USERNAME', '')
+            x['_yas'] = yas; out.append(x)
+        except Exception:  # noqa: BLE001
+            pass
+    out.sort(key=lambda x: x['_yas'])
+    return out
+
+
 def guncelleme_durum(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
     import shutil
-    if not shutil.which('git'):
-        return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı.'}
-    if not (ROOT / '.git').exists():
-        return {'hata': 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
+    if not shutil.which('git') or not (ROOT / '.git').exists():
+        try:
+            k = json.loads((ROOT / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('kaynak', '')
+        except Exception:  # noqa: BLE001
+            k = ''
+        if k:
+            return {'hata': f'Bu kurulum kopyalanarak yapıldı (git yok). Güncellemek için {k} klasöründeki Kurulum_Sihirbazi.cmd\'yi yeniden çalıştırın; ayarlar ve önbellek korunur.'}
+        return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı.' if not shutil.which('git') else
+                'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
         if k:
@@ -1062,6 +1123,8 @@ def make_handler(st):
             u = urlparse(self.path); p = unquote(u.path); a = {k: v[0] for k, v in parse_qs(u.query).items()}
             if p in ('/', '/incele'):
                 return self.send(200, (ROOT / 'arayuz.html').read_text(encoding='utf-8'), 'text/html; charset=utf-8', {'Cache-Control': 'no-cache'})   # güncellemeden sonra eski sayfa kalmasın
+            if p == '/api/kurulumlar':   # ortak kayıt: hangi bilgisayar hangi sürümle, şu an açık mı
+                return self.js({'kurulumlar': kurulumlar(st)})
             if p == '/api/guncelleme':   # ?getir=1 → git fetch
                 return self.js(guncelleme_durum(a.get('getir') == '1'))
             if p == '/api/durum':
@@ -1408,6 +1471,7 @@ def main():
     if a.tarayici_acma or a.tarayici or a.edge:
         PENCERE_HAZIR.set()
     threading.Thread(target=_on_yukle, daemon=True).start()
+    threading.Thread(target=kurulum_kaydi, args=(st,), daemon=True).start()
     print('Fluke Reporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return
