@@ -4,14 +4,6 @@ Kullanıcıyla konuşulup sonraya bırakılan işler. Bir iş başlayınca durum
 Son güncelleme: 15.12.2026.
 
 ## Sürmekte olan (ayrı oturumlarda)
-- **Toplu rapor sekmesi UI/UX revizesi** (oturum: toplu-ux):
-  - PDF/Excel seçimi, "sırayla" düğmesinin yanında yeniden üret kutusu, arada açılıp kapanan cmd penceresi;
-  - günlük aç/kapa, duraklat simgesi, kart açıklamaları;
-  - model/cihaz seçimi ve gösterimi, canlı ve renkli sayaçlar, menü rozeti;
-  - yeni gelen çekimler, Raporlar sekmesinde "Çıktılar" kutuları, parça sınırının (MB) arayüzden seçimi;
-  - "0 dk geçti" hatası, kalıcı ve ortak (salt okunur) sıra;
-  - Dizin.html'de sütun sıralama ve "Boyut (MB)" başlığı;
-  - hızlı klasör seçme penceresi (pywebview), açılış hızı.
 - **PDF üretici alternatifleri** (oturum: pdf-alternatif): kullanıcının **"başla"** demesini bekliyor. Adaylar: kalıcı Chromium (Playwright/CDP), WeasyPrint, ReportLab, PyMuPDF. Gerçek rapor düzeniyle hız, görünüm ve kurulum yükü ölçülecek.
 - **Tam taramada daha hafif hizalama denemesi** (oturum: hizalama-hafif): başarıdan ödün vermeden hız. Ana koda kullanıcı onayıyla girilecek.
 

@@ -44,6 +44,9 @@ BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman 
                "OR o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')")
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
 ISLER_F = OUT / '_isler.json'
+DURUM_ONB = OUT / '_durum_onbellek.json'   # son arşiv taramasının sonucu: açılışta hemen gösterilir
+TOPLU_ONB = OUT / '_toplu_onbellek.json'   # son toplu durum (aynı amaçla)
+SIRA_F = OUT / '_toplu_sira.json'   # toplu iş sırası (kalıcı); ortak klasördeki _sira/<bilgisayar>.json kopyası başkalarına bilgi içindir
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
 ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
 
@@ -135,6 +138,26 @@ def yeniden_baslat():
     threading.Timer(0.8, os._exit, (0,)).start()
 
 
+ANA_PENCERE = None   # pywebview ana penceresi (uygulama kendi penceresinde açıldıysa)
+
+
+def klasor_penceresi(baslik, baslangic):
+    """Klasör seçme penceresi: seçilen yol, vazgeçilirse '', açılamazsa None. Uygulama pywebview penceresindeyse onun
+    yerel penceresi anında açılır; değilse (tarayıcı / Edge kipi) tkinter ayrı süreçte (1–2 sn, antivirüsle daha uzun)."""
+    if ANA_PENCERE is not None:
+        try:
+            import webview
+            tur = webview.FileDialog.FOLDER if hasattr(webview, 'FileDialog') else webview.FOLDER_DIALOG
+            r = ANA_PENCERE.create_file_dialog(tur, directory=str(baslangic))
+            return str(r[0] if isinstance(r, (list, tuple)) else r) if r else ''
+        except Exception:  # noqa: BLE001
+            pass   # yedek: tkinter
+    kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
+           'print(f.askdirectory(title=sys.argv[2], initialdir=sys.argv[1]) or "")')
+    r = subprocess.run([PY, '-X', 'utf8', '-c', kod, str(baslangic), baslik], capture_output=True, text=True, encoding='utf-8')
+    return None if r.returncode else (r.stdout or '').strip()
+
+
 def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgisayarlar (15 dk yenilenmeyen kayıt bayat)
     out = []
     for f in (d / '_calisanlar').glob('*.json') if (d / '_calisanlar').is_dir() else []:
@@ -160,11 +183,60 @@ def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşım
 class State:
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
-        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle(); self.refresh()
-        self.toplu_p = {}; self.kuyruk = []   # toplu iş sırası: biri bitince sıradaki başlar (uygulama açıkken)
+        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle()
+        self.toplu_p = {}; self.kuyruk_hata = ''
+        # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
+        self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
+        self.status, self.kaynak, self.t = [], {}, ''
+        try:
+            o = json.loads(DURUM_ONB.read_text(encoding='utf-8'))
+            if o.get('root') == str(self.root) and o.get('surum') == 1:
+                self.status, self.t = o['status'], o['t']
+                self.kaynak = {(g, k): v for g, k, v in o['kaynak']}
+        except Exception:  # noqa: BLE001   bozuk / eski önbellek: sessizce yeniden hesaplanır
+            pass
+        try:
+            o = json.loads(TOPLU_ONB.read_text(encoding='utf-8'))
+            if o.get('arsiv') == (str(self.root) if self.secili else ''):
+                self._toplu_son = o
+        except Exception:  # noqa: BLE001
+            pass
+        self.refresh_arka()
+        try:   # toplu iş sırası: biri bitince sıradaki başlar; diskte kalıcı (uygulama yeniden açılınca sürer)
+            self.kuyruk = [k for k in json.loads(SIRA_F.read_text(encoding='utf-8')) if k.get('mod') in self.TOPLU]
+        except Exception:  # noqa: BLE001
+            self.kuyruk = []
         threading.Thread(target=self._kuyruk_isle, daemon=True).start()
         self.sistem = {'denetleniyor': True}
         threading.Thread(target=self.sistem_denetle, daemon=True).start()
+
+    def refresh_arka(self):   # arka planda yeniden tara (zaten taranıyorsa yeniden başlatmaz)
+        with self._tl:
+            if self._rth is None or not self._rth.is_alive():
+                self._rth = threading.Thread(target=self.refresh, daemon=True); self._rth.start()
+
+    @property
+    def guncelleniyor(self):
+        return self._rth is not None and self._rth.is_alive()
+
+    def toplu_durum_api(self):
+        """Arayüz için toplu durum: hesap arka planda; 1,5 sn'de bitmezse son bilinen durum döner (ağ yavaşken ekran donmasın)."""
+        with self._tl:
+            if self._tth is None or not self._tth.is_alive():
+                self._tth = threading.Thread(target=self._toplu_hesapla, daemon=True); self._tth.start()
+            th = self._tth
+        th.join(1.5)
+        if self._toplu_son is None:   # hiç önbellek yok: beklenir
+            th.join()
+        return {**(self._toplu_son or {}), 'guncelleniyor': th.is_alive() or self.guncelleniyor}
+
+    def _toplu_hesapla(self):
+        try:
+            r = self.toplu_durum(); self._toplu_son = r
+            TOPLU_ONB.write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
+        except Exception:  # noqa: BLE001
+            if self._toplu_son is None:
+                self._toplu_son = {'hata_ic': True, 'modlar': [], 'gruplar': [], 'kuyruk': [], 'birimler': []}
 
     def refresh(self):
         if not self.root.is_dir():   # arşiv bulunamadı (başka bir PC'de farklı yol): uygulama açılır, "Toplu rapor" sekmesinden seçilir
@@ -193,16 +265,23 @@ class State:
                 if (g, tok) not in panels:
                     panels[(g, tok)] = {'grup': tp.GROUPS[g], 'alan': '—', 'kod': tok, 'ad': sorted(names)[0], 'yollar': [], 'kaynak': [],
                                         'alan_yol': '', 'grup_yol': ''}
-        out = []; self.kaynak = {}
+        out = []; kaynak = {}
         for p in panels.values():
-            self.kaynak[(p['grup'], p['kod'])] = p['kaynak']
+            kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
             an = sum(1 for k in p['kaynak'] if sha_of.get(k) in anl)
             # Analiz edildi: tüm çekimler analizli (önbellekte) ama hiçbiri bir raporda değil; rapor üretilince hemen çıkar
             p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [],
                      durum='Ölçülmedi' if n == 0 else 'Raporlandı' if r == n else 'Kısmen' if r else 'Analiz edildi' if an == n else 'Raporlanmadı')
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
-        self.status = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])); self.t = time.strftime('%d.%m.%Y %H:%M:%S')
+        self.status, self.kaynak = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])), kaynak; self.t = time.strftime('%d.%m.%Y %H:%M:%S')
+        try:   # sonraki açılış bunu hemen gösterir
+            tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
+            tmp.write_text(json.dumps({'surum': 1, 'root': str(self.root), 't': self.t, 'status': self.status,
+                                       'kaynak': [[g, k, v] for (g, k), v in kaynak.items()]}, ensure_ascii=False), encoding='utf-8')
+            os.replace(tmp, DURUM_ONB)
+        except OSError:
+            pass
 
     # -- sorgular
     def ara(self, a):
@@ -422,6 +501,8 @@ class State:
         for y in yollar:
             if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).exists():
                 raise ValueError('geçersiz yol: ' + y)
+        if not self.status and self.guncelleniyor:   # ilk açılış, önbellek yok: rapor adı için taramanın bitmesi beklenir
+            self._rth.join()
         # klasör adı konumdan: seçilen yolların kapsadığı panolar (grup, alan, kod)
         kon = {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
                if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
@@ -542,7 +623,7 @@ class State:
                          'hata' if r['hata'] or kod not in (None, 0) else 'yarim')
                 j['durum'] = durum; j['bitis'] = time.time(); self._isler_yaz()
                 if durum == 'bitti':
-                    self.refresh()
+                    self.refresh_arka()
         bit = j.get('bitis') or time.time(); r['sure'] = int(bit - j['basla'])
         # hız: son ~2 dakikadaki ilerlemeden (önbellekten gelenler hızlı, yeniler yavaş; ikisi birlikte)
         h = self.hiz.setdefault(jid, []); now = time.time()
@@ -662,6 +743,7 @@ class State:
                                                  - time.mktime(time.strptime(x[:19], '%d.%m.%Y %H:%M:%S'))) / 60))
                 if tum:
                     r['tum'] = {'birim': tum[0], 'basla': tum[1], 'dk': tum[2]}
+                if son:   # geçen süre: BASLA'dan şimdiye (çalışırken canlı), bitmişse son satıra dek (15.12: tum yoksa hiç hesaplanmıyordu, "0 dk")
                     r['sure_dk'] = round(((time.time() if r['calisiyor'] else time.mktime(time.strptime(son[-1][:19], '%d.%m.%Y %H:%M:%S'))) - t0) / 60, 1)
             except Exception:  # noqa: BLE001
                 pass
@@ -669,7 +751,8 @@ class State:
         gruplar = sorted({p['grup_yol'] for p in self.status if p.get('grup_yol')})   # IS2 içeren en üst klasörler (taramadan)
         a = ayar_oku()
         return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili, 'gruplar': gruplar, 'modlar': modlar,
-                'kuyruk': [{'ad': k['ad'], 'kapsam': ', '.join(k['kapsam']) or 'Tüm arşiv', 'zorla': k['zorla']} for k in self.kuyruk],
+                'kuyruk': [{**k, 'kapsam_ad': ', '.join(k['kapsam']) or 'Tüm arşiv'} for k in self.kuyruk], 'kuyruk_hata': self.kuyruk_hata,
+                'diger_sira': self.diger_siralar(),
                 'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,
                 'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
@@ -732,7 +815,7 @@ class State:
         return (f'Eksik Python paketi: {eksik}. ' if eksik else 'Paket denetimi yapılamadı. ') + \
             'Uygulamayı kapatıp program klasöründeki Kur.cmd\'yi çalıştırın (eksikleri kurar), sonra Temiz_Baslat.cmd.'
 
-    def toplu_baslat(self, mod, kapsam, zorla, cihaz, ensemble=False):
+    def toplu_baslat(self, mod, kapsam, zorla, cihaz, ensemble=False, bicim=None):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
         e = self.paket_eksik()
@@ -747,11 +830,11 @@ class State:
         for k in kapsam:
             if not (self.root / k).resolve().is_relative_to(self.root) or not (self.root / k).is_dir():
                 return {'hata': f'klasör bulunamadı: {k}'}
+        b = bicim or self.bicim_ayar()
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
                '--hedef', str(self.cikti_kok())] \
             + (['--tam'] if mod == 'tam' else []) + (['--ensemble'] if mod == 'tam' and ensemble else []) + (['--zorla'] if zorla else []) \
-            + ([] if ayar_oku().get('excel') else ['--excelsiz']) + ([] if ayar_oku().get('pdf', True) is not False else ['--pdfsiz']) \
-            + ['--max-mb', str(ayar_oku().get('max_mb', 15))]
+            + ([] if b['excel'] else ['--excelsiz']) + ([] if b['pdf'] else ['--pdfsiz']) + ['--max-mb', str(b['max_mb'])]
         if '--excelsiz' in cmd and '--pdfsiz' in cmd:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
         (OUT / f'_toplu_{mod}_kapsam.json').write_text(json.dumps(kapsam, ensure_ascii=False), encoding='utf-8')   # Sürdür için
@@ -760,15 +843,56 @@ class State:
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         return {'ok': True}
 
+    @staticmethod
+    def bicim_ayar():   # toplu üretimin şu anki çıktı ayarları (sıraya eklenen iş bunları eklendiği andaki haliyle taşır)
+        a = ayar_oku()
+        return {'pdf': a.get('pdf', True) is not False, 'excel': bool(a.get('excel')), 'max_mb': a.get('max_mb', 15)}
+
+    def sira_yaz(self):
+        """Sırayı diske yazar: yerelde (kalıcı) ve ortak çıktı klasöründe _sira/<bilgisayar>.json (başka bilgisayarlar salt okunur
+        görür; her bilgisayar yalnız kendi dosyasını yazar, kilit gerekmez). Sıra boşsa ortak dosya silinir."""
+        try:
+            SIRA_F.write_text(json.dumps(self.kuyruk, ensure_ascii=False, indent=1), encoding='utf-8')
+        except OSError:
+            pass
+        try:
+            f = self.cikti_kok() / '_sira' / f'{platform.node()}.json'
+            if self.kuyruk:
+                f.parent.mkdir(parents=True, exist_ok=True)
+                tmp = f.with_name(f.name + '.yaziliyor')
+                tmp.write_text(json.dumps({'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'zaman': time.time(),
+                                           'sira': [{k: x.get(k) for k in ('ad', 'kapsam', 'zorla', 'cihaz', 'ensemble', 'bicim', 'eklendi')} for x in self.kuyruk]},
+                                          ensure_ascii=False), encoding='utf-8')
+                os.replace(tmp, f)
+            else:
+                f.unlink(missing_ok=True)
+        except OSError:   # ortak klasöre ulaşılamıyor: sıra yerelde yine de kalıcı
+            pass
+
+    def diger_siralar(self):   # ortak çıktı klasöründe başka bilgisayarların sırası (salt okunur)
+        out = []
+        d = self.cikti_kok() / '_sira'
+        for f in d.glob('*.json') if d.is_dir() else []:
+            try:
+                x = json.loads(f.read_text(encoding='utf-8'))
+                if x.get('pc') != platform.node() and x.get('sira'):
+                    x['bayat'] = time.time() - x.get('zaman', 0) > 900   # 15 dk yenilenmemiş: o bilgisayarda uygulama kapalı, sıra bekliyor
+                    out.append(x)
+            except Exception:  # noqa: BLE001
+                pass
+        return out
+
     def _kuyruk_isle(self):
+        son_nabiz = 0
         while True:
             time.sleep(4)
             try:
+                if self.kuyruk and time.time() - son_nabiz > 300:   # ortak sıra dosyası canlı kalsın
+                    self.sira_yaz(); son_nabiz = time.time()
                 if self.kuyruk and not any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
-                    k = self.kuyruk.pop(0)
-                    x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'], k.get('ensemble', False))
-                    if x.get('hata'):
-                        self.kuyruk_hata = f"{self.TOPLU[k['mod']]}: {x['hata']}"
+                    k = self.kuyruk.pop(0); self.sira_yaz()
+                    x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'], k.get('ensemble', False), k.get('bicim'))
+                    self.kuyruk_hata = f"{self.TOPLU[k['mod']]}: {x['hata']}" if x.get('hata') else ''
             except Exception:  # noqa: BLE001
                 pass
 
@@ -778,8 +902,27 @@ class State:
         e = self.paket_eksik()
         if e:
             return {'hata': e}
-        self.kuyruk.append({'mod': mod, 'ad': self.TOPLU[mod], 'kapsam': kapsam, 'zorla': zorla, 'cihaz': cihaz, 'ensemble': ensemble})
+        ks = sorted(kapsam); ad = self.TOPLU[mod] + ' · ' + (', '.join(kapsam) or 'tüm arşiv')
+        if any(k['mod'] == mod and sorted(k['kapsam']) == ks for k in self.kuyruk):
+            return {'hata': f'{ad} zaten sırada.'}
+        durum = {m['mod']: m for m in self.toplu_durum()['modlar']}
+        if durum[mod].get('calisiyor') and sorted(durum[mod].get('son_kapsam') or []) == ks:
+            return {'hata': f'{ad} şu an çalışıyor; sıraya ikinci kez eklenmedi.'}
+        self.kuyruk.append({'id': str(int(time.time() * 1000)), 'mod': mod, 'ad': self.TOPLU[mod], 'kapsam': kapsam, 'zorla': zorla,
+                            'cihaz': cihaz, 'ensemble': ensemble, 'bicim': self.bicim_ayar(), 'eklendi': time.strftime('%d.%m %H:%M')})
+        self.sira_yaz()
         return {'ok': True, 'sira': len(self.kuyruk)}
+
+    def sira_duzenle(self, sil=None, tasi=None, yon=0):   # sıradan çıkar ya da bir yukarı / aşağı taşı (id ile)
+        i = next((n for n, k in enumerate(self.kuyruk) if k.get('id') in (sil, tasi)), None)
+        if i is None:
+            return {'hata': 'sırada böyle bir iş yok (başlamış olabilir)'}
+        if sil:
+            self.kuyruk.pop(i)
+        elif 0 <= i + yon < len(self.kuyruk):
+            self.kuyruk[i], self.kuyruk[i + yon] = self.kuyruk[i + yon], self.kuyruk[i]
+        self.sira_yaz()
+        return {'ok': True}
 
     def toplu_durdur(self, mod):
         if mod not in self.TOPLU:
@@ -797,10 +940,9 @@ class State:
         if varsayilan:
             ayar_yaz(cikti=None); return {'ok': True}
         if sec:
-            kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
-                   'print(f.askdirectory(title="Raporların yazılacağı klasörü seçin", initialdir=sys.argv[1]) or "")')
-            r = subprocess.run([PY, '-X', 'utf8', '-c', kod, str(self.cikti_kok().parent)], capture_output=True, text=True, encoding='utf-8')
-            yol = (r.stdout or '').strip()
+            yol = klasor_penceresi('Raporların yazılacağı klasörü seçin', self.cikti_kok().parent)
+            if yol is None:
+                return {'hata': 'Klasör seçme penceresi açılamadı; klasör yolunu yazarak seçin.'}
             if not yol:
                 return {'iptal': True}
         p = pathlib.Path(str(yol or '')).expanduser()
@@ -814,12 +956,9 @@ class State:
 
     def arsiv_degis(self, yol, sec):
         if sec:
-            kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
-                   'print(f.askdirectory(title="Termal görüntülerin (IS2) bulunduğu klasörü seçin", initialdir=sys.argv[1]) or "")')
-            r = subprocess.run([PY, '-X', 'utf8', '-c', kod, str(self.root if self.root.is_dir() else pathlib.Path.home())], capture_output=True, text=True, encoding='utf-8')
-            if r.returncode:
+            yol = klasor_penceresi('Termal görüntülerin (IS2) bulunduğu klasörü seçin', self.root if self.root.is_dir() else pathlib.Path.home())
+            if yol is None:
                 return {'hata': 'Klasör seçme penceresi açılamadı; "Yolu yaz…" ile klasör yolunu yapıştırın.'}
-            yol = (r.stdout or '').strip()
             if not yol:
                 return {'iptal': True}
         p = pathlib.Path(str(yol or '')).expanduser()
@@ -831,7 +970,7 @@ class State:
         if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
             return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
         ayar_yaz(arsiv=str(p))
-        self.root = p; self.secili = True; self.refresh()
+        self.root = p; self.secili = True; self._toplu_son = None; self.refresh()
         uyari = '' if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in p.iterdir()) \
             else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
         return {'ok': True, 'arsiv': str(p), 'uyari': uyari}
@@ -878,7 +1017,7 @@ def make_handler(st):
             if p == '/api/guncelleme':   # ?getir=1 → git fetch
                 return self.js(guncelleme_durum(a.get('getir') == '1'))
             if p == '/api/durum':
-                return self.js({'t': st.t, 'durum': st.status})
+                return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor})
             if p == '/api/ara':
                 return self.js(st.ara(a))
             if p == '/api/secenek':
@@ -917,7 +1056,7 @@ def make_handler(st):
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists(); r['xlsx'] = rapor_dosya(OUT / r['ad'], '.xlsx').exists()
                 return self.js(rs)
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
-                return self.js(st.toplu_durum())
+                return self.js(st.toplu_durum_api())
             if p == '/api/toplu/eksik':   # ?mod=hizli|tam → güncel olmayan klasörler ve nedeni
                 return self.js(st.toplu_eksik(a.get('mod', '')))
             if p == '/api/isler':
@@ -959,11 +1098,8 @@ def make_handler(st):
                                                bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
                                                bool(body.get('ensemble'))))
             if self.path == '/api/toplu/sira':   # sıraya ekle; {sil: i} sıradan çıkarır
-                if body.get('sil') is not None:
-                    i = int(body['sil'])
-                    if 0 <= i < len(st.kuyruk):
-                        st.kuyruk.pop(i)
-                    return self.js({'ok': True})
+                if body.get('sil') or body.get('tasi'):
+                    return self.js(st.sira_duzenle(body.get('sil'), body.get('tasi'), int(body.get('yon') or 0)))
                 return self.js(st.toplu_sira(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                              bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
                                              bool(body.get('ensemble'))))
@@ -1111,6 +1247,8 @@ def webview_pencere(url, ikon=None, st=None):
             pass
     w = webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
                               js_api=Api(), background_color='#f6f7f9' if acik else '#0f1115', hidden=True)
+    global ANA_PENCERE
+    ANA_PENCERE = w   # klasör seçme penceresi bunu kullanır (tkinter'den hızlı)
     gosterildi = threading.Event()
 
     def goster():

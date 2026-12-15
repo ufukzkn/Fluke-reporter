@@ -509,6 +509,16 @@ def main():
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
 
 
+# Dizin.html: başlığa tıklayınca sıralar (ilk tık: metin artan, sayı azalan; ikinci tık ters). Görünüm aynı kalır.
+SIRALA_JS = ('<script>(()=>{const t=document.querySelector("table"),H=[...t.rows[0].cells],C=new Intl.Collator("tr",{numeric:true});'
+             'H.forEach((h,i)=>{h.insertAdjacentHTML("beforeend","<span class=ok>\u25B2\u25BC</span>");h.title="Sırala";h.onclick=()=>{'
+             'const R=[...t.rows].slice(1),v=r=>r.cells[i].textContent.trim(),say=R.every(r=>/^[\\d.,·]*$/.test(v(r))),'
+             'n=r=>parseFloat(v(r).replace(",","."))||0,y=h.getAttribute("aria-sort")?(h.getAttribute("aria-sort")==="ascending"?-1:1):(say?-1:1);'
+             'R.sort((a,b)=>y*(say?n(a)-n(b):C.compare(v(a),v(b))));R.forEach(r=>t.tBodies[0].appendChild(r));'
+             'H.forEach(x=>{x.removeAttribute("aria-sort");x.querySelector(".ok").textContent="\u25B2\u25BC"});'
+             'h.setAttribute("aria-sort",y>0?"ascending":"descending");h.querySelector(".ok").textContent=y>0?"\u25B2":"\u25BC"}})})()</script>')
+
+
 def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
     """RAPORLAR/<mod>/Dizin.html: tüm raporların tek sayfalık listesi (bağlantılı, seviye sayılarıyla)."""
     import html
@@ -529,14 +539,16 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Termal raporlar — ' + baslik + '</title><style>'
         'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'
         'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8}'
-        '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}</style></head><body>'
+        '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}'
+        'th{cursor:pointer;user-select:none;white-space:nowrap}th .ok{display:inline-block;width:12px;margin-left:3px;font-size:10px;opacity:.35}'
+        'th[aria-sort] .ok{opacity:1}</style></head><body>'
         f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
         f'<div style="color:#626a77;margin-bottom:14px">{len(dizin)} rapor · {sum(d["pano"] for d in dizin)} pano · '
         f'{sum(d["cekim"] for d in dizin)} çekim · üretim {time.strftime("%d.%m.%Y %H:%M")}'
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
         '<table><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
-        + '<th>MB</th></tr>' + ''.join(rows) + '</table></body></html>')
+        + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + '</body></html>')
 
 
 if __name__ == '__main__':
