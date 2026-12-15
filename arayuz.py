@@ -591,7 +591,13 @@ class State:
                     pass
             r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
             try:
+                r['son_kapsam'] = json.loads((OUT / f'_toplu_{mod}_kapsam.json').read_text(encoding='utf-8'))
+            except Exception:  # noqa: BLE001
+                r['son_kapsam'] = []
+            try:
                 dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
+                r['sonlar'] = [{'yol': x['yol'], 'ad': x['yol'].rsplit('/', 1)[-1], 'birim': x.get('birim', '')}
+                               for x in sorted(dz, key=lambda x: -x.get('zaman', 0))[:5] if x.get('zaman')]
                 r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
                          acil=sum(x['Acil'] for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((d / '_dizin.json').stat().st_mtime)))
             except Exception:  # noqa: BLE001
@@ -619,6 +625,13 @@ class State:
                     mm = _re.search(r'birim=(\d+)', son[0]); r['birim'] = int(mm.group(1)) if mm else None
                     r['biten'] = len({x.split('[', 1)[1].split('/', 1)[0] for x in son if ' TAMAM [' in x})
                     r['hata'] = sum(1 for x in son if ' HATA ' in x)
+                    hat = {}
+                    for x in son:   # bu çalıştırmanın hataları, klasör bazında (yeniden denemek için)
+                        mm = _re.search(r' HATA (.+?)(?: bölüm \d+)?: (.*)$', x)
+                        if mm and (self.root / mm.group(1)).is_dir():
+                            hat[mm.group(1)] = mm.group(2)[:220]
+                    r['hatalar'] = [{'birim': k, 'mesaj': v} for k, v in hat.items()]
+                    r['durduruldu'] = ' DURDURULDU ' in son[-1] and not r['calisiyor']
                     t0 = time.mktime(time.strptime(son[0][:19], '%d.%m.%Y %H:%M:%S'))
                     r['basla'] = son[0][:16]
                 # tüm arşiv süresi: en çok klasörlü, BITTI ile biten son çalıştırma (sonraki kısmi düzeltmeler sayılmaz)
@@ -677,6 +690,7 @@ class State:
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
                '--hedef', str(self.cikti_kok())] \
             + (['--tam'] if mod == 'tam' else []) + (['--zorla'] if zorla else []) + ([] if ayar_oku().get('excel') else ['--excelsiz'])
+        (OUT / f'_toplu_{mod}_kapsam.json').write_text(json.dumps(kapsam, ensure_ascii=False), encoding='utf-8')   # Sürdür için
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -902,6 +916,15 @@ def make_handler(st):
                 if ad not in ('Tam tarama', 'Hızlı tarama'):
                     return self.js({'hata': 'bilinmeyen tür'})
                 d = st.cikti_kok() / ad
+                if body.get('yol'):   # tek rapor: PDF'i aç ya da klasöründe göster
+                    f = (d / str(body['yol'])).resolve()
+                    if not f.is_relative_to(d.resolve()) or not f.is_file():
+                        return self.js({'hata': 'Rapor dosyası bulunamadı (taşınmış ya da silinmiş olabilir)'})
+                    if body.get('goster'):
+                        subprocess.Popen(['explorer', '/select,', str(f)])
+                    else:
+                        os.startfile(str(f))
+                    return self.js({'ok': True})
                 if body.get('dizin') and (d / 'Dizin.html').exists():
                     os.startfile(str(d / 'Dizin.html'))
                 elif d.is_dir():
@@ -1049,7 +1072,7 @@ def webview_pencere(url, ikon=None, st=None):
         while True:
             time.sleep(3)
             try:
-                simdi = {j['id'] for j in st.calisanlar()}
+                simdi = {j['id'] for j in st.calisanlar()} | {'toplu_' + k for k, p in st.toplu_p.items() if p.poll() is None}
                 h = hwnd()
                 if onceki - simdi and h and ctypes.windll.user32.GetForegroundWindow() != h:
                     class FW(ctypes.Structure):

@@ -1183,6 +1183,10 @@ def main(argv=None):
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca}
     meta['imza'] = imza(sources, mkey)
+    if not items:
+        okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
+        raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')
+                         + '; rapor üretilmedi.')
     shots = build(out, items, meta, idx)
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
