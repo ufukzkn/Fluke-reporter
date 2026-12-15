@@ -176,7 +176,6 @@ def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgi
 
 
 def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşımı bilmez: o çalışırken başlatılmaz); sahipsizse silinir
-    import toplu_rapor as tr
     return tr.eski_kilit(d / '_kilit.json')
 
 
@@ -683,12 +682,13 @@ class State:
                 except OSError:
                     pass
             r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
+            if d.is_dir():   # Dizin.html ortak dizinden eskiyse ya da eski biçimdeyse yeniden yazılır (arşiv tarama / sekme açılışı)
+                tr.dizin_tazele(d, mod)
             try:
                 r['son_kapsam'] = json.loads((OUT / f'_toplu_{mod}_kapsam.json').read_text(encoding='utf-8'))
             except Exception:  # noqa: BLE001
                 r['son_kapsam'] = []
             try:   # sayılar her zaman diskteki ortak dizinden (bütün raporlar); ağda o an okunamazsa son okunan kullanılır
-                import toplu_rapor as tr
                 try:
                     dz = tr.dizin_oku(d); self._dz_son = {**getattr(self, '_dz_son', {}), mod: (str(d), dz)}
                 except OSError:
@@ -784,12 +784,12 @@ class State:
                 'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
+                'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'birimler': self.toplu_birimler()}
 
     def toplu_eksik(self, mod):
         """Toplu raporu güncel olmayan klasörler ve nedeni: yeni (hiç üretilmemiş), degisti (yeni / değişen çekim),
         bicim (istenen PDF/Excel eksik), surum (yalnız program ya da eşikler değişti). Toplu üretimle aynı imzalar kullanılır."""
-        import toplu_rapor as tr
         if mod not in self.TOPLU or not self.root.is_dir():
             return {'birimler': []}
         hedef = self.cikti_kok() / self.TOPLU[mod]; df = hedef / '_dizin.json'
@@ -973,7 +973,6 @@ class State:
             return {'hata': 'bilinmeyen tür'}
         d = self.cikti_kok() / self.TOPLU[mod]
         if d.is_dir():
-            import toplu_rapor as tr
             tr.durdur_yolu(d, platform.node()).touch()   # yalnız bu bilgisayarın üretimi duraklar
         return {'ok': True}
 
@@ -1158,7 +1157,6 @@ def make_handler(st):
                 return self.js(is_yonetimi.eylem(st.cikti_kok(), st.TOPLU, str(body.get('tur', '')), body.get('mod'), body.get('pc'),
                                                  body.get('pid'), str(body.get('neden', ''))))
             if self.path == '/api/toplu/eski-durdur':   # bu bilgisayardaki eski sürüm üretimini durdur (arayüz onay aldıktan sonra)
-                import toplu_rapor as tr
                 ad = st.TOPLU.get(str(body.get('mod', '')))
                 return self.js(tr.eski_durdur(st.cikti_kok() / ad / '_kilit.json') if ad else {'hata': 'bilinmeyen tür'})
             if self.path == '/api/toplu/durdur':
@@ -1168,6 +1166,8 @@ def make_handler(st):
             if self.path == '/api/yeniden-baslat':
                 yeniden_baslat(); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
+                if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
+                    ayar_yaz(hizalama='hassas' if body['hizalama'] == 'hassas' else 'hizli'); return self.js({'ok': True})
                 if 'excel' in body or 'pdf' in body or 'max_mb' in body:   # toplu üretimin biçimleri ve PDF parça sınırı
                     a = ayar_oku(); y = {k: bool(body[k]) for k in ('excel', 'pdf') if k in body}
                     if not y.get('excel', bool(a.get('excel'))) and not y.get('pdf', a.get('pdf', True) is not False):
@@ -1178,6 +1178,9 @@ def make_handler(st):
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
+            if self.path == '/api/toplu/dizin-yenile':   # Dizin.html'i ortak dizinden hemen yeniden yaz
+                ad = st.TOPLU.get(str(body.get('mod', '')))
+                return self.js({'ok': tr.dizin_tazele(st.cikti_kok() / ad, body['mod'], zorla=True)} if ad else {'hata': 'bilinmeyen tür'})
             if self.path == '/api/toplu/ac':
                 ad = str(body.get('ad', ''))
                 if ad not in ('Tam tarama', 'Hızlı tarama'):

@@ -662,10 +662,49 @@ SIRALA_JS = ('<script>(()=>{const t=document.getElementById("dz"),H=[...t.rows[0
              'h.setAttribute("aria-sort",y>0?"ascending":"descending");h.querySelector(".ok").textContent=y>0?"\u25B2":"\u25BC"}})})()</script>')
 
 
+DIZIN_SURUM = 'd3'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
+
+
+def son_uretim_basi(hedef, dizin):
+    """Son üretimin başladığı an: en yeni raporun zamanından önceki son BASLA (ortak günlükten). Bulunamazsa en yeni raporun
+    zamanından 1 sn önce. Bu andan sonra üretilen raporlar Dizin'de "yeni" diye işaretlenir."""
+    son = max((x.get('zaman', 0) for x in dizin), default=0)
+    if not son:
+        return None
+    bas = None
+    try:
+        for x in (hedef / '_uretim_gunlugu.txt').read_text(encoding='utf-8', errors='replace').splitlines():
+            if ' BASLA ' in x:
+                t = time.mktime(time.strptime(x[:19], '%d.%m.%Y %H:%M:%S'))
+                if t <= son:
+                    bas = t
+    except (OSError, ValueError):
+        pass
+    return bas if bas is not None else son - 1
+
+
+def dizin_tazele(hedef, mod, zorla=False):
+    """Dizin.html ortak dizinden eskiyse (ya da eski biçimdeyse) yeniden yazar; arşiv taranınca / sekme açılınca çağrılır."""
+    df, hf = hedef / '_dizin.json', hedef / 'Dizin.html'
+    try:
+        if not df.exists():
+            return False
+        if not zorla and hf.exists() and hf.stat().st_mtime >= df.stat().st_mtime:
+            with open(hf, encoding='utf-8', errors='replace') as f:
+                if f'content="{DIZIN_SURUM}"' in f.read(600):
+                    return False
+        dizin_html(hedef, dizin_oku(hedef), mod)
+        return True
+    except OSError:
+        return False
+
+
 def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
     """RAPORLAR/<mod>/Dizin.html: tüm raporların tek sayfalık listesi (bağlantılı, seviye sayılarıyla)."""
     import html
     e = html.escape
+    bas = son_uretim_basi(hedef, dizin)
+    yeni = sum(1 for d in dizin if bas and d.get('zaman', 0) >= bas)
     renk = {'Acil': '#c62828', 'Öncelikli': '#ef6c00', 'İzle': '#f9a825'}
     rows = []
     for d in sorted(dizin, key=lambda x: (x['grup'], x['alan'], x['bolum'])):
@@ -675,11 +714,12 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
             st = f'background:{renk[k]}22;color:{yazi};font-weight:700' if d[k] else 'color:#bbb'
             cells += f'<td class="c" style="{st}">{d[k] or "·"}</td>'
         ad = e(d['alan']) + (f' · part {d["bolum"]}/{d["bolumler"]}' if d['bolumler'] > 1 else '')
-        rows.append(f'<tr><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a></td><td class="c">{d["pano"]}</td>'
+        y = bool(bas and d.get('zaman', 0) >= bas)   # son üretimde güncellendi
+        rows.append(f'<tr{" class=y" if y else ""}><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a>{" <span class=yn>yeni</span>" if y else ""}</td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
     baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
     yaz_atomik(hedef / 'Dizin.html',
-        '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Termal raporlar — ' + baslik + '</title><style>'
+        f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="dizin-surum" content="{DIZIN_SURUM}"><title>Termal raporlar — ' + baslik + '</title><style>'
         'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'
         'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8}'
         '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}'
@@ -688,12 +728,18 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         'table.top{table-layout:fixed;width:100%;max-width:720px;margin:0 0 18px;border-radius:10px;overflow:hidden}'
         'table.top th{cursor:default;text-align:center;font-weight:600;padding:6px 4px}'
         'table.top td{text-align:center;font-size:24px;font-weight:700;padding:10px 4px;font-variant-numeric:tabular-nums}'
+        'tr.y td{background:#eef4ff}.yn{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#1a5fb4;color:#fff;font-size:11px;font-weight:700;line-height:17px;vertical-align:1px}'
+        'body.sd #dz tr:not(.y):not(:first-child){display:none}.sd-l{display:inline-flex;gap:6px;align-items:center;margin-left:10px;cursor:pointer;color:#1b1e24}'
         '</style></head><body>'
         f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
         f'<div style="color:#626a77;margin-bottom:14px">Güncelleme {time.strftime("%d.%m.%Y %H:%M")}'
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
+        + (f'<div style="margin:-6px 0 14px;color:#626a77">Son üretimde ({time.strftime("%d.%m.%Y %H:%M", time.localtime(bas))}) '
+           f'<b style="color:#1a5fb4">{yeni}</b> rapor güncellendi'
+           + ('<label class="sd-l"><input type="checkbox" onchange="document.body.classList.toggle(\'sd\',this.checked)"> Yalnız değişenler</label>' if yeni else '')
+           + '</div>' if bas else '')
         # toplamlar: tek satırlık tablo, eşit sütunlar, sayılar ortalı (seviyeler kendi renginde)
-        '<table class="top"><tr>'
+        + '<table class="top"><tr>'
         + ''.join(f'<th style="{st}">{ad}</th>' for ad, st in (('Rapor', ''), ('Pano', ''), ('Çekim', ''),
                   ('Acil', f'background:{renk["Acil"]};color:#fff'), ('Öncelikli', f'background:{renk["Öncelikli"]};color:#fff'),
                   ('İzle', f'background:{renk["İzle"]};color:#1b1e24')))
