@@ -124,8 +124,11 @@ def main():
             (r / f).parent.mkdir(parents=True, exist_ok=True)
             # git'teki son commit'in içeriği (çalışma klasöründeki commit'lenmemiş değişiklik aktarılmaz)
             veri = subprocess.run(['git', 'show', f'HEAD:{f}'], cwd=str(KOK), capture_output=True).stdout
+            if f.lower().endswith('.cmd'):   # cmd.exe için CRLF (git deposunda LF saklanıyor olabilir)
+                veri = veri.replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
             (r / f).write_bytes(veri)
         (r / 'README.md').write_text(README, encoding='utf-8')
+        (r / '.gitattributes').write_text('*.cmd -text\n', encoding='utf-8')   # CRLF olduğu gibi saklansın ve indirilsin
         env = dict(os.environ, GIT_AUTHOR_NAME='Fluke Reporter', GIT_AUTHOR_EMAIL='fluke-reporter@users.noreply.github.com',
                    GIT_COMMITTER_NAME='Fluke Reporter', GIT_COMMITTER_EMAIL='fluke-reporter@users.noreply.github.com')
         git('add', '-A', cwd=r)
