@@ -197,6 +197,7 @@ tr.sel td{background:rgba(26,95,180,.22)}tr.sel td:first-child{box-shadow:inset 
 .tp-kn{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}.tp-kf{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding-top:6px}.tp-kf .sub{flex:1}
 .tp-hr{display:flex;gap:8px;align-items:center;justify-content:space-between}.dlg.dlg-gn{width:min(860px,calc(100vw - 32px))}
 .tp-eski{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tp-isy{margin-top:14px;padding:10px 14px}.tp-isy>summary{cursor:pointer}.tp-isy h3{margin:12px 0 4px}.tp-isy td .kis{max-width:240px}
 .tp-hata{margin:8px 0;padding:8px 10px;border:1px solid #c6282855;border-radius:8px;background:#c628280d}.tp-hata .ust{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tp-hata .sub{overflow-wrap:anywhere}.tp-son{margin:6px 0}.tp-son summary{cursor:pointer}.tp-sr{display:flex;gap:6px;align-items:center;margin-top:4px}.tp-sr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 @keyframes flash{0%{background:rgba(78,161,255,.6)}100%{background:rgba(26,95,180,.22)}}tr.flash td{animation:flash 1.2s ease-out}
 .rd{position:absolute;pointer-events:none;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
@@ -735,9 +736,44 @@ async function toplu(T0){clearTimeout(window._tpT);const T=T0||await J('api/topl
  $('#main').innerHTML=`<h1>Klasör başına raporlar</h1><p class="lead">Arşivdeki her alan klasörü için ayrı rapor üretilir ve arşivin <b>RAPORLAR</b> klasörüne aynı klasör yapısıyla yazılır. ${mb} MB'ı aşan PDF'ler e-postaya sığsın diye bölümlere ayrılır. Güncel olan klasörler atlanır, yalnız yeni ya da değişen klasörler üretilir.</p>
  ${klasorKart(T)}<div id="tpeksik"></div>
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam tarama; tüm arşiv. Tam taramada kartındaki yöntem ve cihaz kullanılır.">${IC.oynat}Hızlı tarama + tam tarama, sırayla</button><label class="sub" title="Güncel sayılan raporlar da baştan üretilir"><input type="checkbox" id="tz_ikisi" ${window._tzIkisi?'checked':''} onchange="window._tzIkisi=this.checked"> güncel olsa da yeniden üret</label></div>${siraKart(T)}
- <div class="tp-g">${T.modlar.map(kart).join('')}</div>`;
- tpEksik(T);
+ <div class="tp-g">${T.modlar.map(kart).join('')}</div>
+ <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> <span class="sub">çalışan, takılan, yarım kalan ya da başka bilgisayarın işleri</span></summary><div id="isyg">${window._isyHTML||'<p class="sub">Yükleniyor…</p>'}</div></details>`;
+ tpEksik(T);if(isyAcik()&&!window._isyT)isyYukle();
  if(mesgul||T.kuyruk.length||T.guncelleniyor)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus,.tp-km[open]'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
+/* İş yönetimi: hiçbir şey silinmez; başka bilgisayarda gerçekten çalışan işe dokunulmaz (sunucu da yeniden denetler) */
+const isyAcik=()=>{try{return localStorage.getItem('isy')==='1'}catch(e){return false}};
+const ISD={calisiyor:['Çalışıyor','#2e9d4f'],gecikiyor:['Sinyal gecikiyor','#d9a400'],yanit_yok:['Yanıt vermiyor','#e8590c'],sahipsiz:['Sahipsiz','#8a919c'],terk:['Terk edildi','#5b6270']};
+const dkYaz=sn=>sn<90?Math.round(sn)+' sn önce':sn<5400?Math.round(sn/60)+' dk önce':(sn/3600).toFixed(1).replace('.',',')+' sa önce';
+window._isyBekle={};
+async function isyYukle(){clearTimeout(window._isyT);window._isyT=null;const el=$('#isyg');if(!el)return;let X;try{X=await J('api/isyon')}catch(e){return}window._isy=X;
+ const I=X.isler,P=X.surecler;
+ const satir=j=>{const[d,c]=ISD[j.durum]||[j.durum,'#888'];const kl=(j.suren&&j.suren.length?j.suren:j.sahiplenme).map(kodOku);
+  const bek=window._isyBekle[j.pid],gec=bek&&Date.now()-bek>60000;
+  const ey=j.eylemler.includes('durdur')?(gec?`<button class="btn sm" onclick="isyEylem('zorla','${j.mod}','${esc(j.pc)}',${j.pid})">Zorla kapat</button>`:bek?'<span class="sub">duruyor…</span>':`<button class="btn sm" onclick="isyEylem('durdur','${j.mod}','${esc(j.pc)}',${j.pid})">${IC.duraklat}Durdur</button>`)
+   :j.eylemler.includes('kapat')?`<button class="btn sm" onclick="isyEylem('kapat','${j.mod}','${esc(j.pc)}',${j.pid})">Sahipsiz kayıtları kapat</button>`
+   :j.eylemler.includes('terk')?`<button class="btn sm" onclick="isyEylem('terk','${j.mod}','${esc(j.pc)}',${j.pid})">Terk edilmiş say</button>`
+   :!j.bende&&j.durum!=='terk'?'<span class="sub">başka bilgisayarda; dokunulamaz</span>':j.durum==='terk'?`<span class="sub">${esc(j.terk.isaretleyen_pc||'')} işaretledi · ${esc(j.terk.zaman||'')}</span>`:'';
+  return `<tr><td>${esc(j.ad)}</td><td><b>${esc(j.pc)}</b>${j.bende?' <span class="sub">(bu bilgisayar)</span>':''}<br><span class="sub">${esc(j.kullanici)} · pid ${j.pid}</span></td><td class="sub">${esc(j.surum||'—')}</td>
+   <td class="sub" style="white-space:nowrap">${esc(j.basla)}</td><td class="sub" style="white-space:nowrap">${dkYaz(j.yas)}</td>
+   <td class="sub"><div class="kis" title="${esc(kl.join('\n'))}">${kl.length?esc(kl.join(', ')):j.kapsam?esc(j.kapsam.join(', ')||'tüm arşiv'):'—'}</div>${j.sahiplenme.length?`<span>${j.sahiplenme.length} klasör sahiplenmiş</span>`:''}${j.eski?'<br><b>eski sürüm kilidi</b>':''}</td>
+   <td><span class="pill" style="background:${c}">${d}</span>${j.geri_geldi?'<br><span class="sub">geri döndü; terk işareti kaldırıldı</span>':''}</td><td>${ey}</td></tr>`};
+ const h=(I.length?`<div class="tbl"><table><tr><th>Tür</th><th>Bilgisayar</th><th>Sürüm</th><th>Başladı</th><th>Son sinyal</th><th>Klasör</th><th>Durum</th><th></th></tr>${I.map(satir).join('')}</table></div>`:'<p class="sub">Kayıtlı toplu üretim işi yok.</p>')
+  +(P.length?`<h3>Bu bilgisayardaki diğer süreçler</h3><div class="tbl"><table><tr><th>Süreç</th><th>PID</th><th>Başladı</th><th>Süre</th><th></th></tr>${P.map(x=>{const bek=window._isyBekle[x.pid],gec=bek&&Date.now()-bek>60000;
+    return `<tr><td>${esc(x.tur)}<br><span class="sub kis" title="${esc(x.komut)}">${esc(x.komut)}</span></td><td class="n">${x.pid}</td><td class="sub">${esc(x.basla)}</td><td class="n">${x.dk} dk</td><td>${gec||x.tur.startsWith('Rapor motoru')?`<button class="btn sm" onclick="isyEylem('zorla',null,null,${x.pid})">Zorla kapat</button>`:bek?'<span class="sub">duruyor…</span>':`<button class="btn sm" onclick="isyEylem('durdur',null,null,${x.pid})">${IC.duraklat}Durdur</button>`}</td></tr>`}).join('')}</table></div>`:'')
+  +(X.sira.length?`<h3>Ortak sıra</h3>${X.sira.map(q=>`<div class="sub"><b>${esc(q.pc)}</b>${q.bende?' (bu bilgisayar)':''} · ${q.is} iş · son güncelleme ${dkYaz(q.yas)}: ${q.ozet.map(esc).join(' · ')}</div>`).join('')}`:'')
+  +(X.gunluk.length?`<h3>Son işlemler</h3>${X.gunluk.slice(0,10).map(g=>`<div class="sub">${esc(g.zaman)} · <b>${esc(g.pc)}</b> (${esc(g.kullanici)}): ${esc(g.eylem)}${g.hedef_pc?' · '+esc(g.hedef_pc):''}${g.pid?' · pid '+g.pid:''}</div>`).join('')}`:'')
+  +`<p class="sub" style="margin-top:8px">Hiçbir kayıt silinmez: kapatılanlar <code>_kapanan</code>, terk işaretleri <code>_terk</code> klasörüne yazılır. Son sinyal: kayıt dosyasının sunucudaki değişiklik zamanı.</p>`;
+ window._isyHTML=h;if($('#isyg'))$('#isyg').innerHTML=h;
+ if(tab==='toplu'&&isyAcik())window._isyT=setTimeout(isyYukle,5000)}
+async function isyEylem(tur,mod,pc,pid){const j=(window._isy?.isler||[]).find(x=>x.mod===mod&&x.pc===pc&&x.pid===pid);const ad=j?j.ad:'Süreç';
+ const M={durdur:['Durdur',`Bu bilgisayardaki ${ad} işi duraklatılır: yeni klasör başlamaz, sürmekte olan motor birkaç saniye içinde durur.`,'Bitmiş klasörlerin raporları korunur; yarım klasör sonraki üretimde kaldığı yerden sürer. Hiçbir dosya silinmez. 60 sn içinde durmazsa zorla kapatmak için ayrıca sorulur.'],
+  zorla:['Zorla kapat','Süreç ve alt süreçleri (rapor motoru, Edge) hemen kapatılır.','O an yazılan klasör yarım kalır; bitmiş klasörler korunur. Kayıtları kalırsa "Sahipsiz kayıtları kapat" ile kapatabilirsiniz.'],
+  kapat:['Sahipsiz kayıtları kapat',`Bu bilgisayarda süreci artık olmayan işin ${j?j.dosyalar.length:''} kaydı kapatılır; sahiplendiği klasörleri yeni üretim (ya da başka bilgisayar) üretebilir.`,'Dosyalar silinmez, _kapanan klasörüne taşınır.'],
+  terk:['Terk edilmiş say',`${pc} bilgisayarından ${j?Math.round(j.yas/60):'?'} dakikadır yaşam sinyali gelmiyor. Terk edilmiş sayılırsa sahiplendiği klasörleri başka bilgisayarlar üretebilir.`,'Hiçbir dosya silinmez; işaret _terk klasörüne yazılır. O bilgisayar geri gelirse kendi işini ortak klasöre yazmadan durdurur ve işaret kendiliğinden kalkar.']}[tur];
+ if(!await dlg({baslik:M[0],metin:M[1],not:M[2],tamam:M[0]}))return;
+ const x=await J('api/isyon/eylem',{tur,mod,pc,pid});if(x.hata){toast(x.hata,7000);if(x.zorla){window._isyBekle[pid]=Date.now()-61000}return isyYukle()}
+ if(tur==='durdur'){window._isyBekle[pid]=Date.now();toast('Durdurma isteği gönderildi; 60 sn içinde durmazsa zorla kapatma seçeneği çıkar',6000)}else toast({zorla:'Süreç kapatıldı',kapat:'Kayıtlar kapatıldı (_kapanan klasörüne taşındı)',terk:'Terk edilmiş sayıldı'}[tur]);
+ isyYukle();setTimeout(()=>toplu(),1500)}
 /* güncel olmayan klasörler: arşiv yenilenince neyin nereye kaç tane geldiği; yalnız onları üretme */
 const NDN={yeni:['hiç üretilmemiş','#2f7fd0'],degisti:['yeni / değişen çekim','#2e9d4f'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü yeni parça sınırını aşıyor','#e8590c'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
 async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var)return;const E={};

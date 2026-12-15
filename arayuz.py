@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
 import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
+import toplu_rapor as tr  # noqa: E402
 from rapor_index import AYAR, Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
 from urllib.parse import quote  # noqa: E402
 
@@ -166,6 +167,8 @@ def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgi
                 x = json.loads(f.read_text(encoding='utf-8'))
                 if x.get('pc') == platform.node() and x.get('pid') and not pid_canli(x['pid']):
                     continue   # bu bilgisayarda süreci bitmiş ama kaydı silinememiş (o an okunuyordu): çalışmıyor
+                if x.get('pc') and (d / '_terk' / f"{x['pc']}_{x.get('pid')}.json").exists():
+                    continue   # İş yönetiminde terk edilmiş sayıldı
                 out.append(x)
         except Exception:  # noqa: BLE001
             pass
@@ -714,7 +717,7 @@ class State:
                 kendi = [x for x in cl if x.get('pc') == ben and x.get('ilerleme')]
                 if r['calisiyor'] and kendi:   # bu çalıştırmanın canlı sayaçları (klasör bitince güncellenir)
                     r['ilerleme'] = max(kendi, key=lambda x: x.get('basla_ts', 0))['ilerleme']
-                r['durduruluyor'] = r['calisiyor'] and (d / '_durdur').exists()
+                r['durduruluyor'] = r['calisiyor'] and tr.durdur_yolu(d, platform.node()).exists()
                 diger = [x for x in cl if x.get('pc') != ben]
                 kl = kilit_bilgi(d)
                 if kl and not kl.get('bende'):
@@ -970,7 +973,8 @@ class State:
             return {'hata': 'bilinmeyen tür'}
         d = self.cikti_kok() / self.TOPLU[mod]
         if d.is_dir():
-            (d / '_durdur').touch()
+            import toplu_rapor as tr
+            tr.durdur_yolu(d, platform.node()).touch()   # yalnız bu bilgisayarın üretimi duraklar
         return {'ok': True}
 
     def cikti_kok(self):   # toplu raporların kökü: ayarda seçilmişse o, yoksa arşivin içindeki RAPORLAR
@@ -1098,6 +1102,9 @@ def make_handler(st):
                 return self.js(rs)
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
                 return self.js(st.toplu_durum_api())
+            if p == '/api/isyon':   # İş yönetimi: çalışan / takılı / sahipsiz işler, süreçler, sıra, son eylemler
+                import is_yonetimi
+                return self.js(is_yonetimi.listele(st.cikti_kok(), st.TOPLU))
             if p == '/api/toplu/gunluk':   # ?mod=&birim= → o klasörün motor günlüğü (hatayı görmek için)
                 return self.js(st.toplu_gunluk(a.get('mod', ''), a.get('birim', '')))
             if p == '/api/toplu/eksik':   # ?mod=hizli|tam → güncel olmayan klasörler ve nedeni
@@ -1146,6 +1153,10 @@ def make_handler(st):
                 return self.js(st.toplu_sira(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                              bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
                                              bool(body.get('ensemble'))))
+            if self.path == '/api/isyon/eylem':   # {tur: durdur|zorla|kapat|terk, mod, pc, pid}; arayüz onay aldıktan sonra
+                import is_yonetimi
+                return self.js(is_yonetimi.eylem(st.cikti_kok(), st.TOPLU, str(body.get('tur', '')), body.get('mod'), body.get('pc'),
+                                                 body.get('pid'), str(body.get('neden', ''))))
             if self.path == '/api/toplu/eski-durdur':   # bu bilgisayardaki eski sürüm üretimini durdur (arayüz onay aldıktan sonra)
                 import toplu_rapor as tr
                 ad = st.TOPLU.get(str(body.get('mod', '')))

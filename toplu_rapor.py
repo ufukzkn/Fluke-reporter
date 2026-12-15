@@ -80,18 +80,46 @@ def kilit_oku(kf):
         return None
 
 
-def kilit_al(kf):
+def program_surumu():   # bu programın sürümü (git kısa kimliği; git yoksa boş) + rapor sürümü
+    from rapor_index import RAPOR_SURUM
+    try:
+        g = ROOT / '.git'; h = (g / 'HEAD').read_text().strip()
+        if h.startswith('ref: '):
+            r = g / h[5:]
+            h = r.read_text().strip() if r.exists() else next((x.split()[0] for x in (g / 'packed-refs').read_text().splitlines()
+                                                                 if x.endswith(' ' + h[5:])), '')
+        return f'{h[:7]} · {RAPOR_SURUM}' if h else RAPOR_SURUM
+    except Exception:  # noqa: BLE001
+        return RAPOR_SURUM
+
+
+def kenara_al(kf):   # sahipsiz kaydı silmeden <tür klasörü>/_kapanan altına taşır (iş yönetimi kuralı: hiçbir şey silinmez)
+    try:
+        d = kf.parent.parent / '_kapanan' if kf.parent.name.startswith('_') else kf.parent / '_kapanan'
+        d.mkdir(exist_ok=True); os.replace(kf, d / f"{time.strftime('%Y%m%d-%H%M%S')}_{kf.parent.name.strip('_')}_{kf.name}")
+    except FileNotFoundError:
+        pass
+    except OSError:
+        kf.unlink(missing_ok=True)
+
+
+def terk_yolu(hedef, pc, pid):   # İş yönetiminde "terk edilmiş say" işareti (silme yok; bu dosya varken o işin sahiplenmeleri yok sayılır)
+    return hedef / '_terk' / f'{pc}_{pid}.json'
+
+
+def kilit_al(kf, ek=None):
     """Aynı çıktı klasöründe aynı anda tek toplu üretim (ortak klasörde başka bilgisayar da olabilir)."""
     import platform
     ben = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
-           'basla': time.strftime('%d.%m.%Y %H:%M')}
+           'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time(), **(ek or {})}
     for _ in range(2):
         try:
             fd = os.open(kf, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
-            if kilit_oku(kf) is None:   # bayat: sahibi çökmüş
-                kf.unlink(missing_ok=True); continue
-            return kilit_oku(kf)
+            k = kilit_oku(kf)
+            if k is None or (k.get('pc') and terk_yolu(kf.parent.parent, k['pc'], k.get('pid')).exists()):   # bayat ya da terk edilmiş sayılmış
+                kenara_al(kf); continue
+            return k
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             json.dump(ben, f, ensure_ascii=False)
         return None
@@ -159,6 +187,10 @@ def eski_durdur(kf):
             pass
     sil(kf)
     return {'ok': True}
+
+
+def durdur_yolu(hedef, pc):
+    return hedef / f'_durdur_{pc}'
 
 
 def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bilgisayar) okuyorsa Windows silmeyi reddeder; kısa aralıkla yeniden dener
@@ -344,17 +376,32 @@ def main():
     (hedef / '_calisanlar').mkdir(exist_ok=True); (hedef / '_kilit').mkdir(exist_ok=True)
     kf = hedef / '_calisanlar' / f'{platform.node()}_{os.getpid()}.json'   # bilgi: kim çalışıyor (engellemez; klasörler paylaşılır)
     kayit = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
-             'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time()}
+             'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time(), 'surum': program_surumu(),
+             'mod': mod, 'kapsam': list(a.kapsam), 'zorla': a.zorla}
     kf.write_text(json.dumps(kayit, ensure_ascii=False), encoding='utf-8')
     tutulan = set()   # bu çalıştırmanın sahiplendiği klasör kilitleri
     atexit.register(lambda: [sil(f) for f in [kf, *tutulan]])
     nabiz_dur = threading.Event()
+    terk = threading.Event()   # İş yönetiminde başka bilgisayar bu işi "terk edilmiş" saydı: ortak klasöre yazmadan durulur
+    terk_f = terk_yolu(hedef, platform.node(), os.getpid())
+    surenler = set()   # şu an işlenen klasörler (İş yönetiminde görünür)
+    durum_k = {}
+
+    def kayit_yaz():   # yaşam sinyali: içerik yeniden yazılır (değişiklik zamanını sunucu koyar; bilgisayar saat farkına dayanıklı)
+        try:
+            yaz_atomik(kf, json.dumps({**kayit, **durum_k, 'suren': sorted(surenler), 'nabiz': time.time()}, ensure_ascii=False))
+        except OSError:
+            pass
 
     def nabiz():   # kayıt ve klasör kilitleri canlı kalsın (başka bilgisayar bayat sanmasın)
         while not nabiz_dur.wait(60):
-            for f in [kf, *list(tutulan)]:
-                try:
-                    os.utime(f)
+            if terk_f.exists() and not terk.is_set():
+                terk.set(); durdur.touch()
+                yaz('DEVRALINDI bu iş başka bilgisayarda "terk edilmiş" sayıldı; ortak klasöre yazmadan duruyor (biten klasörler yerinde)')
+            kayit_yaz()
+            for f in list(tutulan):
+                try:   # klasör sahiplenmesi: içerik yeniden yazılır (sunucu saati)
+                    yaz_atomik(f, f.read_text(encoding='utf-8'))
                 except OSError:
                     pass
     threading.Thread(target=nabiz, daemon=True).start()
@@ -362,7 +409,9 @@ def main():
         eski_dizin = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
     except Exception:  # noqa: BLE001
         eski_dizin = []
-    durdur = hedef / '_durdur'   # arayüzün "Durdur" isteği: yeni birim başlamaz, sürenler önbelleğe yazıp çıkar
+    # arayüzün "Duraklat" isteği: yeni birim başlamaz, sürenler önbelleğe yazıp çıkar. Bilgisayara özel: ortak klasörde
+    # başka bilgisayarın üretimini durdurmaz (15.12.2026'ya dek tek _durdur dosyası herkesi durduruyordu).
+    durdur = durdur_yolu(hedef, platform.node())
     durdur.unlink(missing_ok=True)
     gun = open(hedef / '_uretim_gunlugu.txt', 'a', encoding='utf-8')
     kilit = threading.Lock()
@@ -448,12 +497,12 @@ def main():
         if hazir_mi():
             return ilerleme()
         kb = birim_kilidi(b)
-        sahip = kilit_al(kb)
+        sahip = kilit_al(kb, {'birim': rel.as_posix(), 'mod': mod})
         if sahip:
             with kilit:
                 ertelenen.append((bi, b, uyeler))
             yaz(f"BEKLE {rel}: {sahip.get('pc')} ({sahip.get('kullanici', '')}) bilgisayarında üretiliyor; bitince bakılacak"); return
-        tutulan.add(kb)
+        tutulan.add(kb); surenler.add(rel.as_posix())
         try:
             if hazir_mi():   # kilidi alana dek öteki bitirmiş olabilir
                 return ilerleme()
@@ -461,17 +510,19 @@ def main():
             ilerleme()
             with kilit:
                 benimki = [x for x in dizin if birim_of(x) == rel.as_posix()]
+            if benimki and (terk.is_set() or terk_f.exists()):
+                terk.set(); benimki = []
             if benimki and dizin_birlestir(hedef, benimki) is None:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
                 yaz(f'UYARI {rel}: ortak rapor dizini okunamadı; kayıt iş sonunda yeniden denenecek')
         finally:
-            tutulan.discard(kb); sil(kb)
+            tutulan.discard(kb); surenler.discard(rel.as_posix()); sil(kb)
 
     def ilerleme():   # bu çalıştırmanın canlı sayaçları (arayüz çalışırken gösterir): kendi kayıt dosyasına
         with kilit:
             c = {k: sum(x.get(k, 0) for x in dizin) for k in ('pano', 'cekim', 'Acil', 'Öncelikli', 'İzle')}
             c['rapor'] = len(dizin); c['uretilen'] = sum(1 for x in dizin if x.get('zaman', 0) >= t0)
             try:
-                yaz_atomik(kf, json.dumps({**kayit, 'ilerleme': c, 'cihaz': durum.get('cihaz', '')}, ensure_ascii=False))
+                durum_k.update(ilerleme=c, cihaz=durum.get('cihaz', '')); kayit_yaz()
             except OSError:
                 pass
 
@@ -479,7 +530,7 @@ def main():
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
         hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
-        uretilen, eksik = [], False
+        uretilen, eksik, kopya, bekleyen = [], False, [], []   # bölümler klasör bütün bitince birlikte ortak klasöre yazılır
         for pi, parca in enumerate(parcalar, 1):
             if durdur.exists():
                 return
@@ -510,13 +561,7 @@ def main():
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; continue
-            for ext in bicim:
-                f = rapor_dosya(wd, ext)
-                if f.exists():
-                    if kopyala_atomik(f, hd / f.name):
-                        uretilen.append(f.name)
-                    else:
-                        yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)'); eksik = True
+            kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             if 'güncel' not in son[0] and n >= 20 and bicim[0] == '.pdf':
                 with kilit:
@@ -530,12 +575,23 @@ def main():
                 for s_ in m['shots']:
                     for f in s_['findings']:
                         c[f['sev']] = c.get(f['sev'], 0) + 1
-                with kilit:
-                    dizin.append({'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
+                bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
                                   'mb': round(mb, 1), 'oi': oi, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
+        # klasörün bütün bölümleri bitti: başkası devralmadıysa hepsi birlikte ortak klasöre (yarım klasör karışık kalmasın)
+        if terk.is_set() or terk_f.exists():
+            terk.set(); yaz(f'DEVRALINDI {rel}: başka bilgisayar devraldı, ortak klasöre yazılmadı'); return
+        for fs in kopya:
+            for f in fs:
+                if kopyala_atomik(f, hd / f.name):
+                    uretilen.append(f.name)
+                else:
+                    yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)'); eksik = True
+        with kilit:
+            dizin.extend({k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
+                         if all(n in uretilen for n in x['bolum_dosyalari']))
         if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)
             return
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
@@ -586,6 +642,8 @@ def main():
             p.kill()
     durduruldu = durdur.exists()
     durdur.unlink(missing_ok=True)
+    if terk.is_set() or terk_f.exists():
+        yaz(f'DURDURULDU (başka bilgisayar devraldı) {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk'); return
     tum = dizin_birlestir(hedef, dizin)
     if tum is None:   # ağ: ortak dizin okunamadı; eksik bir dizinle eskisinin üstüne yazılmaz
         yaz('UYARI ortak rapor dizini okunamadı; Dizin.html bu kez güncellenmedi (raporlar yerinde, sonraki çalıştırmada düzelir)')
