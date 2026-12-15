@@ -68,6 +68,21 @@ Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu 
 
 Adim "Kurulum yeri" "anında"
 $varsay = Join-Path $env:USERPROFILE 'FlukeReporter'
+# Bu bilgisayarda zaten kurulu mu? (varsayılan yer ya da masaüstü/Başlat kısayolunun gösterdiği yerel klasör)
+$guncelle = $false
+if (-not $Hedef) {
+    $wsh = New-Object -ComObject WScript.Shell
+    $kl = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | Where-Object { $_ }
+    $adaylar = @($varsay) + @($kl | ForEach-Object { (Join-Path $_ 'Fluke Reporter.lnk'), (Join-Path $_ 'Fluke Reporter\Fluke Reporter.lnk') } |
+        Where-Object { Test-Path $_ } | ForEach-Object { try { $wsh.CreateShortcut($_).WorkingDirectory } catch {} })
+    $mevcut = $adaylar | Where-Object { $_ -and -not (AgYolu $_) -and (Test-Path (Join-Path $_ 'arayuz.py')) -and (Test-Path (Join-Path $_ '.venv-ml')) } | Select-Object -First 1
+    if ($mevcut) {
+        Bilgi "Bu bilgisayarda kurulum bulundu: $mevcut"
+        if (Evet "Fluke Reporter bu bilgisayarda zaten kurulu:`n`n$mevcut`n`nEn güncel sürüme güncellensin mi?" "Ayarlarınız, önbellek ve raporlar korunur. Hayır derseniz başka bir yere yeni kurulum yapabilirsiniz.") {
+            $Hedef = $mevcut; $guncelle = $true
+        }
+    }
+}
 if (-not $Hedef) {
     $Hedef = $varsay
     if (-not $Sessiz -and -not (Evet "Program şu klasöre kurulacak:`n`n$varsay`n`nUygun mu?" "Hayır derseniz başka bir klasör seçebilirsiniz (içinde 'FlukeReporter' klasörü açılır).")) {
@@ -80,6 +95,18 @@ $Hedef = [IO.Path]::GetFullPath($Hedef)
 if ($Hedef.TrimEnd('\') -ieq $kaynak.TrimEnd('\')) { Write-Host "  Kurulum yeri sihirbazın kendi klasörü olamaz." -ForegroundColor Red; exit 1 }
 if (AgYolu $Hedef) { Uyari "Seçilen yer bir ağ klasörü; program yavaş açılır."; if (-not (Evet "Seçilen yer bir ağ klasörü; program buradan çok yavaş açılır. Bilgisayarın kendi diski (C:) önerilir.`n`nYine de buraya kurulsun mu?")) { exit 1 } }
 $var = Test-Path (Join-Path $Hedef 'arayuz.py')
+if ($var) {   # açık program / süren toplu üretim: güncellemeden önce
+    $calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Hedef) }
+    if ($calisan | Where-Object { $_.CommandLine -match 'toplu_rapor\.py|--isci-modu' }) {
+        Mesaj "Bu bilgisayarda toplu rapor üretimi sürüyor.`n`nÜretim bitince bu dosyayı yeniden çalıştırın (yarıda kesilmesin diye güncelleme yapılmadı)." 'Warning'; exit 1
+    }
+    $arayuz = $calisan | Where-Object { $_.CommandLine -match 'arayuz\.py' }
+    if ($arayuz) {
+        if (Evet "Fluke Reporter şu an açık.`n`nGüncelleme için program kapatılsın mı?" "Kaydedilmemiş bir şey yoktur; güncelleme bitince yeniden açabilirsiniz.") {
+            $arayuz | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2; Bilgi "Açık program kapatıldı."
+        } else { Mesaj 'Güncelleme yapılmadı. Programı kapatıp yeniden deneyin.'; exit 1 }
+    }
+}
 Bilgi ($(if ($var) { "Bu yerde kurulum var: güncellenecek/onarılacak (ayarlar ve önbellek korunur)." } else { "Yeni kurulum: $Hedef" }))
 New-Item -ItemType Directory -Force $Hedef | Out-Null
 
@@ -190,8 +217,13 @@ else {
     $msk = [Environment]::GetFolderPath('Desktop'); $bas = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fluke Reporter'
     $eski = Join-Path $msk 'Fluke Reporter.lnk'
     if (Test-Path $eski) { $o = $w.CreateShortcut($eski).TargetPath; Bilgi "Masaüstündeki mevcut kısayol: $o (yenisiyle değiştirilecek)" }
+    if ($guncelle) {   # güncellemede soru yok: var olan kısayollar yenilenir
+        if (Test-Path $eski) { $yerler += $msk }
+        if (Test-Path (Join-Path $bas 'Fluke Reporter.lnk')) { $yerler += $bas }
+    } else {
     if (Evet "Masaüstüne 'Fluke Reporter' kısayolu konsun mu?") { $yerler += $msk }
     if (Evet "Başlat menüsüne 'Fluke Reporter' eklensin mi?") { New-Item -ItemType Directory -Force $bas | Out-Null; $yerler += $bas }
+    }
     foreach ($d in $yerler) {
         $s = $w.CreateShortcut((Join-Path $d 'Fluke Reporter.lnk'))
         $s.TargetPath = Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'; $s.Arguments = '-X utf8 arayuz.py'
@@ -205,6 +237,6 @@ Write-Host ("Kurulum tamam ({0:N0} sn). Program: {1}" -f ((Get-Date) - $t0).Tota
 if ($OrtamAtla -or $Acma -or -not (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'))) { Mesaj "Fluke Reporter kurulumu tamamlandı.`n`nKonum: $Hedef" }
 Bilgi "Güncellemek için: programdaki Güncelle düğmesi (git varsa) ya da ortak klasördeki 'Fluke Reporter Kurulum.cmd' yeniden çalıştırılır."
 if ($kaynakProgram) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
-if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and (Evet "Fluke Reporter kurulumu tamamlandı.`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'Fluke Reporter' kısayoluyla açabilirsiniz.")) {
+if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and (Evet "Fluke Reporter $(if ($guncelle) { 'güncellendi' } else { 'kurulumu tamamlandı' }).`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'Fluke Reporter' kısayoluyla açabilirsiniz.")) {
     Start-Process (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe') -ArgumentList '-X', 'utf8', 'arayuz.py' -WorkingDirectory $Hedef
 }

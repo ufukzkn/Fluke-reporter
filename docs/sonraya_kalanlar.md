@@ -23,6 +23,7 @@ Son güncelleme: 15.12.2026.
 - **İsteğe bağlı yerel eşleme:**
   - Seçili arşiv ve raporlarının yerel bir kopyası tutulur (~1–2 GB).
   - Açılışta ya da elle eşitlenir; silinenler için önce kullanıcıya sorulur.
+  - Öncelik düşük (15.12): yalnız kullanıcının kendisi açar. Yapılırsa süre hesabında taşıma (kopyalama) süresi analiz/üretim süresinden ayrı ölçülüp gösterilmeli; adil karşılaştırma için.
   - Üst kademe bunu gerekli görmedi; kullanıcı kendisi için seçenek olarak istiyor.
 - Sınırlar ve hız beklentileri teşhis günlüğüne göre belirlenecek.
 - ~~"Alan 2 / Alan 3 / Alan 4" ayrımı~~: çözüldü (15.12): ADP'de pano kodunun trafo öneki alan sayılıyordu (pilot kalıntısı); kaldırıldı, RAPOR_SURUM r4.
