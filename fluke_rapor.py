@@ -148,12 +148,24 @@ def cihaz_sec(istek='oto'):
     return 'cpu', 'CPU'
 
 
+_DET = {}   # kalıcı işçide model bir kez yüklenir: (ağırlıklar, cihaz) → Detector
+
+
+def detektor(weights, cihaz='oto'):
+    k = (tuple(weights), cihaz)
+    if k not in _DET:
+        _DET[k] = Detector(weights, cihaz)
+    else:
+        print('CIHAZ ' + _DET[k].ad + ' (model zaten yüklü)', flush=True)
+    return _DET[k]
+
+
 class Detector:
     def __init__(self, weights, cihaz='oto'):
         from ultralytics import YOLO
         self.models = [YOLO(str(ROOT / w)) for w in weights]
-        self.device, ad = cihaz_sec(cihaz)
-        print('CIHAZ ' + ad, flush=True)
+        self.device, self.ad = cihaz_sec(cihaz)
+        print('CIHAZ ' + self.ad, flush=True)
 
     def __call__(self, img):
         per = []
@@ -1068,7 +1080,7 @@ def build(out, items, meta, idx):
     return shots
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('kaynak', nargs='*', help='arşivdeki klasör(ler) ya da IS2 dosya(ları)')
     ap.add_argument('--liste', help='kaynak yollarını (arşive göre) satır satır içeren metin dosyası')
@@ -1084,7 +1096,7 @@ def main():
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme (yalnız PDF; HTML ara dosya olarak kalır)')
     ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     sources = list(a.kaynak)
     if a.liste:
         sources += [l.strip() for l in pathlib.Path(a.liste).read_text(encoding='utf-8').splitlines() if l.strip()]
@@ -1145,7 +1157,7 @@ def main():
         if an is None:
             kay = 'yeni'
             if det is None and not a.hizli:
-                det = Detector(weights, a.cihaz)
+                det = detektor(weights, a.cihaz)
             try:
                 hz = None
                 if havuz:
@@ -1267,8 +1279,32 @@ def rerender(out):
     build(out, items, m, idx)
 
 
+def isci_modu():
+    """Kalıcı işçi (toplu_rapor): stdin'den satır satır {"argv": [...], "log": yol} alır, her işi main(argv) ile yürütür,
+    çıktıyı o işin günlüğüne yazar, sonunda gerçek stdout'a 'SONUC <kod>' basar. Model ilk tam işte bir kez yüklenir."""
+    import contextlib, traceback
+    asil = sys.stdout
+    for satir in sys.stdin:
+        if not satir.strip():
+            continue
+        is_ = json.loads(satir)
+        with open(is_['log'], 'w', encoding='utf-8', errors='replace') as lf, contextlib.redirect_stdout(lf), contextlib.redirect_stderr(lf):
+            try:
+                main(is_['argv']); kod = 0
+            except Duraklatildi as e:
+                print(f'DURAKLATILDI ({e} aşamasında; analizler önbellekte, devam edince hızla kaldığı yere gelir)', flush=True); kod = 3
+            except SystemExit as e:
+                kod = e.code if isinstance(e.code, int) else (print(e.code, flush=True) or 1)
+            except BaseException:  # noqa: BLE001
+                traceback.print_exc(); kod = 1
+            lf.flush()
+        asil.write(f'SONUC {kod}\n'); asil.flush()
+
+
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--yeniden']:
+    if sys.argv[1:2] == ['--isci-modu']:
+        isci_modu()
+    elif sys.argv[1:2] == ['--yeniden']:
         rerender(sys.argv[2])
     else:
         try:

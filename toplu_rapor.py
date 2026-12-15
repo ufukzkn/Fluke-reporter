@@ -7,7 +7,7 @@
 Her alan klasörü (ör. 06-ÜRETİM 4/9- FIRINLAR BÖLGESİ) bir rapordur; PDF belirlenen boyutu aşacaksa panolar bölünmeden
 "Bölüm 1 (toplam 2)" … diye parçalanır. Çıktılar:
     <hedef>/Hızlı tarama/<grup>/<alan>/<ad>.pdf  (+ .xlsx)
-    <hedef>/Tam analiz/<grup>/<alan>/<ad>.pdf    (+ .xlsx)
+    <hedef>/Tam tarama/<grup>/<alan>/<ad>.pdf    (+ .xlsx)
 Ara dosyalar (görseller, rapor.json) ciktilar/_toplu/ altında kalır; güncel olan rapor yeniden üretilmez, yarıda kesilen
 toplu iş yeniden çalıştırılınca kaldığı yerden sürer. Kaynak arşive hiçbir şey yazılmaz (hedef ayrı klasördür).
 """
@@ -154,15 +154,19 @@ def main():
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme, yalnız PDF')
-    ap.add_argument('--yapi', choices=('agac', 'duz'), default='agac',
-                    help='agac: arşivin grup/alan klasörleri korunur (varsayılan); duz: tüm raporlar tek klasörde')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     a = ap.parse_args()
     if not a.arsiv:
         raise SystemExit('Termal görüntü klasörü seçilmedi: uygulamada Ayarlar\'dan seçin ya da --arsiv verin.')
     root = pathlib.Path(a.arsiv).resolve()
     mod = 'tam' if a.tam else 'hizli'
-    hedef = (pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR') / ('Tam analiz' if a.tam else 'Hızlı tarama')
+    kok_r = pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR'
+    hedef = kok_r / ('Tam tarama' if a.tam else 'Hızlı tarama')
+    if a.tam and not hedef.exists() and (kok_r / 'Tam analiz').is_dir():   # eski ad: hazır raporlar korunur, yeniden üretilmez
+        try:
+            (kok_r / 'Tam analiz').rename(hedef)
+        except OSError:
+            pass
     is_kok = OUT / '_toplu' / mod
     hedef.mkdir(parents=True, exist_ok=True)
     kf = hedef / '_kilit.json'
@@ -203,9 +207,42 @@ def main():
     par = max(1, min(a.paralel or max(1, min(4, cek // 4)), len(bl)))
     isci = max(1, min(6, cek // 2 // par))
     durum = {'bps': BPS0[mod]}
+    try:   # bellek denetimi: sınırlamaz, yetmeyecekse uyarır (zayıf makinede yavaşlar, Windows sayfa dosyasına taşar)
+        import psutil
+        bos = psutil.virtual_memory().available / 1e9
+        gerek = par * (0.9 if a.tam else 0.3) + par * isci * 0.25
+        if bos < gerek:
+            yaz(f'UYARI bellek az: boş {bos:.1f} GB, bu iş için ≈{gerek:.1f} GB önerilir (paralel={par}). Diğer programları kapatın; '
+                'yine de çalışır ama yavaşlayabilir.')
+    except Exception:  # noqa: BLE001
+        pass
     yaz(f'BASLA mod={mod} birim={len(bl)} çekim={sum(is2_say(x) for _, uy in bl for x in uy)} paralel={par} hedef={hedef}')
     dizin, t0 = [], time.time()
     calisan = set()
+
+    yerel = threading.local()   # her paralel kanalın kalıcı motoru (model bir kez yüklenir)
+    isciler = []
+
+    def isci_calistir(argv, log):
+        p = getattr(yerel, 'p', None)
+        if p is None or p.poll() is not None:
+            p = yerel.p = subprocess.Popen([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--isci-modu'], cwd=root,
+                                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                           text=True, encoding='utf-8', errors='replace',
+                                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            with kilit:
+                isciler.append(p)
+        try:
+            p.stdin.write(json.dumps({'argv': argv, 'log': str(log)}, ensure_ascii=False) + '\n'); p.stdin.flush()
+            for satir in p.stdout:   # kütüphanelerin doğrudan yazdıkları atlanır; yalnız SONUC satırı beklenir
+                if satir.startswith('SONUC '):
+                    return subprocess.CompletedProcess(argv, int(satir.split()[1]))
+        except (OSError, ValueError):
+            pass
+        p.kill(); yerel.p = None   # motor çöktü: bu iş hata, sonraki iş yeni motorla
+        with open(log, 'a', encoding='utf-8') as lf:
+            lf.write('\nMotor beklenmedik biçimde kapandı (bellek yetmemiş olabilir).\n')
+        return subprocess.CompletedProcess(argv, -1)
 
     def birim_isle(bi, b, uyeler):
         if durdur.exists():
@@ -213,7 +250,7 @@ def main():
         rel = b.relative_to(root)
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
-        hd = hedef / rel if a.yapi == 'agac' else hedef; os.makedirs(uzun(hd), exist_ok=True)
+        hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
         uretilen = []
         for pi, parca in enumerate(parcalar, 1):
             if durdur.exists():
@@ -224,7 +261,7 @@ def main():
             wd.mkdir(parents=True, exist_ok=True)
             (wd / '_duraklat').unlink(missing_ok=True)
             (wd / 'kaynaklar.txt').write_text('\n'.join(d.relative_to(root).as_posix() for d, _ in parca), encoding='utf-8')
-            cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
+            cmd = ['--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
                    '--kok', str(root), '--kapsam', rel.as_posix(), '--cihaz', a.cihaz, '--isci', str(isci)] \
                 + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
                 + (['--ensemble'] if a.tam and a.ensemble else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else []) \
@@ -232,9 +269,7 @@ def main():
             ts = time.time()
             with kilit:
                 calisan.add(wd)
-            with open(wd / 'uretim.log', 'w', encoding='utf-8') as lf:
-                r = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=root,
-                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            r = isci_calistir(cmd, wd / 'uretim.log')
             with kilit:
                 calisan.discard(wd)
             son = (wd / 'uretim.log').read_text(encoding='utf-8', errors='replace').strip().splitlines()[-1:] or ['']
@@ -270,16 +305,9 @@ def main():
                 pass
         if not uretilen:
             return
-        if a.yapi == 'agac':
-            for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
-                if f.is_file() and f.suffix in (('.pdf',) if a.excelsiz else ('.pdf', '.xlsx')) and f.name not in uretilen:   # Excel kapalıysa eski Excel'lere dokunulmaz
-                    f.unlink()
-        else:   # tek klasörde başka birimlerin dosyaları da var: yalnız bu birimin dizindeki eski kayıtları silinir
-            for x in eski_dizin:
-                if birim_of(x) == rel.as_posix():
-                    for f in (hedef / x['yol'],) + (() if a.excelsiz else ((hedef / x['yol']).with_suffix('.xlsx'),)):
-                        if f.name not in uretilen and f.is_file():
-                            f.unlink()
+        for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
+            if f.is_file() and f.suffix in (('.pdf',) if a.excelsiz else ('.pdf', '.xlsx')) and f.name not in uretilen:   # Excel kapalıysa eski Excel'lere dokunulmaz
+                f.unlink()
 
     def gozcu():   # durdurma istenince çalışan fluke_rapor süreçlerine duraklatma bayrağı bırakır
         while not biten.is_set():
@@ -297,6 +325,11 @@ def main():
             except Exception as e:  # noqa: BLE001
                 yaz(f'HATA {e!r}'[:300])
     biten.set()
+    for p in isciler:   # kalıcı motorlar: stdin kapanınca kendiliğinden biter
+        try:
+            p.stdin.close(); p.wait(15)
+        except Exception:  # noqa: BLE001
+            p.kill()
     durduruldu = durdur.exists()
     durdur.unlink(missing_ok=True)
     eski = eski_dizin   # kısmi çalıştırmada (tek alan vb.) diğer birimlerin kayıtları korunur
@@ -322,7 +355,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         ad = e(d['alan']) + (f' · bölüm {d["bolum"]}/{d["bolumler"]}' if d['bolumler'] > 1 else '')
         rows.append(f'<tr><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a></td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
-    baslik = 'Tam analiz' if mod == 'tam' else 'Hızlı tarama'
+    baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
     yaz_atomik(hedef / 'Dizin.html',
         '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Termal raporlar — ' + baslik + '</title><style>'
         'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'

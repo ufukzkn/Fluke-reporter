@@ -567,12 +567,18 @@ class State:
         threading.Thread(target=isle, daemon=True).start()
 
     # ---- Klasör başına toplu raporlar (toplu_rapor.py) ----
-    TOPLU = {'hizli': 'Hızlı tarama', 'tam': 'Tam analiz'}
+    TOPLU = {'hizli': 'Hızlı tarama', 'tam': 'Tam tarama'}
 
     def toplu_durum(self):
         modlar = []
         for mod, ad in self.TOPLU.items():
-            d = self.cikti_kok() / ad; r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
+            d = self.cikti_kok() / ad
+            if mod == 'tam' and not d.exists() and (d.parent / 'Tam analiz').is_dir():   # eski ad → yeni ad (raporlar korunur)
+                try:
+                    (d.parent / 'Tam analiz').rename(d)
+                except OSError:
+                    pass
+            r = {'mod': mod, 'ad': ad, 'var': d.is_dir()}
             try:
                 dz = json.loads((d / '_dizin.json').read_text(encoding='utf-8'))
                 r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
@@ -653,7 +659,7 @@ class State:
             if not (self.root / k).resolve().is_relative_to(self.root) or not (self.root / k).is_dir():
                 return {'hata': f'klasör bulunamadı: {k}'}
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
-               '--hedef', str(self.cikti_kok()), '--yapi', ayar_oku().get('yapi', 'agac')] \
+               '--hedef', str(self.cikti_kok())] \
             + (['--tam'] if mod == 'tam' else []) + (['--zorla'] if zorla else []) + ([] if ayar_oku().get('excel') else ['--excelsiz'])
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
@@ -694,8 +700,6 @@ class State:
         return pathlib.Path(c) if c else self.root / 'RAPORLAR'
 
     def cikti_degis(self, yol, sec, varsayilan, yapi):
-        if yapi in ('agac', 'duz'):
-            ayar_yaz(yapi=yapi); return {'ok': True}
         if varsayilan:
             ayar_yaz(cikti=None); return {'ok': True}
         if sec:
@@ -879,7 +883,7 @@ def make_handler(st):
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
             if self.path == '/api/toplu/ac':
                 ad = str(body.get('ad', ''))
-                if ad not in ('Tam analiz', 'Hızlı tarama'):
+                if ad not in ('Tam tarama', 'Hızlı tarama'):
                     return self.js({'hata': 'bilinmeyen tür'})
                 d = st.cikti_kok() / ad
                 if body.get('dizin') and (d / 'Dizin.html').exists():

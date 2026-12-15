@@ -46,12 +46,12 @@ Program klasör adlarını bilmek zorunda değildir; seçilen klasörün ağacı
 - IS2 dışındaki dosyalar ve IS2'siz klasörler yok sayılır. Seçilen klasörün dışı okunmaz.
 - Klasörde `01-PANO LİSTELERİ` (pano kodu → pano adı Excel'leri) varsa raporlarda pano adları oradan alınır; yoksa panolar klasör adıyla anılır.
 
-Uygulamada **Toplu rapor** sekmesi: arşivdeki her alan klasörü için ayrı PDF (istenirse Excel de) üretir, arşivin `RAPORLAR\Hızlı tarama` ve `RAPORLAR\Tam analiz` klasörlerine aynı klasör yapısıyla yazar. 15 MB'ı aşan rapor (e-postaya sığsın diye) pano sınırından bölümlere ayrılır; yalnız değişen klasörler yeniden üretilir; durdurulan iş kaldığı yerden sürer. Birden çok klasör aynı anda işlenir (çekirdek sayısına göre: 16 iş parçacığında 4, 8'de 2).
+Uygulamada **Toplu rapor** sekmesi: arşivdeki her alan klasörü için ayrı PDF (istenirse Excel de) üretir, arşivin `RAPORLAR\Hızlı tarama` ve `RAPORLAR\Tam tarama` klasörlerine aynı klasör yapısıyla yazar. 15 MB'ı aşan rapor (e-postaya sığsın diye) pano sınırından bölümlere ayrılır; yalnız değişen klasörler yeniden üretilir; durdurulan iş kaldığı yerden sürer. Birden çok klasör aynı anda işlenir (çekirdek sayısına göre: 16 iş parçacığında 4, 8'de 2).
 
 - **Hızlı tarama:** model yok, yalnız işlemci; sıcak noktaları bulur.
-- **Tam analiz:** eleman tanıma modeliyle; ekran kartı varsa onu kullanır.
+- **Tam tarama (modelli):** eleman tanıma modeli ve fotoğraf hizalamasıyla; ekran kartı varsa onu kullanır.
 
-Raporların yazılacağı klasör (varsayılan: arşivin `RAPORLAR` klasörü) ve yapısı (arşivle aynı grup/alan klasörleri ya da tek klasör) sekmenin üstünden değiştirilebilir. Birden çok üretim **Sıraya ekle** ile peş peşe çalışır (ör. "Hızlı tarama + tam analiz, sırayla"); sıra uygulama açıkken işler.
+Raporların yazılacağı klasör (varsayılan: arşivin `RAPORLAR` klasörü) sekmenin üstünden değiştirilebilir (çıktıda arşivin klasör ağacı aynen kurulur). Birden çok üretim **Sıraya ekle** ile peş peşe çalışır (ör. "Hızlı tarama + tam analiz, sırayla"); sıra uygulama açıkken işler.
 
 Komut satırından aynısı: `Toplu.cmd` (hızlı tarama) veya `Toplu.cmd --tam`; tek grup için `Toplu.cmd "06-ÜRETİM 4" --tam`.
 
