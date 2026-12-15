@@ -643,8 +643,8 @@ const links=r=>`<span class="dl"><a href="${pdfu(r)}" target="_blank">${IC.pdf}P
 async function topluAc(ev,ad,dz){ev.preventDefault();const x=await J('api/toplu/ac',{ad,dizin:!!dz});if(x&&x.hata)toast(x.hata)}
 async function klasorAc(ev,r){ev.preventDefault();const x=await J('api/klasor',{rapor:r});if(x&&x.hata)toast(x.hata)}
 /* ---------------- Toplu rapor (klasör başına) */
-const TPA={hizli:['Hızlı tarama','Model kullanmaz, yalnız işlemci. Tüm arşiv bu dizüstünde ≈20 dk. Sıcak noktaları bulur, elemanları tanımaz.'],
- tam:['Tam analiz','Eleman tanıma modeliyle (A_v12_tum). Ekran kartı şart değil; işlemcide de hemen hemen aynı hızda. Süre aşağıda kaydedilir.']};
+const TPA={hizli:['Hızlı tarama','Model kullanmaz, yalnız işlemci. Sıcak noktaları bulur, elemanları tanımaz. Süre aşağıda kaydedilir.'],
+ tam:['Tam analiz','Eleman tanıma modeliyle (A_v12_tum). Ekran kartı varsa kullanır, şart değil. Süre aşağıda kaydedilir.']};
 async function toplu(){const T=await J('api/toplu');if(tab!=='toplu')return;const mesgul=T.modlar.some(m=>m.calisiyor);
  const kart=m=>{const[ad,ac]=TPA[m.mod];const yuz=m.birim?Math.round(100*(m.biten||0)/m.birim):0;
   const kalan=m.calisiyor&&m.biten&&m.sure_dk?Math.max(1,Math.round(m.sure_dk/m.biten*(m.birim-m.biten))):null;
@@ -661,10 +661,10 @@ async function toplu(){const T=await J('api/toplu');if(tab!=='toplu')return;cons
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>`;
  if(mesgul||T.kuyruk.length)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
 async function topluBas(mod){const k=$('#tk_'+mod).value;const x=await J('api/toplu/baslat',{mod,kapsam:k?[k]:[],zorla:$('#tz_'+mod).checked,cihaz:$('#tc_'+mod)?.value||'oto'});
- if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' başladı');setTimeout(toplu,1500)}}
+ if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' başladı');setTimeout(toplu,1500)}}
 async function topluSira(mod){const k=$('#tk_'+mod)?.value;const x=await J('api/toplu/sira',{mod,kapsam:k?[k]:[],zorla:!!$('#tz_'+mod)?.checked,cihaz:$('#tc_'+mod)?.value||'oto'});
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' sıraya eklendi ('+x.sira+'.)');toplu()}}
-async function ikisiSira(){await J('api/toplu/sira',{mod:'hizli',kapsam:[]});await J('api/toplu/sira',{mod:'tam',kapsam:[]});toast('Sıraya eklendi: önce hızlı tarama, sonra tam analiz');setTimeout(toplu,800)}
+async function ikisiSira(){const x=await J('api/toplu/sira',{mod:'hizli',kapsam:[]});if(x.hata)return toast(x.hata,10000);await J('api/toplu/sira',{mod:'tam',kapsam:[]});toast('Sıraya eklendi: önce hızlı tarama, sonra tam analiz');setTimeout(toplu,800)}
 function klasorKart(T){return `<div class="card tp-ar"><span class="sub">Termal görüntüler</span><code>${T.arsiv_secili?esc(T.arsiv):'— seçilmedi —'}</code>${T.arsiv_var||!T.arsiv_secili?'':'<b style="color:#c62828">klasöre ulaşılamıyor</b>'}<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button><button class="btn" onclick="arsivYaz()" title="Klasör yolunu yapıştırarak seç">Yolu yaz…</button></div>
  <div class="card tp-ar" style="margin-top:8px"><span class="sub">Çıktı</span><code>${esc(T.cikti)}</code><label class="sub">Yapı <select onchange="J('api/cikti',{yapi:this.value}).then(()=>toast('Yapı kaydedildi; sonraki üretimde geçerli'))"><option value="agac" ${T.yapi=='agac'?'selected':''}>Arşivle aynı klasörler (grup / alan)</option><option value="duz" ${T.yapi=='duz'?'selected':''}>Tek klasör (düz)</option></select></label>${T.cikti_ozel?`<button class="btn" onclick="J('api/cikti',{varsayilan:true}).then(route)">Arşivin RAPORLAR klasörüne dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button></div>`}
 async function ayarlar(){const T=await J('api/toplu');if(tab!=='ayarlar')return;

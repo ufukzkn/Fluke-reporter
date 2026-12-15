@@ -625,9 +625,24 @@ class State:
                 'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac')}
 
+    def paket_eksik(self):   # üretimden önce: eksik Python paketi varsa açık mesaj (yoksa iş başlar, alt süreçte çöker)
+        if getattr(self, '_paket_tamam', False):
+            return None
+        r = subprocess.run([PY, '-X', 'utf8', '-c',
+                            'import importlib.util as u;print(",".join(m for m in ("PIL","openpyxl","reportlab","numpy","cv2","yaml","ultralytics","torch") if u.find_spec(m) is None))'],
+                           capture_output=True, text=True, encoding='utf-8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        eksik = (r.stdout or '').strip()
+        if r.returncode == 0 and not eksik:
+            self._paket_tamam = True; return None
+        return (f'Eksik Python paketi: {eksik}. ' if eksik else 'Paket denetimi yapılamadı. ') + \
+            'Uygulamayı kapatıp program klasöründeki Kur.cmd\'yi çalıştırın (eksikleri kurar), sonra Temiz_Baslat.cmd.'
+
     def toplu_baslat(self, mod, kapsam, zorla, cihaz):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
+        e = self.paket_eksik()
+        if e:
+            return {'hata': e}
         kl = kilit_bilgi(self.cikti_kok() / self.TOPLU[mod])
         if kl:
             return {'hata': f"{kl.get('pc')} bilgisayarında {kl.get('kullanici', '')} bu üretimi çalıştırıyor ({kl.get('basla')} başladı)."}
@@ -659,6 +674,9 @@ class State:
     def toplu_sira(self, mod, kapsam, zorla, cihaz):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
+        e = self.paket_eksik()
+        if e:
+            return {'hata': e}
         self.kuyruk.append({'mod': mod, 'ad': self.TOPLU[mod], 'kapsam': kapsam, 'zorla': zorla, 'cihaz': cihaz})
         return {'ok': True, 'sira': len(self.kuyruk)}
 

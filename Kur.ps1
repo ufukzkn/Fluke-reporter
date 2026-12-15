@@ -61,7 +61,7 @@ if ($LASTEXITCODE -eq 0 -and $tv -and -not ($nvidia -and $tv -match ' cpu$')) {
 }
 
 Adim "Diğer paketler"
-& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, ultralytics" 2>$null
+& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, yaml, ultralytics" 2>$null
 if ($LASTEXITCODE -eq 0) {
     Bilgi "Hepsi kurulu — indirme yapılmadı"
 } else {
