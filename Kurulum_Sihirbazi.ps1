@@ -5,12 +5,12 @@
 # Ortak klasördeki programa ve başka bilgisayarlara dokunmaz.
 param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$OrtamAtla, [switch]$KisayolYok, [switch]$Acma, [switch]$GitYok)
 $ErrorActionPreference = 'Continue'
-$GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'
+$GITHUB = 'https://github.com/ufukzkn/Fluke-Reporter-Dagitim.git'   # herkese açık dağıtım reposu (tools/dagitim_yayinla.py günceller)
 $MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
 # Kaynak: başlatıcının (Fluke Reporter Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
 $kaynak = if ($Kaynak) { $Kaynak.TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-$ZIP = 'https://github.com/ufukzkn/Fluke-reporter/archive/refs/heads/main.zip'
+$ZIP = 'https://github.com/ufukzkn/Fluke-Reporter-Dagitim/archive/refs/heads/main.zip'
 $kaynakProgram = Test-Path (Join-Path $kaynak 'arayuz.py')   # eski düzen: programın tam kopyası ortak klasörde
 $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never'   # git şifre sormasın / pencere açmasın (takılıp kalmasın)
 $sayac = 0
