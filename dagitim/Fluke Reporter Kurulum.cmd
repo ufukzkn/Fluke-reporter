@@ -9,7 +9,7 @@ rem ================================================================
 chcp 65001 >nul
 set "SIHIRBAZ=%TEMP%\Fluke_Kurulum_Sihirbazi.ps1"
 echo Kurulum sihirbazi indiriliyor...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/ufukzkn/Fluke-reporter/main/Kurulum_Sihirbazi.ps1' -OutFile $env:SIHIRBAZ"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/ufukzkn/Fluke-Reporter-Dagitim/main/Kurulum_Sihirbazi.ps1' -OutFile $env:SIHIRBAZ"
 if errorlevel 1 (
   echo.
   echo Sihirbaz indirilemedi: internet ya da GitHub erisimi olmayabilir.
