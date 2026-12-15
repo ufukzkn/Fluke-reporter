@@ -1,6 +1,6 @@
 @echo off
 rem Fluke Reporter teshis araci: konum, ag/disk hizi, arsiv taramasi, paket yukleme, arayuz baslatma denemesi.
-rem Sonuc: teshis\teshis_<PC>_<tarih>.txt  (bu dosyayi gonderin / pushlayin). Hizli kip: Teshis.cmd hizli
+rem Sonuc: teshis\teshis_<PC>_<tarih>.txt. Sonda sorar: E derseniz GitHub'da ayri "teshis" dalina yalniz bu gunluk gonderilir. Hizli kip: Teshis.cmd hizli
 rem Toplam sure: yerelde 2-5 dk, ag klasorunde 5-20 dk. Kaynak dosyalara yazmaz; deneme dosyalarini siler.
 chcp 65001 >nul
 pushd "%~dp0.."

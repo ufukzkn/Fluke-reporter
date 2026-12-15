@@ -351,6 +351,43 @@ def cikti_yapisi(cikti):
             yaz(f'  {dz}: okunamadı {e}')
 
 
+def git(*a, env=None, girdi=None):
+    r = subprocess.run(['git', *a], capture_output=True, text=True, cwd=str(KOK), env=env, input=girdi, creationflags=NW, encoding='utf-8')
+    return r.returncode, (r.stdout or '').strip(), (r.stderr or '').strip()
+
+
+def gonder(dosya):
+    """Günlüğü GitHub'da ayrı 'teshis' dalına gönderir. Çalışma klasörüne, açık dala ve diğer dosyalara dokunmaz
+    (geçici bir dizin dosyasıyla yalnız bu günlüğü içeren bir commit kurulur)."""
+    import tempfile
+    if shutil.which('git') is None:
+        print('git bulunamadı; günlüğü elle gönderin:', dosya); return
+    print('\nGitHub\'a gönderiliyor (dal: teshis, yalnız bu günlük)...', flush=True)
+    git('fetch', '-q', 'origin', 'teshis')
+    var = git('rev-parse', '-q', '--verify', 'refs/remotes/origin/teshis')[0] == 0
+    env = dict(os.environ)
+    env['GIT_INDEX_FILE'] = os.path.join(tempfile.gettempdir(), f'fluke_teshis_{os.getpid()}.index')
+    env.setdefault('GIT_AUTHOR_NAME', 'Fluke Teshis ' + platform.node()); env.setdefault('GIT_AUTHOR_EMAIL', 'teshis@fluke-reporter.local')
+    env.setdefault('GIT_COMMITTER_NAME', env['GIT_AUTHOR_NAME']); env.setdefault('GIT_COMMITTER_EMAIL', env['GIT_AUTHOR_EMAIL'])
+    try:
+        git('read-tree', 'refs/remotes/origin/teshis' if var else '--empty', env=env)
+        k, blob, h = git('hash-object', '-w', str(dosya))
+        if k:
+            print('  olmadı:', h); return
+        git('update-index', '--add', '--cacheinfo', f'100644,{blob},teshis/{dosya.name}', env=env)
+        k, agac, h = git('write-tree', env=env)
+        k, cm, h = git('commit-tree', agac, *(['-p', 'refs/remotes/origin/teshis'] if var else []), '-m', f'Teşhis günlüğü: {dosya.name}', env=env)
+        if k:
+            print('  olmadı:', h); return
+        k, o, h = git('push', '-q', 'origin', f'{cm}:refs/heads/teshis')
+        print('  Gönderildi: dal teshis, dosya teshis/' + dosya.name if k == 0 else '  Gönderilemedi: ' + (h or o)[-300:])
+    finally:
+        try:
+            os.unlink(env['GIT_INDEX_FILE'])
+        except OSError:
+            pass
+
+
 def main():
     yaz('FLUKE REPORTER TEŞHİS', '(hızlı kip)' if HIZLI else '')
     yaz('Günlük:', LOG)
@@ -372,6 +409,13 @@ def main():
             yaz('  BEKLENMEYEN HATA:', e); yaz(traceback.format_exc())
     yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}')
     _f.close()
+    if 'gonderme' not in sys.argv[1:]:
+        try:
+            c = input('\nGünlük GitHub\'a (ayrı "teshis" dalına) gönderilsin mi? Programın kendisi değişmez. (E/H): ').strip().lower()
+        except EOFError:
+            c = ''
+        if c in ('e', 'evet', 'y'):
+            gonder(LOG)
 
 
 if __name__ == '__main__':
