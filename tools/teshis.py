@@ -358,8 +358,22 @@ def cikti_yapisi(cikti):
             yaz(f'  {dz}: okunamadı {e}')
 
 
-SIRKET_ARSIV = r'\\10.131.1.100\vitrakarodata\Bakim_Onarim\ORTAK\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI'
-GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'
+def tahmini_arsiv():
+    """Ayarda arşiv yoksa: kurulumun başlatıldığı klasörün (ortak klasör) yanındaki '2026 KAYITLARI' gibi klasör."""
+    try:
+        k = pathlib.Path(json.loads((KOK / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('kaynak', ''))
+    except Exception:  # noqa: BLE001
+        return ''
+    import re
+    for d in (k, k.parent):
+        try:
+            a = sorted(x for x in d.iterdir() if x.is_dir() and re.fullmatch(r'\d{4} KAYITLARI', x.name))
+        except OSError:
+            continue
+        if a:
+            return str(a[-1])
+    return ''
+GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'   # geliştirme reposu (özel): teşhis günlükleri buraya gider
 
 
 def kurulum_araclari():
@@ -406,7 +420,7 @@ def ikinci():
     yaz('Not: evden VPN ile bağlıysanız ağ hızları ofistekinden düşük çıkar; günlük bunu bağdaştırıcı listesinden ayırt eder.')
     t0 = time.time()
     a, cikti = ortam()
-    arsiv = a.get('arsiv') if a.get('arsiv') and os.path.isdir(a['arsiv']) else (SIRKET_ARSIV if os.path.isdir(SIRKET_ARSIV) else '')
+    arsiv = a.get('arsiv') if a.get('arsiv') and os.path.isdir(a['arsiv']) else tahmini_arsiv()
     cikti = cikti if cikti and os.path.isdir(cikti) else (os.path.join(arsiv, 'RAPORLAR') if arsiv else '')
     yerel_k, yerel_py = yerel_kurulum()
     adimlar = [(kurulum_araclari, ()), (arsiv_tarama, (arsiv,)), (cikti_yapisi, (cikti,)),
@@ -444,23 +458,25 @@ def gonder(dosya):
     if shutil.which('git') is None:
         print('git bulunamadı; günlüğü elle gönderin:', dosya); return
     print('\nGitHub\'a gönderiliyor (dal: teshis, yalnız bu günlük)...', flush=True)
-    git('fetch', '-q', 'origin', 'teshis')
-    var = git('rev-parse', '-q', '--verify', 'refs/remotes/origin/teshis')[0] == 0
+    # Günlükler her zaman ÖZEL geliştirme reposuna gider (kurulum herkese açık dağıtım reposundan yapılmış olsa da)
+    REF = 'refs/fluke_teshis/teshis'
+    git('fetch', '-q', GITHUB, f'+refs/heads/teshis:{REF}')
+    var = git('rev-parse', '-q', '--verify', REF)[0] == 0
     env = dict(os.environ)
     env['GIT_INDEX_FILE'] = os.path.join(tempfile.gettempdir(), f'fluke_teshis_{os.getpid()}.index')
     env.setdefault('GIT_AUTHOR_NAME', 'Fluke Teshis ' + platform.node()); env.setdefault('GIT_AUTHOR_EMAIL', 'teshis@fluke-reporter.local')
     env.setdefault('GIT_COMMITTER_NAME', env['GIT_AUTHOR_NAME']); env.setdefault('GIT_COMMITTER_EMAIL', env['GIT_AUTHOR_EMAIL'])
     try:
-        git('read-tree', 'refs/remotes/origin/teshis' if var else '--empty', env=env)
+        git('read-tree', REF if var else '--empty', env=env)
         k, blob, h = git('hash-object', '-w', str(dosya))
         if k:
             print('  olmadı:', h); return
         git('update-index', '--add', '--cacheinfo', f'100644,{blob},teshis/{dosya.name}', env=env)
         k, agac, h = git('write-tree', env=env)
-        k, cm, h = git('commit-tree', agac, *(['-p', 'refs/remotes/origin/teshis'] if var else []), '-m', f'Teşhis günlüğü: {dosya.name}', env=env)
+        k, cm, h = git('commit-tree', agac, *(['-p', REF] if var else []), '-m', f'Teşhis günlüğü: {dosya.name}', env=env)
         if k:
             print('  olmadı:', h); return
-        k, o, h = git('push', '-q', 'origin', f'{cm}:refs/heads/teshis')
+        k, o, h = git('push', '-q', GITHUB, f'{cm}:refs/heads/teshis')
         print('  Gönderildi: dal teshis, dosya teshis/' + dosya.name if k == 0 else '  Gönderilemedi: ' + (h or o)[-300:])
     finally:
         try:
