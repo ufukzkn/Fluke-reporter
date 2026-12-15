@@ -11,7 +11,8 @@ Son güncelleme: 15.12.2026.
 
 ## Teşhis sonrası (kullanıcı ThinkPad'de `tools\Teshis.cmd` çalıştırıp günlüğü pushlayınca)
 - **Program ortak klasörden açılmıyor:** günlükteki arayüz denemesi, paket yükleme süreleri ve ağ hızı incelenecek. `.cmd` dosyaları artık `pushd` kullanıyor (UNC yolunda `cd /d` çalışmıyordu).
-- **Kurulum sihirbazı + ortak kayıt yeri** (kullanıcının tarifi):
+- **Dağıtım (15.12):** Kod özel repoda (Fluke-reporter) geliştirilir. Herkese açık `Fluke-Reporter-Dagitim` reposuna yalnız çalışma dosyaları `python tools/dagitim_yayinla.py --gonder` ile aktarılır; betik iç ağ, kişisel bilgi ve fabrika verisi için tarar. Ortak klasörün en üstünde yalnız `dagitim/Fluke Reporter Kurulum.cmd` durur. Teşhis günlükleri her zaman özel repoya gider. Her sürümden sonra aktarım yapılmalı.
+- **Kurulum sihirbazı + ortak kayıt yeri** (yapıldı; kullanıcının tarifi):
   - Herkes programı kendi C: diskine kurar. Sihirbaz GitHub'daki en güncel sürümü çeker (git), kurulum yerini ve masaüstü kısayolunu sorar.
   - Ortak klasörde yalnız kayıtlar durur: rapor dizini, çekim ve pano kayıtları, kim, ne zaman, hangi program sürümüyle üretti, şu an kullanımda mı.
   - Repo özel; ayrı açık bir kurulum reposu gerekip gerekmediği değerlendirilecek.
