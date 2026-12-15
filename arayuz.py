@@ -784,6 +784,7 @@ class State:
                 'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
+                'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'birimler': self.toplu_birimler()}
 
     def toplu_eksik(self, mod):
@@ -1165,6 +1166,8 @@ def make_handler(st):
             if self.path == '/api/yeniden-baslat':
                 yeniden_baslat(); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
+                if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
+                    ayar_yaz(hizalama='hassas' if body['hizalama'] == 'hassas' else 'hizli'); return self.js({'ok': True})
                 if 'excel' in body or 'pdf' in body or 'max_mb' in body:   # toplu üretimin biçimleri ve PDF parça sınırı
                     a = ayar_oku(); y = {k: bool(body[k]) for k in ('excel', 'pdf') if k in body}
                     if not y.get('excel', bool(a.get('excel'))) and not y.get('pdf', a.get('pdf', True) is not False):

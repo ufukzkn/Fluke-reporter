@@ -279,9 +279,22 @@ def hat(a, sp):
 HIZLI_AL = dict(status='atlandi', reason='hızlı tarama: hizalama ve eleman tanıma yapılmadı', affine=None, direct=None)
 
 
-def hazirla(path, hizli=False):
+def hizalama_ayari():
+    """Arayüz ayarı ('hizli' | 'hassas'); ayar dosyası yoksa ya da okunamazsa 'hizli'."""
+    try:
+        from rapor_index import AYAR
+        return json.loads(AYAR.read_text(encoding='utf-8')).get('hizalama', 'hizli')
+    except Exception:  # noqa: BLE001
+        return 'hizli'
+
+
+HASSAS = False   # hassas hizalama (tam önizleme araması); ayarlardan ya da --hassas-hizalama ile
+
+
+def hazirla(path, hizli=False, hassas=None):
     """Analizin GPU gerektirmeyen ağır kısmı (IS2 okuma, sıcaklık, hizalama ~4 s işlemci). İşçi süreçte çalışabilir.
-    hizli: hizalama atlanır (modelsiz genel tarama; yalnız termal sıcak noktalar ve genel kural)."""
+    hizli: hizalama atlanır (modelsiz genel tarama; yalnız termal sıcak noktalar ve genel kural).
+    hassas: önizleme tanığı tam aramayla (yavaş); verilmezse HASSAS. Varsayılan kaba-ince arama (thermal_alignment.COARSE)."""
     z = zipfile.ZipFile(path); names = z.namelist()
     main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
     vis_b = z.read(main); thumb_b = z.read(next(n for n in names if n.startswith('Thumbnails/')))
@@ -294,7 +307,7 @@ def hazirla(path, hizli=False):
         thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
                                                                .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
-    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T, hassas=HASSAS if hassas is None else hassas))
 
 
 def analyze(path, det, hazir=None):
@@ -1128,8 +1141,12 @@ def main(argv=None):
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme (yalnız PDF; HTML ara dosya olarak kalır)')
     ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme (yalnız Excel; HTML ara dosya olarak kalır)')
     ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')
+    ap.add_argument('--hassas-hizalama', action='store_true', help='önizleme eşlemesinde tam arama (yavaş, çok az farkla daha hassas); '
+                    'verilmezse ayarlardaki seçim (varsayılan hızlı)')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args(argv)
+    global HASSAS
+    HASSAS = not a.hizli and (a.hassas_hizalama or hizalama_ayari() == 'hassas')
     sources = list(a.kaynak)
     if a.liste:
         sources += [l.strip() for l in pathlib.Path(a.liste).read_text(encoding='utf-8').splitlines() if l.strip()]
@@ -1148,7 +1165,7 @@ def main(argv=None):
     if a.ensemble and not all((ROOT / w).exists() for w in MODELS):   # ek modeller depoda yok (yalnız eğitim makinesinde)
         print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle (A_v12_tum) devam ediliyor.', flush=True)
         weights = [MODELS[0]]
-    mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '')
+    mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '') + ('|hassas' if HASSAS else '')
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF):
         return guncel_cikis(out)
     idx = Index(); diag = []
@@ -1159,7 +1176,7 @@ def main(argv=None):
         out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
         if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF):
             return guncel_cikis(out)
-    key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights))
+    key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + ('|hassas' if HASSAS else '')
     det, items, t0, yeni = None, [], time.time(), 0
     global DURAKLAT
     dur = DURAKLAT = out / '_duraklat'   # arayüzün "Duraklat" isteği; dosyayı başlatmadan önce arayüz siler. Burada silinmez:
@@ -1180,7 +1197,7 @@ def main(argv=None):
             if len(gelecek) >= 3 * isci:
                 break
             if j >= simdi and j not in gelecek:
-                gelecek[j] = havuz.submit(hazirla, rows[j - 1][0].path, a.hizli)
+                gelecek[j] = havuz.submit(hazirla, rows[j - 1][0].path, a.hizli, HASSAS)
     for i, (cap, row) in enumerate(rows, 1):
         if dur.exists():
             dur.unlink(missing_ok=True)

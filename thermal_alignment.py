@@ -30,7 +30,46 @@ def rgb(image_bytes):
         return np.asarray(image.convert('RGB').resize((WIDTH, HEIGHT), Image.Resampling.BILINEAR))
 
 
-def fit_preview(visible, preview):
+def _match_score(search, tpl, mask, norm):
+    cross = cv.matchTemplate(search, tpl, cv.TM_CCORR)
+    energy = cv.matchTemplate(np.sum(search * search, axis=2), mask, cv.TM_CCORR)
+    return cross / (np.sqrt(np.maximum(energy, 1)) * norm)
+
+
+def _search_window(visible_edges, scale, pad_x, pad_y):
+    """Ölçeklenmiş görünür kenarların çerçevesinde arama penceresi (tam çözünürlük) ve köşesi."""
+    width, height = round(WIDTH * scale), round(HEIGHT * scale)
+    frame = cv.copyMakeBorder(cv.resize(visible_edges, (width, height)), pad_y, pad_y, pad_x, pad_x,
+                              cv.BORDER_CONSTANT, value=0)
+    cx, cy = (width - WIDTH) // 2 + pad_x, (height - HEIGHT) // 2 + pad_y
+    x0, y0 = cx - 105, cy - 95
+    return frame[y0:cy + 96 + HEIGHT, x0:cx + 106 + WIDTH], x0, y0
+
+
+def _coarse_window(visible_edges, scale, pad_x, pad_y, f):
+    """_search_window'un 1/f çözünürlüklü karşılığı; büyük çerçeve hiç kurulmaz."""
+    width, height = round(WIDTH * scale), round(HEIGHT * scale)
+    cx, cy = (width - WIDTH) // 2 + pad_x, (height - HEIGHT) // 2 + pad_y
+    x0, y0 = cx - 105, cy - 95
+    sw, sh = (cx + 106 + WIDTH - x0) // f, (cy + 96 + HEIGHT - y0) // f
+    hw, hh = round(width / f), round(height / f)
+    img = cv.resize(visible_edges, (hw, hh), interpolation=cv.INTER_AREA)
+    ox, oy = round((pad_x - x0) / f), round((pad_y - y0) / f)
+    out = np.zeros((sh, sw, 2), np.float32)
+    ax, ay, bx, by = max(0, -ox), max(0, -oy), min(hw, sw - ox), min(hh, sh - oy)
+    out[oy + ay:oy + by, ox + ax:ox + bx] = img[ay:by, ax:bx]
+    return out
+
+
+# Kaba-ince arama (15.12.2026, oturum hizalama-hafif; varsayılan): önce 1/4 çözünürlükte her 2. ölçek, sonra en iyi 3 ölçek ±1
+# komşusuyla tam çözünürlükte ±5 px pencerede. Tam aramadan ~6 kat hızlı. Tüm arşivde (2.945 çekim) 8 çekimde hizalama kararı
+# değişti (3 kabul→belirsiz, 4 belirsiz→kabul, 1 belirsiz→uyumsuz; çok tepeli zayıf önizleme eşleşmeleri). Ayarlardaki
+# "Hassas hizalama" tam aramayı kullanır (tam=True).
+COARSE = dict(f=4, adim=2, K=3, komsu=1, R=5)
+
+
+def fit_preview(visible, preview, tam=False):
+    """Görünür fotoğrafı kamera ekranına (önizleme) eşler. tam=True: eski tam arama (45 ölçek, tam çözünürlük)."""
     visible_edges = gradient_features(rgb(visible))
     thermal_edges = gradient_features(rgb(preview))
     mask = np.ones((HEIGHT, WIDTH), np.float32)
@@ -41,18 +80,34 @@ def fit_preview(visible, preview):
     if norm < 1e-6:
         return None
     pad_x, pad_y = 160, 125
+    if tam:
+        aday = {k: None for k in range(len(SCALES))}
+    else:
+        f, c = COARSE['f'], COARSE
+        tpl = cv.resize(thermal_edges, (WIDTH // f, HEIGHT // f), interpolation=cv.INTER_AREA)
+        m = (cv.resize(mask, (WIDTH // f, HEIGHT // f), interpolation=cv.INTER_AREA) > .999).astype(np.float32)
+        tpl *= m[..., None]
+        tn = np.linalg.norm(tpl)
+        kaba = []
+        for k in range(0, len(SCALES), c['adim']):
+            _, sim, _, (x, y) = cv.minMaxLoc(_match_score(_coarse_window(visible_edges, SCALES[k], pad_x, pad_y, f), tpl, m, tn))
+            kaba.append((sim, k, f * x, f * y))
+        aday = {}
+        for sim, k, x, y in sorted(kaba, reverse=True)[:c['K']]:
+            for j in range(max(0, k - c['komsu']), min(len(SCALES), k + c['komsu'] + 1)):
+                aday.setdefault(j, (x, y))
     best = None
-    for scale in SCALES:
-        width, height = round(WIDTH * scale), round(HEIGHT * scale)
-        frame = cv.copyMakeBorder(cv.resize(visible_edges, (width, height)), pad_y, pad_y, pad_x, pad_x,
-                                  cv.BORDER_CONSTANT, value=0)
-        cx, cy = (width - WIDTH) // 2 + pad_x, (height - HEIGHT) // 2 + pad_y
-        x0, y0 = cx - 105, cy - 95
-        search = frame[y0:cy + 96 + HEIGHT, x0:cx + 106 + WIDTH].copy()
-        cross = cv.matchTemplate(search, thermal_edges, cv.TM_CCORR)
-        energy = cv.matchTemplate(np.sum(search * search, axis=2), mask, cv.TM_CCORR)
-        score = cross / (np.sqrt(np.maximum(energy, 1)) * norm)
-        _, similarity, _, (x, y) = cv.minMaxLoc(score)
+    for k, xy in sorted(aday.items()):
+        scale = SCALES[k]
+        search, x0, y0 = _search_window(visible_edges, scale, pad_x, pad_y)
+        xa = ya = 0
+        if xy is not None:   # yalnız kaba tepenin çevresi (±R px)
+            R = COARSE['R']
+            xa, ya = max(0, xy[0] - R), max(0, xy[1] - R)
+            xb, yb = min(210, xy[0] + R + 1), min(190, xy[1] + R + 1)
+            search = search[ya:yb + HEIGHT - 1, xa:xb + WIDTH - 1]
+        _, similarity, _, (x, y) = cv.minMaxLoc(_match_score(search.copy(), thermal_edges, mask, norm))
+        x, y = x + xa, y + ya
         if best is None or similarity > best['similarity']:
             best = {'similarity': similarity, 'scale': scale, 'tx': pad_x - x0 - x, 'ty': pad_y - y0 - y,
                     'boundary': x in (0, 210) or y in (0, 190) or scale in (SCALES[0], SCALES[-1])}
@@ -65,7 +120,7 @@ def map_regions(visible, preview, annotations):
     if not visible or not preview or not regions:
         return {'status': 'Görüntü veya işaret eksik', 'fit': None, 'regions': []}
     ref = annotations['frame_reference']
-    fit = fit_preview(visible, preview)
+    fit = fit_preview(visible, preview, tam=True)   # eski pilot yolu: sınır bayrağı karar veriyor, tam arama korunur
     accepted = fit and fit['similarity'] >= MIN_SIMILARITY and not fit['boundary']
     yy, xx = np.ogrid[:HEIGHT, :WIDTH]
     results = []
@@ -214,7 +269,7 @@ def _affine_768(fit=None, ref=None, direct=None):
 VARSAYILAN = {'m2': True, 'tn': 'p2p98', 'vis': True}
 
 
-def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None, erken=True):
+def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None, erken=True, hassas=False):
     """Hizalama kararı. Dönüşüm her zaman doğrudan IR eşlemesinden (direct_to_ir) gelir; ölçeği gerçek
     ayak izine göre bulur. Önizleme yöntemi (fit_preview + refine_to_ir) kameranın 800 px varsayımını
     taşıdığı için kenarlarda sistematik ~%6 ölçek hatası yapar; bu yüzden yalnız bağımsız tanık olarak,
@@ -223,7 +278,8 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20,
     (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural.
     erken (15.12.2026): doğrudan eşleşme güçlü ve tekilse karar her durumda 'kabul' ve dönüşüm doğrudan eşlemeden geldiği
     için önizleme tanığı (fit_preview, işlemcide ~2,5 s) hiç hesaplanmaz; fit/ref/disagreement None kalır (yalnız tanılama).
-    Tüm arşivde (2.945 çekim) 1.640 çekimde devreye girdi, karar/dönüşüm/bulgu farkı 0. erken=False: eski davranış."""
+    Tüm arşivde (2.945 çekim) 1.640 çekimde devreye girdi, karar/dönüşüm/bulgu farkı 0. erken=False: eski davranış.
+    hassas: önizleme tanığı tam aramayla (yavaş, eski davranış); varsayılan kaba-ince arama."""
     if opt is None:
         opt = VARSAYILAN
     cands = {}
@@ -233,7 +289,7 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20,
     if erken and direct['score'] >= strong and direct['score'] - direct['second'] >= margin:
         out.update(status='kabul', affine=B, reason='doğrudan eşleşme güçlü ve tekil')
         return out
-    fit = fit_preview(visible, preview)
+    fit = fit_preview(visible, preview, tam=hassas)
     ref = refine_to_ir(visible, temperature, fit) if fit else None
     out.update(fit=fit, ref=ref)
     if fit and ref:
