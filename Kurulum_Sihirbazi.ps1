@@ -3,11 +3,15 @@
 # (Teşhis 15.12.2026: program ortak klasörden çalışınca paketlerin yüklenmesi dakikalar sürüyor, pencere açılmıyordu.)
 # Yeniden çalıştırmak güvenlidir: var olan kurulumu günceller/onarır, ayarlara ve önbelleğe dokunmaz, hiçbir şey silmez.
 # Ortak klasördeki programa ve başka bilgisayarlara dokunmaz.
-param([string]$Hedef = '', [switch]$Sessiz, [switch]$OrtamAtla, [switch]$KisayolYok, [switch]$Acma, [switch]$GitYok)
+param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$OrtamAtla, [switch]$KisayolYok, [switch]$Acma, [switch]$GitYok)
 $ErrorActionPreference = 'Continue'
 $GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'
 $MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
-$kaynak = Split-Path -Parent $MyInvocation.MyCommand.Path
+# Kaynak: başlatıcının (Fluke Reporter Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
+# Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
+$kaynak = if ($Kaynak) { $Kaynak.TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$ZIP = 'https://github.com/ufukzkn/Fluke-reporter/archive/refs/heads/main.zip'
+$kaynakProgram = Test-Path (Join-Path $kaynak 'arayuz.py')   # eski düzen: programın tam kopyası ortak klasörde
 $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never'   # git şifre sormasın / pencere açmasın (takılıp kalmasın)
 $sayac = 0
 function Adim($m, $sure) { $script:sayac++; Write-Host ""; Write-Host "[$script:sayac/7] $m" -ForegroundColor Cyan -NoNewline; Write-Host "  (tahmini $sure)" -ForegroundColor DarkGray }
@@ -27,7 +31,7 @@ Write-Host "FLUKE REPORTER KURULUM SİHİRBAZI" -ForegroundColor Green
 Write-Host "Program bu bilgisayarın kendi diskine kurulur; raporlar ve kayıtlar yine ortak klasörde kalır."
 
 Adim "Kaynak" "anında"
-Bilgi "Sihirbazın çalıştığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' } else { '(yerel disk)' })"
+Bilgi "Başlatıldığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' } else { '(yerel disk)' })"
 Bilgi "Bilgisayar: $env:COMPUTERNAME | kullanıcı: $env:USERNAME"
 $git = (-not $GitYok) -and [bool](Get-Command git -ErrorAction SilentlyContinue)   # -GitYok: git olmayan bilgisayarı denemek için
 if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyContinue)) {
@@ -62,7 +66,7 @@ if ($git -and (Test-Path (Join-Path $Hedef '.git'))) {
     $gecici = Join-Path $Hedef '_klon'
     Bilgi "GitHub'dan en güncel sürüm indiriliyor..."
     git clone --progress $GITHUB $gecici
-    if ($LASTEXITCODE -ne 0 -and (Test-Path (Join-Path $kaynak '.git'))) {
+    if ($LASTEXITCODE -ne 0 -and $kaynakProgram -and (Test-Path (Join-Path $kaynak '.git'))) {
         Uyari "GitHub'a erişilemedi (bu bilgisayarda GitHub oturumu yok olabilir); ortak klasördeki sürüm alınıyor..."
         Remove-Item -Recurse -Force $gecici -ErrorAction SilentlyContinue
         git clone --progress $kaynak $gecici
@@ -72,10 +76,24 @@ if ($git -and (Test-Path (Join-Path $Hedef '.git'))) {
     if ($yontem) { Get-ChildItem $gecici -Force | Move-Item -Destination $Hedef -Force; Remove-Item -Recurse -Force $gecici }
     else { Remove-Item -Recurse -Force $gecici -ErrorAction SilentlyContinue }
 }
+$kopyaKaynagi = $kaynak
+if (-not $yontem) {   # git yok ya da GitHub'dan klonlanamadı: GitHub'dan zip olarak indir
+    $zipDosya = Join-Path $env:TEMP 'fluke_reporter_main.zip'; $zipKlasor = Join-Path $env:TEMP 'fluke_reporter_main'
+    Bilgi "GitHub'dan zip olarak indiriliyor (~70 MB; ağ hızına göre 10 sn - 3 dk)..."
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -UseBasicParsing $ZIP -OutFile $zipDosya
+        Remove-Item -Recurse -Force $zipKlasor -ErrorAction SilentlyContinue
+        Expand-Archive $zipDosya $zipKlasor -Force
+        $kopyaKaynagi = (Get-ChildItem $zipKlasor -Directory | Select-Object -First 1).FullName
+        Bilgi ("İndirildi: {0:N0} MB" -f ((Get-Item $zipDosya).Length / 1MB))
+    } catch { Uyari "GitHub'dan indirilemedi: $($_.Exception.Message)"; if (-not $kaynakProgram) { Write-Host "  Program dosyaları alınamadı." -ForegroundColor Red; exit 1 } }
+}
 if (-not $yontem) {
-    Bilgi "Program dosyaları kopyalanıyor (sanal ortam, modeller, önbellek ve teşhis klasörleri hariç)..."
+    Bilgi "Program dosyaları kuruluyor (etiket, test ve geçici klasörler hariç)..."
     $s = Get-Date
-    robocopy $kaynak $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `
+    robocopy $kopyaKaynagi $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `
         /XD .venv .venv-ml .venv-ls venv ciktilar teshis models __pycache__ labelstudio_data data captures outputs RAPORLAR upload prelabels labels tests _klon .git `
         /XF *.lnk kurulum_bilgisi.json *.log | Out-Null
     $kod = $LASTEXITCODE
@@ -83,7 +101,8 @@ if (-not $yontem) {
     Bilgi ("Kopyalandı: {0} dosya, {1:N0} MB, {2:N0} sn" -f $boy.Count, ($boy.Sum / 1MB), ((Get-Date) - $s).TotalSeconds)
     $LASTEXITCODE = $kod
     if ($LASTEXITCODE -ge 8) { Write-Host "  Kopyalama başarısız (robocopy kodu $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
-    $yontem = 'kopya (' + $kaynak + ')'
+    $yontem = $(if ($kopyaKaynagi -eq $kaynak) { 'kopya (' + $kaynak + ')' } else { 'zip (GitHub)' })
+    if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 }
 $surum = ''
 if ($git -and (Test-Path (Join-Path $Hedef '.git'))) { $surum = (git -C $Hedef log -1 --format='%h - %cd' --date=format:'%d.%m.%Y %H:%M') }
@@ -96,6 +115,7 @@ Adim "Model dosyaları" "her biri ~19 MB; ağdan 2-20 sn"
 $modelVar = $false
 foreach ($m in $MODELLER) {
     $k = Join-Path $kaynak $m; $h = Join-Path $Hedef $m
+    if (-not (Test-Path $k) -and (Test-Path $h)) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
     if (-not (Test-Path $k)) { if ($m -eq $MODELLER[0] -and -not (Test-Path $h)) { Uyari "Ana model bu klasörde yok: $m (tam tarama çalışmaz; hızlı tarama çalışır)." }; continue }
     if ((Test-Path $h) -and (Get-Item $h).Length -eq (Get-Item $k).Length) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
     New-Item -ItemType Directory -Force (Split-Path $h) | Out-Null
@@ -122,7 +142,7 @@ else {
     $ka = Join-Path $kaynak 'ciktilar\_ayarlar.json'
     if (Test-Path $ka) { try { $oneri = (Get-Content $ka -Raw -Encoding UTF8 | ConvertFrom-Json).arsiv } catch {} }
     if (-not $oneri) {   # sihirbaz ortak klasördeyse yanındaki "2026 KAYITLARI" gibi klasör
-        $oneri = Get-ChildItem (Split-Path $kaynak) -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{4} KAYITLARI$' } |
+        $oneri = @($kaynak, (Split-Path $kaynak)) | ForEach-Object { Get-ChildItem $_ -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.Name -match '^\d{4} KAYITLARI$' } |
                  Sort-Object Name | Select-Object -Last 1 | ForEach-Object { $_.FullName }
     }
     if ($oneri) {
@@ -153,8 +173,8 @@ else {
 
 Write-Host ""
 Write-Host ("Kurulum tamam ({0:N0} sn). Program: {1}" -f ((Get-Date) - $t0).TotalSeconds, $Hedef) -ForegroundColor Green
-Bilgi "Güncellemek için: programdaki Güncelle düğmesi (git varsa) ya da bu sihirbazı yeniden çalıştırın."
-Bilgi "Ortak klasördeki eski kopya olduğu gibi duruyor; ona dokunulmadı."
+Bilgi "Güncellemek için: programdaki Güncelle düğmesi (git varsa) ya da ortak klasördeki 'Fluke Reporter Kurulum.cmd' yeniden çalıştırılır."
+if ($kaynakProgram) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
 if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and (Evet "Program şimdi açılsın mı?")) {
     Start-Process (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe') -ArgumentList '-X', 'utf8', 'arayuz.py' -WorkingDirectory $Hedef
 }

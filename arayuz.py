@@ -151,7 +151,7 @@ def guncelleme_durum(getir):
         except Exception:  # noqa: BLE001
             k = ''
         if k:
-            return {'hata': f'Bu kurulum kopyalanarak yapıldı (git yok). Güncellemek için {k} klasöründeki Kurulum_Sihirbazi.cmd\'yi yeniden çalıştırın; ayarlar ve önbellek korunur.'}
+            return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "Fluke Reporter Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
         return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı.' if not shutil.which('git') else
                 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
     if getir:
