@@ -26,12 +26,14 @@ import urllib.request
 
 KOK = pathlib.Path(__file__).resolve().parent.parent
 HIZLI = 'hizli' in sys.argv[1:]
+IKINCI = 'ikinci' in sys.argv[1:]   # Teshis2.cmd: ilk teşhiste ölçülemeyenler (arşiv, kurulum araçları, yerel kurulum)
 NW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 GUN = KOK / 'teshis'
 GUN.mkdir(exist_ok=True)
-LOG = GUN / f'teshis_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
+LOG = GUN / f'teshis{"2" if IKINCI else ""}_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
 _f = open(LOG, 'w', encoding='utf-8')
 ADIM = [0]
+TOPLAM = 7
 
 
 def yaz(*a):
@@ -42,7 +44,7 @@ def yaz(*a):
 
 def adim(metin, sure):
     ADIM[0] += 1
-    yaz(f'\n[{ADIM[0]}/7] {metin}  (tahmini {sure})')
+    yaz(f'\n[{ADIM[0]}/{TOPLAM}] {metin}  (tahmini {sure})')
     yaz('-' * 78)
 
 
@@ -75,7 +77,8 @@ def bos_alan(p):
 
 def ps(komut, zaman=20):
     try:
-        r = subprocess.run(['powershell', '-NoProfile', '-Command', komut], capture_output=True, text=True, timeout=zaman, creationflags=NW)
+        r = subprocess.run(['powershell', '-NoProfile', '-Command', komut], capture_output=True, text=True, timeout=zaman, creationflags=NW,
+                           encoding='oem', errors='replace')
         return (r.stdout or r.stderr).strip()
     except Exception as e:  # noqa: BLE001
         return f'çalışmadı ({e})'
@@ -242,11 +245,13 @@ def arsiv_tarama(arsiv):
 
 
 # ------------------------------------------------------------------ 5
-def paketler():
-    adim('Paketlerin yüklenme süresi (her biri ayrı süreçte; ilk açılışı taklit eder)', '20 sn - 5 dk')
+def paketler(py=None, kok=None, baslik='Paketlerin yüklenme süresi (her biri ayrı süreçte; ilk açılışı taklit eder)'):
+    adim(baslik, '20 sn - 5 dk')
+    py = py or sys.executable; kok = kok or KOK
+    yaz('  Python:', py)
     for m in ('json', 'numpy', 'PIL', 'cv2', 'openpyxl', 'reportlab', 'psutil', 'webview', 'torch', 'ultralytics'):
         t0 = time.perf_counter()
-        r = subprocess.run([sys.executable, '-X', 'utf8', '-c', f'import {m}'], capture_output=True, text=True, creationflags=NW, cwd=str(KOK))
+        r = subprocess.run([str(py), '-X', 'utf8', '-c', f'import {m}'], capture_output=True, text=True, creationflags=NW, cwd=str(kok))
         t = time.perf_counter() - t0
         yaz(f'  {m:12s} {t:6.1f} sn', '' if r.returncode == 0 else 'HATA: ' + (r.stderr.strip().splitlines() or ['?'])[-1][:150])
 
@@ -276,8 +281,10 @@ def pencereler(pid):
     return out
 
 
-def arayuz_dene():
-    adim('Arayüzü başlatma denemesi (konsollu; pencere açılabilir, ölçümden sonra kapatılır)', 'en çok 3 dk')
+def arayuz_dene(py=None, kok=None, baslik='Arayüzü başlatma denemesi (konsollu; pencere açılabilir, ölçümden sonra kapatılır)'):
+    adim(baslik, 'en çok 3 dk')
+    py = py or sys.executable; kok = kok or KOK
+    yaz('  Program:', kok)
     port = 8799
     s = socket.socket()
     try:
@@ -289,7 +296,7 @@ def arayuz_dene():
     hata = GUN / 'arayuz_deneme_cikti.txt'
     with open(hata, 'w', encoding='utf-8') as fo:
         t0 = time.perf_counter()
-        p = subprocess.Popen([sys.executable, '-X', 'utf8', str(KOK / 'arayuz.py'), '--port', str(port)], stdout=fo, stderr=subprocess.STDOUT, cwd=str(KOK), creationflags=NW)
+        p = subprocess.Popen([str(py), '-X', 'utf8', str(kok / 'arayuz.py'), '--port', str(port)], stdout=fo, stderr=subprocess.STDOUT, cwd=str(kok), creationflags=NW)
         yanit = None
         limit = 60 if HIZLI else 180
         while time.perf_counter() - t0 < limit and p.poll() is None:
@@ -349,6 +356,80 @@ def cikti_yapisi(cikti):
             yaz(f'  {dz.parent.name}/_dizin.json: {len(k)} kayıt; alanlar: {sorted(k[0].keys()) if k else "-"}')
         except Exception as e:  # noqa: BLE001
             yaz(f'  {dz}: okunamadı {e}')
+
+
+SIRKET_ARSIV = r'\\10.131.1.100\vitrakarodata\Bakim_Onarim\ORTAK\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI'
+GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'
+
+
+def kurulum_araclari():
+    adim('İnternet ve kurulum araçları (git, GitHub, winget, paket sunucuları)', '10 sn - 1 dk')
+    ortam_ = dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never')
+    gv = shutil.which('git')
+    yaz('  git            :', (subprocess.run(['git', '--version'], capture_output=True, text=True, creationflags=NW).stdout.strip() + f' ({gv})') if gv else 'YOK')
+    if gv:
+        t0 = time.perf_counter()
+        try:
+            r = subprocess.run(['git', 'ls-remote', '--heads', GITHUB], capture_output=True, text=True, timeout=40, env=ortam_, creationflags=NW, encoding='utf-8', errors='replace')
+            yaz(f'  GitHub erişimi : {"VAR (oturum açık; sihirbaz GitHub\'dan çekebilir)" if r.returncode == 0 else "YOK: " + (r.stderr.strip().splitlines() or ["?"])[-1][:150]} ({time.perf_counter() - t0:.1f} sn)')
+        except subprocess.TimeoutExpired:
+            yaz('  GitHub erişimi : 40 sn içinde yanıt yok')
+        if (KOK / '.git').exists():
+            for a in (['remote', '-v'], ['log', '-1', '--format=%h %cd', '--date=format:%d.%m.%Y %H:%M'], ['status', '-sb']):
+                r = subprocess.run(['git', '-C', str(KOK), *a], capture_output=True, text=True, creationflags=NW, encoding='utf-8', errors='replace')
+                yaz(f'  git {" ".join(a[:1]):7s}     :', ' | '.join((r.stdout or r.stderr).strip().splitlines()[:3]))
+    yaz('  winget         :', ps('(winget --version) 2>$null') or 'YOK')
+    for ad, url in (('github.com', 'https://github.com'), ('pypi.org (paketler)', 'https://pypi.org/simple/pip/'),
+                    ('download.pytorch.org', 'https://download.pytorch.org/whl/cpu/'), ('files.pythonhosted.org', 'https://files.pythonhosted.org/')):
+        t, r_, h = sure(lambda: urllib.request.urlopen(urllib.request.Request(url, method='HEAD'), timeout=15).status)
+        ok = not h or h.startswith('HTTPError')   # sunucu yanıt verdiyse (404 bile) erişim var
+        yaz(f'  {ad:22s}: {"erişilebilir" if ok else "ERİŞİLEMİYOR " + h[:120]} ({t:.1f} sn)')
+    yaz('  Proxy ayarı    :', ps("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings').ProxyServer") or 'yok')
+    yaz('  Ağ bağdaştırıcıları (VPN tespiti için):')
+    for l in ps("Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { $_.Name + ' | ' + $_.InterfaceDescription + ' | ' + $_.LinkSpeed }").splitlines()[:8]:
+        yaz('   ', l)
+
+
+def yerel_kurulum():
+    for k in (pathlib.Path(os.environ.get('USERPROFILE', 'C:\\')) / 'FlukeReporter',):
+        py = k / '.venv-ml' / 'Scripts' / 'python.exe'
+        if (k / 'arayuz.py').exists() and py.exists():
+            return k, py
+    return None, None
+
+
+def ikinci():
+    global TOPLAM
+    TOPLAM = 7
+    yaz('FLUKE REPORTER TEŞHİS 2 (ilk teşhiste ölçülemeyenler)')
+    yaz('Günlük:', LOG)
+    yaz('Not: evden VPN ile bağlıysanız ağ hızları ofistekinden düşük çıkar; günlük bunu bağdaştırıcı listesinden ayırt eder.')
+    t0 = time.time()
+    a, cikti = ortam()
+    arsiv = a.get('arsiv') if a.get('arsiv') and os.path.isdir(a['arsiv']) else (SIRKET_ARSIV if os.path.isdir(SIRKET_ARSIV) else '')
+    cikti = cikti if cikti and os.path.isdir(cikti) else (os.path.join(arsiv, 'RAPORLAR') if arsiv else '')
+    yerel_k, yerel_py = yerel_kurulum()
+    adimlar = [(kurulum_araclari, ()), (arsiv_tarama, (arsiv,)), (cikti_yapisi, (cikti,)),
+               (dosya_hizi, ([('Yerel deneme klasörü', str(pathlib.Path(os.environ.get('USERPROFILE', 'C:\\')) / 'Downloads' / 'abc'))]
+                             + ([('Rapor (çıktı) klasörü', cikti)] if cikti and os.path.isdir(cikti) else []),))]
+    if yerel_k:
+        adimlar += [(paketler, (yerel_py, yerel_k, f'Yerel kurulumda paket yükleme süreleri ({yerel_k})')),
+                    (arayuz_dene, (yerel_py, yerel_k, 'Yerel kurulumdan arayüz başlatma denemesi'))]
+    else:
+        adimlar += [(lambda: (adim('Yerel kurulum', 'anında'), yaz('  Yerel kurulum yok (%USERPROFILE%\\FlukeReporter). Kurulum_Sihirbazi.cmd çalıştırıldıktan sonra bu teşhis tekrarlanırsa yerel açılış hızı da ölçülür.')), ()),
+                    (arayuz_dene, (None, None, 'Bu klasörden arayüz başlatma denemesi (pencere artık açılıyor mu?)'))]
+    for f, arg in adimlar:
+        try:
+            f(*arg)
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            yaz('  BEKLENMEYEN HATA:', e); yaz(traceback.format_exc())
+    yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}')
+    _f.close()
+    if 'gonderme' not in sys.argv[1:]:
+        yaz_ = print
+        yaz_('\nGünlük GitHub\'a (ayrı "teshis" dalına) gönderiliyor (sormadan; programın kendisi değişmez)...')
+        gonder(LOG)
 
 
 def git(*a, env=None, girdi=None):
@@ -421,11 +502,13 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:2] == ['gonder']:   # TeshisGonder.cmd: ölçüm yapmadan en son günlüğü gönderir
         _f.close(); LOG.unlink(missing_ok=True)
-        son = sorted(GUN.glob('teshis_*.txt'), key=lambda f: f.stat().st_mtime)
+        son = sorted(GUN.glob('teshis*_*.txt'), key=lambda f: f.stat().st_mtime)
         if not son:
             print('Gönderilecek günlük yok: önce tools\\Teshis.cmd çalıştırın.')
         else:
             print('Gönderilecek günlük:', son[-1].name)
             gonder(son[-1])
+    elif IKINCI:
+        ikinci()
     else:
         main()

@@ -30,7 +30,17 @@ Adim "Kaynak" "anında"
 Bilgi "Sihirbazın çalıştığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' } else { '(yerel disk)' })"
 Bilgi "Bilgisayar: $env:COMPUTERNAME | kullanıcı: $env:USERNAME"
 $git = (-not $GitYok) -and [bool](Get-Command git -ErrorAction SilentlyContinue)   # -GitYok: git olmayan bilgisayarı denemek için
-Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan çekilmeye çalışılacak)' } else { 'yok (program dosyaları bu klasörden kopyalanacak)' }))
+if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Bilgi "git yok. git, programın uygulama içinden güncellenmesini sağlar (önerilir; ~60 MB, 1-3 dk)."
+    if (Evet "git winget ile kurulsun mu?") {
+        winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+        foreach ($d in "$env:ProgramFiles\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") { if (Test-Path $d) { $env:Path += ";$d" } }
+        $git = [bool](Get-Command git -ErrorAction SilentlyContinue)
+        if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); dosyalar kopyalanacak." }
+    }
+}
+Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu klasörden alınır)' } else { 'yok (program dosyaları bu klasörden kopyalanacak)' }))
 
 Adim "Kurulum yeri" "anında"
 $varsay = Join-Path $env:USERPROFILE 'FlukeReporter'
@@ -56,7 +66,8 @@ if ($git -and (Test-Path (Join-Path $Hedef '.git'))) {
         Uyari "GitHub'a erişilemedi (bu bilgisayarda GitHub oturumu yok olabilir); ortak klasördeki sürüm alınıyor..."
         Remove-Item -Recurse -Force $gecici -ErrorAction SilentlyContinue
         git clone --progress $kaynak $gecici
-        if ($LASTEXITCODE -eq 0) { git -C $gecici remote set-url origin $GITHUB; $yontem = 'git (ortak klasörden)' }
+        # origin ortak klasör kalır: uygulamadaki Güncelle, GitHub oturumu olmadan ortak klasördeki sürümü çeker
+        if ($LASTEXITCODE -eq 0) { git -C $gecici remote add github $GITHUB 2>$null; $yontem = 'git (ortak klasörden; güncellemeler de oradan)' }
     } elseif ($LASTEXITCODE -eq 0) { $yontem = 'git (GitHub)' }
     if ($yontem) { Get-ChildItem $gecici -Force | Move-Item -Destination $Hedef -Force; Remove-Item -Recurse -Force $gecici }
     else { Remove-Item -Recurse -Force $gecici -ErrorAction SilentlyContinue }
