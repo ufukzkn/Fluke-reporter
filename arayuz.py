@@ -1032,6 +1032,9 @@ class State:
         return b.getvalue()
 
 
+PENCERE_HAZIR = threading.Event()   # ana pencere ekrana geldi (ön yükleme bunu bekler)
+
+
 def _fr():
     """fluke_rapor modülü (ilk çağrıda yüklenir); eşik tablosu her çağrıda diskten tazelenir."""
     import fluke_rapor as fr
@@ -1322,6 +1325,7 @@ def webview_pencere(url, ikon=None, st=None):
     def goster():
         if not gosterildi.is_set():
             gosterildi.set(); w.show()
+            PENCERE_HAZIR.set()   # ağır ön yükleme (torch) ancak şimdi başlar
     w.events.loaded += goster
     threading.Timer(8, goster).start()
 
@@ -1388,7 +1392,16 @@ def main():
         return
     st = State(pathlib.Path(a.arsiv).resolve() if a.arsiv else '')
     srv.RequestHandlerClass = make_handler(st)
-    threading.Thread(target=_fr, daemon=True).start()   # analiz modülünü (torch vb.) önceden yükle: ilk pano/inceleme açılışı beklemesin
+    # analiz modülünü (torch vb.) önceden yükle: ilk inceleme/analiz beklemesin. Ama pencere ekrana gelince: program ağ
+    # klasöründeyken torch'un yüklenmesi dakikalar sürüyor ve pencereyi o süre boyunca göstermiyordu (15.12.2026 teşhis:
+    # torch 189 s, ultralytics 175 s; sayfa 26 s'de hazırken pencere açılmadı).
+    def _on_yukle():
+        PENCERE_HAZIR.wait(90)
+        time.sleep(3)
+        _fr()
+    if a.tarayici_acma or a.tarayici or a.edge:
+        PENCERE_HAZIR.set()
+    threading.Thread(target=_on_yukle, daemon=True).start()
     print('Fluke Reporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return
