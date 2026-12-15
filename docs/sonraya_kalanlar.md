@@ -24,7 +24,7 @@ Son güncelleme: 15.12.2026.
   - Açılışta ya da elle eşitlenir; silinenler için önce kullanıcıya sorulur.
   - Üst kademe bunu gerekli görmedi; kullanıcı kendisi için seçenek olarak istiyor.
 - Sınırlar ve hız beklentileri teşhis günlüğüne göre belirlenecek.
-- **"Alan 2 / Alan 3 / Alan 4" ayrımı:** kullanıcı çıktı klasöründe görüyor, Dizin'de görmüyor. Dizüstündeki kopyada böyle klasör yok; teşhis günlüğünün 7. bölümündeki klasör ağacı inceledikten sonra açıklanacak.
+- ~~"Alan 2 / Alan 3 / Alan 4" ayrımı~~: çözüldü (15.12): ADP'de pano kodunun trafo öneki alan sayılıyordu (pilot kalıntısı); kaldırıldı, RAPOR_SURUM r4.
 
 ## Bekleyen (kullanıcı "başla" deyince)
 1. **Epoch karşılaştırması.**

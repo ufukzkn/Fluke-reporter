@@ -43,7 +43,6 @@ CATALOGUES = {
     '05': 'U3PANOKODLARI', '06': 'U4PANOKODLARI',
 }
 PANEL_CODE = re.compile(r'(?<![A-Z0-9])(?:OCT|[UÜ][1-4])[- +]*\d{2}[- +]*\d{3}(?!\d)', re.I)
-ADP_CODE = re.compile(r'^(.*?)(ADP|KOMP|KMP)(?:[- ]*)\d+$', re.I)
 UNCLASSIFIED = 'Bölge eşleşmedi'
 
 
@@ -132,11 +131,10 @@ def inventory(root, diagnostics, output_dir, sadece=None):
         prefix = top[:2] if top[:2] in GROUPS and re.match(r'^\d\d[- ]', top) else top
         GROUPS.setdefault(prefix, top)
         groups_found.add(prefix)
-        adp = ADP_CODE.fullmatch(parts[-1]) if parts else None
-        if adp and adp[1]:   # ADP/kompanzasyon pano adından trafo bölgesi (OCT-TR23ADP1 → OCT-TR23)
-            section = adp[1].rstrip('- ')
-        else:
-            section = parts[-2] if len(parts) >= 2 else top
+        # Alan = panonun üst klasörü. Panolar doğrudan grup klasöründeyse (ADP) alan yoktur ('—'): pano kodundan
+        # alan türetilmez (15.12.2026'ya dek ADP'de trafo öneki 'alan' sayılıyordu; pilotun örnekleme kalıntısıydı,
+        # rapor adlarında anlamsız "2 alan" yazdırıyordu).
+        section = parts[-2] if len(parts) >= 3 else '—'
         for name in sorted(files):
             if not name.lower().endswith('.is2'):
                 continue
