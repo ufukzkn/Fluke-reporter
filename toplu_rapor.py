@@ -27,6 +27,7 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
 from rapor_index import AYAR, OUT, rapor_dosya  # noqa: E402
 
 PY = sys.executable

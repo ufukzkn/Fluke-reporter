@@ -36,6 +36,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tools'))
+import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
 import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
@@ -1243,7 +1244,7 @@ def make_pdf(out, base):
             duraklat_bak('PDF')
             boy = pdf.stat().st_size if pdf.exists() else None
             if bitmis() and boy == son:
-                subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True)
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
                 pr.kill()   # taskkill alt süreçleri kapatıyor ama ana Edge süreci çoğu kez kalıyor: 30 s beklemek yerine hemen (15.12.2026 ölçüm: PDF 1,7 s, bekleme 30 s)
                 try:
                     pr.wait(5)
@@ -1253,7 +1254,7 @@ def make_pdf(out, base):
             son = boy
             time.sleep(0.5)
     except BaseException:
-        subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True)
+        subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
         raise
     r = subprocess.CompletedProcess(pr.args, pr.returncode if pr.returncode is not None else 0, gl.read_text(encoding='utf-8', errors='replace'), '')

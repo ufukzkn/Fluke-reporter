@@ -31,6 +31,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
 import termal_pilot as tp  # noqa: E402
 from rapor_index import AYAR, Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
 from urllib.parse import quote  # noqa: E402
