@@ -5,7 +5,7 @@ Son güncelleme: 15.12.2026.
 
 ## Sürmekte olan (ayrı oturumlarda)
 - **PDF üretici alternatifleri** (oturum: pdf-alternatif): kullanıcının **"başla"** demesini bekliyor. Adaylar: kalıcı Chromium (Playwright/CDP), WeasyPrint, ReportLab, PyMuPDF. Gerçek rapor düzeniyle hız, görünüm ve kurulum yükü ölçülecek.
-- **Tam taramada daha hafif hizalama denemesi** (oturum: hizalama-hafif): başarıdan ödün vermeden hız. Ana koda kullanıcı onayıyla girilecek.
+- **Tam taramada daha hafif hizalama denemesi** (oturum: hizalama-hafif) — ölçüldü, kullanıcı onayı bekliyor. Zamanın ~%80'i `fit_preview` (45 ölçek, tam çözünürlük). Deneme: (1) doğrudan eşleşme güçlü ve tekilse önizleme eşlemesi atlanır, (2) önizleme eşlemesi kaba-ince (1/4 çözünürlük, her 2. ölçek, en iyi 3 ölçek ±1 ve ±5 px tam çözünürlükte). 320 rastgele çekimde hizalama süresi 4,5 → 1,0 s/çekim; durum, dönüşüm, eleman sıcaklığı ve bulgu farkı 0. Yalnız 20 çekimde tanılama değeri (önizleme benzerliği/farkı) zayıf, kararı etkilemeyen eşleşmelerde değişti. Deneme kodu scratchpad'de (hafif.py, karsilastir.py); onay gelirse thermal_alignment.py'ye girip ANALIZ_SURUM artırılmadan (sonuç aynı) uygulanacak.
 
 ## Bekleyen (kullanıcı "başla" deyince)
 1. **Epoch karşılaştırması.**
