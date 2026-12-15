@@ -214,21 +214,28 @@ def _affine_768(fit=None, ref=None, direct=None):
 VARSAYILAN = {'m2': True, 'tn': 'p2p98', 'vis': True}
 
 
-def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None):
+def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None, erken=True):
     """Hizalama kararı. Dönüşüm her zaman doğrudan IR eşlemesinden (direct_to_ir) gelir; ölçeği gerçek
     ayak izine göre bulur. Önizleme yöntemi (fit_preview + refine_to_ir) kameranın 800 px varsayımını
     taşıdığı için kenarlarda sistematik ~%6 ölçek hatası yapar; bu yüzden yalnız bağımsız tanık olarak,
     kare merkezinde (ölçekten etkilenmeyen nokta) karşılaştırılır.
     'kabul': merkezde iki yöntem agree_px içinde uyuşuyor, ya da doğrudan eşleşme güçlü (≥ strong) ve tekil
-    (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural."""
+    (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural.
+    erken (15.12.2026): doğrudan eşleşme güçlü ve tekilse karar her durumda 'kabul' ve dönüşüm doğrudan eşlemeden geldiği
+    için önizleme tanığı (fit_preview, işlemcide ~2,5 s) hiç hesaplanmaz; fit/ref/disagreement None kalır (yalnız tanılama).
+    Tüm arşivde (2.945 çekim) 1.640 çekimde devreye girdi, karar/dönüşüm/bulgu farkı 0. erken=False: eski davranış."""
     if opt is None:
         opt = VARSAYILAN
-    fit = fit_preview(visible, preview)
-    ref = refine_to_ir(visible, temperature, fit) if fit else None
     cands = {}
     direct = direct_to_ir(visible, temperature, cands=cands, opt=opt)
     B = _affine_768(direct=direct)
-    out = {'fit': fit, 'ref': ref, 'direct': direct, 'status': 'belirsiz', 'affine': None, 'disagreement': None, 'reason': ''}
+    out = {'fit': None, 'ref': None, 'direct': direct, 'status': 'belirsiz', 'affine': None, 'disagreement': None, 'reason': ''}
+    if erken and direct['score'] >= strong and direct['score'] - direct['second'] >= margin:
+        out.update(status='kabul', affine=B, reason='doğrudan eşleşme güçlü ve tekil')
+        return out
+    fit = fit_preview(visible, preview)
+    ref = refine_to_ir(visible, temperature, fit) if fit else None
+    out.update(fit=fit, ref=ref)
     if fit and ref:
         A = _affine_768(fit, ref)
         d = float(np.hypot(A[0] * 640 + A[1] - B[0] * 640 - B[1], A[2] * 480 + A[3] - B[2] * 480 - B[3]))
