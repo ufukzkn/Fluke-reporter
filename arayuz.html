@@ -36,9 +36,10 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .sub{color:var(--mut);font-size:12.5px}.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
 .tp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
 .tp-c{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}.tp-c h2{margin:0;font-size:18px}.tp-c .ust{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.tp-say{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:10px;background:var(--surf2);padding:10px 0}
-.tp-say div{text-align:center;font-variant-numeric:tabular-nums;min-width:0}.tp-say div+div{border-left:1px solid var(--line)}
-.tp-say b{display:block;font-size:24px;font-weight:650;line-height:1.1;letter-spacing:-.01em}.tp-say span{font-size:12px;color:var(--mut)}
+.tp-say{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:12px;background:var(--surf2);padding:12px 0;margin:8px 0 4px}
+.tp-say div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;font-variant-numeric:tabular-nums;min-width:0;padding:0 6px}.tp-say div+div{border-left:1px solid var(--line)}
+.tp-say b{display:block;font-size:24px;font-weight:650;line-height:1.1;letter-spacing:-.01em}.tp-say span{display:block;font-size:12px;color:var(--mut);white-space:nowrap}
+@media (max-width:640px){.tp-say{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}.tp-say div:nth-child(4){border-left:0}}
 .tp-pb{height:10px;border-radius:5px;background:var(--surf2);overflow:hidden}.tp-pb i{display:block;height:100%;background:var(--acc);transition:width .4s}
 .tp-log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--mut);background:var(--surf2);border-radius:6px;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:130px;overflow:auto}
 .tp-ar{padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tp-ar code{overflow-wrap:anywhere;flex:1 1 260px}
@@ -720,7 +721,7 @@ function tpTahmin(mod){const el=$('#tt_'+mod),m=_TM[mod],E=(window._tpE||{})[mod
 async function toplu(T0){clearTimeout(window._tpT);const T=T0||await J('api/toplu');$('#gnc').hidden=!(T.guncelleniyor||D.guncelleniyor);T.modlar.forEach(m=>_TM[m.mod]=m);window._T=T;window._tpAkt=T.modlar.filter(m=>m.calisiyor).length;isRozet();if(tab!=='toplu')return;const mesgul=T.modlar.some(m=>m.calisiyor);
  const kart=m=>{const[ad,ac]=TPA[m.mod],S=TPS[m.mod];const yuz=m.birim?Math.round(100*(m.biten||0)/m.birim):0;
   const kalan=m.calisiyor&&m.biten&&m.sure_dk?Math.max(1,Math.round(m.sure_dk/m.biten*(m.birim-m.biten))):null;const I=m.calisiyor&&m.ilerleme;
-  const sayac=(m.rapor!=null?`<div class="tp-say">${tpSay(m.rapor,'rapor')}${tpSay(m.pano,'pano')}${tpSay(m.cekim,'çekim')}${tpSay(m.acil,'acil',SC.Acil)}</div>`:'')
+  const sayac=(m.rapor!=null?`<div class="tp-say">${tpSay(m.rapor,'rapor')}${tpSay(m.pano,'pano')}${tpSay(m.cekim,'çekim')}${tpSay(m.acil,'acil',SC.Acil)}${tpSay(m.oncelikli,'öncelikli',SC['Öncelikli'])}${tpSay(m.izle,'izle',SC['İzle'])}</div>`:'')
    +(I?`<div class="sub">Bu çalıştırma: <b>${I.uretilen}</b> rapor üretildi${I.rapor>I.uretilen?`, ${I.rapor-I.uretilen} zaten günceldi`:''}${I['Acil']?` · <b style="color:${SC.Acil}">${I['Acil']} acil</b>`:''}</div>`:'')
    +`<div class="sub tp-es" id="tes_${m.mod}"></div>`;
   return `<div class="card tp-c"><div class="ust"><h2>${ad}</h2>${m.calisiyor?`<span class="pill" style="background:var(--acc)">${m.durduruluyor?'Duraklatılıyor…':'Çalışıyor'}</span>`:''}${m.calisiyor||m.basla?tpCihaz(m):''}${m.baska_pc?`<div class="sub" style="flex-basis:100%"><b>${esc(m.baska_pc)}</b> da üretiyor. ${m.eski_surum?'O bilgisayar eski sürümde: bitince başlatılabilir.':'Siz de başlatabilirsiniz: klasörler paylaşılır, aynı rapor iki kez üretilmez, onun ürettikleri kullanılır.'}</div>`:''}</div>${m.eski_bende?`<div class="note tp-eski"><span>Bu bilgisayarda programın <b>eski sürümüyle</b> başlatılmış bir üretim sürüyor (${esc(m.eski_bende.basla||'')} başladı). O bitmeden yenisi başlatılamaz.</span><button class="btn sm" onclick="eskiDurdur('${m.mod}')">${IC.kapat}Eski işi durdur</button></div>`:''}<div class="sub">${ac}</div>

@@ -1192,8 +1192,15 @@ def make_handler(st):
                     else:
                         os.startfile(str(f))
                     return self.js({'ok': True})
-                if body.get('dizin') and (d / 'Dizin.html').exists():
-                    os.startfile(str(d / 'Dizin.html'))
+                if body.get('dizin') and (d / '_dizin.json').exists():
+                    try:   # Dizin.html yalnız üretim sonunda yazılıyordu: program güncellenince görünüm eski kalırdı
+                        dz = tr.dizin_oku(d)
+                        if dz:
+                            tr.dizin_html(d, dz, 'tam' if ad == 'Tam tarama' else 'hizli')
+                    except Exception:  # noqa: BLE001  (ağ kesintisi vb.: eldeki Dizin.html açılır)
+                        pass
+                    if (d / 'Dizin.html').exists():
+                        os.startfile(str(d / 'Dizin.html'))
                 elif d.is_dir():
                     subprocess.Popen(['explorer', str(d)])
                 else:

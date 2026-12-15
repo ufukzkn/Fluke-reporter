@@ -684,17 +684,23 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8}'
         '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}'
         'th{cursor:pointer;user-select:none;white-space:nowrap}th .ok{display:inline-block;width:12px;margin-left:3px;font-size:10px;opacity:.35}'
-        'th[aria-sort] .ok{opacity:1}</style></head><body>'
+        'th[aria-sort] .ok{opacity:1}'
+        'table.top{table-layout:fixed;width:100%;max-width:720px;margin:0 0 18px;border-radius:10px;overflow:hidden}'
+        'table.top th{cursor:default;text-align:center;font-weight:600;padding:6px 4px}'
+        'table.top td{text-align:center;font-size:24px;font-weight:700;padding:10px 4px;font-variant-numeric:tabular-nums}'
+        '</style></head><body>'
         f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
-        f'<div style="color:#626a77;margin-bottom:14px">{len(dizin)} rapor · {sum(d["pano"] for d in dizin)} pano · '
-        f'{sum(d["cekim"] for d in dizin)} çekim · üretim {time.strftime("%d.%m.%Y %H:%M")}'
+        f'<div style="color:#626a77;margin-bottom:14px">Güncelleme {time.strftime("%d.%m.%Y %H:%M")}'
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
-        # toplamlar (öncelikli / izle bilerek yok: kullanıcı isteği 15.12.2026)
-        '<table class="top" style="width:auto;min-width:420px;margin-bottom:16px"><tr>'
-        + ''.join(f'<th style="cursor:default;{st}">{ad}</th>' for ad, st in (('Rapor', ''), ('Pano', ''), ('Çekim', ''), ('Acil', f'background:{renk["Acil"]};color:#fff')))
-        + '</tr><tr>' + ''.join(f'<td class="c" style="font-size:20px;font-weight:700;padding:8px 18px{st}">{v}</td>' for v, st in (
-            (len(dizin), ''), (sum(d['pano'] for d in dizin), ''), (sum(d['cekim'] for d in dizin), ''),
-            (sum(d['Acil'] for d in dizin), f';color:{renk["Acil"]}' if any(d['Acil'] for d in dizin) else ';color:#bbb'))) + '</tr></table>'
+        # toplamlar: tek satırlık tablo, eşit sütunlar, sayılar ortalı (seviyeler kendi renginde)
+        '<table class="top"><tr>'
+        + ''.join(f'<th style="{st}">{ad}</th>' for ad, st in (('Rapor', ''), ('Pano', ''), ('Çekim', ''),
+                  ('Acil', f'background:{renk["Acil"]};color:#fff'), ('Öncelikli', f'background:{renk["Öncelikli"]};color:#fff'),
+                  ('İzle', f'background:{renk["İzle"]};color:#1b1e24')))
+        + '</tr><tr>' + ''.join(f'<td style="color:{rk if v else "#bbb"}">{v:,}</td>'.replace(',', '.') for v, rk in (
+            (len(dizin), '#1b1e24'), (sum(d['pano'] for d in dizin), '#1b1e24'), (sum(d['cekim'] for d in dizin), '#1b1e24'),
+            (sum(d.get('Acil', 0) for d in dizin), renk['Acil']), (sum(d.get('Öncelikli', 0) for d in dizin), renk['Öncelikli']),
+            (sum(d.get('İzle', 0) for d in dizin), '#8a6100'))) + '</tr></table>'
         '<table id="dz"><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
         + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + '</body></html>')
