@@ -2,7 +2,7 @@
 rem Fluke Reporter: acik arayuzu kapatir, programi gunceller (git varsa), yeniden acar.
 rem Cift tiklayin. Suren bir toplu uretime dokunmaz.  Deneme (hicbir sey kapatmadan listeler): Temiz_Baslat.cmd /deneme
 chcp 65001 >nul
-cd /d "%~dp0"
+pushd "%~dp0"
 if /i "%~1"=="/deneme" (
   powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name like 'python%%'\" | Where-Object { $_.CommandLine -like '*arayuz.py*' } | Select-Object ProcessId,CommandLine | Format-List"
   exit /b

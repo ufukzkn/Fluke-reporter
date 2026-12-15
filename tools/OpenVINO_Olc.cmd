@@ -2,7 +2,7 @@
 rem OpenVINO denemesi: OpenVINO paketini kurar (yaklasik 50-80 MB, 1-3 dk), sonra bu bilgisayarda hiz olcer (3-8 dk).
 rem Program degismez. Silmek icin: tools\OpenVINO_Kaldir.cmd
 chcp 65001 >nul
-cd /d "%~dp0.."
+pushd "%~dp0.."
 if not exist ".venv-ml\Scripts\python.exe" (echo Kurulum yok: once Kur.cmd calistirin. & pause & exit /b 1)
 echo [Hazirlik] OpenVINO paketi kuruluyor (zaten kuruluysa atlanir, 1-3 dk)...
 ".venv-ml\Scripts\python.exe" -m pip install --disable-pip-version-check "openvino>=2024.0"

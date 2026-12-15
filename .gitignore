@@ -44,3 +44,5 @@ prelabels/
 
 # Yerel kısayol (mutlak yollar içerir; tools ile yeniden oluşturulur)
 *.lnk
+teshis/*
+!teshis/teshis_*.txt

@@ -1,0 +1,378 @@
+"""Fluke Reporter teşhis aracı: program bu bilgisayarda / bu konumda neden yavaş ya da neden açılmıyor?
+
+Ölçer ve tek bir günlük dosyasına yazar (teshis/teshis_<PC>_<tarih>.txt):
+  1. Ortam: konum (yerel / ağ), Python, sanal ortam, işlemci, bellek, boş disk, WebView2, antivirüs durumu
+  2. Ayarlar: seçili arşiv ve çıktı klasörü
+  3. Dosya hızı: yerel deneme klasörü (Downloads\\abc), program klasörü, çıktı klasörü;
+     büyük dosya yazma/okuma, çok sayıda küçük dosya, iki yönde kopyalama, robocopy ile kopyalama
+  4. Arşiv taraması: klasör ağacını gezme (iki kez: soğuk / ısınmış), robocopy ile listeleme, IS2 okuma hızı
+  5. Program başlangıcı: her paketin yüklenme süresi (ayrı süreçte)
+  6. Arayüz başlatma denemesi: arayüz.py konsollu çalıştırılır, hataları ve sayfanın kaç saniyede yanıt verdiği yazılır
+  7. Çıktı klasörünün yapısı (klasör adları) ve ortak dizin özeti
+Hiçbir kaynak dosyaya yazmaz. Deneme dosyaları _teshis_gecici klasörlerinde üretilir ve sonunda silinir.
+Kullanım: tools\\Teshis.cmd   (hızlı: tools\\Teshis.cmd hizli  -> arşiv taraması ve arayüz denemesi kısa tutulur)
+"""
+import ctypes
+import json
+import os
+import pathlib
+import platform
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+
+KOK = pathlib.Path(__file__).resolve().parent.parent
+HIZLI = 'hizli' in sys.argv[1:]
+NW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+GUN = KOK / 'teshis'
+GUN.mkdir(exist_ok=True)
+LOG = GUN / f'teshis_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
+_f = open(LOG, 'w', encoding='utf-8')
+ADIM = [0]
+
+
+def yaz(*a):
+    s = ' '.join(str(x) for x in a)
+    print(s, flush=True)
+    _f.write(s + '\n'); _f.flush()
+
+
+def adim(metin, sure):
+    ADIM[0] += 1
+    yaz(f'\n[{ADIM[0]}/7] {metin}  (tahmini {sure})')
+    yaz('-' * 78)
+
+
+def sure(f, *a, **k):
+    t = time.perf_counter()
+    try:
+        r = f(*a, **k)
+        return time.perf_counter() - t, r, None
+    except Exception as e:  # noqa: BLE001
+        return time.perf_counter() - t, None, f'{type(e).__name__}: {e}'
+
+
+def surucu_turu(p):
+    s = str(p)
+    if s.startswith('\\\\'):
+        return 'ağ (UNC yolu)'
+    try:
+        t = ctypes.windll.kernel32.GetDriveTypeW(s[:3])
+        return {2: 'çıkarılabilir', 3: 'yerel disk', 4: 'ağ sürücüsü (eşlenmiş)', 5: 'CD'}.get(t, f'tür {t}')
+    except Exception:  # noqa: BLE001
+        return '?'
+
+
+def bos_alan(p):
+    try:
+        return f'{shutil.disk_usage(p).free / 2**30:.1f} GB boş'
+    except Exception as e:  # noqa: BLE001
+        return f'okunamadı ({e})'
+
+
+def ps(komut, zaman=20):
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-Command', komut], capture_output=True, text=True, timeout=zaman, creationflags=NW)
+        return (r.stdout or r.stderr).strip()
+    except Exception as e:  # noqa: BLE001
+        return f'çalışmadı ({e})'
+
+
+def ayarlar():
+    for p in (KOK / 'ciktilar' / '_ayarlar.json',):
+        try:
+            return json.loads(p.read_text(encoding='utf-8'))
+        except Exception:  # noqa: BLE001
+            pass
+    return {}
+
+
+# ------------------------------------------------------------------ 1
+def ortam():
+    adim('Ortam bilgisi', '5-20 sn')
+    yaz('Tarih            :', time.strftime('%d.%m.%Y %H:%M:%S'))
+    yaz('Bilgisayar       :', platform.node(), '| kullanıcı:', os.environ.get('USERNAME', ''))
+    yaz('Windows          :', platform.platform())
+    yaz('Program klasörü  :', KOK, '|', surucu_turu(KOK), '|', bos_alan(KOK))
+    yaz('Çalışma klasörü  :', os.getcwd())
+    yaz('Python           :', sys.executable, '|', sys.version.split()[0])
+    cfg = pathlib.Path(sys.prefix) / 'pyvenv.cfg'
+    if cfg.exists():
+        yaz('Sanal ortam      :', sys.prefix, '|', surucu_turu(sys.prefix))
+        for l in cfg.read_text(encoding='utf-8', errors='replace').splitlines():
+            if l.startswith(('home', 'version', 'executable')):
+                yaz('   pyvenv.cfg    :', l.strip())
+    yaz('C: diski         :', bos_alan('C:\\'))
+    try:
+        import psutil
+        m = psutil.virtual_memory()
+        yaz('Bellek           :', f'{m.total / 2**30:.1f} GB, boşta {m.available / 2**30:.1f} GB', '| çekirdek:', psutil.cpu_count(False), '/', psutil.cpu_count())
+    except Exception as e:  # noqa: BLE001
+        yaz('Bellek           : psutil yok', e)
+    yaz('İşlemci          :', ps("(Get-CimInstance Win32_Processor).Name"))
+    yaz('WebView2         :', ps(r"$k='HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}','HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'; foreach($x in $k){ if(Test-Path $x){ (Get-ItemProperty $x).pv } }") or 'bulunamadı')
+    yaz('Defender         :', ps("$s=Get-MpComputerStatus -ErrorAction SilentlyContinue; if($s){'gerçek zamanlı koruma: '+$s.RealTimeProtectionEnabled+', ağ dosyası taraması: '+(-not (Get-MpPreference).DisableScanningNetworkFiles)} else {'okunamadı (başka antivirüs ya da yetki)'}"))
+    yaz('Diğer antivirüs  :', ps("(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | ForEach-Object displayName) -join ', '") or 'okunamadı')
+    yaz('Ağ bağlantısı    :', ps("(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + ' (' + $_.InterfaceAlias + ')' }) -join '; '"))
+    yaz('VPN bağdaştırıcı :', ps("(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and ($_.InterfaceDescription -match 'VPN|Virtual|TAP|Fortinet|Cisco|Palo|WireGuard') } | ForEach-Object InterfaceDescription) -join ', '") or 'yok')
+    yaz('Çalışan Fluke    :', ps("(Get-CimInstance Win32_Process -Filter \"Name like 'python%'\" | Where-Object { $_.CommandLine -match 'arayuz|toplu_rapor|fluke_rapor' } | ForEach-Object { $_.ProcessId.ToString() + ' ' + ($_.CommandLine -replace '.*\\\\','') }) -join ' | '") or 'yok')
+    a = ayarlar()
+    yaz('Ayar: arşiv      :', a.get('arsiv', '(seçilmemiş)'), '|', surucu_turu(a['arsiv']) if a.get('arsiv') else '')
+    cikti = a.get('cikti') or (str(pathlib.Path(a['arsiv']) / 'RAPORLAR') if a.get('arsiv') else '')
+    yaz('Ayar: çıktı      :', cikti or '(yok)', '|', surucu_turu(cikti) if cikti else '', '(ayarda seçili)' if a.get('cikti') else '(varsayılan: arşivin içinde RAPORLAR)')
+    return a, cikti
+
+
+# ------------------------------------------------------------------ 3
+def dosya_hizi(yerler):
+    adim('Dosya okuma/yazma hızı (her konumda ~60 MB yazılıp silinir)', 'konum başına 10 sn - 3 dk')
+    BUYUK, KUCUK_N, KUCUK = 50 * 2**20, 200, 20 * 2**10
+    veri = os.urandom(BUYUK)
+    kv = os.urandom(KUCUK)
+    sonuc = {}
+    for ad, yer in yerler:
+        if not yer:
+            continue
+        d = pathlib.Path(yer) / '_teshis_gecici'
+        yaz(f'\n  {ad}: {yer}  [{surucu_turu(yer)}]')
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+        except Exception as e:  # noqa: BLE001
+            yaz('   klasör oluşturulamadı:', e); continue
+        r = {}
+        t, _, h = sure(lambda: (d / 'buyuk.bin').write_bytes(veri))
+        r['yaz'] = BUYUK / 2**20 / t if not h else 0
+        yaz(f'   50 MB tek dosya yazma   : {t:6.2f} sn  ({r["yaz"]:6.1f} MB/s)', h or '')
+        t, _, h = sure(lambda: (d / 'buyuk.bin').read_bytes())
+        yaz(f'   50 MB tek dosya okuma   : {t:6.2f} sn  ({BUYUK / 2**20 / t:6.1f} MB/s)  (önbellekten gelebilir)', h or '')
+        k = d / 'kucuk'; k.mkdir(exist_ok=True)
+        t, _, h = sure(lambda: [(k / f'{i:04d}.bin').write_bytes(kv) for i in range(KUCUK_N)])
+        r['kucuk'] = t / KUCUK_N * 1000
+        yaz(f'   {KUCUK_N} küçük dosya yazma  : {t:6.2f} sn  ({r["kucuk"]:5.1f} ms/dosya)', h or '')
+        t, _, h = sure(lambda: [p.stat() for p in k.iterdir()])
+        yaz(f'   {KUCUK_N} dosya listele+bilgi: {t:6.2f} sn  ({t / KUCUK_N * 1000:5.1f} ms/dosya)', h or '')
+        t, _, h = sure(lambda: [p.read_bytes() for p in k.iterdir()])
+        yaz(f'   {KUCUK_N} küçük dosya okuma  : {t:6.2f} sn  ({t / KUCUK_N * 1000:5.1f} ms/dosya)', h or '')
+        sonuc[ad] = (d, r)
+    # iki yönde kopyalama: yerel <-> diğerleri
+    yerel = sonuc.get('Yerel deneme klasörü')
+    if yerel:
+        yaz('\n  Kopyalama (yerel deneme klasörü ile diğerleri arasında, 50 MB ve 200 küçük dosya):')
+        for ad, (d, _) in sonuc.items():
+            if ad == 'Yerel deneme klasörü':
+                continue
+            for yon, kaynak, hedef in (('yerel → ' + ad, yerel[0], d), (ad + ' → yerel', d, yerel[0])):
+                t, _, h = sure(shutil.copyfile, kaynak / 'buyuk.bin', hedef / 'kopya.bin')
+                yaz(f'   {yon:45s} 50 MB : {t:6.2f} sn ({50 / t:6.1f} MB/s)', h or '')
+                (hedef / 'kopya.bin').unlink(missing_ok=True)
+                hk = hedef / 'kopya_kucuk'
+                t, _, h = sure(shutil.copytree, kaynak / 'kucuk', hk)
+                yaz(f'   {yon:45s} 200 dosya (Python)  : {t:6.2f} sn', h or '')
+                shutil.rmtree(hk, ignore_errors=True)
+                t, _, h = sure(subprocess.run, ['robocopy', str(kaynak / 'kucuk'), str(hk), '/E', '/MT:8', '/NFL', '/NDL', '/NJH', '/NJS', '/NP'], capture_output=True, creationflags=NW)
+                yaz(f'   {yon:45s} 200 dosya (robocopy): {t:6.2f} sn', h or '')
+                shutil.rmtree(hk, ignore_errors=True)
+    for ad, (d, _) in sonuc.items():
+        t, _, h = sure(shutil.rmtree, d)
+        yaz(f'  Silme ({ad}): {t:5.2f} sn', h or '')
+
+
+# ------------------------------------------------------------------ 4
+def arsiv_tarama(arsiv):
+    adim('Arşiv taraması (programın "yenile" düğmesinin yaptığı işe benzer)', 'ağda 10 sn - 10 dk; her 2000 öğede ilerleme yazılır')
+    if not arsiv or not os.path.isdir(arsiv):
+        yaz('  Arşiv seçilmemiş ya da erişilemiyor:', arsiv); return
+    yaz('  Arşiv:', arsiv, '|', surucu_turu(arsiv))
+
+    def gez(bilgi):
+        n_d = n_f = n_is2 = 0
+        boyut = 0
+        is2 = []
+        t0 = time.perf_counter()
+        yigin = [arsiv]
+        while yigin:
+            y = yigin.pop()
+            try:
+                with os.scandir(y) as it:
+                    for e in it:
+                        if e.is_dir(follow_symlinks=False):
+                            n_d += 1
+                            if e.name not in ('RAPORLAR',) and not e.name.startswith('_'):
+                                yigin.append(e.path)
+                        else:
+                            n_f += 1
+                            if e.name.lower().endswith('.is2'):
+                                n_is2 += 1
+                                is2.append(e.path)
+                                if bilgi:
+                                    boyut += e.stat().st_size
+                        if (n_d + n_f) % 2000 == 0:
+                            print(f'    ... {n_d + n_f} öğe, {time.perf_counter() - t0:.0f} sn', flush=True)
+            except OSError as ex:
+                yaz('   okunamadı:', y, ex)
+            if HIZLI and time.perf_counter() - t0 > 60:
+                yaz('   (hızlı kip: 60 sn sonra kesildi)'); break
+        return time.perf_counter() - t0, n_d, n_f, n_is2, boyut, is2
+
+    t, nd, nf, ni, _, _ = gez(False)
+    yaz(f'  Ağaç gezme (yalnız adlar, 1. kez)      : {t:7.1f} sn | {nd} klasör, {nf} dosya, {ni} IS2')
+    t, nd, nf, ni, b, is2 = gez(True)
+    yaz(f'  Ağaç gezme (boyut + zaman ile, 2. kez) : {t:7.1f} sn | IS2 toplam {b / 2**30:.2f} GB')
+    t, r, h = sure(subprocess.run, ['robocopy', arsiv, os.environ.get('TEMP', 'C:\\Windows\\Temp') + '\\_teshis_yok', '/L', '/E', '/NJH', '/NJS', '/NP', '/NDL', '/FP', '/BYTES', '/XD', 'RAPORLAR', '/MT:16'],
+                   capture_output=True, creationflags=NW)
+    yaz(f'  robocopy ile listeleme (kopyalamaz)    : {t:7.1f} sn', h or '')
+    t, r, h = sure(subprocess.run, ['cmd', '/c', 'dir', '/s', '/b', '/a-d', arsiv + '\\*.IS2'], capture_output=True, creationflags=NW)
+    yaz(f'  dir /s ile IS2 listeleme               : {t:7.1f} sn', h or '')
+    if is2:
+        orn = is2[:: max(1, len(is2) // 20)][:20]
+        tb = 0
+        t0 = time.perf_counter()
+        for p in orn:
+            try:
+                tb += len(pathlib.Path(p).read_bytes())
+            except OSError:
+                pass
+        t = time.perf_counter() - t0
+        yaz(f'  {len(orn)} IS2 okuma (arşivin her yerinden) : {t:7.1f} sn | {t / len(orn):.2f} sn/çekim, {tb / 2**20 / max(t, 1e-6):.1f} MB/s')
+        tum = sum(os.path.getsize(p) for p in orn) / len(orn) * len(is2) / 2**20
+        yaz(f'  Tüm IS2\'leri yerele kopyalamak (tahmin): ~{tum / max(tb / 2**20 / max(t, 1e-6), 0.1) / 60:.1f} dk ({tum / 1024:.2f} GB)')
+
+
+# ------------------------------------------------------------------ 5
+def paketler():
+    adim('Paketlerin yüklenme süresi (her biri ayrı süreçte; ilk açılışı taklit eder)', '20 sn - 5 dk')
+    for m in ('json', 'numpy', 'PIL', 'cv2', 'openpyxl', 'reportlab', 'psutil', 'webview', 'torch', 'ultralytics'):
+        t0 = time.perf_counter()
+        r = subprocess.run([sys.executable, '-X', 'utf8', '-c', f'import {m}'], capture_output=True, text=True, creationflags=NW, cwd=str(KOK))
+        t = time.perf_counter() - t0
+        yaz(f'  {m:12s} {t:6.1f} sn', '' if r.returncode == 0 else 'HATA: ' + (r.stderr.strip().splitlines() or ['?'])[-1][:150])
+
+
+# ------------------------------------------------------------------ 6
+def pencereler(pid):
+    """pid ve alt süreçlerinin ekranda görünen pencere başlıkları."""
+    try:
+        import psutil
+        pids = {pid} | {c.pid for c in psutil.Process(pid).children(recursive=True)}
+    except Exception:  # noqa: BLE001
+        pids = {pid}
+    u = ctypes.windll.user32
+    out = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def cb(h, _):
+        p_ = ctypes.c_ulong()
+        u.GetWindowThreadProcessId(h, ctypes.byref(p_))
+        if p_.value in pids and u.IsWindowVisible(h):
+            b = ctypes.create_unicode_buffer(256)
+            u.GetWindowTextW(h, b, 256)
+            if b.value:
+                out.append(b.value)
+        return True
+    u.EnumWindows(cb, 0)
+    return out
+
+
+def arayuz_dene():
+    adim('Arayüzü başlatma denemesi (konsollu; pencere açılabilir, ölçümden sonra kapatılır)', 'en çok 3 dk')
+    port = 8799
+    s = socket.socket()
+    try:
+        s.bind(('127.0.0.1', port))
+    except OSError:
+        yaz('  8799 portu dolu, deneme atlandı'); return
+    finally:
+        s.close()
+    hata = GUN / 'arayuz_deneme_cikti.txt'
+    with open(hata, 'w', encoding='utf-8') as fo:
+        t0 = time.perf_counter()
+        p = subprocess.Popen([sys.executable, '-X', 'utf8', str(KOK / 'arayuz.py'), '--port', str(port)], stdout=fo, stderr=subprocess.STDOUT, cwd=str(KOK), creationflags=NW)
+        yanit = None
+        limit = 60 if HIZLI else 180
+        while time.perf_counter() - t0 < limit and p.poll() is None:
+            try:
+                urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=3).read(100)
+                yanit = time.perf_counter() - t0; break
+            except Exception:  # noqa: BLE001
+                time.sleep(1)
+        durum = p.poll()
+        if yanit:
+            yaz(f'  Sayfa {yanit:.1f} sn sonra yanıt verdi.')
+            for u in ('api/durum', 'api/toplu'):
+                t, _, h = sure(lambda: urllib.request.urlopen(f'http://127.0.0.1:{port}/{u}', timeout=300).read())
+                yaz(f'  /{u:12s}: {t:6.1f} sn', h or '')
+            pen = []
+            for _ in range(20):
+                time.sleep(1)
+                pen = pencereler(p.pid)
+                if pen:
+                    break
+            yaz('  Ekrandaki pencere :', ', '.join(pen) if pen else 'YOK (20 sn içinde görünür pencere açılmadı)')
+        elif durum is not None:
+            yaz(f'  Arayüz {time.perf_counter() - t0:.1f} sn sonra KAPANDI (çıkış kodu {durum}). Çıktısı aşağıda.')
+        else:
+            yaz(f'  {limit} sn içinde yanıt yok.')
+        if p.poll() is None:
+            subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True, creationflags=NW)
+        try:
+            p.wait(15)
+        except Exception:  # noqa: BLE001
+            pass
+    cikti = hata.read_text(encoding='utf-8', errors='replace').strip().splitlines()
+    yaz('  Arayüzün konsol çıktısı (son 40 satır):')
+    for l in cikti[-40:]:
+        yaz('   |', l)
+    try:
+        hata.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------ 7
+def cikti_yapisi(cikti):
+    adim('Çıktı klasörünün yapısı ve ortak dizin', '5 sn - 1 dk')
+    if not cikti or not os.path.isdir(cikti):
+        yaz('  Çıktı klasörü yok / erişilemiyor:', cikti); return
+    for kok, dirs, files in os.walk(cikti):
+        d = pathlib.Path(kok).relative_to(cikti)
+        if len(d.parts) > 4:
+            dirs[:] = []; continue
+        pdf = sum(f.lower().endswith('.pdf') for f in files)
+        yaz(f'  {"  " * len(d.parts)}{d.name or "(kök)"}/  {pdf} pdf' + (f', diğer: {", ".join(sorted(f for f in files if not f.lower().endswith(".pdf"))[:6])}' if files and len(d.parts) <= 1 else ''))
+    for dz in pathlib.Path(cikti).glob('*/_dizin.json'):
+        try:
+            v = json.loads(dz.read_text(encoding='utf-8'))
+            k = v if isinstance(v, list) else v.get('raporlar', v.get('kayitlar', []))
+            yaz(f'  {dz.parent.name}/_dizin.json: {len(k)} kayıt; alanlar: {sorted(k[0].keys()) if k else "-"}')
+        except Exception as e:  # noqa: BLE001
+            yaz(f'  {dz}: okunamadı {e}')
+
+
+def main():
+    yaz('FLUKE REPORTER TEŞHİS', '(hızlı kip)' if HIZLI else '')
+    yaz('Günlük:', LOG)
+    t0 = time.time()
+    a, cikti = ortam()
+    adim('Ayarlar okundu (yukarıda)', 'anında')
+    yerel = pathlib.Path(os.environ.get('USERPROFILE', 'C:\\')) / 'Downloads' / 'abc'
+    yerel.mkdir(parents=True, exist_ok=True)
+    yerler = [('Yerel deneme klasörü', str(yerel)), ('Program klasörü', str(KOK))]
+    if cikti and os.path.isdir(cikti):
+        yerler.append(('Çıktı klasörü', cikti))
+    elif a.get('arsiv') and os.path.isdir(a['arsiv']):
+        yerler.append(('Arşiv klasörü', a['arsiv']))
+    for f, arg in ((dosya_hizi, yerler), (arsiv_tarama, a.get('arsiv')), (paketler, None), (arayuz_dene, None), (cikti_yapisi, cikti)):
+        try:
+            f(arg) if arg is not None or f in (arsiv_tarama,) else f()
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            yaz('  BEKLENMEYEN HATA:', e); yaz(traceback.format_exc())
+    yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}')
+    _f.close()
+
+
+if __name__ == '__main__':
+    main()
