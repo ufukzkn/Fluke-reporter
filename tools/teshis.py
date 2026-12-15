@@ -419,4 +419,13 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:2] == ['gonder']:   # TeshisGonder.cmd: ölçüm yapmadan en son günlüğü gönderir
+        _f.close(); LOG.unlink(missing_ok=True)
+        son = sorted(GUN.glob('teshis_*.txt'), key=lambda f: f.stat().st_mtime)
+        if not son:
+            print('Gönderilecek günlük yok: önce tools\\Teshis.cmd çalıştırın.')
+        else:
+            print('Gönderilecek günlük:', son[-1].name)
+            gonder(son[-1])
+    else:
+        main()

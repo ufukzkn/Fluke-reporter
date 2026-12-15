@@ -763,13 +763,16 @@ def render_html(out, shots, meta, embed=True):
     else:
         baslik = ', '.join(gs) if len(gs) <= 3 else f'{len(gs)} grup'
     alt = ' · '.join(alan_adi(kod_okunur(a)) for _, a in als) if len(gs) == 1 and len(als) > 1 else ''
-    tur = 'Termal pano raporu' + (' — hızlı tarama' if hizli else '') + (f" · bölüm {meta['parca']}" if meta.get('parca') else '')
+    tur = 'Termal pano raporu' + (' — hızlı tarama' if hizli else '') + (f" · part {meta['parca']}" if meta.get('parca') else '')
     # panoların en ağır durumuna göre sayım (özet listesi): hangi pano hangi durumda, tablo aşağıda
     pdur = Counter(next((k for k in ('Acil', 'Öncelikli', 'İzle') if r[5][k]), 'Normal') for r in prow)
-    sat = [(len(prow), 'pano', f'{len(shots)} çekim', None)]
-    for k, ac in (('Acil', 'acil bulgulu'), ('Öncelikli', 'öncelikli bulgulu'), ('İzle', 'izlenecek bulgulu'), ('Normal', 'normal')):
-        if pdur[k] or k == 'Normal':
-            sat.append((pdur[k], f'pano {ac}', f'{cnt[k]} bulgu' if k != 'Normal' else 'eşik üstü ısınma yok', k))
+    # her satır kendi başına okunur: "6 panoda acil bulgu var · bu panolarda toplam 23 acil bulgu" (bir pano birden çok satırda olabilir)
+    sat = [(len(prow), 'pano incelendi', f'toplam {len(shots)} çekim', None)]
+    for k, ad in (('Acil', 'acil'), ('Öncelikli', 'öncelikli'), ('İzle', 'izlenecek')):
+        pk = sum(1 for r in prow if r[5][k])
+        if pk:
+            sat.append((pk, f'panoda {ad} bulgu var', f'bu panolarda toplam {cnt[k]} {ad} bulgu', k))
+    sat.append((pdur['Normal'], 'pano normal', 'eşik üstü ısınma yok', 'Normal'))
     h = [f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>{e(meta.get("dosya_adi") or "Termal pano raporu")}</title><style>{CSS}</style></head><body><div class="wrap" id="ozet">',
          f'<div class="crumb">{e(tur)}</div><h1>{e(baslik)}</h1>' + (f'<div class="sub">{e(alt)}</div>' if alt else ''),
@@ -1088,7 +1091,7 @@ def build(out, items, meta, idx):
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
     hizli = bool(shots) and all(s['align'] == 'atlandi' for s in shots)
     base = meta['dosya_adi'] = f"{meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
-        f" - Bölüm {meta['parca'].replace('/', ' (toplam ')})" if meta.get('parca') else '')
+        f" - Part {meta['parca'].split('/')[0]}" if meta.get('parca') else '')
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
             f.unlink(missing_ok=True)

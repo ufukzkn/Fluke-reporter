@@ -6,7 +6,7 @@
     python toplu_rapor.py --pdfsiz             # yalnız Excel (--excelsiz: yalnız PDF)
 
 Her alan klasörü (ör. 06-ÜRETİM 4/9- FIRINLAR BÖLGESİ) bir rapordur; PDF belirlenen boyutu aşacaksa panolar bölünmeden
-"Bölüm 1 (toplam 2)" … diye parçalanır. Çıktılar:
+"Part 1", "Part 2" … diye parçalanır. Çıktılar:
     <hedef>/Hızlı tarama/<grup>/<alan>/<ad>.pdf  (+ .xlsx)
     <hedef>/Tam tarama/<grup>/<alan>/<ad>.pdf    (+ .xlsx)
 Ara dosyalar (görseller, rapor.json) ciktilar/_toplu/ altında kalır; güncel olan rapor yeniden üretilmez, yarıda kesilen
@@ -674,7 +674,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
             yazi = '#8a6100' if k == 'İzle' else renk[k]
             st = f'background:{renk[k]}22;color:{yazi};font-weight:700' if d[k] else 'color:#bbb'
             cells += f'<td class="c" style="{st}">{d[k] or "·"}</td>'
-        ad = e(d['alan']) + (f' · bölüm {d["bolum"]}/{d["bolumler"]}' if d['bolumler'] > 1 else '')
+        ad = e(d['alan']) + (f' · part {d["bolum"]}/{d["bolumler"]}' if d['bolumler'] > 1 else '')
         rows.append(f'<tr><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a></td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
     baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
