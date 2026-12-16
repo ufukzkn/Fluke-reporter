@@ -3,9 +3,9 @@
 <script>try{const t=localStorage.getItem('tema');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* Açık / koyu tema: değişkenler. data-theme yoksa sistem tercihi. */
-:root{--tehlike:#c62828;--tehlike-yazi:#c62828;--bg:#f6f7f9;--surf:#fff;--surf2:#f1f3f6;--ink:#1b1e24;--mut:#667085;--line:#e3e6eb;--line2:#cfd4dc;--acc:#1f4fd1;--acc-ink:#fff;--hover:#eef3fd;--note:#fff7e0;--note-b:#e8a600;--note-ink:#6b4e00;--sh:0 1px 2px rgba(16,24,40,.06)}
-html[data-theme=dark]{--tehlike:#d32f2f;--tehlike-yazi:#ff6b6b;--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}
-@media (prefers-color-scheme:dark){html:not([data-theme]){--tehlike:#d32f2f;--tehlike-yazi:#ff6b6b;--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}}
+:root{--tehlike:#c62828;--bg:#f6f7f9;--surf:#fff;--surf2:#f1f3f6;--ink:#1b1e24;--mut:#667085;--line:#e3e6eb;--line2:#cfd4dc;--acc:#1f4fd1;--acc-ink:#fff;--hover:#eef3fd;--note:#fff7e0;--note-b:#e8a600;--note-ink:#6b4e00;--sh:0 1px 2px rgba(16,24,40,.06)}
+html[data-theme=dark]{--tehlike:#d32f2f;--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}
+@media (prefers-color-scheme:dark){html:not([data-theme]){--tehlike:#d32f2f;--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}}
 *{box-sizing:border-box}html{color-scheme:light dark}
 body{margin:0;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);transition:background-color 240ms ease,color 240ms ease}
 /* tema düğmesi: ay ↔ güneş (kutu gölgesiyle çizilir) */
@@ -110,9 +110,8 @@ select,input[type=text],input[type=number],input:not([type]),input[type=search]{
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .btn{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:6px;padding:0 13px;font:inherit;cursor:pointer;border:1px solid var(--line2);background:var(--surf);color:var(--ink);white-space:nowrap}
 .btn:hover{border-color:var(--mut)}.btn.pr{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}.btn.sm{height:26px;padding:0 9px;font-size:12.5px}
+/* tehlikeli eylem (iptal, silme): kırmızı; renk değişkenden (--tehlike), paletten bağımsız */
 .btn.tehlike{background:var(--tehlike);border-color:var(--tehlike);color:#fff;font-weight:600}.btn.tehlike:hover{filter:brightness(1.08);border-color:var(--tehlike)}
-html[data-tehlike=cerceve] .btn.tehlike:not(.dolu){background:transparent;color:var(--tehlike-yazi);border-color:color-mix(in srgb,var(--tehlike-yazi) 55%,transparent);font-weight:500}
-html[data-tehlike=cerceve] .btn.tehlike:not(.dolu):hover{background:color-mix(in srgb,var(--tehlike-yazi) 10%,transparent);filter:none}
 .btn:disabled{opacity:.35;cursor:default}.btn:disabled:hover{border-color:var(--line2)}
 .tbl{overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surf)}table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}tr:last-child td{border-bottom:0}
@@ -369,7 +368,7 @@ function dlg(o){return new Promise(res=>{const d=document.createElement('dialog'
  ${o.ozet?`<div class="dlg-oz">${o.ozet.filter(x=>x&&x[0]!=null).map(([v,t])=>`<div><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>`:''}
  ${o.girdi!=null?`<label class="dlg-in">${esc(o.etiket||'')}<input name="g" value="${esc(o.girdi)}" autocomplete="off"></label>`:''}
  ${o.not?`<p class="sub">${esc(o.not)}</p>`:''}
- <div class="dlg-b"><button class="btn ${o.tehlike?'tehlike dolu':'pr'}" value="tamam">${esc(o.tamam||'Tamam')}</button>${o.iptal===false?'':`<button class="btn" value="iptal" formnovalidate>${esc(o.iptalYazi||'Vazgeç')}</button>`}</div></form>`;
+ <div class="dlg-b"><button class="btn ${o.tehlike?'tehlike':'pr'}" value="tamam">${esc(o.tamam||'Tamam')}</button>${o.iptal===false?'':`<button class="btn" value="iptal" formnovalidate>${esc(o.iptalYazi||'Vazgeç')}</button>`}</div></form>`;
  document.body.appendChild(d);const inp=d.querySelector('input');
  d.addEventListener('close',()=>{const ok=d.returnValue==='tamam';res(ok?(inp?inp.value.trim():true):(o.iptal===false?true:null));setTimeout(()=>d.remove(),200)});
  d.addEventListener('click',e=>{if(e.target===d)d.close('iptal')});
@@ -925,7 +924,7 @@ async function topluSurdur(mod){const m=_TM[mod];const x=await topluBaslat({...t
 async function eskiDurdur(mod){if(!await dlg({baslik:'Eski işi durdur',metin:'Programın eski sürümüyle başlatılan üretim ve onun açtığı motor / Edge süreçleri kapatılır.',not:'O an işlenen klasör yarım kalır; bitmiş klasörlerin raporları korunur. Sonra yeni sürümle Güncelle diyerek kalanları üretebilirsiniz.',tamam:'Durdur'}))return;
  const x=await J('api/toplu/eski-durdur',{mod});if(x.hata)return toast(x.hata,6000);toast('Eski iş durduruldu; artık yeni sürümle başlatabilirsiniz');toplu()}
 async function topluIptal(mod,calisiyor){
- if(!await dlg({baslik:calisiyor?'Üretim iptal edilsin mi?':'Duraklatılan üretim iptal edilsin mi?',metin:calisiyor?'Üretim hemen durur. Bitmiş raporlar yerinde kalır; yarıda kalan klasörler ortak klasöre yazılmaz. Sürdür seçeneği kalmaz; sonra Güncelle ile eksikler yeniden üretilebilir.':'Sürdür seçeneği kalkar. Bitmiş raporlar yerinde kalır; sonra Güncelle ile eksikler yeniden üretilebilir.',tamam:'İptal et',iptalYazi:'Vazgeç',tehlike:window._dlgTehlike!==false}))return;
+ if(!await dlg({baslik:calisiyor?'Üretim iptal edilsin mi?':'Duraklatılan üretim iptal edilsin mi?',metin:calisiyor?'Üretim hemen durur. Bitmiş raporlar yerinde kalır; yarıda kalan klasörler ortak klasöre yazılmaz. Sürdür seçeneği kalmaz; sonra Güncelle ile eksikler yeniden üretilebilir.':'Sürdür seçeneği kalkar. Bitmiş raporlar yerinde kalır; sonra Güncelle ile eksikler yeniden üretilebilir.',tamam:'İptal et',iptalYazi:'Vazgeç',tehlike:true}))return;
  const x=await J('api/toplu/iptal',{mod});if(x.hata)toast(x.hata);else{toast(calisiyor?'İptal ediliyor; birkaç saniye içinde durur':'İptal edildi');setTimeout(toplu,calisiyor?2500:300)}}
 async function topluDur(mod){const x=await J('api/toplu/durdur',{mod});if(x.hata)toast(x.hata);else{toast('Duraklatılıyor; çalışan klasörler birkaç saniye içinde duracak');toplu()}}
 async function arsivYaz(){const y=prompt('Termal görüntülerin bulunduğu klasörün yolu (Gezgin adres çubuğundan kopyalayın):');if(!y)return;
