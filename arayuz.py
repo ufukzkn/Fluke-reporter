@@ -1450,7 +1450,7 @@ def webview_pencere(url, ikon=None, st=None):
         except OSError:
             pass
     w = webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
-                              js_api=Api(), background_color='#f5f5f2' if acik else '#101312', hidden=True)
+                              js_api=Api(), background_color='#f6f7f9' if acik else '#0f1115', hidden=True)
     global ANA_PENCERE
     ANA_PENCERE = w   # klasör seçme penceresi bunu kullanır (tkinter'den hızlı)
     gosterildi = threading.Event()
