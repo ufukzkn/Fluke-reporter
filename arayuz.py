@@ -323,13 +323,47 @@ class State:
             if self._toplu_son is None:
                 self._toplu_son = {'hata_ic': True, 'modlar': [], 'gruplar': [], 'kuyruk': [], 'birimler': []}
 
+    def tarama_koku(self):
+        """Arşiv ağdaysa ve kopyası bu bilgisayarda saklanıyorsa tarama kopyadan yapılır (önce eşitlenir; bu bilgisayarda
+        toplu üretim sürüyorsa o zaten eşitlemiştir). Yoksa arşivin kendisi."""
+        if not (_ag_yolu_(self.root) and ayar_oku().get('kopya_sakla')):
+            return self.root
+        ayna = tr.ayna_yolu(self.root)
+        if not ayna.is_dir():
+            return self.root
+        if any(p and p.poll() is None for p in getattr(self, 'toplu_p', {}).values()):
+            return ayna
+        try:
+            return tr.ayna_esitle(self.root, [self.cikti_kok()]) or self.root
+        except Exception:  # noqa: BLE001
+            return self.root
+
+    def tarama_kaydet(self, sn, kaynak):   # son taramanın süresi: ağdan taramada arayüz bunu tahmin olarak gösterir
+        try:
+            f = OUT / '_tarama_suresi.json'
+            d = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+            d[f'{self.root}|{kaynak}'] = round(sn, 1); f.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
+        except (OSError, ValueError):
+            pass
+
+    def tarama_bilgi(self):
+        """Arayüz notu için: arşiv ağda mı, tarama kopyadan mı yapılacak, aynı yoldan son tarama kaç sn sürdü."""
+        ag = bool(self.secili) and _ag_yolu_(self.root)
+        kopya = ag and bool(ayar_oku().get('kopya_sakla')) and tr.ayna_yolu(self.root).is_dir()
+        try:
+            d = json.loads((OUT / '_tarama_suresi.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            d = {}
+        return {'ag': ag, 'kopya': kopya, 'son_sn': d.get(f"{self.root}|{'kopya' if kopya else 'ag' if ag else 'yerel'}")}
+
     def refresh(self):
         if not self.root.is_dir():   # arşiv bulunamadı (başka bir PC'de farklı yol): uygulama açılır, "Toplu rapor" sekmesinden seçilir
             self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
             return
         diag = []
-        books = tp.load_catalogues(self.root, diag)
-        strata, _ = tp.inventory(self.root, diag, OUT)
+        t_bas = time.time(); tara = self.tarama_koku()
+        books = tp.load_catalogues(tara, diag)
+        strata, _ = tp.inventory(tara, diag, OUT)
         sha_of = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
         anl = {r['sha'] for r in self.idx.q("SELECT DISTINCT sha FROM analiz")}
         rep = {}
@@ -339,12 +373,12 @@ class State:
         for (g, sec), folders in strata.items():
             for folder, caps in folders.items():
                 code = tp.short_code(folder.name, g) or kod_okunur(folder.name)
-                rel = folder.relative_to(self.root).parts
+                rel = folder.relative_to(tara).parts
                 names = sorted(books.get(tp.CATALOGUES.get(g, ''), {}).get(tp.token(code), ()))
                 p = panels.setdefault((g, tp.token(code)), {'grup': tp.GROUPS[g], 'alan': sec, 'kod': code, 'ad': names[0] if len(names) == 1 else '',
                                                             'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:-1]) if len(rel) >= 2 else (rel[0] if rel else ''),
                                                             'grup_yol': rel[0] if rel else ''})
-                p['yollar'].append('/'.join(rel)); p['kaynak'] += [c.path.relative_to(self.root).as_posix() for c in caps]
+                p['yollar'].append('/'.join(rel)); p['kaynak'] += [c.path.relative_to(tara).as_posix() for c in caps]
         for g, cat in tp.CATALOGUES.items():   # listede olup hiç ölçülmemiş panolar
             for tok, names in books.get(cat, {}).items():
                 if (g, tok) not in panels:
@@ -362,6 +396,7 @@ class State:
                      durum='Ölçülmedi' if n == 0 else 'Raporlandı' if r == n else 'Kısmen' if r else 'Analiz edildi' if an == n else 'Raporlanmadı')
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
         self.status, self.kaynak = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])), kaynak; self.t = time.strftime('%d.%m.%Y %H:%M:%S')
+        self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
         try:   # sonraki açılış bunu hemen gösterir
             tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
             tmp.write_text(json.dumps({'surum': 1, 'root': str(self.root), 't': self.t, 'status': self.status,
@@ -1274,7 +1309,7 @@ def make_handler(st):
             if p == '/api/guncelleme':   # ?getir=1 → git fetch
                 return self.js(guncelleme_durum(a.get('getir') == '1'))
             if p == '/api/durum':
-                return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor})
+                return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor, 'tarama': st.tarama_bilgi()})
             if p == '/api/ara':
                 return self.js(st.ara(a))
             if p == '/api/secenek':

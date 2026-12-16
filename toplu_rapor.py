@@ -74,6 +74,28 @@ def kopya_ihtiyaci(root, kapsamlar, mod='hizli'):
     return {'kopyalanacak': eksik, 'toplam': toplam, 'cekim': len(kaynak), 'gerekli': eksik + rapor + 1e9, 'bos': bos, 'ayna': str(ayna)}
 
 
+def ayna_esitle(root, haric=()):
+    """Arşiv taraması için: saklanan yerel kopyayı (varsa) ağdaki arşivle eşitler (yalnız IS2 ve pano listeleri; robocopy
+    klasör listesini toplu alır, dosya başına ağ isteği yok). Döner: kopyanın kökü; kopya yoksa ya da eşitlenemezse None."""
+    from termal_pilot import liste_koku
+    ayna = ayna_yolu(root)
+    if not ayna.is_dir():
+        return None
+    lk = liste_koku(root)
+    if not (lk == root or lk.is_relative_to(root)):
+        return None
+    isler = [(root, ayna, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', *map(str, haric), '_*', '.*'])]
+    for d in lk.iterdir():
+        if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper():
+            isler.append((d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']))
+    for kay, hed, desen, ek in isler:
+        r = subprocess.run(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:2', '/W:2',
+                            '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if r.returncode >= 8:
+            return None
+    return ayna
+
+
 def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
     """Kapsamdaki IS2'leri (ve pano listelerini) yerel kopyaya eşitler (robocopy /MIR, yalnız IS2), boyut ve zamanla doğrular.
     Döner: kopyanın kökü; doğrulanamazsa root (ağdan sürer); yer yetmezse None (başlatılmaz)."""

@@ -251,7 +251,7 @@ const SIS=matchMedia('(prefers-color-scheme: dark)');const etkin=()=>document.do
 function temaGoster(){const t=etkin(),b=$('#tema');if(!b.querySelector('.orb'))b.innerHTML='<span class="orb"></span>';b.dataset.mode=t;b.setAttribute('aria-pressed',String(t==='dark'));$('#ren').innerHTML=IC.yenile;b.title=(t==='dark'?'Koyu tema':'Açık tema')+' · değiştirmek için tıkla'}
 SIS.addEventListener('change',temaGoster);
 $('#tema').onclick=()=>{const n=etkin()==='dark'?'light':'dark';document.documentElement.dataset.theme=n;try{localStorage.setItem('tema',n)}catch(e){}temaGoster()};
-$('#ren').onclick=async()=>{const b=$('#ren');if(b.classList.contains('calis'))return;b.classList.remove('ok');b.classList.add('calis');b.setAttribute('aria-busy','true');toast('Arşiv yeniden taranıyor…');try{const O=ozetSay(D);await J('api/yenile',{});await load();b.classList.add('ok');toast(farkYaz(O,ozetSay(D)),5000)}finally{b.classList.remove('calis');b.removeAttribute('aria-busy');setTimeout(()=>b.classList.remove('ok'),1100)}};
+$('#ren').onclick=async()=>{const b=$('#ren');if(b.classList.contains('calis'))return;b.classList.remove('ok');b.classList.add('calis');b.setAttribute('aria-busy','true');toast('Arşiv yeniden taranıyor…'+taramaNot(),taramaNot()?12000:3000);try{const O=ozetSay(D);await J('api/yenile',{});await load();b.classList.add('ok');toast(farkYaz(O,ozetSay(D)),5000)}finally{b.classList.remove('calis');b.removeAttribute('aria-busy');setTimeout(()=>b.classList.remove('ok'),1100)}};
 /* ---------------- sayfalama: tablo verisi istemcide, sayfa sayfa çizilir */
 const PG={};
 /* sorts: başlık sütunlarıyla aynı sırada, sütunun sıralama değeri (r=>…) ya da null. Sıralama dizinin kendisinde yapılır,
@@ -298,7 +298,12 @@ function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.
  return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
 async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');$('#upd').textContent=D.t?'veri '+D.t.slice(0,16):'';route();arsivDenetle();gncBak()}
 /* açılışta ekran diskteki son taramayla hemen gelir; güncel tarama bitince (sayfa veriye bağlıysa) yeniden çizilir */
-function gncBak(){$('#gnc').hidden=!D.guncelleniyor;clearTimeout(window._gncT);if(!D.guncelleniyor)return;
+/* ağdaki arşiv taranırken kaç dakika süreceği: aynı yoldan son taramanın ölçülen süresi; ilk kez ise ölçümlere göre 2–3 dk
+   (şirket ağı, ≈3.000 çekim). Kopya saklanıyorsa tarama kopyadan yapılır, not gerekmez. */
+function taramaSure(){const T=D&&D.tarama;if(!T||!T.ag||T.kopya)return '';const s=T.son_sn;
+ return s==null?'2–3 dakika':s<60?'1 dakikadan az':'≈'+Math.round(s/60)+' dakika'}
+function taramaNot(){const t=taramaSure();return t?` Arşiv ağda olduğu için tarama ${t} sürebilir; bu sırada program kullanılabilir. Hızlandırmak için Ayarlar’da “Arşivin kopyasını bu bilgisayarda sakla”yı açabilirsiniz.`:''}
+function gncBak(){$('#gnc').hidden=!D.guncelleniyor;{const t=taramaSure(),g=$('#gnc');if(g.lastChild&&g.lastChild.nodeType===3)g.lastChild.textContent=t?`güncelleniyor (ağdan, ${t})`:'güncelleniyor'}clearTimeout(window._gncT);if(!D.guncelleniyor)return;
  window._gncT=setTimeout(async()=>{const X=await J('api/durum').catch(()=>null);if(!X)return gncBak();
   if(X.guncelleniyor){D.guncelleniyor=true;return gncBak()}D=X;$('#upd').textContent='veri '+D.t.slice(0,16);$('#gnc').hidden=true;window._OZ=null;
   if(['durum','uret','toplu'].includes(tab)&&!document.querySelector('main input:focus,main select:focus'))route()},2000)}
