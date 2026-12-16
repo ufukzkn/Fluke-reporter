@@ -98,7 +98,7 @@ def ayna_esitle(root, haric=()):
 
 def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
     """Kapsamdaki IS2'leri (ve pano listelerini) yerel kopyaya eşitler (robocopy /MIR, yalnız IS2), boyut ve zamanla doğrular.
-    Döner: kopyanın kökü; doğrulanamazsa root (ağdan sürer); yer yetmezse None (başlatılmaz)."""
+    Döner: kopyanın kökü; yer yetmez ya da üç denemede kopyalanamazsa None (üretim başlatılmaz; ağdan okumaya düşülmez)."""
     from termal_pilot import liste_koku
     ayna = ayna_yolu(root)
     lk = liste_koku(root)
@@ -128,27 +128,41 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
             except OSError:
                 pass
     threading.Thread(target=izle, daemon=True).start()
-    try:
+
+    def kopyala():
         for kay, hed, desen, ek in islerler:
             hed.mkdir(parents=True, exist_ok=True)
-            r = subprocess.Popen(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:2', '/W:2',
+            r = subprocess.Popen(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:3', '/W:5',
                                   '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             ALT_SURECLER.append(r)
             if r.wait() >= 8:
-                yaz(f'UYARI yerel kopya: {kay} kopyalanamadı (robocopy {r.returncode}); çekimler ağdan okunacak'); return root
+                return False, f'{kay} kopyalanamadı (robocopy {r.returncode})'
+        # doğrulama: her IS2 yerelde aynı boyut ve zamanla var mı (kopyalama sırasında arşive eklenen/değişen dosya da yakalanır)
+        kaynak = {}
+        for k in kapsamlar:
+            kaynak.update(is2_bilgi([root / k]))
+        yer = is2_bilgi([ayna / k for k in kapsamlar])
+        farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
+        if farkli or len(yer) != len(kaynak):
+            return False, f'kopya doğrulanamadı ({len(farkli)} farklı dosya, yerel {len(yer)} / ağ {len(kaynak)})'
+        return True, f'{len(yer)} çekim'
+
+    # Ağdan okumaya düşülmez (saatler sürer): kopya eksik/hatalıysa iki kez daha eşitlenir (yalnız eksik ve farklı
+    # dosyalar yeniden kopyalanır); yine olmazsa üretim başlatılmaz, kullanıcı ağ bağlantısını düzeltip yeniden başlatır.
+    try:
+        for deneme in range(1, 4):
+            ok, sonuc = kopyala()
+            if ok:
+                yaz(f"KOPYA tamam: {sonuc} yerelde, doğrulandı (boyut ve zaman) · {time.time() - t:.0f} sn"); break
+            if deneme < 3:
+                yaz(f'UYARI yerel kopya: {sonuc}; yeniden eşitleniyor ({deneme + 1}. deneme)'); time.sleep(10)
+        else:
+            yaz(f'HATA yerel kopya tamamlanamadı: {sonuc}. Ağ bağlantısını (VPN) denetleyip yeniden başlatın; '
+                'üretim başlatılmadı (ağdan tek tek okumak saatler sürer).')
+            return None
     finally:
         bitti.set(); durum_k.pop('kopya', None)
-    # doğrulama: her IS2 yerelde aynı boyut ve zamanla var mı (kopyalama sırasında arşive eklenen/değişen dosya da yakalanır)
-    kaynak = {}
-    for k in kapsamlar:
-        kaynak.update(is2_bilgi([root / k]))
-    yer = is2_bilgi([ayna / k for k in kapsamlar])
-    farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
-    if farkli or len(yer) != len(kaynak):
-        yaz(f'UYARI yerel kopya doğrulanamadı ({len(farkli)} farklı dosya, yerel {len(yer)} / ağ {len(kaynak)}); çekimler ağdan okunacak')
-        return root
-    yaz(f"KOPYA tamam: {len(yer)} çekim yerelde, doğrulandı (boyut ve zaman) · {time.time() - t:.0f} sn")
     return ayna
 
 

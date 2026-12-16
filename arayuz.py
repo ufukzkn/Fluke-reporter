@@ -831,8 +831,12 @@ class State:
                 g = d / '_uretim_gunlugu.txt'
                 sat = g.read_text(encoding='utf-8').strip().splitlines()
                 bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
+                # yerel kopya BASLA'dan önce yazılır: son çalıştırma kopyanın ilk satırından başlar (kopyada kaldıysa BASLA hiç yoktur)
+                kb = max((i for i, x in enumerate(sat) if ' KOPYA ' in x and ' çekim, ' in x), default=None)
+                if kb is not None and (bas is None or kb > bas or all(' KOPYA ' in x or 'yerel kopya' in x for x in sat[kb:bas])):
+                    bas = kb
                 son = sat[bas:] if bas is not None else []
-                bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU ', ' IPTAL '))
+                bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU ', ' IPTAL ', ' HATA yerel kopya'))
                 cl = calisanlar(d); ben = platform.node()
                 r['calisiyor'] = benim or any(x.get('pc') == ben for x in cl)   # bu bilgisayarın üretimi (uygulama yeniden açılmış olabilir)
                 kendi = [x for x in cl if x.get('pc') == ben and x.get('ilerleme')]
@@ -851,9 +855,9 @@ class State:
                 r['cihaz_ad'] = next((x.split(' CIHAZ ', 1)[1] for x in reversed(son) if ' CIHAZ ' in x), '')   # modelin çalıştığı cihaz
                 if son:
                     import re as _re
-                    mm = _re.search(r'birim=(\d+)', son[0]); r['birim'] = int(mm.group(1)) if mm else None
+                    mm = next((m for m in (_re.search(r'birim=(\d+)', x) for x in son if ' BASLA ' in x) if m), None); r['birim'] = int(mm.group(1)) if mm else None
                     r['biten'] = len({x.split('[', 1)[1].split('/', 1)[0] for x in son if ' TAMAM [' in x})
-                    r['hata'] = sum(1 for x in son if ' HATA ' in x)
+                    r['hata'] = sum(1 for x in son if ' HATA ' in x and 'yerel kopya' not in x)
                     hat = {}
                     for x in son:   # bu çalıştırmanın hataları, klasör bazında (yeniden denemek için)
                         mm = _re.search(r' HATA (.+?)(?: bölüm \d+)?: (.*)$', x)
