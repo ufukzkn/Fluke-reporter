@@ -382,7 +382,9 @@ def analyze(path, det, hazir=None):
               hiza_skor=dr.get('score'), hiza_ikinci=dr.get('second'), hiza_W=dr.get('W'), hiza_fark=al.get('disagreement'),
               onizleme_benzerlik=(al.get('fit') or {}).get('similarity'), aday_var=bool(al.get('fallback')),
               kamera_doymus=doymus, bright=round(bright), sharp=round(sharp, 4), dets=dets, peaks=tepe, notes=notes, emis=info.get('emissivity'),
-              verified=not (info.get('extrapolated') or suspect), suspect=suspect, extrap=bool(info.get('extrapolated')))
+              verified=not (info.get('extrapolated') or suspect), suspect=suspect, extrap=bool(info.get('extrapolated')),
+              netlik=round(foto_netlik(vis_b), 4))
+    foto_notu(an)
     return _js(an), imgs
 
 
@@ -525,6 +527,33 @@ def ekran_doymus(img):
     g = np.asarray(img.convert('L'), np.float32)
     h, w = g.shape; c = g[int(h * .2):int(h * .8), int(w * .08):int(w * .85)]
     return float(np.mean(np.abs(c - np.median(c)) < 10)) > 0.8   # 92 çekimde: doymuş ekranlar 0,86–0,87, diğerleri ≤ 0,70
+
+
+def foto_netlik(vis_b):
+    """Görünür fotoğrafın netliği (termal thermal_sharpness ile aynı mantık): 640×480 gride Laplace yanıtının 99. yüzdeliği /
+    parlaklık aralığı (%1–%99). Karanlık ama net fotoğraf düşük çıkmaz; bulanıklık (odak, el titremesi) düşürür."""
+    g = np.asarray(Image.open(io.BytesIO(vis_b)).convert('L').resize((640, 480), Image.Resampling.BOX), np.float32)
+    rng = float(np.percentile(g, 99) - np.percentile(g, 1)) + 1.0
+    return float(np.percentile(np.abs(cv2.Laplacian(g, cv2.CV_32F)), 99)) / rng
+
+
+FOTO_BULANIK = 0.13   # görünür fotoğraf netliği (foto_netlik) bunun altındaysa bulanık notu; 16.12.2026 ayrıntı: docs/devir_notu.md
+BULANIK_NOT = 'Fotoğraf bulanık; hizalama güvenilmez.'
+
+
+def foto_notu(an, sha=None):
+    """Görünür fotoğraf bulanıksa analiz notuna ekler (yerinde). Netlik eski önbellek kayıtlarında yoksa önbellekteki
+    fotoğraftan (v.jpg, 880 px) hesaplanır: orijinalden %5 içinde aynı. Hızlı taramada (hizalama yok) eklenmez."""
+    if an.get('align') == 'atlandi':
+        return an
+    if an.get('netlik') is None and sha:
+        try:
+            an['netlik'] = round(foto_netlik((cache_dir(sha) / 'v.jpg').read_bytes()), 4)
+        except OSError:
+            return an
+    if an.get('netlik') is not None and an['netlik'] < FOTO_BULANIK and BULANIK_NOT not in an['notes']:
+        an['notes'] = an['notes'] + [BULANIK_NOT]
+    return an
 
 
 def kamera_doymus(an, sha):
@@ -1055,6 +1084,7 @@ def collect(sources, root, books, strata, idx, limit=0):
 def shot_record(row, an, stem):
     s = {'group': row['grup'], 'section': row['alan'], 'panel': row['pano'], 'title': row['ad'], 'date': row['tarih'] or '',
          'source': row['yol'], 'file': pathlib.Path(row['yol']).name, 'sha': row['sha'], 'stem': stem, 'anchor': 'c' + stem}
+    foto_notu(an, row['sha'])
     s.update({k: an[k] for k in ('med', 'amb', 'verified', 'suspect', 'tmax', 'tmin', 'align', 'dets', 'spots', 'notes', 'emis', 'findings')})
     if an.get('sharp') is not None and an['sharp'] >= BLUR_GUCLU:   # hafif yumuşak kareler okunur; not yalnız belirgin bulanıkta
         s['notes'] = [n for n in s['notes'] if not n.startswith('Termal görüntü bulanık')]

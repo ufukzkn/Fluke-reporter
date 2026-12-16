@@ -523,7 +523,7 @@ class State:
         an = self.idx.load_analysis(sha)
         if not an:
             return None
-        fr.classify(an)
+        fr.classify(an); fr.foto_notu(an, sha)
         for p in an.get('peaks', []):   # sahipsiz tepe: aynı sütundaki eleman (kablo çıkışı/girişi)
             if p.get('owner') is None and p.get('near') is None and p.get('sira') is None and (h := fr.hat(an, p)):
                 p['hat'] = list(h)
@@ -553,7 +553,7 @@ class State:
             an = self.idx.load_analysis(sha) if sha else None
             rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an)}
             if an:
-                fr.classify(an)
+                fr.classify(an); fr.foto_notu(an, sha)
                 rec.update(align=an['align'], amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
                            notes=an['notes'], ekran=fr.ekran_mi(an, sha))
             shots.append(rec)

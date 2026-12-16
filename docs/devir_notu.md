@@ -367,3 +367,19 @@ Kör denetimde ön-etiketli karelerin 5/8'inde eksik vardı → ön-etiket yanl�
 - **Kurulum:** `Kur.cmd` (.venv-ml; NVIDIA varsa torch cu128, yoksa CPU), `requirements.txt` güncel; arşiv kökü arayüzde seçilir (`ciktilar/_ayarlar.json`).
 - **Düzeltmeler:** Duraklat her aşamada çalışır; Edge PDF yazınca öldürülür, günlüğü süreç başına; eğitim betiklerinde Windows için `if __name__ == '__main__'` şart (14.12'de eğitim bu yüzden başlamadan çöktü).
 - **Bekleyen:** A_v16_bos_r2 21. turda durduruldu (isteğe bağlı devam); `ciktilar`daki iki eski biçimli rapor (U3-09005 hızlı, 244 MB "4 grup") yeni biçime çevrilmedi.
+
+## 16. 16.12.2026: görünür fotoğraf kalitesi ↔ hizalama (oturum foto-kalite)
+
+Deney: `tools/foto_kalite_deney.py` (IS2 salt okunur; sonuç `ciktilar/_deney/foto_kalite/sonuc.json`). Önbellekte hizalanamayan 636 çekimin hepsi (359 belirsiz + 277 uyumsuz) + gerileme kontrolü için rastgele 150 kabul. Varyantlar hizalamadan önce fotoğrafa uygulanır: O ham, L aydınlatma (arayüzdeki `cimg(ayd=True)` ile aynı: LAB-L CLAHE 2,0/8×8 + gamma 0,75), S hafif keskinleştirme (unsharp σ 1,5, 0,6), LS ikisi. Yalnız hizalama kararı ölçüldü; sıcaklık/bulgu yok. O önbellekle 781/786 aynı (5 fark küçük sapma).
+
+| 636 hizasız çekimde kabul | O | L | S | LS |
+|---|---|---|---|---|
+| tek başına | 4 | 43 | 7 | 43 |
+| ikinci deneme (O kabul değilse) | 4 | **46** | 9 | 46 |
+| 150 kabulden kayıp (tek başına kullanılırsa) | 0 | 5 | 3 | 6 |
+
+- **Aydınlatma tek başına varsayılan olmamalı** (kabul örneğinde %3 kayıp ≈ arşivde ~60 çekim); yalnız ikinci deneme olarak işe yarar: +42 çekim, arşivde kabul %74,2 → ~%75,9. Yeni kabullerin 42'si gözle: 30 doğru, 9 termal çok düz (karar verilemiyor), 3 yanlış (üçü de fotoğrafın termal kareden sonra/önce kayık çekildiği kareler: U3-TR24ADP6/IR_00611, U4-07016/IR_02465, U3-TR27ADP2/IR_00705). Kazancın çoğu karanlık değil normal parlaklıktaki fotoğraflardan ve "iki yöntem merkezde uyuştu" gerekçesiyle: aydınlatma fotoğrafı kamera ekranına (önizleme tanığı, ham RGB ile eşleniyor) benzetiyor. Keskinleştirme etkisiz. **Uygulanmadı; kullanıcı onayı bekliyor** (hizalama değişikliği ANALIZ_SURUM artışı = tüm arşivin yeniden analizi; ikinci deneme yalnız ~%26 çekimde, çekim başına ~4 s ek).
+- **Örnek çekim OCT-TR23ADP5/IR_00572 (2)**: dört varyantta da belirsiz (skor 0,169 → L 0,176; ikinci tepe 0,139, önizleme farkı 68 px). Aydınlatma gözle eşleştirmeyi kolaylaştırıyor ama algoritmanın kararını değiştirmiyor; kamera ekranı panonun üst bölümünü gösteriyor.
+- **Bulanıklık asıl etken, karanlık değil.** Yeni ölçü `fluke_rapor.foto_netlik` (640×480 gride Laplace |yanıt| 99. yüzdelik / %1–%99 parlaklık aralığı). netlik < 0,13: uyumsuzların 144/277'si (%52), belirsizlerin 22/359'u, kabul örneğinin 1/150'si. Gözle: < 0,12 belirgin hareket bulanıklığı, 0,15–0,18 yumuşak, ≥ 0,20 okunur. Karanlık (ortalama < 45) hizasızlarda %12, kabulde %9: zayıf ilişki.
+- **Uygulandı:** `FOTO_BULANIK = 0.13`; altında analiz notu "Fotoğraf bulanık; hizalama güvenilmez." (`foto_notu`). Yeni analizde `an['netlik']` yazılır; eski önbellekte rapor/İnceleme/pano görünümünde önbellekteki v.jpg'den hesaplanır (orijinalden %5 içinde), yeniden analiz gerekmez. RAPOR_SURUM r5.
+- **Arayüz önerisi (onay bekliyor):** "Termali fotoğrafta göster" düğmesine hizalama kabul değilken kırmızı işaret; üç seçenek (A nokta, B "hizasız" etiketi, C uyarı simgesi + kesikli çerçeve) `ciktilar/_deney/ui_secenek/index.html`'de.
