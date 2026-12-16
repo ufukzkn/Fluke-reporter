@@ -217,6 +217,54 @@ def program_surumu():   # bu programın sürümü (git kısa kimliği; git yoksa
         return RAPOR_SURUM
 
 
+SISTEM = '_sistem'   # rapor klasörlerinde programın kendi dosyaları (dizin, günlük, kilitler, sıra…) bu alt klasörde durur
+SISTEM_ADLARI = ('_calisanlar', '_kilit', '_terk', '_kapanan', '_dizin.json', '_dizin.kilit', '_kilit.json', '_uretim_gunlugu.txt',
+                 '_sira', '_kurulumlar', '_islem_gunlugu.jsonl')
+
+
+def sis(d):
+    """Rapor klasörünün (RAPORLAR ya da RAPORLAR/<tür>) sistem alt klasörü. Oluşturmaz: yazan yer kendisi oluşturur."""
+    return pathlib.Path(d) / SISTEM
+
+
+def sistem_tasi(d):
+    """16.12.2026 öncesi düzen: sistem dosyaları rapor klasörlerinin içinde dağınıktı. Varsa _sistem altına taşır.
+    O klasörde şu an üretim yapan biri varsa (kilitler kullanımda) dokunulmaz; sonraki açılışta yeniden denenir.
+    Taşınan adların listesini döner. Rapor dosyalarına (PDF/Excel/HTML) dokunulmaz."""
+    d = pathlib.Path(d); eski = [d / n for n in SISTEM_ADLARI if (d / n).exists()] + list(d.glob('_durdur_*'))
+    if not eski:
+        return []
+    for c in [d / '_calisanlar', sis(d) / '_calisanlar']:
+        if c.is_dir() and any(time.time() - f.stat().st_mtime < 900 for f in c.glob('*.json')):
+            return []   # üretim sürüyor
+    hedef = sis(d); hedef.mkdir(exist_ok=True); tasinan = []
+
+    def tasi(a, b):
+        if a.is_dir():
+            b.mkdir(exist_ok=True)
+            for x in list(a.iterdir()):
+                tasi(x, b / x.name)
+            try:
+                a.rmdir()
+            except OSError:
+                pass
+        elif not b.exists():
+            os.replace(a, b)
+        elif a.name.endswith(('.txt', '.jsonl')):   # günlük ikisinde de varsa: eskisi başa eklenir
+            b.write_text(a.read_text(encoding='utf-8', errors='replace') + b.read_text(encoding='utf-8', errors='replace'), encoding='utf-8')
+            a.unlink()
+        elif a.stat().st_mtime > b.stat().st_mtime:
+            os.replace(a, b)
+        else:
+            a.unlink()
+    for a in eski:
+        try:
+            tasi(a, hedef / a.name); tasinan.append(a.name)
+        except OSError:
+            pass
+    return tasinan
+
+
 def kenara_al(kf):   # sahipsiz kaydı silmeden <tür klasörü>/_kapanan altına taşır (iş yönetimi kuralı: hiçbir şey silinmez)
     try:
         d = kf.parent.parent / '_kapanan' if kf.parent.name.startswith('_') else kf.parent / '_kapanan'
@@ -228,7 +276,7 @@ def kenara_al(kf):   # sahipsiz kaydı silmeden <tür klasörü>/_kapanan altın
 
 
 def terk_yolu(hedef, pc, pid):   # İş yönetiminde "terk edilmiş say" işareti (silme yok; bu dosya varken o işin sahiplenmeleri yok sayılır)
-    return hedef / '_terk' / f'{pc}_{pid}.json'
+    return sis(hedef) / '_terk' / f'{pc}_{pid}.json'
 
 
 def kilit_al(kf, ek=None):
@@ -314,7 +362,7 @@ def eski_durdur(kf):
 
 
 def durdur_yolu(hedef, pc):
-    return hedef / f'_durdur_{pc}'
+    return sis(hedef) / f'_durdur_{pc}'
 
 
 def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bilgisayar) okuyorsa Windows silmeyi reddeder; kısa aralıkla yeniden dener
@@ -402,7 +450,7 @@ def sinir_asan(es, max_mb):
 def dizin_oku(hedef):
     """Ortak _dizin.json. Yoksa []. Okunamazsa (ağ kesintisi, başka bilgisayar o an yazıyor) birkaç kez dener, olmazsa OSError:
     okunamayan dizin "boş" sayılırsa birleştirmede bütün eski kayıtlar silinir (15.12.2026: ağda 45 rapor → 1 rapor)."""
-    f = hedef / '_dizin.json'
+    f = sis(hedef) / '_dizin.json'
     for i in range(12):
         try:
             return json.loads(f.read_text(encoding='utf-8'))
@@ -440,7 +488,7 @@ def dizin_birlestir(hedef, kayitlar):
     """Ortak _dizin.json'a bu kayıtların birimlerini işler (başka bilgisayar da yazıyor olabilir: kısa kilit, tazeden oku).
     Diğer birimlerin kayıtları korunur; dosyası gerçekten silinmiş kayıtlar atılır. Birleşmiş dizini döndürür; ortak dizin
     okunamazsa hiçbir şey yazmaz ve None döndürür (sonraki birleştirmede yeniden denenir)."""
-    dk = hedef / '_dizin.kilit'; aldim = False
+    dk = sis(hedef) / '_dizin.kilit'; aldim = False
     for _ in range(120):
         if kilit_al(dk) is None:
             aldim = True; break
@@ -452,7 +500,7 @@ def dizin_birlestir(hedef, kayitlar):
             return None
         islenen = {birim_of(x) for x in kayitlar}
         yeni = [x for x in eski if birim_of(x) not in islenen and var_mi(hedef / x['yol'])] + list(kayitlar)
-        yaz_atomik(hedef / '_dizin.json', json.dumps(yeni, ensure_ascii=False, indent=1))
+        yaz_atomik(sis(hedef) / '_dizin.json', json.dumps(yeni, ensure_ascii=False, indent=1))
         return yeni
     finally:
         if aldim:   # yalnız kendi aldığı kilidi siler (60 sn bekleyip alamadıysa başkasınınkine dokunmaz)
@@ -470,6 +518,41 @@ def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
         return list(bl)
     return [(b, u) for b, u in bl
             if not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz)]
+
+
+SEV = ('Acil', 'Öncelikli', 'İzle')
+
+
+def degisim_isle(yeni, eski, zorla=False):
+    """Klasörün yeni dizin kayıtlarına "bu üretimde ne değişti" bilgisini ekler (Dizin'de rozetin altında açılır).
+    Hiçbir şey değişmediyse (aynı kaynak, aynı sürüm/eşik, aynı bulgular) eski zaman korunur: rapor "yeni" görünmez."""
+    if not yeni:
+        return
+    top = lambda ks, k: sum(x.get(k, 0) for x in ks)
+    if not eski:
+        d = {'tur': 'ilk', 'neden': 'İlk kez üretildi'}
+    else:
+        o = max(eski, key=lambda x: x.get('zaman', 0)); y = yeni[0]
+        nedenler = []
+        if o.get('ki') and o.get('ki') != y.get('ki'):
+            fark = (y.get('n_is2') or 0) - (o.get('n_is2') or 0)
+            nedenler.append(f'{fark} yeni çekim eklendi' if fark > 0 else f'{-fark} çekim kaldırıldı' if fark < 0
+                            else 'bazı çekim dosyaları değişti')
+        if o.get('oi') != y.get('oi') and not nedenler:
+            nedenler.append('eşikler, ayarlar ya da program sürümü değişti')
+        if not nedenler:
+            nedenler.append('yeniden üretimi zorlandı' if zorla else 'eksik ya da hatalı dosya tamamlandı (Toparla)')
+        once = {k: top(eski, k) for k in SEV + ('cekim', 'pano')}
+        simdi = {k: top(yeni, k) for k in SEV + ('cekim', 'pano')}
+        if once == simdi and o.get('ki') == y.get('ki') and o.get('oi') == y.get('oi') and not zorla:
+            for x in yeni:   # içerik aynı: rapor yeni sayılmaz
+                x['zaman'] = o.get('zaman', x['zaman'])
+                if o.get('degisim'):
+                    x['degisim'] = o['degisim']
+            return
+        d = {'tur': 'guncel', 'neden': '; '.join(nedenler), 'once': once, 'once_zaman': o.get('zaman')}
+    for x in yeni:
+        x['degisim'] = d
 
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
@@ -529,15 +612,20 @@ def main():
             pass
     is_kok = OUT / '_toplu' / mod
     hedef.mkdir(parents=True, exist_ok=True)
-    eski_k = eski_kilit(hedef / '_kilit.json')   # programın eski sürümü (klasör paylaşımını bilmez) çalışıyorsa beklenir
+    for d_ in (hedef, hedef.parent):   # eski düzendeki dağınık sistem dosyaları _sistem altına
+        try:
+            sistem_tasi(d_)
+        except OSError:
+            pass
+    eski_k = eski_kilit(sis(hedef) / '_kilit.json')   # programın eski sürümü (klasör paylaşımını bilmez) çalışıyorsa beklenir
     if eski_k:
         print(f"KILITLI {eski_k.get('pc')} bilgisayarında {eski_k.get('kullanici', '')} programın eski sürümüyle çalıştırıyor "
               f"({eski_k.get('basla')} başladı); o bitince ya da o bilgisayar güncellenince başlatın.", flush=True)
         sys.exit(4)
     import atexit
     import platform
-    (hedef / '_calisanlar').mkdir(exist_ok=True); (hedef / '_kilit').mkdir(exist_ok=True)
-    kf = hedef / '_calisanlar' / f'{platform.node()}_{os.getpid()}.json'   # bilgi: kim çalışıyor (engellemez; klasörler paylaşılır)
+    (sis(hedef) / '_calisanlar').mkdir(parents=True, exist_ok=True); (sis(hedef) / '_kilit').mkdir(exist_ok=True)
+    kf = sis(hedef) / '_calisanlar' / f'{platform.node()}_{os.getpid()}.json'   # bilgi: kim çalışıyor (engellemez; klasörler paylaşılır)
     kayit = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
              'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time(), 'surum': program_surumu(),
              'mod': mod, 'kapsam': list(a.kapsam), 'zorla': a.zorla}
@@ -569,14 +657,14 @@ def main():
                     pass
     threading.Thread(target=nabiz, daemon=True).start()
     try:
-        eski_dizin = json.loads((hedef / '_dizin.json').read_text(encoding='utf-8'))
+        eski_dizin = json.loads((sis(hedef) / '_dizin.json').read_text(encoding='utf-8'))
     except Exception:  # noqa: BLE001
         eski_dizin = []
     # arayüzün "Duraklat" isteği: yeni birim başlamaz, sürenler önbelleğe yazıp çıkar. Bilgisayara özel: ortak klasörde
     # başka bilgisayarın üretimini durdurmaz (15.12.2026'ya dek tek _durdur dosyası herkesi durduruyordu).
     durdur = durdur_yolu(hedef, platform.node())
     durdur.unlink(missing_ok=True)
-    gun = open(hedef / '_uretim_gunlugu.txt', 'a', encoding='utf-8')
+    gun = open(sis(hedef) / '_uretim_gunlugu.txt', 'a', encoding='utf-8')
     kilit = threading.Lock()
 
     iptal_oldu = threading.Event()
@@ -683,7 +771,7 @@ def main():
 
     def birim_kilidi(b):
         import hashlib
-        return hedef / '_kilit' / (hashlib.sha1(b.relative_to(root).as_posix().encode('utf-8')).hexdigest()[:12] + '.json')
+        return sis(hedef) / '_kilit' / (hashlib.sha1(b.relative_to(root).as_posix().encode('utf-8')).hexdigest()[:12] + '.json')
 
     def birim_isle(bi, b, uyeler):
         if durdur.exists():
@@ -695,7 +783,7 @@ def main():
             en_erken = 0
             if a.zorla:   # yeniden üretimde: yalnız bu (ya da şu an süren ortak) çalıştırmada üretilenler kabul
                 en_erken = t0
-                for f in (hedef / '_calisanlar').glob('*.json'):
+                for f in (sis(hedef) / '_calisanlar').glob('*.json'):
                     try:
                         x = json.loads(f.read_text(encoding='utf-8')) if time.time() - f.stat().st_mtime < KILIT_OMUR else {}
                         if x and not (x.get('pc') == platform.node() and not pid_canli(x.get('pid', 0))):   # bitmiş süreç kaydı sayılmaz
@@ -803,9 +891,11 @@ def main():
                     uretilen.append(f.name)
                 else:
                     yaz(f"HATA {rel}: {f.name} {getattr(KOPYA_NEDEN, 'metin', 'yazılamadı')}"); eksik = True
+        yeni_k = [{k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
+                  if all(n in uretilen for n in x['bolum_dosyalari'])]
+        degisim_isle(yeni_k, [x for x in eski_dizin if birim_of(x) == rel.as_posix()], a.zorla)
         with kilit:
-            dizin.extend({k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
-                         if all(n in uretilen for n in x['bolum_dosyalari']))
+            dizin.extend(yeni_k)
         if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)
             return
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
@@ -876,7 +966,15 @@ SIRALA_JS = ('<script>(()=>{const t=document.getElementById("dz"),H=[...t.rows[0
              'h.setAttribute("aria-sort",y>0?"ascending":"descending");h.querySelector(".ok").textContent=y>0?"\u25B2":"\u25BC"}})})()</script>')
 
 
-DIZIN_SURUM = 'd3'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
+# "Gördüm": rozetler bu bilgisayarda (tarayıcı belleği) soluklaşır; rapor dosyalarına dokunulmaz
+GORDUM_JS = ('<script>(()=>{const K="dz_gordum_MOD";let G={};try{G=JSON.parse(localStorage.getItem(K)||"{}")}catch(e){}'
+             'const kaydet=()=>{try{localStorage.setItem(K,JSON.stringify(G))}catch(e){}};'
+             'const uygula=()=>document.querySelectorAll("tr.y").forEach(r=>r.classList.toggle("gor",!!G[r.dataset.k]));'
+             'document.querySelectorAll("tr.y .gr").forEach(b=>b.onclick=()=>{const r=b.closest("tr");G[r.dataset.k]=1;kaydet();'
+             'r.querySelector("details").open=false;uygula()});'
+             'const h=document.getElementById("grh");if(h)h.onclick=()=>{document.querySelectorAll("tr.y").forEach(r=>G[r.dataset.k]=1);kaydet();uygula()};'
+             'uygula()})()</script>')
+DIZIN_SURUM = 'd4'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
 
 
 def son_uretim_basi(hedef, dizin):
@@ -887,7 +985,7 @@ def son_uretim_basi(hedef, dizin):
         return None
     bas = None
     try:
-        for x in (hedef / '_uretim_gunlugu.txt').read_text(encoding='utf-8', errors='replace').splitlines():
+        for x in (sis(hedef) / '_uretim_gunlugu.txt').read_text(encoding='utf-8', errors='replace').splitlines():
             if ' BASLA ' in x:
                 t = time.mktime(time.strptime(x[:19], '%d.%m.%Y %H:%M:%S'))
                 if t <= son:
@@ -899,7 +997,7 @@ def son_uretim_basi(hedef, dizin):
 
 def dizin_tazele(hedef, mod, zorla=False):
     """Dizin.html ortak dizinden eskiyse (ya da eski biçimdeyse) yeniden yazar; arşiv taranınca / sekme açılınca çağrılır."""
-    df, hf = hedef / '_dizin.json', hedef / 'Dizin.html'
+    df, hf = sis(hedef) / '_dizin.json', hedef / 'Dizin.html'
     try:
         if not df.exists():
             return False
@@ -918,7 +1016,11 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
     import html
     e = html.escape
     bas = son_uretim_basi(hedef, dizin)
-    yeni = sum(1 for d in dizin if bas and d.get('zaman', 0) >= bas)
+    son_k = [d for d in dizin if bas and d.get('zaman', 0) >= bas and d.get('degisim')]   # eski kayıtlarda bilgi yok: işaretlenmez
+    if son_k and all(d['degisim'].get('tur') == 'ilk' for d in son_k) and len(son_k) == len(dizin):
+        son_k = []   # dizin baştan kuruldu (ilk üretim): her satırı "yeni" diye işaretlemek göz yorar
+    isaret = {id(d) for d in son_k}
+    yeni = len(son_k)
     renk = {'Acil': '#c62828', 'Öncelikli': '#ef6c00', 'İzle': '#f9a825'}
     rows = []
     for d in sorted(dizin, key=lambda x: (x['grup'], x['alan'], x['bolum'])):
@@ -928,8 +1030,19 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
             st = f'background:{renk[k]}22;color:{yazi};font-weight:700' if d[k] else 'color:#bbb'
             cells += f'<td class="c" style="{st}">{d[k] or "·"}</td>'
         ad = e(d['alan']) + (f' · part {d["bolum"]}/{d["bolumler"]}' if d['bolumler'] > 1 else '')
-        y = bool(bas and d.get('zaman', 0) >= bas)   # son üretimde güncellendi
-        rows.append(f'<tr{" class=y" if y else ""}><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a>{" <span class=yn>yeni</span>" if y else ""}</td><td class="c">{d["pano"]}</td>'
+        y = id(d) in isaret   # son üretimde güncellendi / ilk kez üretildi
+        rozet = ''
+        if y:
+            dg = d['degisim']; ilk = dg.get('tur') == 'ilk'
+            ic = f'<div>{e(dg.get("neden", ""))}</div>'
+            if not ilk and dg.get('once'):
+                o = dg['once']; oz = time.strftime('%d.%m.%Y %H:%M', time.localtime(dg['once_zaman'])) if dg.get('once_zaman') else 'önceki'
+                ic += (f'<div class="dgk">Önceki rapor ({oz}) → bu rapor: '
+                       + ' · '.join(f'{k} {o.get(k, 0)}→{d.get(k, 0)}' for k in SEV if o.get(k, 0) or d.get(k, 0))
+                       + f' · çekim {o.get("cekim", 0)}→{d.get("cekim", 0)}</div>')
+            ic += '<button type="button" class="gr">Gördüm</button>'
+            rozet = f'<details class="dg"><summary class="yn">{"yeni" if ilk else "güncellendi"}</summary>{ic}</details>'
+        rows.append(f'<tr{" class=y" if y else ""} data-k="{e(d["yol"])}|{d.get("zaman", 0):.0f}"><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a>{rozet}</td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
     baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
     yaz_atomik(hedef / 'Dizin.html',
@@ -942,7 +1055,11 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         'table.top{table-layout:fixed;width:100%;max-width:720px;margin:0 0 18px;border-radius:10px;overflow:hidden}'
         'table.top th{cursor:default;text-align:center;font-weight:600;padding:6px 4px}'
         'table.top td{text-align:center;font-size:24px;font-weight:700;padding:10px 4px;font-variant-numeric:tabular-nums}'
-        'tr.y td{background:#eef4ff}.yn{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#1a5fb4;color:#fff;font-size:11px;font-weight:700;line-height:17px;vertical-align:1px}'
+        'tr.y td{background:#eef4ff}.yn{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#1a5fb4;color:#fff;font-size:11px;font-weight:700;line-height:17px;vertical-align:1px;cursor:pointer}'
+        '.dg{display:inline}.dg summary{list-style:none}.dg summary::-webkit-details-marker{display:none}.dg summary::after{content:" \\25B8"}.dg[open] summary::after{content:" \\25BE"}'
+        '.dg[open]>div,.dg[open]>button{display:block;margin:4px 0 2px;color:#3d4450;font-size:13px}.dgk{color:#626a77}'
+        '.gr,.grh{border:1px solid #c5ccd6;background:#fff;border-radius:6px;padding:1px 8px;font:inherit;font-size:12px;cursor:pointer;color:#1b1e24}'
+        'tr.y.gor td{background:none}tr.y.gor .yn{background:#d5d9e0;color:#3d4450}tr.y.gor .gr{display:none!important}'
         'body.sd #dz tr:not(.y):not(:first-child){display:none}.sd-l{display:inline-flex;gap:6px;align-items:center;margin-left:10px;cursor:pointer;color:#1b1e24}'
         '</style></head><body>'
         f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
@@ -950,7 +1067,8 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
         + (f'<div style="margin:-6px 0 14px;color:#626a77">Son üretimde ({time.strftime("%d.%m.%Y %H:%M", time.localtime(bas))}) '
            f'<b style="color:#1a5fb4">{yeni}</b> rapor güncellendi'
-           + ('<label class="sd-l"><input type="checkbox" onchange="document.body.classList.toggle(\'sd\',this.checked)"> Yalnız değişenler</label>' if yeni else '')
+           + ('<label class="sd-l"><input type="checkbox" onchange="document.body.classList.toggle(\'sd\',this.checked)"> Yalnız değişenler</label>'
+              ' <button type="button" class="grh" id="grh">Hepsini gördüm</button>' if yeni else '')
            + '</div>' if bas else '')
         # toplamlar: tek satırlık tablo, eşit sütunlar, sayılar ortalı (seviyeler kendi renginde)
         + '<table class="top"><tr>'
@@ -963,7 +1081,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
             (sum(d.get('İzle', 0) for d in dizin), '#8a6100'))) + '</tr></table>'
         '<table id="dz"><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
-        + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + '</body></html>')
+        + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + GORDUM_JS.replace('MOD', mod) + '</body></html>')
 
 
 if __name__ == '__main__':

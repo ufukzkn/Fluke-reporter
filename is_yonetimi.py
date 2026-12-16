@@ -65,7 +65,8 @@ def surec_dogrula(pid, basla_ts):
 def _gunluk(kok, kayit):
     kayit = {'zaman': time.strftime('%d.%m.%Y %H:%M:%S'), 'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), **kayit}
     try:
-        with open(pathlib.Path(kok) / '_islem_gunlugu.jsonl', 'a', encoding='utf-8') as f:
+        tr.sis(kok).mkdir(parents=True, exist_ok=True)
+        with open(tr.sis(kok) / '_islem_gunlugu.jsonl', 'a', encoding='utf-8') as f:
             f.write(json.dumps(kayit, ensure_ascii=False) + '\n')
     except OSError:
         pass
@@ -100,27 +101,27 @@ def listele(kok, turler):
                 j['sahiplenme'].append(x.get('birim') or '(klasör adı kaydedilmemiş)')
             else:
                 j.update(eski=True, surum=j['surum'] or 'eski sürüm (paylaşımı bilmez)')
-        for f in sorted((h / '_calisanlar').glob('*.json')) if (h / '_calisanlar').is_dir() else []:
+        for f in sorted((tr.sis(h) / '_calisanlar').glob('*.json')) if (tr.sis(h) / '_calisanlar').is_dir() else []:
             x, mt = _oku(f)
             if x:
                 ekle(x.get('pc', '?'), x.get('pid'), 'calisan', x, mt, f)
-        for f in sorted((h / '_kilit').glob('*.json')) if (h / '_kilit').is_dir() else []:
+        for f in sorted((tr.sis(h) / '_kilit').glob('*.json')) if (tr.sis(h) / '_kilit').is_dir() else []:
             x, mt = _oku(f)
             if x:
                 ekle(x.get('pc', '?'), x.get('pid'), 'kilit', x, mt, f)
-        x, mt = _oku(h / '_kilit.json')
+        x, mt = _oku(tr.sis(h) / '_kilit.json')
         if x:
-            ekle(x.get('pc', '?'), x.get('pid'), 'eski', x, mt, h / '_kilit.json')
+            ekle(x.get('pc', '?'), x.get('pid'), 'eski', x, mt, tr.sis(h) / '_kilit.json')
         for (pc, pid), j in gr.items():
             j['yas'] = max(0, simdi - j['son_mt'])
             tf = tr.terk_yolu(h, pc, pid); terk, tmt = _oku(tf)
             if terk and j['son_mt'] > tmt + 5:   # işaretten sonra yaşam sinyali geldi: o bilgisayar geri döndü, işaret kaldırılır
-                yeni = _tasi(tf, h / '_terk' / '_geri_alinan')
+                yeni = _tasi(tf, tr.sis(h) / '_terk' / '_geri_alinan')
                 _gunluk(kok, {'eylem': 'terk işareti geri alındı (bilgisayar geri döndü)', 'mod': mod, 'hedef_pc': pc, 'pid': pid,
                               'kayit': yeni.relative_to(kok).as_posix()})
                 terk = None; j['geri_geldi'] = True
             j['terk'] = terk
-            ga = h / '_terk' / '_geri_alinan'   # son bir saatte işareti geri alınmışsa arayüzde görünsün
+            ga = tr.sis(h) / '_terk' / '_geri_alinan'   # son bir saatte işareti geri alınmışsa arayüzde görünsün
             if not terk and ga.is_dir() and any(simdi - g.stat().st_mtime < 3600 for g in ga.glob(f'*_{pc}_{pid}.json')):
                 j['geri_geldi'] = True
             if pc == ben:
@@ -154,7 +155,7 @@ def listele(kok, turler):
             surecler.append({'pid': p.pid, 'tur': t, 'basla': time.strftime('%d.%m %H:%M', time.localtime(bs)),
                              'dk': round((time.time() - bs) / 60), 'komut': c[-160:]})
     sira = []
-    d = kok / '_sira'
+    d = tr.sis(kok) / '_sira'
     for f in sorted(d.glob('*.json')) if d.is_dir() else []:
         x, mt = _oku(f)
         if x and x.get('sira'):
@@ -162,7 +163,7 @@ def listele(kok, turler):
                          'bende': x.get('pc') == ben, 'ozet': [f"{k.get('ad')} · {', '.join(k.get('kapsam') or []) or 'tüm arşiv'}" for k in x['sira']]})
     son = []
     try:
-        son = [json.loads(s) for s in (kok / '_islem_gunlugu.jsonl').read_text(encoding='utf-8').splitlines()[-15:] if s.strip()][::-1]
+        son = [json.loads(s) for s in (tr.sis(kok) / '_islem_gunlugu.jsonl').read_text(encoding='utf-8').splitlines()[-15:] if s.strip()][::-1]
     except Exception:  # noqa: BLE001
         pass
     return {'isler': isler, 'surecler': surecler, 'sira': sira, 'gunluk': son, 'ben': ben,

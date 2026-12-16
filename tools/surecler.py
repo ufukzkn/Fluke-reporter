@@ -70,7 +70,7 @@ def kilitleri_temizle():
     kokler.append(KOK / 'ciktilar' / '_toplu')
     ben = platform.node()
     for k in kokler:
-        for kf in list(k.glob('_kilit.json')) + list(k.glob('*/_kilit.json')):
+        for kf in list(k.glob('_kilit.json')) + list(k.glob('*/_kilit.json')) + list(k.glob('*/_sistem/_kilit.json')):
             try:
                 d = json.loads(kf.read_text(encoding='utf-8'))
             except Exception:  # noqa: BLE001

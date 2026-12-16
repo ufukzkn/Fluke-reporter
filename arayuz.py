@@ -139,7 +139,13 @@ def kurulum_kaydi(st):
     while True:
         try:
             if st.secili:
-                d = st.cikti_kok() / '_kurulumlar'
+                k = st.cikti_kok()   # eski düzendeki dağınık sistem dosyaları _sistem altına (üretim sürüyorsa sonraki turda)
+                for x in [k] + [k / ad for ad in st.TOPLU.values()]:
+                    try:
+                        tr.sistem_tasi(x)
+                    except OSError:
+                        pass
+                d = tr.sis(k) / '_kurulumlar'
                 d.mkdir(parents=True, exist_ok=True)
                 kul = os.environ.get('USERNAME', '')
                 (d / f'{platform.node()}_{kul}.json').write_text(json.dumps({
@@ -155,7 +161,7 @@ def kurulum_kaydi(st):
 def kurulumlar(st):
     """Ortak klasördeki kurulum kayıtları (en yeni önce). acik: son 3 dk içinde yenilenmiş."""
     out = []
-    d = st.cikti_kok() / '_kurulumlar' if st.secili else None
+    d = tr.sis(st.cikti_kok()) / '_kurulumlar' if st.secili else None
     for f in sorted(d.glob('*.json')) if d and d.is_dir() else []:
         try:
             x = json.loads(f.read_text(encoding='utf-8')); yas = time.time() - f.stat().st_mtime
@@ -247,13 +253,13 @@ def klasor_penceresi(baslik, baslangic):
 
 def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgisayarlar (15 dk yenilenmeyen kayıt bayat)
     out = []
-    for f in (d / '_calisanlar').glob('*.json') if (d / '_calisanlar').is_dir() else []:
+    for f in (tr.sis(d) / '_calisanlar').glob('*.json') if (tr.sis(d) / '_calisanlar').is_dir() else []:
         try:
             if time.time() - f.stat().st_mtime < 900:
                 x = json.loads(f.read_text(encoding='utf-8'))
                 if x.get('pc') == platform.node() and x.get('pid') and not pid_canli(x['pid']):
                     continue   # bu bilgisayarda süreci bitmiş ama kaydı silinememiş (o an okunuyordu): çalışmıyor
-                if x.get('pc') and (d / '_terk' / f"{x['pc']}_{x.get('pid')}.json").exists():
+                if x.get('pc') and tr.terk_yolu(d, x['pc'], x.get('pid')).exists():
                     continue   # İş yönetiminde terk edilmiş sayıldı
                 out.append(x)
         except Exception:  # noqa: BLE001
@@ -262,7 +268,7 @@ def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgi
 
 
 def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşımı bilmez: o çalışırken başlatılmaz); sahipsizse silinir
-    return tr.eski_kilit(d / '_kilit.json')
+    return tr.eski_kilit(tr.sis(d) / '_kilit.json')
 
 
 class State:
@@ -819,18 +825,18 @@ class State:
                     if not o or o[0] != str(d):
                         raise
                     dz = o[1]; r['dizin_eski'] = True
-                if not dz and not (d / '_dizin.json').exists():
+                if not dz and not (tr.sis(d) / '_dizin.json').exists():
                     raise FileNotFoundError
                 r['sonlar'] = [{'yol': x['yol'], 'ad': x['yol'].rsplit('/', 1)[-1], 'birim': x.get('birim', '')}
                                for x in sorted(dz, key=lambda x: -x.get('zaman', 0))[:5] if x.get('zaman')]
                 r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
-                         acil=sum(x['Acil'] for x in dz), oncelikli=sum(x.get('Öncelikli', 0) for x in dz), izle=sum(x.get('İzle', 0) for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((d / '_dizin.json').stat().st_mtime)))
+                         acil=sum(x['Acil'] for x in dz), oncelikli=sum(x.get('Öncelikli', 0) for x in dz), izle=sum(x.get('İzle', 0) for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((tr.sis(d) / '_dizin.json').stat().st_mtime)))
             except Exception:  # noqa: BLE001
                 pass
             pr = self.toplu_p.get(mod)
             benim = pr is not None and pr.poll() is None
             try:
-                g = d / '_uretim_gunlugu.txt'
+                g = tr.sis(d) / '_uretim_gunlugu.txt'
                 sat = g.read_text(encoding='utf-8').strip().splitlines()
                 bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
                 # yerel kopya BASLA'dan önce yazılır: son çalıştırma kopyanın ilk satırından başlar (kopyada kaldıysa BASLA hiç yoktur)
@@ -925,7 +931,7 @@ class State:
         bicim (istenen PDF/Excel eksik), surum (yalnız program ya da eşikler değişti). Toplu üretimle aynı imzalar kullanılır."""
         if mod not in self.TOPLU or not self.root.is_dir():
             return {'birimler': []}
-        hedef = self.cikti_kok() / self.TOPLU[mod]; df = hedef / '_dizin.json'
+        hedef = self.cikti_kok() / self.TOPLU[mod]; df = tr.sis(hedef) / '_dizin.json'
         a = ayar_oku(); bicim = [b for b, on in (('.pdf', a.get('pdf', True) is not False), ('.xlsx', bool(a.get('excel')))) if on]
         anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), len(a.get('gizli_uyari', [])), str(self.root), str(hedef), _kod_imzasi())
         self._eks = getattr(self, '_eks', {})
@@ -992,8 +998,8 @@ class State:
                     if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and not f.name.startswith('_'):
                         artik.append((hedef / b / f.name).relative_to(hedef).as_posix())
         kayit = [j for j in is_yonetimi.listele(self.cikti_kok(), self.TOPLU)['isler'] if j['mod'] == mod and j['bende'] and j['durum'] == 'sahipsiz']
-        dizin = (hedef / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
-                                                       or (hedef / 'Dizin.html').stat().st_mtime < (hedef / '_dizin.json').stat().st_mtime)
+        dizin = (tr.sis(hedef) / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
+                                                       or (hedef / 'Dizin.html').stat().st_mtime < (tr.sis(hedef) / '_dizin.json').stat().st_mtime)
         return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'artik': artik,
                 'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor'))}
 
@@ -1151,7 +1157,7 @@ class State:
         except OSError:
             pass
         try:
-            f = self.cikti_kok() / '_sira' / f'{platform.node()}.json'
+            f = tr.sis(self.cikti_kok()) / '_sira' / f'{platform.node()}.json'
             if self.kuyruk:
                 f.parent.mkdir(parents=True, exist_ok=True)
                 tmp = f.with_name(f.name + '.yaziliyor')
@@ -1166,7 +1172,7 @@ class State:
 
     def diger_siralar(self):   # ortak çıktı klasöründe başka bilgisayarların sırası (salt okunur)
         out = []
-        d = self.cikti_kok() / '_sira'
+        d = tr.sis(self.cikti_kok()) / '_sira'
         for f in d.glob('*.json') if d.is_dir() else []:
             try:
                 x = json.loads(f.read_text(encoding='utf-8'))
@@ -1242,7 +1248,7 @@ class State:
         m = next((x for x in self.toplu_durum()['modlar'] if x['mod'] == mod), {})
         if m.get('calisiyor'):
             return {'hata': 'Bu üretim başka bir pencereden ya da bilgisayardan başlatılmış; buradan iptal edilemez, Duraklat\'ı kullanın.'}
-        d = self.cikti_kok() / self.TOPLU[mod] / '_uretim_gunlugu.txt'
+        d = tr.sis(self.cikti_kok() / self.TOPLU[mod]) / '_uretim_gunlugu.txt'
         try:
             son = [x.rstrip('\n') for x in d.read_text(encoding='utf-8').splitlines() if x.strip()][-1]
             (OUT / f'_toplu_{mod}_iptal.txt').write_text(son, encoding='utf-8')
@@ -1255,7 +1261,7 @@ class State:
             return {'hata': 'bilinmeyen tür'}
         d = self.cikti_kok() / self.TOPLU[mod]
         if d.is_dir():
-            tr.durdur_yolu(d, platform.node()).touch()   # yalnız bu bilgisayarın üretimi duraklar
+            tr.durdur_yolu(d, platform.node()).parent.mkdir(parents=True, exist_ok=True); tr.durdur_yolu(d, platform.node()).touch()   # yalnız bu bilgisayarın üretimi duraklar
         return {'ok': True}
 
     def cikti_kok(self):   # toplu raporların kökü: ayarda seçilmişse o, yoksa arşivin içindeki RAPORLAR
@@ -1450,7 +1456,7 @@ def make_handler(st):
                                                  body.get('pid'), str(body.get('neden', ''))))
             if self.path == '/api/toplu/eski-durdur':   # bu bilgisayardaki eski sürüm üretimini durdur (arayüz onay aldıktan sonra)
                 ad = st.TOPLU.get(str(body.get('mod', '')))
-                return self.js(tr.eski_durdur(st.cikti_kok() / ad / '_kilit.json') if ad else {'hata': 'bilinmeyen tür'})
+                return self.js(tr.eski_durdur(tr.sis(st.cikti_kok() / ad) / '_kilit.json') if ad else {'hata': 'bilinmeyen tür'})
             if self.path == '/api/toplu/iptal':
                 return self.js(st.toplu_iptal(str(body.get('mod', ''))))
             if self.path == '/api/toplu/durdur':
@@ -1504,7 +1510,7 @@ def make_handler(st):
                     else:
                         os.startfile(str(f))
                     return self.js({'ok': True})
-                if body.get('dizin') and (d / '_dizin.json').exists():
+                if body.get('dizin') and (tr.sis(d) / '_dizin.json').exists():
                     try:   # Dizin.html yalnız üretim sonunda yazılıyordu: program güncellenince görünüm eski kalırdı
                         dz = tr.dizin_oku(d)
                         if dz:

@@ -351,11 +351,11 @@ def cikti_yapisi(cikti):
             dirs[:] = []; continue
         pdf = sum(f.lower().endswith('.pdf') for f in files)
         yaz(f'  {"  " * len(d.parts)}{d.name or "(kök)"}/  {pdf} pdf' + (f', diğer: {", ".join(sorted(f for f in files if not f.lower().endswith(".pdf"))[:6])}' if files and len(d.parts) <= 1 else ''))
-    for dz in pathlib.Path(cikti).glob('*/_dizin.json'):
+    for dz in pathlib.Path(cikti).glob('*/_sistem/_dizin.json'):
         try:
             v = json.loads(dz.read_text(encoding='utf-8'))
             k = v if isinstance(v, list) else v.get('raporlar', v.get('kayitlar', []))
-            yaz(f'  {dz.parent.name}/_dizin.json: {len(k)} kayıt; alanlar: {sorted(k[0].keys()) if k else "-"}')
+            yaz(f'  {dz.parent.parent.name}/_sistem/_dizin.json: {len(k)} kayıt; alanlar: {sorted(k[0].keys()) if k else "-"}')
         except Exception as e:  # noqa: BLE001
             yaz(f'  {dz}: okunamadı {e}')
 

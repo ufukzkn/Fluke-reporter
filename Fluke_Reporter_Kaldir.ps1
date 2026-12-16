@@ -47,7 +47,8 @@ if ((Test-Path $rk) -and ((Get-ItemProperty $rk).InstallLocation.TrimEnd('\') -i
 try {   # ortak klasördeki "kim hangi sürümü kullanıyor" kaydı (yalnız bu bilgisayarınki)
     $a = Get-Content (Join-Path $Hedef 'ciktilar\_ayarlar.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $kok = if ($a.cikti) { $a.cikti } elseif ($a.arsiv) { Join-Path $a.arsiv 'RAPORLAR' } else { '' }
-    $kf = Join-Path $kok "_kurulumlar\$($env:COMPUTERNAME)_$($env:USERNAME).json"
+    $kf = Join-Path $kok "_sistem\_kurulumlar\$($env:COMPUTERNAME)_$($env:USERNAME).json"
+    if (-not (Test-Path $kf)) { $kf = Join-Path $kok "_kurulumlar\$($env:COMPUTERNAME)_$($env:USERNAME).json" }   # eski düzen
     if ($kok -and (Test-Path $kf)) { Remove-Item $kf -Force; Bilgi "Ortak kayıttan çıkarıldı: $kf" }
 } catch {}
 
