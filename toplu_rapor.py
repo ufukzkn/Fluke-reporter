@@ -335,15 +335,34 @@ def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin kl
     return '\\\\?\\' + s if os.name == 'nt' and len(s) > 240 and not s.startswith('\\\\') else s
 
 
+KOPYA_NEDEN = threading.local()
+
+
 def kopyala_atomik(kaynak, hedef_dosya):
+    """Ortak klasöre önce geçici adla kopyalar, sonra yerine koyar. Ağ kısa süre koparsa (VPN) ≈2 dk boyunca yeniden dener.
+    Başarısızsa False; nedeni KOPYA_NEDEN.metin."""
     tmp = uzun(hedef_dosya.with_name(hedef_dosya.name + '.yaziliyor'))
-    shutil.copy2(kaynak, tmp)
+    for i in range(12):
+        try:
+            shutil.copy2(kaynak, tmp); break
+        except OSError as e:
+            KOPYA_NEDEN.metin = f'ortak klasöre yazılamadı ({e.strerror or e}); ağ bağlantısını (VPN) denetleyin'
+            time.sleep(10)
+    else:
+        return False
     for i in range(5):
         try:
             os.replace(tmp, uzun(hedef_dosya)); return True
         except PermissionError:   # dosya birinde açık
+            KOPYA_NEDEN.metin = 'dosya birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)'
             time.sleep(2)
-    pathlib.Path(tmp).unlink(missing_ok=True)
+        except OSError as e:
+            KOPYA_NEDEN.metin = f'ortak klasöre yazılamadı ({e.strerror or e}); ağ bağlantısını (VPN) denetleyin'
+            time.sleep(10)
+    try:
+        pathlib.Path(tmp).unlink(missing_ok=True)
+    except OSError:
+        pass
     return False
 
 
@@ -555,6 +574,12 @@ def main():
         with kilit:
             print(line, flush=True); gun.write(line + '\n'); gun.flush()
 
+    if os.name == 'nt':   # üretim sürerken bilgisayar uyku moduna geçmesin (ekran kapanabilir); süreç bitince kendiliğinden kalkar
+        try:
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        except Exception:  # noqa: BLE001
+            pass
     iptal_f = is_kok / '_iptal'   # arayüzün "İptal et" isteği: hemen durulur, yarım klasörler ortak klasöre yazılmaz
     iptal_f.unlink(missing_ok=True)
 
@@ -755,7 +780,7 @@ def main():
                 if kopyala_atomik(f, hd / f.name):
                     uretilen.append(f.name)
                 else:
-                    yaz(f'HATA {rel}: {f.name} birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)'); eksik = True
+                    yaz(f"HATA {rel}: {f.name} {getattr(KOPYA_NEDEN, 'metin', 'yazılamadı')}"); eksik = True
         with kilit:
             dizin.extend({k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
                          if all(n in uretilen for n in x['bolum_dosyalari']))
