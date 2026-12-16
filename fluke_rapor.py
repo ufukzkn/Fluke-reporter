@@ -1166,15 +1166,15 @@ def main(argv=None):
         print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle (A_v12_tum) devam ediliyor.', flush=True)
         weights = [MODELS[0]]
     mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '') + ('|hassas' if HASSAS else '')
-    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF):
+    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root):
         return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
     strata, _ = tp.inventory(root, diag, OUT, sadece=[s if pathlib.Path(s).is_absolute() else root / s for s in sources])
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
-        out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources).resolve()
-        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF):
+        out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources, root).resolve()
+        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root):
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + ('|hassas' if HASSAS else '')
     det, items, t0, yeni = None, [], time.time(), 0
@@ -1234,7 +1234,7 @@ def main(argv=None):
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca}
-    meta['imza'] = imza(sources, mkey)
+    meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root)
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
         raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')
@@ -1381,7 +1381,7 @@ def rerender(out):
         raise SystemExit('Bu rapor eski biçimde (önbellek yok); kaynak klasörle yeniden üretin.')
     m = d['meta']
     if m.get('kaynak_yollar'):
-        m['imza'] = imza(m['kaynak_yollar'], m.get('model_anahtari', ''))
+        m['imza'] = imza(m['kaynak_yollar'], m.get('model_anahtari', ''), pathlib.Path(m['kok']) if m.get('kok') else None)
     build(out, items, m, idx)
 
 

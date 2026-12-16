@@ -3,7 +3,7 @@
 Tarayıcıda çalışan küçük yerel uygulama (yalnız bu bilgisayar, 127.0.0.1); ek kütüphane gerekmez.
 Veri kaynağı rapor_index (SQLite + analiz önbelleği): her çekim bir kez analiz edilir, raporlar/arama/inceleme indeksten gelir.
 Sekmeler:
-  Durum      — Excel pano listeleri ↔ arşiv ↔ raporlar: raporlandı / kısmen / raporlanmadı / hiç ölçülmedi.
+  Durum      — Excel pano listeleri ↔ arşiv ↔ ortak klasördeki toplu raporlar: tam taramada / hızlı taramada / raporlanmadı / çekim yok.
   Arama      — eleman ölçümleri ve bulgular (fabrika, alan, eleman türü, kritiklik, sıcaklık); sonuçlardan birleşik rapor.
   İnceleme   — çekim bazlı hata ayıklama: tüm tespitler + güven, tepe noktaları, kamera ekranı, hizalama bindirmesi,
                ölçütler; sorun işaretleme (not) ve not kuyruğu.
@@ -281,7 +281,7 @@ class State:
         self.status, self.kaynak, self.t = [], {}, ''
         try:
             o = json.loads(DURUM_ONB.read_text(encoding='utf-8'))
-            if o.get('root') == str(self.root) and o.get('surum') == 1:
+            if o.get('root') == str(self.root) and o.get('surum') == 2:
                 self.status, self.t = o['status'], o['t']
                 self.kaynak = {(g, k): v for g, k, v in o['kaynak']}
         except Exception:  # noqa: BLE001   bozuk / eski önbellek: sessizce yeniden hesaplanır
@@ -392,6 +392,17 @@ class State:
                 if (g, tok) not in panels:
                     panels[(g, tok)] = {'grup': tp.GROUPS[g], 'alan': '—', 'kod': tok, 'ad': sorted(names)[0], 'yollar': [], 'kaynak': [],
                                         'alan_yol': '', 'grup_yol': ''}
+        # toplu raporlar (ortak klasör): panonun klasörü hangi alan raporunda. Özet durumu bunlara göre: Raporlar sekmesinde
+        # bu bilgisayarda üretilen raporlar ayrıca p['raporlar']'da listelenir ama durumu belirlemez (16.12.2026)
+        toplu = {}
+        if self.secili:
+            for mod, ad in self.TOPLU.items():
+                try:
+                    dz = tr.dizin_oku(self.cikti_kok() / ad)
+                except Exception:  # noqa: BLE001
+                    dz = []
+                for x in dz:
+                    toplu.setdefault(mod, []).append(x)
         out = []; kaynak = {}
         for (g, tok), p in panels.items():   # anahtar: listede olup ölçülmemiş pano 'kod'unu Excel'deki biçimiyle, ölçülmüş olan
             p['anahtar'] = f'{g}|{tok}'       # klasör adıyla taşır (OCT15006 ↔ OCT-15006); arşiv karşılaştırması bununla yapılır
@@ -399,15 +410,22 @@ class State:
             kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
             an = sum(1 for k in p['kaynak'] if sha_of.get(k) in anl)
-            # Analiz edildi: tüm çekimler analizli (önbellekte) ama hiçbiri bir raporda değil; rapor üretilince hemen çıkar
-            p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [],
-                     durum='Ölçülmedi' if n == 0 else 'Raporlandı' if r == n else 'Kısmen' if r else 'Analiz edildi' if an == n else 'Raporlanmadı')
+            tp_ = []
+            for mod in ('tam', 'hizli'):
+                for x in toplu.get(mod, []):
+                    b = tr.birim_of(x)
+                    if any(y == b or y.startswith(b + '/') for y in p['yollar']):
+                        tp_.append({'mod': mod, 'ad': self.TOPLU[mod], 'yol': x['yol'], 'zaman': x.get('zaman', 0),
+                                    'parca': f"{x.get('bolum', 1)}/{x.get('bolumler', 1)}" if x.get('bolumler', 1) > 1 else ''})
+            p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [], toplu=tp_,
+                     durum='Çekim yok' if n == 0 else 'Tam taramada' if any(t['mod'] == 'tam' for t in tp_)
+                     else 'Hızlı taramada' if tp_ else 'Raporlanmadı')
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
         self.status, self.kaynak = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])), kaynak; self.t = time.strftime('%d.%m.%Y %H:%M:%S')
         self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
         try:   # sonraki açılış bunu hemen gösterir
             tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
-            tmp.write_text(json.dumps({'surum': 1, 'root': str(self.root), 't': self.t, 'status': self.status,
+            tmp.write_text(json.dumps({'surum': 2, 'root': str(self.root), 't': self.t, 'status': self.status,
                                        'kaynak': [[g, k, v] for (g, k), v in kaynak.items()]}, ensure_ascii=False), encoding='utf-8')
             os.replace(tmp, DURUM_ONB)
         except OSError:
@@ -617,6 +635,9 @@ class State:
     def _isler_yukle(self):
         try:
             self.jobs = {j['id']: j for j in json.loads(ISLER_F.read_text(encoding='utf-8'))}
+            for j in self.jobs.values():   # kopyalama sürerken uygulama kapanmıştı: iş yarıda, Devam ile yeniden başlar
+                if j.get('durum') == 'kopyalaniyor':
+                    j['durum'] = 'yarim'
         except Exception:  # noqa: BLE001
             self.jobs = {}
         self.procs, self.hiz, self.kaldirilan = {}, {}, {}
@@ -641,11 +662,11 @@ class State:
         if analiz:   # yalnız analiz: rapor klasörü açılmaz, iş günlüğü ciktilar/_analiz altında
             out = OUT / '_analiz' / jid; name = '_analiz/' + jid; hizli = False
         else:
-            out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y); name = out.name
+            out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y, self.root); name = out.name
         mkey = 'hizli' if hizli else ('A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum')
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'basla': time.time(), 'log': str(out / 'uretim.log')}
-        if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf):
+        if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root):
             j.update(durum='guncel', bitis=time.time())
             self.jobs[jid] = j; self._isler_yaz(); return jid
         out.mkdir(parents=True, exist_ok=True)
@@ -655,12 +676,41 @@ class State:
                '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
             + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
             + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz'])
-        with open(out / 'uretim.log', 'w', encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
-            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=self.root,
+        if self.yerel_kopya_acik():   # ağdaki arşiv: seçilen çekimler önce bu bilgisayara kopyalanır (toplu üretimdeki gibi)
+            (out / 'uretim.log').write_text('', encoding='utf-8')
+            j.update(durum='kopyalaniyor', bitis=None); self.jobs[jid] = j; self._isler_yaz(); self._temiz = False
+            threading.Thread(target=self._kopyala_baslat, args=(jid, yollar, cmd, out), daemon=True).start()
+            return jid
+        self._surec_baslat(jid, j, cmd, out, 'w')
+        return jid
+
+    def _surec_baslat(self, jid, j, cmd, out, kip, kok=None):
+        with open(out / 'uretim.log', kip, encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
+            proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=kok or self.root,   # göreli kaynak yolları buna göre
                                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         j.update(durum='calisiyor', pid=proc.pid, bitis=None)
         self.jobs[jid] = j; self.procs[jid] = proc; self.hiz.pop(jid, None); self._isler_yaz()
-        return jid
+
+    def _kopyala_baslat(self, jid, yollar, cmd, out):
+        j = self.jobs[jid]; log = out / 'uretim.log'
+
+        def yaz(m):
+            with open(log, 'a', encoding='utf-8') as f:
+                f.write(m + '\n')
+        try:
+            ih = tr.kopya_ihtiyaci(self.root, yollar)
+            yaz(f"KOPYA {ih['cekim']} çekim, {ih['toplam'] / 1e6:.0f} MB bu bilgisayara kopyalanıyor (ağdan tek tek okumak çok yavaş)")
+            if ih['bos'] < ih['gerekli']:
+                yaz(f"HATA yerel kopya için yer yetmiyor: ≈{ih['gerekli'] / 1e9:.1f} GB gerekli, {ih['bos'] / 1e9:.1f} GB boş.")
+                ayna = None
+            else:
+                ayna = tr.ayna_kapsam(self.root, yollar, yaz)
+        except Exception as e:  # noqa: BLE001
+            yaz(f'HATA yerel kopya: {e}'); ayna = None
+        if ayna is None:
+            j.update(durum='hata', bitis=time.time()); self._isler_yaz(); return
+        cmd = list(cmd); cmd[cmd.index('--kok') + 1] = str(ayna)
+        self._surec_baslat(jid, j, cmd, out, 'a', ayna)
 
     def duraklat(self, jid):
         j = self.jobs[jid]
@@ -670,14 +720,14 @@ class State:
 
     def devam(self, jid):
         j = self.jobs[jid]
-        if j.get('durum') in ('calisiyor', 'duraklatiliyor'):
+        if j.get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor'):
             return jid
         return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False), j.get('analiz', False),
                           j.get('pdf', True), j.get('excel', True))
 
     def kaldir(self, jid):
         j = self.jobs.get(jid)
-        if j and j.get('durum') not in ('calisiyor', 'duraklatiliyor'):
+        if j and j.get('durum') not in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor'):
             self.kaldirilan[jid] = self.jobs.pop(jid); self.procs.pop(jid, None); self.hiz.pop(jid, None); self._isler_yaz()
 
     def geri(self, jid):   # "Kaldır"ı geri al (yalnız bu oturumda kaldırılanlar)
@@ -739,11 +789,16 @@ class State:
                 r['simdiki'] = w[1] + ' · ' + ' '.join(x for x in w[2:] if '=' not in x)
                 r['hiza'][kv.get('hiza', '')] = r['hiza'].get(kv.get('hiza', ''), 0) + 1
                 r['yeni' if kv.get('kaynak') == 'yeni' else 'onbellek'] += 1
+            elif w[0] == 'HATA':
+                r['hata'] = l[5:]
             elif l.startswith('Traceback') or 'Error' in w[0]:
                 r['hata'] = l
         if r['hata'] and lines:
             r['hata'] = lines[-1][:300]
         durum = j['durum']
+        if durum == 'kopyalaniyor':
+            r['asama'] = 'Çekimler bu bilgisayara kopyalanıyor'
+            r['hata'] = ''
         if durum in ('calisiyor', 'duraklatiliyor'):
             canli, kod = self._canli(jid)
             if not canli:
@@ -1111,6 +1166,8 @@ class State:
         if not (ayna or calisma):
             return True
         if self.kuyruk or any(p.poll() is None for p in self.toplu_p.values() if p) \
+                or any(j.get('durum') == 'kopyalaniyor' or (j.get('durum') in ('calisiyor', 'duraklatiliyor') and self._canli(i)[0])
+                       for i, j in list(getattr(self, 'jobs', {}).items())) \
                 or any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
             return 'mesgul'   # üretim sürüyor / sırada iş var: sonra yeniden denenir
         if ayna:

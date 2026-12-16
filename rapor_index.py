@@ -115,7 +115,7 @@ def is2_bilgi(yollar):
     return out
 
 
-def imza(yollar, model_anahtari):
+def imza(yollar, model_anahtari, kok=None):
     """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
     Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
     import hashlib
@@ -123,7 +123,9 @@ def imza(yollar, model_anahtari):
     h.update((ROOT / 'config' / 'esik_tablosu.json').read_bytes()); h.update(SURUM_IMZASI)
     bilgi = is2_bilgi(yollar)
     for f in sorted(bilgi):
-        b, m = bilgi[f]; h.update(f'{f.as_posix()}|{b}|{m:.0f};'.encode())
+        b, m = bilgi[f]   # kok verilirse yol arşive göre göreli: ağdaki arşivden ya da yerel kopyasından üretilen rapor aynı imzayı taşır
+        y = f.relative_to(kok).as_posix() if kok and f.is_relative_to(kok) else f.as_posix()
+        h.update(f'{y}|{b}|{m:.0f};'.encode())
     return h.hexdigest()[:20]
 
 
@@ -190,16 +192,21 @@ def konum_adi(items):
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
 
 
-def klasor_sec(ad, yollar):
+def klasor_sec(ad, yollar, kok=None):
     """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
     import hashlib
     d = OUT / ad
     try:
-        eski = set(json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta'].get('kaynak_yollar') or [])
+        m = json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta']
+        eski = set(m.get('kaynak_yollar') or [])
     except Exception:  # noqa: BLE001
         return d
-    if not eski or eski == set(yollar):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
+
+    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
+        k = pathlib.Path(k) if k else None
+        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
+    if not eski or eski == set(yollar) or (kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok)):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
         return d
     return OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
 
@@ -215,7 +222,7 @@ def rapor_dosya(out, ext):
     return f if f and f.exists() else out / f'rapor{ext}'
 
 
-def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True):
+def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
     """out/rapor.json imzası güncelse True (istenen biçimler, PDF ve/veya Excel, yerinde olmalı)."""
     out = pathlib.Path(out)
     try:
@@ -223,7 +230,7 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True):
     except Exception:  # noqa: BLE001
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
-        and m.get('imza') == imza(yollar, model_anahtari)
+        and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None)
 
 
 SCHEMA = """

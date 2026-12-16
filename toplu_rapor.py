@@ -75,6 +75,43 @@ def kopya_ihtiyaci(root, kapsamlar, mod='hizli'):
     return {'kopyalanacak': eksik, 'toplam': toplam, 'cekim': len(kaynak), 'gerekli': eksik + rapor + pay, 'bos': bos, 'ayna': str(ayna)}
 
 
+def ayna_kapsam(root, kapsamlar, yaz=print, deneme_sayisi=3):
+    """Raporlar sekmesindeki tek rapor işleri için: yalnız seçilen klasörlerin (ya da tek IS2 dosyalarının) çekimlerini ve
+    pano listelerini yerel kopyaya eşitler, boyut ve zamanla doğrular. Döner: kopyanın kökü; olmazsa None (ağdan okunmaz)."""
+    from termal_pilot import liste_koku
+    ayna = ayna_yolu(root); lk = liste_koku(root)
+    isler = []
+    for k in kapsamlar:
+        s = root / k
+        if s.is_file():
+            isler.append((s.parent, ayna / pathlib.Path(k).parent, [s.name], []))
+        else:
+            isler.append((s, ayna / k, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', '_*', '.*']))
+    if lk == root or lk.is_relative_to(root):
+        for d in lk.iterdir():
+            if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper():
+                isler.append((d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']))
+    t = time.time()
+    for deneme in range(1, deneme_sayisi + 1):
+        hata = ''
+        for kay, hed, desen, ek in isler:
+            hed.mkdir(parents=True, exist_ok=True)
+            r = subprocess.run(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:3', '/W:5',
+                                '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if r.returncode >= 8:
+                hata = f'{kay} kopyalanamadı (robocopy {r.returncode})'; break
+        if not hata:
+            kaynak = is2_bilgi([root / k for k in kapsamlar]); yer = is2_bilgi([ayna / k for k in kapsamlar])
+            farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
+            if not farkli:
+                yaz(f'KOPYA tamam: {len(kaynak)} çekim yerelde, doğrulandı · {time.time() - t:.0f} sn'); return ayna
+            hata = f'kopya doğrulanamadı ({len(farkli)} farklı dosya)'
+        if deneme < deneme_sayisi:
+            yaz(f'UYARI yerel kopya: {hata}; yeniden deneniyor'); time.sleep(10)
+    yaz(f'HATA yerel kopya tamamlanamadı: {hata}. Ağ bağlantısını (VPN) denetleyip yeniden deneyin.')
+    return None
+
+
 def ayna_esitle(root, haric=()):
     """Arşiv taraması için: saklanan yerel kopyayı (varsa) ağdaki arşivle eşitler (yalnız IS2 ve pano listeleri; robocopy
     klasör listesini toplu alır, dosya başına ağ isteği yok). Döner: kopyanın kökü; kopya yoksa ya da eşitlenemezse None."""
