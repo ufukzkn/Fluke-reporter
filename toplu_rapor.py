@@ -87,7 +87,7 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
         f"gereken boş alan ≈{ih['gerekli'] / 1e9:.1f} GB, boş {ih['bos'] / 1e9:.1f} GB · {ayna}")
     if ih['bos'] < ih['gerekli']:
         yaz(f"HATA yerel kopya için yer yetmiyor: ≈{ih['gerekli'] / 1e9:.1f} GB gerekli, {ih['bos'] / 1e9:.1f} GB boş. "
-            "Diskte yer açın ya da Ayarlar'dan yerel kopyayı kapatın; üretim başlatılmadı."); return None
+            "Diskte yer açın; üretim başlatılmadı."); return None
     t = time.time()
     islerler = []
     for k in kapsamlar:
@@ -438,7 +438,7 @@ def main():
     ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme, yalnız Excel')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     ap.add_argument('--yerel-kopya', action='store_true', help='çekimleri önce bu bilgisayara kopyala (ağdaki arşivde çok daha hızlı); '
-                    'kopya ciktilar/_arsiv_kopya altında kalır, sonraki üretimde yalnız değişenler kopyalanır')
+                    'kopya ciktilar/_arsiv_kopya altında; saklanırsa sonraki üretimde yalnız değişenler kopyalanır (arayüz iş bitince siler)')
     a = ap.parse_args()
     if not a.arsiv:
         raise SystemExit('Termal görüntü klasörü seçilmedi: uygulamada Ayarlar\'dan seçin ya da --arsiv verin.')
