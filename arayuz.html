@@ -3,13 +3,15 @@
 <script>try{const t=localStorage.getItem('tema');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* Açık / koyu tema: değişkenler. data-theme yoksa sistem tercihi. */
-:root{--bg:#f6f7f9;--surf:#fff;--surf2:#f1f3f6;--ink:#1b1e24;--mut:#667085;--line:#e3e6eb;--line2:#cfd4dc;--acc:#1f4fd1;--acc-ink:#fff;--hover:#eef3fd;--note:#fff7e0;--note-b:#e8a600;--note-ink:#6b4e00;--sh:0 1px 2px rgba(16,24,40,.06)}
-html[data-theme=dark]{--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}
-@media (prefers-color-scheme:dark){html:not([data-theme]){--bg:#0f1115;--surf:#171a21;--surf2:#1e222b;--ink:#e6e8ec;--mut:#9aa3b2;--line:#2a2f3a;--line2:#3a4150;--acc:#7aa2ff;--acc-ink:#0f1115;--hover:#1f2633;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}}
-*{box-sizing:border-box}html{color-scheme:light dark}
+:root{--bg:#f5f5f2;--surf:#fff;--surf2:#efefeb;--ink:#1d2121;--mut:#646c6c;--line:#e2e2dd;--line2:#cdcec8;--acc:#0e6470;--acc-ink:#fff;--hover:#e9f2f1;--note:#fff7e0;--note-b:#e8a600;--note-ink:#6b4e00;--sh:0 1px 2px rgba(16,24,40,.06)}
+html[data-theme=dark]{--bg:#101312;--surf:#171b1b;--surf2:#1e2323;--ink:#e5e8e6;--mut:#9ba4a2;--line:#2a3130;--line2:#3a4341;--acc:#5fb0ad;--acc-ink:#0c1211;--hover:#1c2928;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}
+@media (prefers-color-scheme:dark){html:not([data-theme]){--bg:#101312;--surf:#171b1b;--surf2:#1e2323;--ink:#e5e8e6;--mut:#9ba4a2;--line:#2a3130;--line2:#3a4341;--acc:#5fb0ad;--acc-ink:#0c1211;--hover:#1c2928;--note:#2a2410;--note-b:#c99400;--note-ink:#f0d68a;--sh:none}}
+*{box-sizing:border-box}html{color-scheme:light dark}html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+/* elle seçilen tema, sistem tercihinden bağımsız olarak form denetimlerine de geçsin */
+input[type=checkbox],input[type=radio],progress{accent-color:var(--acc)}
 body{margin:0;font:14px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);transition:background-color 240ms ease,color 240ms ease}
 /* tema düğmesi: ay ↔ güneş (kutu gölgesiyle çizilir) */
-#tema .orb{--s:17px;--ray:calc(var(--s)*-.36);--o:calc(var(--s)*.7);--d:calc(var(--s)*.5);display:block;width:var(--s);height:var(--s);border-radius:999px;color:#c9d6f2;
+#tema .orb{--s:17px;--ray:calc(var(--s)*-.36);--o:calc(var(--s)*.7);--d:calc(var(--s)*.5);display:block;width:var(--s);height:var(--s);border-radius:999px;color:#d6dbd6;
  box-shadow:inset calc(var(--s)*.34) calc(var(--s)*-.26) 0 0 currentColor;transform:rotate(-18deg) scale(1);
  transition:color 420ms ease,box-shadow 520ms cubic-bezier(.34,1.56,.64,1),transform 520ms cubic-bezier(.34,1.56,.64,1)}
 #tema[data-mode=light] .orb{color:#d98200;box-shadow:inset 0 0 0 var(--s) currentColor,calc(var(--o)*-1) 0 0 var(--ray) currentColor,var(--o) 0 0 var(--ray) currentColor,0 calc(var(--o)*-1) 0 var(--ray) currentColor,0 var(--o) 0 var(--ray) currentColor,calc(var(--d)*-1) calc(var(--d)*-1) 0 var(--ray) currentColor,var(--d) var(--d) 0 var(--ray) currentColor,calc(var(--d)*-1) var(--d) 0 var(--ray) currentColor,var(--d) calc(var(--d)*-1) 0 var(--ray) currentColor;transform:rotate(0) scale(.78)}
@@ -178,7 +180,7 @@ svg .b:hover{fill:rgba(79,195,247,.22);stroke-width:3.5}.fig svg .b.row{stroke:#
 .fig svg .s{fill:none;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}.fig svg .s.Acil{stroke:#ff5252}.fig svg .s.Öncelikli{stroke:#ff9100}.fig svg .s.İzle{stroke:#ffd740}.fig svg .s.p{stroke:#e0e0e0;stroke-width:1.2}
 .fig svg text{font-weight:700;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:3px;stroke-linejoin:round}
 .fig svg .hl{stroke:#fff!important;stroke-width:4!important}tr.hl td{background:var(--hover)}
-tr.sel td{background:rgba(26,95,180,.22)}tr.sel td:first-child{box-shadow:inset 3px 0 0 #4ea1ff}
+tr.sel td{background:color-mix(in srgb,var(--acc) 18%,transparent)}tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .fig svg .sel{stroke:#4ea1ff!important;stroke-width:5!important;fill:rgba(78,161,255,.25)!important}
 .tp-gd>summary{cursor:pointer;width:max-content}.tp-gd[open]>summary{margin-bottom:4px}
 .tp-cik{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}.tp-cik select{height:28px;margin-left:4px}
@@ -204,7 +206,7 @@ tr.sel td{background:rgba(26,95,180,.22)}tr.sel td:first-child{box-shadow:inset 
 .isy-dg{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.isy-bos{margin:10px 0 4px}.tp-isy>summary{cursor:pointer}.tp-isy h3{margin:12px 0 4px}.tp-isy td .kis{max-width:240px}
 .tp-gz{height:22px;padding:0 4px;margin-left:2px}.tp-gz .ic{width:13px;height:13px}
 .tp-hata{margin:8px 0;padding:8px 10px;border:1px solid #c6282855;border-radius:8px;background:#c628280d}.tp-hata .ust{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tp-hata .sub{overflow-wrap:anywhere}.tp-son{margin:6px 0}.tp-son summary{cursor:pointer}.tp-sr{display:flex;gap:6px;align-items:center;margin-top:4px}.tp-sr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-@keyframes flash{0%{background:rgba(78,161,255,.6)}100%{background:rgba(26,95,180,.22)}}tr.flash td{animation:flash 1.2s ease-out}
+@keyframes flash{0%{background:color-mix(in srgb,var(--acc) 55%,transparent)}100%{background:color-mix(in srgb,var(--acc) 18%,transparent)}}tr.flash td{animation:flash 1.2s ease-out}
 .rd{position:absolute;pointer-events:none;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
 .figcap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mut);margin:4px 2px 0}.figcap b{color:var(--ink);font-variant-numeric:tabular-nums}
 .itools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0}.itools .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px}
@@ -222,7 +224,7 @@ details.tech{margin-top:16px;padding:10px 14px}details.tech>summary{cursor:point
 <div id="arsivyok" hidden></div><div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
 const SC={'Acil':'#c62828','Öncelikli':'#e8590c','İzle':'#d9a400','Normal':'#8a919c'};
-const ST={'Raporlandı':'#2f7fd0','Kısmen':'#7db3e6','Analiz edildi':'#5cb8c4','Raporlanmadı':'#6b7480','Ölçülmedi':'#b9bfc8'};
+const ST={'Raporlandı':'#127079','Kısmen':'#6aa9ab','Analiz edildi':'#a09372','Raporlanmadı':'#6b7480','Ölçülmedi':'#b9bfc8'};
 const HZ={'kabul':'#2e7d32','belirsiz':'#d9a400','uyumsuz':'#8a919c'};const SEVN=['Acil','Öncelikli','İzle','Normal'];
 const SEVR={'Normal':0,'İzle':1,'Öncelikli':2,'Acil':3},HZR={'uyumsuz':0,'belirsiz':1,'kabul':2},STR={'Ölçülmedi':0,'Raporlanmadı':1,'Analiz edildi':2,'Kısmen':3,'Raporlandı':4};
 let D={durum:[]},OPT={},tab='durum',ENS=true;const $=s=>document.querySelector(s);
@@ -438,7 +440,7 @@ function inceleme(){$('#main').innerHTML=`<h1>Çekimler</h1><p class="lead">Sat�
  ['#ih','#iu','#it','#iv','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;suzYukle('incl',ID);il();nl()}
 async function il(){$('#itm').hidden=!suzVar(ID);suzKaydet('incl',ID);const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,tani:$('#it').value,sev:$('#iv').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
  paged('incl',$('#il'),R,'<tr><th class="ck"><input type="checkbox" title="Bu sayfadakilerin hepsini seç / bırak · ipucu: bir kutuya, sonra Shift ile başka bir kutuya tıklayınca aradakiler de seçilir" onchange="sepCHepsi(this.checked)"></th><th>Pano</th><th>Dosya</th><th>Hizalama</th><th>En ağır bulgu</th><th class="n">Tmin–Tmax</th><th class="n">Eleman</th><th class="n">Not</th><th>Uyarılar</th></tr>',
- r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td class="ck" onclick="event.stopPropagation()"><input type="checkbox" class="sc" ${SEP.c[r.sha]?'checked':''} onchange="sepC('${r.sha}','${esc(r.yol).replace(/'/g,"\\'")}','${esc(r.pano).replace(/'/g,"\\'")}',this.checked)"></td><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','#1a5fb4'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${(r.notlar||'').split(' | ').filter(Boolean).map(rozet).join('')}</td></tr>`,'Bu filtreye uyan çekim yok.',
+ r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td class="ck" onclick="event.stopPropagation()"><input type="checkbox" class="sc" ${SEP.c[r.sha]?'checked':''} onchange="sepC('${r.sha}','${esc(r.yol).replace(/'/g,"\\'")}','${esc(r.pano).replace(/'/g,"\\'")}',this.checked)"></td><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','#0e6470'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${(r.notlar||'').split(' | ').filter(Boolean).map(rozet).join('')}</td></tr>`,'Bu filtreye uyan çekim yok.',
  [null,r=>r.pano,r=>r.yol.split('/').pop(),r=>HZR[r.hiza],r=>r.en==null?null:SEVR[SEVN[r.en]],r=>r.tmax,r=>r.eleman,r=>r.notsay||0,null]);
  sepBar();try{sessionStorage.setItem('incl',JSON.stringify(R.map(r=>r.sha)))}catch(e){}}
 const NOTK=[[/aynı anı göstermiyor/,'fotoğraf kaymış'],[/güvenle hizalanamadı/,'hizalanamadı'],[/karanlık/,'karanlık fotoğraf'],[/bulanık/,'termal bulanık'],[/şüpheli/,'sıcaklık şüpheli'],[/DOĞRULANMADI/,'doğrulanmadı'],[/Kimlik/,'kimlik/okuma']];
@@ -812,7 +814,7 @@ async function isyEylem(tur,mod,pc,pid){const j=(window._isy?.isler||[]).find(x=
  if(tur==='durdur'){window._isyBekle[pid]=Date.now();toast('Durdurma isteği gönderildi; 60 sn içinde durmazsa zorla kapatma seçeneği çıkar',6000)}else toast({zorla:'Süreç kapatıldı',kapat:'Kayıtlar kapatıldı (_kapanan klasörüne taşındı)',terk:'Terk edilmiş sayıldı'}[tur]);
  isyYukle();setTimeout(()=>toplu(),1500)}
 /* güncel olmayan klasörler: arşiv yenilenince neyin nereye kaç tane geldiği; yalnız onları üretme */
-const NDN={yeni:['hiç üretilmemiş','#2f7fd0'],degisti:['yeni / değişen çekim','#2e9d4f'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
+const NDN={yeni:['hiç üretilmemiş','#127079'],degisti:['yeni / değişen çekim','#2e9d4f'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
 async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var)return;const E={};
  for(const m of T.modlar)E[m.mod]=await J('api/toplu/eksik?mod='+m.mod).catch(()=>null);
  if(!$('#tpeksik'))return;window._tpE=E;T.modlar.forEach(m=>{if(m.rapor!=null)tpPlan(m.mod)});T.modlar.forEach(m=>{tpTahmin(m.mod);const el=$('#tes_'+m.mod),B=E[m.mod]?.birimler||[],n=B.filter(b=>b.neden==='surum').length;
