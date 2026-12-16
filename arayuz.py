@@ -646,6 +646,30 @@ class State:
         keep = sorted(self.jobs.values(), key=lambda j: j['id'], reverse=True)[:30]
         ISLER_F.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding='utf-8')
 
+    YEREL_TOPLU = 'Klasör raporları'   # Raporlar sekmesinde "klasörlere göre böl": ciktilar/<bu>/<konum>/<tür>/... (yalnız bu bilgisayar)
+
+    def start_bol(self, yollar, kapsam, ensemble, zorla, cihaz, hizli, pdf, excel, jid=None):
+        """Seçimi kaynak klasör yapısını koruyarak alan klasörü başına ayrı raporlara böler (toplu üretim motoru), ama
+        çıktı ortak klasöre değil bu bilgisayardaki ciktilar/Klasör raporları altına yazılır. Ağdaki arşivde önce yerel kopya."""
+        for y in yollar:
+            if not (self.root / y).resolve().is_relative_to(self.root.resolve()) or not (self.root / y).is_dir():
+                raise ValueError('geçersiz klasör: ' + y)
+        kon = {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
+               if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
+        ad = (kapsam or (konum_adi(kon) if kon else 'Seçim')).replace('/', '-').replace('\\', '-').strip() or 'Seçim'
+        mod = 'hizli' if hizli else 'tam'
+        jid = jid or str(int(time.time() * 1000))
+        kok_h = OUT / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
+        cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
+               '--cihaz', cihaz, '--is-adi', 'bol_' + jid] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
+            + (['--zorla'] if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
+            + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
+        j = {'id': jid, 'tur': 'bol', 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
+             'kapsam': (kapsam or ad) + ' · klasörlere bölünmüş', 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': False,
+             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'bol': True, 'basla': time.time(), 'log': str(out / 'uretim.log')}
+        self._surec_baslat(jid, j, cmd, out, 'w')
+        return jid
+
     def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None, hizli=False, analiz=False, pdf=True, excel=True):
         if not (pdf or excel):
             raise ValueError('PDF ve Excel ikisi birden kapatılamaz; en az birini seçin.')
@@ -714,6 +738,9 @@ class State:
 
     def duraklat(self, jid):
         j = self.jobs[jid]
+        if j.get('durum') == 'calisiyor' and j.get('tur') == 'bol':
+            d = tr.durdur_yolu(pathlib.Path(j['hedef']), platform.node()); d.parent.mkdir(parents=True, exist_ok=True); d.touch()
+            j['durum'] = 'duraklatiliyor'; self._isler_yaz(); return
         if j.get('durum') == 'calisiyor':
             (pathlib.Path(j['log']).parent / '_duraklat').write_text('1', encoding='utf-8')
             j['durum'] = 'duraklatiliyor'; self._isler_yaz()
@@ -722,6 +749,9 @@ class State:
         j = self.jobs[jid]
         if j.get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor'):
             return jid
+        if j.get('tur') == 'bol':
+            return self.start_bol(j['yollar'], j['kapsam'].replace(' · klasörlere bölünmüş', ''), j['ensemble'], False, j.get('cihaz', 'oto'),
+                                  j.get('hizli', False), j.get('pdf', True), j.get('excel', True), jid)
         return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False), j.get('analiz', False),
                           j.get('pdf', True), j.get('excel', True))
 
@@ -774,7 +804,20 @@ class State:
         r = {k: j.get(k) for k in ('id', 'rapor', 'kapsam', 'ensemble', 'cihaz', 'hizli', 'analiz')}
         r.update(basla=time.strftime('%d.%m %H:%M', time.localtime(j['basla'])), toplam=0, yapilan=0, yeni=0, onbellek=0,
                  hiza={'kabul': 0, 'belirsiz': 0, 'uyumsuz': 0}, simdiki='', asama='Arşiv okunuyor', cihaz_ad='', uyari='', hata='')
-        for l in lines:
+        bol = j.get('tur') == 'bol'
+        for l in (lines if bol else []):   # toplu üretim motorunun günlüğü: "<tarih> <saat> SÖZCÜK ..."
+            w = l.split(' ')[2:] or ['']
+            if w[0] == 'BASLA':
+                kv = dict(x.split('=', 1) for x in w if '=' in x); r['toplam'] = int(kv.get('birim', 0) or 0); r['asama'] = 'Klasör raporları üretiliyor'
+            elif w[0] == 'KOPYA':
+                r['asama'] = 'Çekimler bu bilgisayara kopyalanıyor'
+            elif w[0] == 'TAMAM':
+                r['yapilan'] += 1; r['simdiki'] = ' '.join(w[2:])[:160]
+            elif w[0] == 'HATA':
+                r['hata'] = ' '.join(w[1:])[:300]
+            elif w[0] == 'CIHAZ':
+                r['cihaz_ad'] = ' '.join(w[1:])
+        for l in ([] if bol else lines):
             w = l.split(' ')
             if w[0] == 'TOPLAM':
                 r['toplam'] = int(w[1]); r['asama'] = 'Çekimler analiz ediliyor'
@@ -793,7 +836,7 @@ class State:
                 r['hata'] = l[5:]
             elif l.startswith('Traceback') or 'Error' in w[0]:
                 r['hata'] = l
-        if r['hata'] and lines:
+        if r['hata'] and lines and not bol:
             r['hata'] = lines[-1][:300]
         durum = j['durum']
         if durum == 'kopyalaniyor':
@@ -803,7 +846,9 @@ class State:
             canli, kod = self._canli(jid)
             if not canli:
                 son = lines[-1] if lines else ''
-                durum = ('duraklatildi' if any(l.startswith('DURAKLATILDI') for l in lines[-3:]) else
+                durum = (('bitti' if any(' BITTI ' in l for l in lines[-3:]) else 'duraklatildi' if any(' DURDURULDU' in l for l in lines[-3:])
+                          else 'hata') if bol else
+                         'duraklatildi' if any(l.startswith('DURAKLATILDI') for l in lines[-3:]) else
                          'bitti' if (' çekim (' in son or son.startswith('Rapor güncel') or 'rapor üretilmedi' in son) else
                          'hata' if r['hata'] or kod not in (None, 0) else 'yarim')
                 j['durum'] = durum; j['bitis'] = time.time(); self._isler_yaz()
@@ -817,8 +862,11 @@ class State:
             if len(h) > 1 and h[-1][1] > h[0][1]:
                 r['kalan'] = int((r['toplam'] - r['yapilan']) * (h[-1][0] - h[0][0]) / (h[-1][1] - h[0][1]))
         r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata')
-        r['dosya'] = {b: rapor_dosya(OUT / j['rapor'], '.' + b).exists() for b in ('pdf', 'xlsx')} if durum in ('bitti', 'guncel') else {}
+        r['dosya'] = {b: rapor_dosya(OUT / j['rapor'], '.' + b).exists() for b in ('pdf', 'xlsx')} if durum in ('bitti', 'guncel') and not bol else {}
         r['hazir'] = any(r['dosya'].values())
+        r['bol'] = bol
+        if bol:
+            r['liste'] = durum == 'bitti' and (pathlib.Path(j['hedef']) / 'Dizin.html').exists()
         return r
 
     # -- sistem: GPU denetimi ve (istenirse) CUDA'lı torch kurulumu
@@ -1195,7 +1243,7 @@ class State:
             gerek = tr.uretilecekler(self.root, bl, hedef, mod + ('+ens' if mod == 'tam' and ensemble else ''), bic, b['max_mb'], zorla)
             if not gerek:
                 return {'kopya': False, 'guncel': True, 'birim': len(bl)}
-            k = tr.kopya_ihtiyaci(self.root, [x.relative_to(self.root).as_posix() for x, _ in gerek], mod)
+            k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, kapsam, gerek), mod)
             k['birim'], k['birim_top'] = len(gerek), len(bl)
         except Exception as e:  # noqa: BLE001
             return {'kopya': False, 'uyari': str(e)}
@@ -1486,6 +1534,11 @@ def make_handler(st):
                 try:
                     if not body.get('cakisma_tamam') and (c := st.cakisan(body.get('yollar', []))):
                         return self.js({'cakisma': c})
+                    if body.get('bol') and not body.get('analiz'):
+                        jid = st.start_bol([str(x) for x in body['yollar']], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
+                                           body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', bool(body.get('hizli')),
+                                           body.get('pdf', True) is not False, body.get('excel', True) is not False)
+                        return self.js({'is': jid, **st.job(jid)})
                     jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
                                    body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', hizli=bool(body.get('hizli')),
                                    analiz=bool(body.get('analiz')), pdf=body.get('pdf', True) is not False, excel=body.get('excel', True) is not False)
@@ -1598,6 +1651,18 @@ def make_handler(st):
                     {'/api/is/duraklat': st.duraklat, '/api/is/devam': st.devam, '/api/is/kaldir': st.kaldir}[self.path](jid)
                 except ValueError as ex:
                     return self.js({'hata': str(ex)})
+                return self.js({'ok': True})
+            if self.path == '/api/bol/ac':   # Raporlar sekmesindeki klasöre bölünmüş iş: rapor listesi ya da klasör
+                j = st.jobs.get(str(body.get('is', '')))
+                if not j or j.get('tur') != 'bol':
+                    return self.js({'hata': 'İş bulunamadı'})
+                h = pathlib.Path(j['hedef'])
+                if body.get('klasor'):
+                    os.startfile(str(h if h.is_dir() else h.parent))
+                elif (h / 'Dizin.html').exists():
+                    os.startfile(str(h / 'Dizin.html'))
+                else:
+                    return self.js({'hata': 'Rapor listesi henüz yok'})
                 return self.js({'ok': True})
             if self.path == '/api/analiz':
                 try:

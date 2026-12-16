@@ -592,6 +592,19 @@ def degisim_isle(yeni, eski, zorla=False):
         x['degisim'] = d
 
 
+def kopya_kapsami(root, kapsamlar, gerek):
+    """Yerel kopyaya alınacak klasörler (arşive göre göreli). Kapsam birimi (ya da üstünü) içeriyorsa birimin kendisi, yalnız
+    bazı panoları seçildiyse o panolar: kopyadan yeniden kurulan birimler seçimle birebir aynı kalır."""
+    ks = [(root / k).resolve() for k in (kapsamlar or [''])]
+    out = []
+    for b, uy in gerek:
+        if any(b.resolve() == k or b.resolve().is_relative_to(k) for k in ks):
+            out.append(b.relative_to(root).as_posix())
+        else:
+            out += [p.relative_to(root).as_posix() for p in uy]
+    return list(dict.fromkeys(out))
+
+
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
     return x.get('birim') or x['yol'].rsplit('/', 1)[0]
 
@@ -632,6 +645,7 @@ def main():
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     ap.add_argument('--yerel-kopya', action='store_true', help='çekimleri önce bu bilgisayara kopyala (ağdaki arşivde çok daha hızlı); '
                     'kopya ciktilar/_arsiv_kopya altında; saklanırsa sonraki üretimde yalnız değişenler kopyalanır (arayüz iş bitince siler)')
+    ap.add_argument('--is-adi', default='', help='yerel çalışma klasörünün adı (Raporlar sekmesindeki işler ortak toplu üretimle karışmasın)')
     a = ap.parse_args()
     if not a.arsiv:
         raise SystemExit('Termal görüntü klasörü seçilmedi: uygulamada Ayarlar\'dan seçin ya da --arsiv verin.')
@@ -647,7 +661,7 @@ def main():
             (kok_r / 'Tam analiz').rename(hedef)
         except OSError:
             pass
-    is_kok = OUT / '_toplu' / mod
+    is_kok = OUT / '_toplu' / (a.is_adi or mod)
     hedef.mkdir(parents=True, exist_ok=True)
     for d_ in (hedef, hedef.parent):   # eski düzendeki dağınık sistem dosyaları _sistem altına
         try:
@@ -752,7 +766,7 @@ def main():
         if not gerek:
             yaz(f'KOPYA gerekmedi: {len(bl)} klasörün hepsi ortak klasörde güncel')
         else:
-            kk = [b.relative_to(root).as_posix() for b, _ in gerek]
+            kk = kopya_kapsami(root, a.kapsam, gerek)
             if len(gerek) < len(bl):
                 yaz(f'KOPYA yalnız üretilecek {len(gerek)} klasör (güncel olan {len(bl) - len(gerek)} klasör kopyalanmaz)')
             ayna = yerel_kopyala(root, kk, gerek, hedef, yaz, durum_k, kayit_yaz, mod)
