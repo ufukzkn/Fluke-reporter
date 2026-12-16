@@ -27,11 +27,12 @@ import urllib.request
 KOK = pathlib.Path(__file__).resolve().parent.parent
 HIZLI = 'hizli' in sys.argv[1:]
 IKINCI = 'ikinci' in sys.argv[1:]   # Teshis2.cmd: ilk teşhiste ölçülemeyenler (arşiv, kurulum araçları, yerel kurulum)
+TAMDEMO = 'tamdemo' in sys.argv[1:]   # Teshis4.cmd: 1-2 klasörde ağdan ve yerel kopyadan üretim süresi (tam + hızlı)
 KOPYA = 'kopya' in sys.argv[1:]     # Teshis3.cmd: arşivi yerel diske geçici kopyalama süresi (kopyalayıp üretme yöntemi için)
 NW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 GUN = KOK / 'teshis'
 GUN.mkdir(exist_ok=True)
-LOG = GUN / f'teshis{"3" if KOPYA else "2" if IKINCI else ""}_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
+LOG = GUN / f'teshis{"4" if TAMDEMO else "3" if KOPYA else "2" if IKINCI else ""}_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
 _f = open(LOG, 'w', encoding='utf-8')
 ADIM = [0]
 TOPLAM = 7
@@ -574,6 +575,106 @@ def kopya():
         gonder(LOG)
 
 
+def tamdemo():
+    """Kopyalayıp üretme yöntemi gerçekten hızlandırır mı: aynı 1-2 klasör önce ağdan, sonra yerel kopyadan üretilir;
+    her çalıştırma ayrı ve boş analiz önbelleğiyle (FLUKE_CIKTI) yapılır, yani hiçbiri öncekinin analizini kullanmaz.
+    Raporlar geçici klasöre yazılır (ortak RAPORLAR'a dokunulmaz), sonunda hepsi silinir. Kaynak arşiv yalnız okunur."""
+    import tempfile
+    global TOPLAM
+    TOPLAM = 8
+    yaz('FLUKE REPORTER TEŞHİS 4 (1-2 klasörde ağdan ve yerel kopyadan üretim süresi)')
+    yaz('Günlük:', LOG)
+    t0 = time.time()
+    ortam()
+    adim('Arşiv ve deneme klasörleri (toplam 60-120 çekim)', 'ağda 10 sn - 1 dk')
+    arsiv = arsiv_sec()
+    if not arsiv:
+        yaz('  Arşiv seçilmedi; ölçülemedi.'); return
+    yaz('  Arşiv:', arsiv, '|', surucu_turu(arsiv))
+    secilen, toplam_n, toplam_b = [], 0, 0
+    for grup in sorted(d for d in os.listdir(arsiv) if os.path.isdir(os.path.join(arsiv, d)) and not d.upper().startswith(('01', 'RAPORLAR'))):
+        for alan in sorted(os.listdir(os.path.join(arsiv, grup))):
+            y = os.path.join(arsiv, grup, alan)
+            if not os.path.isdir(y):
+                continue
+            n = b = 0
+            for k, _, fs in os.walk(y):
+                for f in fs:
+                    if f.lower().endswith('.is2'):
+                        n += 1; b += os.path.getsize(os.path.join(k, f))
+            if 30 <= n <= 90 and toplam_n + n <= 130:
+                secilen.append(y); toplam_n += n; toplam_b += b
+                yaz(f'  Seçildi: {os.path.relpath(y, arsiv)} ({n} çekim, {b / 1e6:.0f} MB)')
+            if toplam_n >= 60:
+                break
+        if toplam_n >= 60:
+            break
+    if not secilen:
+        yaz('  Uygun klasör bulunamadı.'); return
+    yaz(f'  Toplam: {toplam_n} çekim, {toplam_b / 1e6:.0f} MB')
+    tmp = pathlib.Path(tempfile.gettempdir()) / 'fluke_teshis4'
+    shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
+    py = sys.executable
+
+    def uret(baslik, kaynaklar, kok, ad, hizli):
+        env = dict(os.environ, FLUKE_CIKTI=str(tmp / f'onbellek_{ad}'), PYTHONIOENCODING='utf-8')
+        komut = [py, '-X', 'utf8', str(KOK / 'fluke_rapor.py'), *kaynaklar, '--kok', kok, '--cikti', str(tmp / f'rapor_{ad}'), '--excelsiz'] + (['--hizli'] if hizli else [])
+        t = time.perf_counter(); son = ''; i = 0
+        p = subprocess.Popen(komut, cwd=str(KOK), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', creationflags=NW)
+        for satir in p.stdout:
+            satir = satir.rstrip()
+            if not satir:
+                continue
+            son = satir; i += 1
+            if i % 15 == 0 or satir.startswith(('TOPLAM', 'CIHAZ', 'HATA', 'Traceback')):
+                yaz(f'    {time.perf_counter() - t:5.0f} sn | {satir[:110]}')
+        p.wait()
+        sn = time.perf_counter() - t
+        yaz(f'  {baslik}: {sn:.0f} sn ({sn / max(toplam_n, 1):.2f} sn/çekim) | çıkış {p.returncode} | {son[:140]}')
+        return sn if p.returncode == 0 else None
+
+    adim('Hızlı tarama, ağdan (boş önbellek)', f'{toplam_n} çekim; 20 sn - 3 dk')
+    h_ag = uret('Hızlı, ağdan', secilen, arsiv, 'h_ag', True)
+    adim('Tam tarama, ağdan (boş önbellek; model yüklemesi dahil)', f'{toplam_n} çekim; i5\'te 2-10 dk')
+    t_ag = uret('Tam, ağdan', secilen, arsiv, 't_ag', False)
+    adim('Klasörlerin yerel diske kopyalanması', f'{toplam_b / 1e6:.0f} MB; 5 sn - 1 dk')
+    kopya = tmp / 'arsiv'
+    t = time.perf_counter()
+    for y in secilen + [os.path.join(arsiv, d) for d in os.listdir(arsiv) if d.upper().startswith('01')]:
+        subprocess.run(['robocopy', y, str(kopya / os.path.relpath(y, arsiv)), '/E', '/MT:8', '/R:1', '/W:1', '/NP', '/NFL', '/NDL', '/NJH', '/NJS'],
+                       capture_output=True, creationflags=NW)
+    k_sn = time.perf_counter() - t
+    yaz(f'  Kopyalama: {k_sn:.1f} sn ({toplam_b / 1e6 / max(k_sn, .01):.1f} MB/s)')
+    yaz('  Not: bu klasörler az önce ağdan okunduğu için Windows önbelleğinden gelmiş olabilir; Teşhis 3\'teki soğuk hız')
+    yaz(f'  10,8 MB/s ile beklenen süre ~{toplam_b / 10.8e6:.0f} sn. Özet bu ikisinden büyük olanı kullanır.')
+    k_sn = max(k_sn, toplam_b / 10.8e6)
+    yerel = [str(kopya / os.path.relpath(y, arsiv)) for y in secilen]
+    adim('Hızlı tarama, yerel kopyadan (boş önbellek)', '10 sn - 2 dk')
+    h_yr = uret('Hızlı, yerelden', yerel, str(kopya), 'h_yr', True)
+    adim('Tam tarama, yerel kopyadan (boş önbellek; model yüklemesi dahil)', "i5'te 2-10 dk")
+    t_yr = uret('Tam, yerelden', yerel, str(kopya), 't_yr', False)
+    adim('Özet', 'anında')
+    f = lambda x: '—' if x is None else f'{x:.0f} sn'
+    yaz(f'  {toplam_n} çekim, {len(secilen)} klasör')
+    yaz(f'  Hızlı: ağdan {f(h_ag)} | yerel kopya {f(h_yr)} + kopyalama {k_sn:.0f} sn = {f(h_yr + k_sn) if h_yr is not None else "—"}')
+    yaz(f'  Tam  : ağdan {f(t_ag)} | yerel kopya {f(t_yr)} + kopyalama {k_sn:.0f} sn = {f(t_yr + k_sn) if t_yr is not None else "—"}')
+    if None not in (h_ag, h_yr, t_ag, t_yr):
+        for ad, a_, y_ in (('Hızlı', h_ag, h_yr), ('Tam', t_ag, t_yr)):
+            fark = a_ - (y_ + k_sn)
+            yaz(f'  {ad}: kopyalama yöntemi {"kazandırır" if fark > 0 else "kazandırmaz"} ({abs(fark):.0f} sn, %{abs(fark) / a_ * 100:.0f}); '
+                f'kopya zaten güncelse (eşitleme ~2 sn) fark {a_ - y_:.0f} sn')
+        oran = 2948 / max(toplam_n, 1)
+        yaz(f'  Bütün arşive (~2.948 çekim) oranla: hızlı ağdan ~{h_ag * oran / 60:.0f} dk, yerelden ~{h_yr * oran / 60:.0f} dk + ilk kopya ~2 dk; '
+            f'tam ağdan ~{t_ag * oran / 60:.0f} dk, yerelden ~{t_yr * oran / 60:.0f} dk (model yüklemesi her çalıştırmada bir kez; kaba tahmin)')
+    s0 = time.perf_counter(); shutil.rmtree(tmp, ignore_errors=True)
+    yaz(f'  Geçici dosyalar silindi ({time.perf_counter() - s0:.0f} sn). Ortak RAPORLAR\'a hiçbir şey yazılmadı.')
+    yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}')
+    _f.close()
+    if 'gonderme' not in sys.argv[1:]:
+        print('\nGünlük GitHub\'a (ayrı "teshis" dalına) gönderiliyor (sormadan; programın kendisi değişmez)...')
+        gonder(LOG)
+
+
 def git(*a, env=None, girdi=None):
     r = subprocess.run(['git', *a], capture_output=True, text=True, cwd=str(KOK), env=env, input=girdi, creationflags=NW, encoding='utf-8')
     return r.returncode, (r.stdout or '').strip(), (r.stderr or '').strip()
@@ -652,6 +753,8 @@ if __name__ == '__main__':
         else:
             print('Gönderilecek günlük:', son[-1].name)
             gonder(son[-1])
+    elif TAMDEMO:
+        tamdemo()
     elif KOPYA:
         kopya()
     elif IKINCI:
