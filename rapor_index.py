@@ -53,6 +53,38 @@ SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
 
+def surumler(metin=None):
+    """DEGISIKLIKLER.md: [{'surum': '1.0', 'tarih': '16.12.2026', 'maddeler': [...]}, ...] (en yeni başta)."""
+    import re
+    if metin is None:
+        try:
+            metin = (ROOT / 'DEGISIKLIKLER.md').read_text(encoding='utf-8')
+        except OSError:
+            return []
+    out = []
+    for satir in metin.splitlines():
+        m = re.match(r'^##\s+([0-9][^\s·]*)\s*(?:·\s*(.*))?$', satir.strip())
+        if m:
+            out.append({'surum': m.group(1), 'tarih': (m.group(2) or '').strip(), 'maddeler': []})
+        elif out and satir.startswith('- '):
+            out[-1]['maddeler'].append(satir[2:].strip())
+    return out
+
+
+def yeni_surumler(eski, liste=None):
+    """eski sürümden sonra gelenler (en yeni başta). eski bilinmiyorsa yalnız en son sürüm."""
+    liste = surumler() if liste is None else liste
+    if not eski:
+        return liste[:1]
+    for i, s in enumerate(liste):
+        if s['surum'] == eski:
+            return liste[:i]
+    return liste[:1]
+
+
+PROGRAM_SURUM = (surumler() or [{'surum': ''}])[0]['surum']
+
+
 def is2_bilgi(yollar):
     """{yol: (boyut, değişme zamanı)}: verilen klasörlerin altındaki (ya da verilen) IS2 dosyaları.
     Boyut/zaman klasör listesinin kendisinden gelir (os.scandir; Windows'ta dosya başına ayrı istek yok). Ağdaki arşivde

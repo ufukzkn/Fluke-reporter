@@ -56,6 +56,11 @@ ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış ele
 AYAR_F = AYAR   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
 
 
+def _ag_yolu_(p):
+    from rapor_index import _ag_yolu
+    return _ag_yolu(p)
+
+
 def ayar_oku():
     try:
         return json.loads(AYAR_F.read_text(encoding='utf-8'))
@@ -846,6 +851,7 @@ class State:
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
+                'yerel_kopya': a.get('yerel_kopya', True) is not False, 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)),
                 'birimler': self.toplu_birimler()}
 
     def toplu_eksik(self, mod):
@@ -999,7 +1005,8 @@ class State:
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
                '--hedef', str(self.cikti_kok())] \
             + (['--tam'] if mod == 'tam' else []) + (['--ensemble'] if mod == 'tam' and ensemble else []) + (['--zorla'] if zorla else []) \
-            + ([] if b['excel'] else ['--excelsiz']) + ([] if b['pdf'] else ['--pdfsiz']) + ['--max-mb', str(b['max_mb'])]
+            + ([] if b['excel'] else ['--excelsiz']) + ([] if b['pdf'] else ['--pdfsiz']) + ['--max-mb', str(b['max_mb'])] \
+            + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
         if '--excelsiz' in cmd and '--pdfsiz' in cmd:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
         (OUT / f'_toplu_{mod}_kapsam.json').write_text(json.dumps(kapsam, ensure_ascii=False), encoding='utf-8')   # Sürdür için
@@ -1007,6 +1014,20 @@ class State:
         self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         return {'ok': True}
+
+    def yerel_kopya_acik(self):
+        """Çekimler üretimden önce bu bilgisayara kopyalanır mı: arşiv ağdaysa evet (Ayarlar'dan kapatılabilir)."""
+        from rapor_index import _ag_yolu
+        return ayar_oku().get('yerel_kopya', True) is not False and _ag_yolu(self.root)
+
+    def kopya_kontrol(self, mod, kapsam):
+        if not self.yerel_kopya_acik():
+            return {'kopya': False}
+        try:
+            k = tr.kopya_ihtiyaci(self.root, kapsam or [''], mod if mod in ('hizli', 'tam') else 'hizli')
+        except Exception as e:  # noqa: BLE001
+            return {'kopya': False, 'uyari': str(e)}
+        return {**k, 'kopya': True, 'yetmez': k['bos'] < k['gerekli'], 'sure_dk': round(k['kopyalanacak'] / 10e6 / 60)}
 
     @staticmethod
     def bicim_ayar():   # toplu üretimin şu anki çıktı ayarları (sıraya eklenen iş bunları eklendiği andaki haliyle taşır)
@@ -1268,6 +1289,8 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path == '/api/toplu/kopya-kontrol':   # başlatmadan önce: yerel kopya gerekli mi, ne kadar yer
+                return self.js(st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []]))
             if self.path == '/api/toplu/baslat':
                 return self.js(st.toplu_baslat(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                                bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
@@ -1292,6 +1315,8 @@ def make_handler(st):
             if self.path == '/api/yeniden-baslat':
                 yeniden_baslat(); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
+                if 'yerel_kopya' in body:   # ağdaki arşivde çekimler üretimden önce bu bilgisayara kopyalanır (varsayılan açık)
+                    ayar_yaz(yerel_kopya=bool(body['yerel_kopya'])); return self.js({'ok': True})
                 if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
                     ayar_yaz(hizalama='hassas' if body['hizalama'] == 'hassas' else 'hizli'); return self.js({'ok': True})
                 if 'excel' in body or 'pdf' in body or 'max_mb' in body:   # toplu üretimin biçimleri ve PDF parça sınırı

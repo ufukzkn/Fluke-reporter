@@ -47,6 +47,86 @@ def _dogrudan(d):
     return any(f.is_file() and f.suffix.lower() == '.is2' for f in d.iterdir())
 
 
+def ayna_yolu(root):
+    """Arşivin yerel kopyası: ciktilar/_arsiv_kopya/<arşiv adı>_<yol özeti> (farklı arşivler karışmasın)."""
+    import hashlib
+    return OUT / '_arsiv_kopya' / f"{root.name}_{hashlib.sha1(str(root).lower().encode('utf-8')).hexdigest()[:6]}"
+
+
+def kopya_ihtiyaci(root, kapsamlar, mod='hizli'):
+    """Yerel kopya için: kopyalanacak (yeni/değişen) bayt, toplam IS2 baytı, çekim sayısı, gereken ve boş alan (bayt)."""
+    import shutil
+    ayna = ayna_yolu(root)
+    kaynak = {}
+    for k in kapsamlar:
+        kaynak.update(is2_bilgi([root / k]))
+    var = is2_bilgi([ayna / k for k in kapsamlar]) if ayna.exists() else {}
+    eksik = 0
+    for f, (b, m) in kaynak.items():
+        x = var.get(ayna / f.relative_to(root))
+        if not x or x[0] != b or abs(x[1] - m) > 2:
+            eksik += b
+    toplam = sum(b for b, _ in kaynak.values())
+    rapor = len(kaynak) * BPS0.get(mod, 1e5) * 1.5   # ara dosyalar ve PDF için pay
+    ayna.parent.mkdir(parents=True, exist_ok=True)
+    bos = shutil.disk_usage(ayna.parent).free
+    return {'kopyalanacak': eksik, 'toplam': toplam, 'cekim': len(kaynak), 'gerekli': eksik + rapor + 1e9, 'bos': bos, 'ayna': str(ayna)}
+
+
+def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
+    """Kapsamdaki IS2'leri (ve pano listelerini) yerel kopyaya eşitler (robocopy /MIR, yalnız IS2), boyut ve zamanla doğrular.
+    Döner: kopyanın kökü; doğrulanamazsa root (ağdan sürer); yer yetmezse None (başlatılmaz)."""
+    from termal_pilot import liste_koku
+    ayna = ayna_yolu(root)
+    lk = liste_koku(root)
+    if not (lk == root or lk.is_relative_to(root)):
+        yaz('UYARI yerel kopya: pano listesi arşivin dışında; çekimler ağdan okunacak'); return root
+    ih = kopya_ihtiyaci(root, kapsamlar, mod)
+    yaz(f"KOPYA {ih['cekim']} çekim, {ih['toplam'] / 1e6:.0f} MB; kopyalanacak (yeni/değişen) {ih['kopyalanacak'] / 1e6:.0f} MB; "
+        f"gereken boş alan ≈{ih['gerekli'] / 1e9:.1f} GB, boş {ih['bos'] / 1e9:.1f} GB · {ayna}")
+    if ih['bos'] < ih['gerekli']:
+        yaz(f"HATA yerel kopya için yer yetmiyor: ≈{ih['gerekli'] / 1e9:.1f} GB gerekli, {ih['bos'] / 1e9:.1f} GB boş. "
+            "Diskte yer açın ya da Ayarlar'dan yerel kopyayı kapatın; üretim başlatılmadı."); return None
+    t = time.time()
+    islerler = []
+    for k in kapsamlar:
+        islerler.append((root / k, ayna / k, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', str(hedef.parent), '_*', '.*']))
+    for d in lk.iterdir():   # pano listeleri (adlandırma için)
+        if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper():
+            islerler.append((d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']))
+    bitti = threading.Event()
+
+    def izle():
+        while not bitti.wait(10):
+            try:
+                n = sum(1 for _, _, fs in os.walk(ayna) for f in fs if f.lower().endswith('.is2'))
+                yaz(f"KOPYA sürüyor: {n}/{ih['cekim']} çekim yerelde · {time.time() - t:.0f} sn")
+                durum_k.update(kopya=f"{n}/{ih['cekim']}"); kayit_yaz()
+            except OSError:
+                pass
+    threading.Thread(target=izle, daemon=True).start()
+    try:
+        for kay, hed, desen, ek in islerler:
+            hed.mkdir(parents=True, exist_ok=True)
+            r = subprocess.run(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:2', '/W:2',
+                                '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if r.returncode >= 8:
+                yaz(f'UYARI yerel kopya: {kay} kopyalanamadı (robocopy {r.returncode}); çekimler ağdan okunacak'); return root
+    finally:
+        bitti.set(); durum_k.pop('kopya', None)
+    # doğrulama: her IS2 yerelde aynı boyut ve zamanla var mı (kopyalama sırasında arşive eklenen/değişen dosya da yakalanır)
+    kaynak = {}
+    for k in kapsamlar:
+        kaynak.update(is2_bilgi([root / k]))
+    yer = is2_bilgi([ayna / k for k in kapsamlar])
+    farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
+    if farkli or len(yer) != len(kaynak):
+        yaz(f'UYARI yerel kopya doğrulanamadı ({len(farkli)} farklı dosya, yerel {len(yer)} / ağ {len(kaynak)}); çekimler ağdan okunacak')
+        return root
+    yaz(f"KOPYA tamam: {len(yer)} çekim yerelde, doğrulandı (boyut ve zaman) · {time.time() - t:.0f} sn")
+    return ayna
+
+
 def birimler(root, kapsamlar, haric=()):
     """Rapor birimleri [(birim klasörü, [pano klasörleri])], klasör adlarına bakmadan, ağacı tarayarak:
     içinde doğrudan IS2 olan her klasör bir pano klasörüdür; pano klasörünün üst klasörü rapor birimidir
@@ -354,6 +434,8 @@ def main():
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme, yalnız PDF')
     ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme, yalnız Excel')
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
+    ap.add_argument('--yerel-kopya', action='store_true', help='çekimleri önce bu bilgisayara kopyala (ağdaki arşivde çok daha hızlı); '
+                    'kopya ciktilar/_arsiv_kopya altında kalır, sonraki üretimde yalnız değişenler kopyalanır')
     a = ap.parse_args()
     if not a.arsiv:
         raise SystemExit('Termal görüntü klasörü seçilmedi: uygulamada Ayarlar\'dan seçin ya da --arsiv verin.')
@@ -427,6 +509,13 @@ def main():
             print(line, flush=True); gun.write(line + '\n'); gun.flush()
 
     bl = birimler(root, a.kapsam or [''], haric=[hedef.parent, hedef])
+    if a.yerel_kopya and bl:
+        ayna = yerel_kopyala(root, a.kapsam or [''], bl, hedef, yaz, durum_k, kayit_yaz, mod)
+        if ayna is None:
+            sys.exit(5)
+        if ayna != root:   # bundan sonra her şey yerel kopyadan okunur; göreli yollar, imzalar ve raporlar aynı kalır
+            root = ayna
+            bl = birimler(root, a.kapsam or [''])
     # Birim başına iş büyük ölçüde tek çekirdekte (hizalama sonrası görsel çizimi, Edge ile PDF, Excel) yürüdüğünden
     # birimler paralel işlenir. 16 iş parçacığında 4, 8'de (ThinkPad T490s) 2 birim; her birime düşen hizalama işçisi de bölünür.
     cek = os.cpu_count() or 2

@@ -843,10 +843,18 @@ async function toparla(mod){await tpPlan(mod,true);const x=window._tpP[mod].x,sa
  toast(r.yapilan.length?r.yapilan.join(' · '):'Dizin yenilendi',7000);delete window._tpP[mod];isIzle();setTimeout(()=>toplu(),1200)}
 async function uyariGizle(k){await J('api/toplu/uyari-gizle',{anahtar:k});toast('Uyarı kapatıldı; aynı durum için bir daha gösterilmez');toplu()}
 async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>b.neden!=='surum').map(b=>b.birim);if(!B.length)return;
- const x=await J('api/toplu/baslat',{mod,kapsam:B,zorla:false,cihaz:TPS.tam.c,ensemble:mod==='tam'&&TPS.tam.e==='1'});
+ const x=await topluBaslat({mod,kapsam:B,zorla:false,cihaz:TPS.tam.c,ensemble:mod==='tam'&&TPS.tam.e==='1'});
  if(x.hata)toast(x.hata,10000);else{toast(`${TPA[mod][0]}: ${B.length} klasör üretiliyor`);isIzle();setTimeout(toplu,1500)}}
 const tpGovde=mod=>({mod,kapsam:[...TPS[mod].ks],zorla:!!TPS[mod].z,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
-async function topluBas(mod){const x=await J('api/toplu/baslat',tpGovde(mod));
+/* Ağdaki arşivde çekimler önce bu bilgisayara kopyalanır: başlatmadan önce gereken boş alan gösterilir ve onay istenir;
+   yer yetmiyorsa başlatılmaz. Ağda değilse ya da Ayarlar'dan kapatıldıysa doğrudan başlar. */
+async function topluBaslat(g){const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[]});
+ if(k&&k.kopya){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x);
+  const oz=[[MB(k.kopyalanacak),k.kopyalanacak?'kopyalanacak (yeni ya da değişen çekimler)':'kopyalanacak: yok, yerel kopya güncel'],[GB(k.gerekli),'gereken boş alan (raporlar dahil)'],[GB(k.bos),'bu bilgisayarda boş'],[k.sure_dk<1?'1 dakikadan az':'≈'+k.sure_dk+' dk','kopyalama süresi (tahmini)']];
+  if(k.yetmez){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:`Çekimler önce bu bilgisayara kopyalanır (${k.cekim} çekim). Diskte yer açıp yeniden deneyin ya da Ayarlar'dan yerel kopyayı kapatın.`,ozet:oz,iptal:false});return{hata:'Yer yetmediği için başlatılmadı'}}
+  if(!await dlg({baslik:'Çekimler önce bu bilgisayara kopyalanacak',metin:`Ağdaki arşivden tek tek okumak çok yavaş olduğu için ${k.cekim} çekim önce bu bilgisayara kopyalanır, raporlar kopyadan üretilir ve yine ortak klasöre yazılır. Kopya bir sonraki üretimde yeniden kullanılır (yalnız yeni çekimler kopyalanır).`,ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç'}))return{hata:'Vazgeçildi'}}
+ return J('api/toplu/baslat',g)}
+async function topluBas(mod){const x=await topluBaslat(tpGovde(mod));
  if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' başladı');isIzle();setTimeout(toplu,1500)}}
 async function topluSira(mod){const x=await J('api/toplu/sira',tpGovde(mod));
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' sıraya eklendi ('+x.sira+'.)');toplu()}}
@@ -863,7 +871,7 @@ function siraKart(T){const K=T.kuyruk,O=T.diger_sira||[];if(!K.length&&!O.length
 async function siraIs(b){const x=await J('api/toplu/sira',b);if(x.hata)toast(x.hata);toplu()}
 const MBS=[10,15,20,25,30,50].map(v=>[v,v+' MB']);
 function hizaKart(T){   // tam taramada fotoğraf–termal hizalaması (fluke_rapor ayarı her üretimin başında okur)
- return `<div class="card tp-ar" style="margin-top:8px"><span class="sub">Hizalama (tam tarama)</span><select onchange="J('api/cikti',{hizalama:this.value}).then(()=>{toast('Hizalama: '+this.selectedOptions[0].text+'; sonraki üretimde geçerli');route()})">${[['hizli','Hızlı (önerilen)'],['hassas','Hassas (yavaş)']].map(([v,t])=>`<option value="${v}" ${v===T.hizalama?'selected':''}>${t}</option>`).join('')}</select><span class="sub" style="max-width:62ch">Hızlı hizalama, işlemcide çekim başına yaklaşık 2 saniye kazandırır. Hassas hizalama çok az farkla daha hassastır: tüm arşivde 3.000 çekimin 8'inde sonuç değişiyor. Hassasa geçince raporlar yeniden üretilir.</span></div>`}
+ return `<div class="card tp-ar" style="margin-top:8px"><label class="sub"><input type="checkbox" ${T.yerel_kopya?'checked':''} onchange="J('api/cikti',{yerel_kopya:this.checked}).then(()=>{toast(this.checked?'Çekimler üretimden önce bu bilgisayara kopyalanacak':'Çekimler ağdan okunacak');route()})"> Çekimleri üretimden önce bu bilgisayara kopyala</label><span class="sub" style="max-width:62ch">${T.arsiv_agda?'Arşiv ağda: kopyalamak üretimi çok hızlandırır. Kopya bir sonraki üretimde yeniden kullanılır, yalnız yeni çekimler kopyalanır. Başlatmadan önce gereken boş alan gösterilir.':'Arşiv bu bilgisayarda olduğu için kopyalama gerekmiyor; bu ayar yalnız ağdaki arşivde geçerli.'}</span></div><div class="card tp-ar" style="margin-top:8px"><span class="sub">Hizalama (tam tarama)</span><select onchange="J('api/cikti',{hizalama:this.value}).then(()=>{toast('Hizalama: '+this.selectedOptions[0].text+'; sonraki üretimde geçerli');route()})">${[['hizli','Hızlı (önerilen)'],['hassas','Hassas (yavaş)']].map(([v,t])=>`<option value="${v}" ${v===T.hizalama?'selected':''}>${t}</option>`).join('')}</select><span class="sub" style="max-width:62ch">Hızlı hizalama, işlemcide çekim başına yaklaşık 2 saniye kazandırır. Hassas hizalama çok az farkla daha hassastır: tüm arşivde 3.000 çekimin 8'inde sonuç değişiyor. Hassasa geçince raporlar yeniden üretilir.</span></div>`}
 function klasorKart(T){const mbs=MBS.some(([v])=>v==T.max_mb)?MBS:[...MBS,[T.max_mb,T.max_mb+' MB']];
  return `<div class="card tp-ar"><span class="sub">Termal görüntüler</span><code>${T.arsiv_secili?esc(T.arsiv):'— seçilmedi —'}</code>${T.arsiv_var||!T.arsiv_secili?'':'<b style="color:#c62828">klasöre ulaşılamıyor</b>'}<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button><button class="btn" onclick="arsivYaz()" title="Klasör yolunu yapıştırarak seç">Yolu yaz…</button></div>
  <div class="card tp-ar" style="margin-top:8px"><span class="sub">Çıktı</span><code>${esc(T.cikti)}</code>${T.cikti_ozel?`<button class="btn" onclick="J('api/cikti',{varsayilan:true}).then(route)">Arşivin RAPORLAR klasörüne dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button>
@@ -892,9 +900,9 @@ async function gunlukGoster(mod,birim){const x=await J('api/toplu/gunluk?'+qs({m
  const d=document.createElement('dialog');d.className='dlg dlg-gn';d.innerHTML=`<form method="dialog"><h3>Günlük · ${esc(kodOku(birim))}</h3>${x.gunlukler.map(g=>`${x.gunlukler.length>1?`<div class="sub">Bölüm ${esc(g.bolum)} · ${esc(g.zaman)}</div>`:`<div class="sub">${esc(g.zaman)}</div>`}<pre class="tp-log" style="max-height:50vh">${esc(g.metin)}</pre>`).join('')}<div class="dlg-b"><button class="btn pr" value="tamam">Kapat</button></div></form>`;
  document.body.appendChild(d);d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal();d.querySelectorAll('pre').forEach(p=>p.scrollTop=p.scrollHeight)}
 async function topluRapor(ad,yol,goster){const x=await J('api/toplu/ac',{ad,yol,goster:!!goster});if(x&&x.hata)toast(x.hata,6000)}
-let _TM={};async function topluTekrar(mod){const m=_TM[mod];if(!m)return;const x=await J('api/toplu/baslat',{...tpGovde(mod),kapsam:[...new Set(m.hatalar.map(h=>h.birim))],zorla:false});
+let _TM={};async function topluTekrar(mod){const m=_TM[mod];if(!m)return;const x=await topluBaslat({...tpGovde(mod),kapsam:[...new Set(m.hatalar.map(h=>h.birim))],zorla:false});
  if(x.hata)toast(x.hata,10000);else{toast(m.hatalar.length+' klasör yeniden deneniyor');setTimeout(toplu,1500)}}
-async function topluSurdur(mod){const m=_TM[mod];const x=await J('api/toplu/baslat',{...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
+async function topluSurdur(mod){const m=_TM[mod];const x=await topluBaslat({...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
  if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' sürdürülüyor');setTimeout(toplu,1500)}}
 async function eskiDurdur(mod){if(!await dlg({baslik:'Eski işi durdur',metin:'Programın eski sürümüyle başlatılan üretim ve onun açtığı motor / Edge süreçleri kapatılır.',not:'O an işlenen klasör yarım kalır; bitmiş klasörlerin raporları korunur. Sonra yeni sürümle Güncelle diyerek kalanları üretebilirsiniz.',tamam:'Durdur'}))return;
  const x=await J('api/toplu/eski-durdur',{mod});if(x.hata)return toast(x.hata,6000);toast('Eski iş durduruldu; artık yeni sürümle başlatabilirsiniz');toplu()}
