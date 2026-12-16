@@ -71,7 +71,8 @@ def kopya_ihtiyaci(root, kapsamlar, mod='hizli'):
     rapor = len(kaynak) * BPS0.get(mod, 1e5) * 1.5   # ara dosyalar ve PDF için pay
     ayna.parent.mkdir(parents=True, exist_ok=True)
     bos = shutil.disk_usage(ayna.parent).free
-    return {'kopyalanacak': eksik, 'toplam': toplam, 'cekim': len(kaynak), 'gerekli': eksik + rapor + 1e9, 'bos': bos, 'ayna': str(ayna)}
+    pay = max(2e8, 0.2 * (eksik + rapor))   # güvenlik payı: 200 MB ya da %20 (önceden sabit 1 GB'tı, tek klasörde abartılıydı)
+    return {'kopyalanacak': eksik, 'toplam': toplam, 'cekim': len(kaynak), 'gerekli': eksik + rapor + pay, 'bos': bos, 'ayna': str(ayna)}
 
 
 def ayna_esitle(root, haric=()):
@@ -421,9 +422,9 @@ def var_mi(f):   # dosya gerçekten yok mu? (ağ hatasında "yok" denmez: kayıt
         return True
 
 
-def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None):
+def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=None):
     try:
-        es = [x for x in dizin_oku(hedef) if birim_of(x) == birim]
+        es = [x for x in (dizin_oku(hedef) if dz is None else dz) if birim_of(x) == birim]
     except Exception:  # noqa: BLE001
         return None
     if not es or any(x.get('oi') != oi or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
@@ -456,6 +457,19 @@ def dizin_birlestir(hedef, kayitlar):
     finally:
         if aldim:   # yalnız kendi aldığı kilidi siler (60 sn bekleyip alamadıysa başkasınınkine dokunmaz)
             sil(dk)
+
+
+def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
+    """bl içinden ortak klasörde hazır olmayan (üretilmesi gereken) birimler. Yerel kopyadan önce: yalnız bunlar kopyalanır,
+    hiçbiri yoksa kopyalama hiç yapılmaz. Ortak dizin okunamazsa hepsi (güvenli taraf)."""
+    if zorla:
+        return list(bl)
+    try:
+        dz = dizin_oku(hedef)
+    except Exception:  # noqa: BLE001
+        return list(bl)
+    return [(b, u) for b, u in bl
+            if not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz)]
 
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
@@ -608,12 +622,20 @@ def main():
     threading.Thread(target=iptal_izle, daemon=True).start()
     bl = birimler(root, a.kapsam or [''], haric=[hedef.parent, hedef])
     if a.yerel_kopya and bl:
-        ayna = yerel_kopyala(root, a.kapsam or [''], bl, hedef, yaz, durum_k, kayit_yaz, mod)
-        if ayna is None:
-            sys.exit(5)
-        if ayna != root:   # bundan sonra her şey yerel kopyadan okunur; göreli yollar, imzalar ve raporlar aynı kalır
-            root = ayna
-            bl = birimler(root, a.kapsam or [''])
+        # yalnız üretilecek klasörler kopyalanır; hepsi ortak klasörde güncelse kopyalama yapılmaz
+        gerek = uretilecekler(root, bl, hedef, mod + ('+ens' if a.tam and a.ensemble else ''), bicim, a.max_mb, a.zorla)
+        if not gerek:
+            yaz(f'KOPYA gerekmedi: {len(bl)} klasörün hepsi ortak klasörde güncel')
+        else:
+            kk = [b.relative_to(root).as_posix() for b, _ in gerek]
+            if len(gerek) < len(bl):
+                yaz(f'KOPYA yalnız üretilecek {len(gerek)} klasör (güncel olan {len(bl) - len(gerek)} klasör kopyalanmaz)')
+            ayna = yerel_kopyala(root, kk, gerek, hedef, yaz, durum_k, kayit_yaz, mod)
+            if ayna is None:
+                sys.exit(5)
+            if ayna != root:   # bundan sonra her şey yerel kopyadan okunur; göreli yollar, imzalar ve raporlar aynı kalır
+                root = ayna
+                bl = birimler(root, kk)
     # Birim başına iş büyük ölçüde tek çekirdekte (hizalama sonrası görsel çizimi, Edge ile PDF, Excel) yürüdüğünden
     # birimler paralel işlenir. 16 iş parçacığında 4, 8'de (ThinkPad T490s) 2 birim; her birime düşen hizalama işçisi de bölünür.
     cek = os.cpu_count() or 2

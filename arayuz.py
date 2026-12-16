@@ -307,17 +307,19 @@ class State:
     def toplu_durum_api(self):
         """Arayüz için toplu durum: hesap arka planda; 1,5 sn'de bitmezse son bilinen durum döner (ağ yavaşken ekran donmasın)."""
         with self._tl:
-            if self._tth is None or not self._tth.is_alive():
+            # son hesap 8 sn'den yeniyse yeniden başlatılmaz: ağdaki arşivde hesap uzun sürer, 3 sn'lik yoklama onu hiç
+            # bitmeyen bir döngüye sokuyor ve üstteki "güncelleniyor" çubuğu sürekli dönüyordu (16.12.2026)
+            if (self._tth is None or not self._tth.is_alive()) and time.time() - getattr(self, '_toplu_son_t', 0) > 8:
                 self._tth = threading.Thread(target=self._toplu_hesapla, daemon=True); self._tth.start()
             th = self._tth
         th.join(1.5)
         if self._toplu_son is None:   # hiç önbellek yok: beklenir
             th.join()
-        return {**(self._toplu_son or {}), 'guncelleniyor': th.is_alive() or self.guncelleniyor}
+        return {**(self._toplu_son or {}), 'guncelleniyor': self.guncelleniyor, 'hesaplaniyor': bool(th and th.is_alive())}
 
     def _toplu_hesapla(self):
         try:
-            r = self.toplu_durum(); self._toplu_son = r
+            r = self.toplu_durum(); self._toplu_son = r; self._toplu_son_t = time.time()
             TOPLU_ONB.write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
         except Exception:  # noqa: BLE001
             if self._toplu_son is None:
@@ -1118,11 +1120,20 @@ class State:
                     pass
         return True
 
-    def kopya_kontrol(self, mod, kapsam):
+    def kopya_kontrol(self, mod, kapsam, zorla=False, ensemble=False):
+        """Başlatmadan önce: kopyalanacak yalnız üretilecek klasörler (ortak klasörde güncel olanlar kopyalanmaz)."""
         if not self.yerel_kopya_acik():
             return {'kopya': False}
+        mod = mod if mod in ('hizli', 'tam') else 'hizli'
         try:
-            k = tr.kopya_ihtiyaci(self.root, kapsam or [''], mod if mod in ('hizli', 'tam') else 'hizli')
+            hedef = self.cikti_kok() / self.TOPLU[mod]; b = self.bicim_ayar()
+            bl = tr.birimler(self.root, kapsam or [''], haric=[hedef.parent, hedef])
+            bic = [x for x, ac in (('.pdf', b['pdf']), ('.xlsx', b['excel'])) if ac]
+            gerek = tr.uretilecekler(self.root, bl, hedef, mod + ('+ens' if mod == 'tam' and ensemble else ''), bic, b['max_mb'], zorla)
+            if not gerek:
+                return {'kopya': False, 'guncel': True, 'birim': len(bl)}
+            k = tr.kopya_ihtiyaci(self.root, [x.relative_to(self.root).as_posix() for x, _ in gerek], mod)
+            k['birim'], k['birim_top'] = len(gerek), len(bl)
         except Exception as e:  # noqa: BLE001
             return {'kopya': False, 'uyari': str(e)}
         return {**k, 'kopya': True, 'sakla': bool(ayar_oku().get('kopya_sakla')), 'yetmez': k['bos'] < k['gerekli'], 'sure_dk': round(k['kopyalanacak'] / 10e6 / 60)}
@@ -1418,8 +1429,11 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+            if self.path.startswith('/api/toplu/') and self.path != '/api/toplu/kopya-kontrol':
+                st._toplu_son_t = 0   # başlat / duraklat / iptal / sıra: kart bir sonraki yoklamada yeni durumu göstersin
             if self.path == '/api/toplu/kopya-kontrol':   # başlatmadan önce: yerel kopya gerekli mi, ne kadar yer
-                return self.js(st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []]))
+                return self.js(st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
+                                                bool(body.get('zorla')), bool(body.get('ensemble'))))
             if self.path == '/api/toplu/baslat':
                 return self.js(st.toplu_baslat(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                                bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
@@ -1477,7 +1491,8 @@ def make_handler(st):
                 return self.js({'ok': tr.dizin_tazele(st.cikti_kok() / ad, body['mod'], zorla=True)} if ad else {'hata': 'bilinmeyen tür'})
             if self.path == '/api/toplu/ac':
                 ad = str(body.get('ad', ''))
-                if ad not in ('Tam tarama', 'Hızlı tarama'):
+                ad = next((v for v in st.TOPLU.values() if ad.startswith(v)), ad)   # kartta "Tam tarama (modelli)" yazar
+                if ad not in st.TOPLU.values():
                     return self.js({'hata': 'bilinmeyen tür'})
                 d = st.cikti_kok() / ad
                 if body.get('yol'):   # tek rapor: PDF'i aç ya da klasöründe göster
