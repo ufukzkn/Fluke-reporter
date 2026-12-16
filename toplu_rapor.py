@@ -1025,7 +1025,7 @@ GORDUM_JS = ('<script>(()=>{const K="dz_gordum_MOD";let G={};try{G=JSON.parse(lo
              'r.querySelector("details").open=false;uygula()});'
              'const h=document.getElementById("grh");if(h)h.onclick=()=>{document.querySelectorAll("tr.y").forEach(r=>G[r.dataset.k]=1);kaydet();uygula()};'
              'uygula()})()</script>')
-DIZIN_SURUM = 'd4'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
+DIZIN_SURUM = 'd5'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
 
 
 def son_uretim_basi(hedef, dizin):
@@ -1113,7 +1113,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         'tr.y.gor td{background:none}tr.y.gor .yn{background:#d5d9e0;color:#3d4450}tr.y.gor .gr{display:none!important}'
         'body.sd #dz tr:not(.y):not(:first-child){display:none}.sd-l{display:inline-flex;gap:6px;align-items:center;margin-left:10px;cursor:pointer;color:#1b1e24}'
         '</style></head><body>'
-        f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor dizini</h1>'
+        f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor listesi</h1>'
         f'<div style="color:#626a77;margin-bottom:14px">Güncelleme {time.strftime("%d.%m.%Y %H:%M")}'
         + (f' · son çalıştırma {sure_dk:.0f} dk ({birim} klasör, {par} paralel)' if sure_dk is not None else '') + '</div>'
         + (f'<div style="margin:-6px 0 14px;color:#626a77">Son üretimde ({time.strftime("%d.%m.%Y %H:%M", time.localtime(bas))}) '
