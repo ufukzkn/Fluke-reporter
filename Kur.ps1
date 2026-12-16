@@ -89,7 +89,7 @@ if (-not $KisayolYok) {
     $w = New-Object -ComObject WScript.Shell
     foreach ($d in $yerler) {
         $s = $w.CreateShortcut((Join-Path $d 'Fluke Reporter.lnk'))
-        $s.TargetPath = Join-Path $kok '.venv-ml\Scripts\pythonw.exe'; $s.Arguments = '-X utf8 arayuz.py'
+        $s.TargetPath = Join-Path $kok 'Fluke Reporter.cmd'; $s.Arguments = ''; $s.WindowStyle = 7   # simge durumunda: konsol görünmez; "Dosya konumunu aç" program klasörünü gösterir
         $s.WorkingDirectory = $kok; $s.IconLocation = (Join-Path $kok 'assets\fluke_reporter.ico') + ',0'; $s.Save()
         Bilgi "Kısayol: $(Join-Path $d 'Fluke Reporter.lnk')"
     }

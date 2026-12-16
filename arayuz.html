@@ -829,16 +829,25 @@ async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var)return;con
  yamala(el,window._tpEkHTML);window._tpE=E}
 /* Toparla: üretim kararı gerektirmeyen bozuklukları tek seferde düzeltir (yalnız gerektiğinde görünür) */
 const TPN={buyuk:'bölüm sınırı',bicim:'eksik PDF/Excel',hata:'hata'};
+const TPN_UZUN={buyuk:'PDF, e-posta sınırından büyük çıkmış: bölümlere ayrılarak yeniden üretilir',bicim:'PDF ya da Excel dosyası eksik: yeniden üretilir',hata:'son üretimde hata vermiş: yeniden denenir'};
+/* "Toparla ne yapacak?": düğmeye basmadan, yapılacak her işi tek tek gösterir (kapalı gelir; açık kalması hatırlanır) */
+function tpPlanAyrinti(mod,x){const li=a=>a.map(t=>`<li>${t}</li>`).join('');const UL='<ul style="margin:4px 0 0;padding-left:20px">';const B=[];
+ if(x.yeniden.length)B.push(`<b>Yeniden üretilecek klasörler (${x.yeniden.length})</b>${UL}${li(x.yeniden.map(b=>`${esc(b.birim)} — ${TPN_UZUN[b.neden]||esc(b.neden)}`))}</ul>`);
+ if(x.artik.length)B.push(`<b>Kenara alınacak dosyalar (${x.artik.length})</b><span class="sub"> — rapor listesinde kaydı olmayan eski ya da yarım kalmış dosyalar. Silinmez, aynı klasördeki <code>_eski</code> klasörüne taşınır.</span>${UL}${li(x.artik.map(esc))}</ul>`);
+ if(x.kayit.length)B.push(`<b>Kapatılacak iş kayıtları (${x.kayit.length})</b><span class="sub"> — bu bilgisayarda program kapanınca yarıda kalmış üretimlerin kayıtları. İş yönetiminde boşuna "çalışıyor" görünmesinler diye kapatılır; rapor dosyalarına dokunulmaz.</span>`);
+ B.push('<span class="sub">Her seferinde rapor dizini (Dizin.html) de yenilenir. Yeni çekim gelen klasörlere dokunulmaz; onlar için Güncelle.</span>');
+ let ac=false;try{ac=localStorage.getItem('tp_toparla')==='1'}catch(e){}
+ return `<details class="tp-gd" style="flex-basis:100%" ${ac?'open':''} ontoggle="try{localStorage.setItem('tp_toparla',this.open?'1':'0')}catch(e){}"><summary class="sub">Toparla ne yapacak?</summary><div class="sub" style="line-height:1.5">${B.map(b=>`<div style="margin:6px 0">${b}</div>`).join('')}</div></details>`}
 async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{};if(!zorla&&P[mod]&&Date.now()-P[mod].t<15000)return tpPlanCiz(mod);
  const x=await J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);if(!x)return;P[mod]={t:Date.now(),x};tpPlanCiz(mod)}
 function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
- const h=n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>`:'';
+ const h=n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'';
  (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h)yamala(el,h)}
 async function toparla(mod){await tpPlan(mod,true);const x=window._tpP[mod].x,say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
  const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
   x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak']:null,x.kayit.length?[x.kayit.length,'sahipsiz kayıt kapatılacak']:null].filter(Boolean);
  if(!L.length)return toast('Toparlanacak bir şey yok');
- if(!await dlg({baslik:'Toparla · '+TPA[mod][0],ozet:L.map(([v,t])=>[v,t]),not:'Yeni çekim gelen ya da sürümü eskiyen klasörlere dokunulmaz (onlar için Güncelle). Hiçbir dosya silinmez; artıklar _eski, kayıtlar _kapanan klasörüne taşınır.',tamam:'Toparla'}))return;
+ if(!await dlg({baslik:'Toparla · '+TPA[mod][0],ozet:L.map(([v,t])=>[v,t]),not:'Ayrıntılı liste kartta “Toparla ne yapacak?” altında. Hiçbir dosya silinmez: kenara alınan dosyalar _eski klasörüne taşınır. Yeni çekim gelen klasörlere dokunulmaz (onlar için Güncelle).',tamam:'Toparla'}))return;
  const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});if(r.hata)return toast(r.hata,7000);
  toast(r.yapilan.length?r.yapilan.join(' · '):'Dizin yenilendi',7000);delete window._tpP[mod];isIzle();setTimeout(()=>toplu(),1200)}
 async function uyariGizle(k){await J('api/toplu/uyari-gizle',{anahtar:k});toast('Uyarı kapatıldı; aynı durum için bir daha gösterilmez');toplu()}

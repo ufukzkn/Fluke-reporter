@@ -110,6 +110,26 @@ def program_surumu():
 KURULUM_ACILIS = time.time()
 
 
+def kisayol_duzelt():
+    """Eski kurulumların kısayolu .venv-ml içindeki pythonw.exe'yi gösteriyordu ("Dosya konumunu aç" Python klasörüne gidiyordu):
+    bu programa ait masaüstü / Başlat menüsü kısayolları ana klasördeki "Fluke Reporter.cmd"ye çevrilir. Bir kez çalışır."""
+    if os.name != 'nt' or not (ROOT / 'Fluke Reporter.cmd').exists() or ayar_oku().get('kisayol_cmd') == str(ROOT):
+        return
+    ps = r"""
+$w = New-Object -ComObject WScript.Shell; $eski = '%s'; $yeni = '%s'
+$yer = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Fluke Reporter'))
+foreach ($d in $yer) { $l = Join-Path $d 'Fluke Reporter.lnk'
+  if (Test-Path $l) { $s = $w.CreateShortcut($l); if ($s.TargetPath -ieq $eski) { $s.TargetPath = $yeni; $s.Arguments = ''; $s.WindowStyle = 7; $s.Save() } } }
+""" % (str(ROOT / '.venv-ml' / 'Scripts' / 'pythonw.exe').replace("'", "''"), str(ROOT / 'Fluke Reporter.cmd').replace("'", "''"))
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], capture_output=True, timeout=60,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if r.returncode == 0:
+            ayar_yaz(kisayol_cmd=str(ROOT))
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def kurulum_kaydi(st):
     """Ortak kayıt: çıktı klasöründeki _kurulumlar/<bilgisayar>_<kullanıcı>.json. Kim, hangi sürümü, nereden (yerel/ağ)
     çalıştırıyor; program açıkken dakikada bir yenilenir (dosyanın değişme zamanı = 'şu an açık' sinyali). Yalnız
@@ -1589,6 +1609,7 @@ def main():
         PENCERE_HAZIR.set()
     threading.Thread(target=_on_yukle, daemon=True).start()
     threading.Thread(target=kurulum_kaydi, args=(st,), daemon=True).start()
+    threading.Thread(target=kisayol_duzelt, daemon=True).start()
     print('Fluke Reporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return

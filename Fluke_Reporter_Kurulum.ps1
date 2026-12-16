@@ -271,7 +271,7 @@ else {
     }
     foreach ($d in $yerler) {
         $s = $w.CreateShortcut((Join-Path $d 'Fluke Reporter.lnk'))
-        $s.TargetPath = Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'; $s.Arguments = '-X utf8 arayuz.py'
+        $s.TargetPath = Join-Path $Hedef 'Fluke Reporter.cmd'; $s.Arguments = ''; $s.WindowStyle = 7   # simge durumunda: konsol görünmez; "Dosya konumunu aç" program klasörünü gösterir
         $s.WorkingDirectory = $Hedef; $s.IconLocation = (Join-Path $Hedef 'assets\fluke_reporter.ico') + ',0'; $s.Save()
         Bilgi "Kısayol: $(Join-Path $d 'Fluke Reporter.lnk')"
     }
