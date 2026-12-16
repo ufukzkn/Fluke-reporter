@@ -11,7 +11,7 @@ Son güncelleme: 15.12.2026.
 
 ## Teşhis sonrası (kullanıcı ThinkPad'de `tools\Teshis.cmd` çalıştırıp günlüğü pushlayınca)
 - **Program ortak klasörden açılmıyor:** günlükteki arayüz denemesi, paket yükleme süreleri ve ağ hızı incelenecek. `.cmd` dosyaları artık `pushd` kullanıyor (UNC yolunda `cd /d` çalışmıyordu).
-- **Dağıtım (15.12):** Tek repo (Fluke-reporter); teşhisler bitince kullanıcı repoyu public yapacak (temizlemeden; şirket bu bilgilerde hassas değil). Ortak klasörün en üstünde yalnız `dagitim/Fluke Reporter Kurulum.cmd` durur; sihirbaz GitHub'dan git ya da zip ile kurar. Public'ten önce: `teshis` dalını silip günlükleri ayrı özel bir yere yönlendirmek önerildi (cevap bekliyor).
+- **Dağıtım (15.12):** Tek repo (Fluke-reporter); teşhisler bitince kullanıcı repoyu public yapacak (temizlemeden; şirket bu bilgilerde hassas değil). Ortak klasörün en üstünde yalnız `Fluke_Reporter_Kurulum.cmd` (programdakiyle aynı dosya; yanında sihirbaz yoksa GitHub'dan indirir) durur; sihirbaz GitHub'dan git ya da zip ile kurar. Public'ten önce: `teshis` dalını silip günlükleri ayrı özel bir yere yönlendirmek önerildi (cevap bekliyor).
 - **Kurulum sihirbazı + ortak kayıt yeri** (yapıldı; kullanıcının tarifi):
   - Herkes programı kendi C: diskine kurar. Sihirbaz GitHub'daki en güncel sürümü çeker (git), kurulum yerini ve masaüstü kısayolunu sorar.
   - Ortak klasörde yalnız kayıtlar durur: rapor dizini, çekim ve pano kayıtları, kim, ne zaman, hangi program sürümüyle üretti, şu an kullanımda mı.

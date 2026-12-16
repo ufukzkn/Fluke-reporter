@@ -3,7 +3,7 @@
 Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktısı üreten Python pilotu. Yüklenen orijinal çekimler üzerinde yazma yapmaz.
 
 ## En kolay kurulum: Kurulum sihirbazı (ortak klasördeki herkes için)
-Ortak klasörün en üstüne yalnız `dagitim\Fluke Reporter Kurulum.cmd` dosyası konur; herkes ona çift tıklar. Dosya en güncel sihirbazı GitHub'dan indirip çalıştırır (repo herkese açık olmalı). Sihirbaz:
+Ortak klasörün en üstüne yalnız `Fluke_Reporter_Kurulum.cmd` dosyası konur; herkes ona çift tıklar. Dosya en güncel sihirbazı GitHub'dan indirip çalıştırır (repo herkese açık olmalı). Sihirbaz:
 1. programı bu bilgisayarın kendi diskine kurar (varsayılan `%USERPROFILE%\FlukeReporter`; yeri sorar). git ve GitHub erişimi varsa en güncel sürümü çeker, yoksa ortak klasördeki sürümü kopyalar;
 2. model dosyalarını ortak klasörden alır, Python ortamını kurar (`Kur.ps1`; ilk kurulumda 5–20 dk);
 3. arşiv klasörünü önerir (yanındaki `2026 KAYITLARI` gibi), masaüstü ve Başlat menüsü kısayollarını sorar.

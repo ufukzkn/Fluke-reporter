@@ -1,4 +1,4 @@
-﻿# Fluke Reporter kurulum sihirbazı (Kurulum_Sihirbazi.cmd çağırır).
+﻿# Fluke Reporter kurulum sihirbazı (Fluke_Reporter_Kurulum.cmd çağırır).
 # Programı bu bilgisayarın KENDİ diskine kurar; ortak klasörde yalnız arşiv, raporlar ve kayıtlar kalır.
 # (Teşhis 15.12.2026: program ortak klasörden çalışınca paketlerin yüklenmesi dakikalar sürüyor, pencere açılmıyordu.)
 # Yeniden çalıştırmak güvenlidir: var olan kurulumu günceller/onarır, ayarlara ve önbelleğe dokunmaz, hiçbir şey silmez.
@@ -7,7 +7,7 @@ param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$Ortam
 $ErrorActionPreference = 'Continue'
 $GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'   # herkese açık repo (oturum gerekmez)
 $MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
-# Kaynak: başlatıcının (Fluke Reporter Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
+# Kaynak: başlatıcının (Fluke_Reporter_Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
 $kaynak = if ($Kaynak) { $Kaynak.TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $ZIP = 'https://github.com/ufukzkn/Fluke-reporter/archive/refs/heads/main.zip'
@@ -235,7 +235,7 @@ else {
 Write-Host ""
 Write-Host ("Kurulum tamam ({0:N0} sn). Program: {1}" -f ((Get-Date) - $t0).TotalSeconds, $Hedef) -ForegroundColor Green
 if ($OrtamAtla -or $Acma -or -not (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'))) { Mesaj "Fluke Reporter kurulumu tamamlandı.`n`nKonum: $Hedef" }
-Bilgi "Güncellemek için: programdaki Güncelle düğmesi (git varsa) ya da ortak klasördeki 'Fluke Reporter Kurulum.cmd' yeniden çalıştırılır."
+Bilgi "Güncellemek için: programdaki Güncelle düğmesi (git varsa) ya da ortak klasördeki 'Fluke_Reporter_Kurulum.cmd' yeniden çalıştırılır."
 if ($kaynakProgram) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
 if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and (Evet "Fluke Reporter $(if ($guncelle) { 'güncellendi' } else { 'kurulumu tamamlandı' }).`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'Fluke Reporter' kısayoluyla açabilirsiniz.")) {
     Start-Process (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe') -ArgumentList '-X', 'utf8', 'arayuz.py' -WorkingDirectory $Hedef

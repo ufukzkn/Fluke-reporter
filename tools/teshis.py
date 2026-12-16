@@ -27,10 +27,11 @@ import urllib.request
 KOK = pathlib.Path(__file__).resolve().parent.parent
 HIZLI = 'hizli' in sys.argv[1:]
 IKINCI = 'ikinci' in sys.argv[1:]   # Teshis2.cmd: ilk teşhiste ölçülemeyenler (arşiv, kurulum araçları, yerel kurulum)
+KOPYA = 'kopya' in sys.argv[1:]     # Teshis3.cmd: arşivi yerel diske geçici kopyalama süresi (kopyalayıp üretme yöntemi için)
 NW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 GUN = KOK / 'teshis'
 GUN.mkdir(exist_ok=True)
-LOG = GUN / f'teshis{"2" if IKINCI else ""}_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
+LOG = GUN / f'teshis{"3" if KOPYA else "2" if IKINCI else ""}_{platform.node()}_{time.strftime("%Y%m%d_%H%M")}.txt'
 _f = open(LOG, 'w', encoding='utf-8')
 ADIM = [0]
 TOPLAM = 7
@@ -430,7 +431,7 @@ def ikinci():
         adimlar += [(paketler, (yerel_py, yerel_k, f'Yerel kurulumda paket yükleme süreleri ({yerel_k})')),
                     (arayuz_dene, (yerel_py, yerel_k, 'Yerel kurulumdan arayüz başlatma denemesi'))]
     else:
-        adimlar += [(lambda: (adim('Yerel kurulum', 'anında'), yaz('  Yerel kurulum yok (%USERPROFILE%\\FlukeReporter). Kurulum_Sihirbazi.cmd çalıştırıldıktan sonra bu teşhis tekrarlanırsa yerel açılış hızı da ölçülür.')), ()),
+        adimlar += [(lambda: (adim('Yerel kurulum', 'anında'), yaz('  Yerel kurulum yok (%USERPROFILE%\\FlukeReporter). Fluke_Reporter_Kurulum.cmd çalıştırıldıktan sonra bu teşhis tekrarlanırsa yerel açılış hızı da ölçülür.')), ()),
                     (arayuz_dene, (None, None, 'Bu klasörden arayüz başlatma denemesi (pencere artık açılıyor mu?)'))]
     for f, arg in adimlar:
         try:
@@ -443,6 +444,133 @@ def ikinci():
     if 'gonderme' not in sys.argv[1:]:
         yaz_ = print
         yaz_('\nGünlük GitHub\'a (ayrı "teshis" dalına) gönderiliyor (sormadan; programın kendisi değişmez)...')
+        gonder(LOG)
+
+
+def arsiv_sec():
+    """Arşiv: ayar > kurulum yeri > program klasörünün yanı > Windows klasör seçme penceresi."""
+    import re
+    a = ayarlar().get('arsiv')
+    if a and os.path.isdir(a):
+        return a
+    t = tahmini_arsiv()
+    if t:
+        return t
+    for d in (KOK.parent, KOK.parent.parent):
+        try:
+            x = sorted(y for y in d.iterdir() if y.is_dir() and re.fullmatch(r'\d{4} KAYITLARI', y.name))
+        except OSError:
+            continue
+        if x:
+            return str(x[-1])
+    yaz('  Arşiv bulunamadı: klasör seçme penceresi açılıyor (ör. 2026 KAYITLARI)...')
+    r = ps("Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.FolderBrowserDialog; "
+           "$d.Description='Termal kayıt (arşiv) klasörünü seçin (ör. 2026 KAYITLARI)'; if($d.ShowDialog() -eq 'OK'){$d.SelectedPath}", 600)
+    return r if r and os.path.isdir(r) else ''
+
+
+def kopya():
+    """Kopyalayıp üretme yöntemi için: arşivin yerel diske ilk kopyası ve sonraki eşitlemeler ne kadar sürer,
+    ağdan okumaya göre ne kazandırır. Kaynağa yazmaz (robocopy yalnız okur); kopya sonunda sorulur."""
+    import random
+    import threading
+    global TOPLAM
+    TOPLAM = 6
+    yaz('FLUKE REPORTER TEŞHİS 3 (arşivi yerel diske geçici kopyalama süresi)')
+    yaz('Günlük:', LOG)
+    t0 = time.time()
+    ortam()
+    adim('Arşiv ve içeriği (RAPORLAR hariç)', 'ağda 10 sn - 3 dk')
+    arsiv = arsiv_sec()
+    if not arsiv:
+        yaz('  Arşiv seçilmedi; ölçülemedi.'); return
+    yaz('  Arşiv:', arsiv, '|', surucu_turu(arsiv))
+    t = time.perf_counter()
+    dosyalar, boyut, uzanti = [], 0, {}
+    for kok, dirs, fs in os.walk(arsiv):
+        dirs[:] = [d for d in dirs if d.upper() != 'RAPORLAR']
+        for f in fs:
+            y = os.path.join(kok, f)
+            try:
+                b = os.path.getsize(y)
+            except OSError:
+                continue
+            dosyalar.append((y, b)); boyut += b
+            e = os.path.splitext(f)[1].lower() or '(uzantısız)'
+            uzanti[e] = uzanti.get(e, 0) + 1
+    t_liste = time.perf_counter() - t
+    yaz(f'  Listeleme: {len(dosyalar)} dosya, {boyut / 1e9:.2f} GB, {t_liste:.1f} sn')
+    yaz('  Türler   :', ', '.join(f'{k} {v}' for k, v in sorted(uzanti.items(), key=lambda x: -x[1])[:8]))
+    hedef = pathlib.Path(os.environ.get('USERPROFILE', 'C:\\')) / 'FlukeReporter_gecici_arsiv' / pathlib.Path(arsiv).name
+    bos = shutil.disk_usage(hedef.anchor).free
+    yaz(f'  Kopya yeri: {hedef} | {surucu_turu(hedef.anchor)} | {bos / 1e9:.1f} GB boş')
+    if bos < boyut * 1.2 + 2e9:
+        yaz('  Yerel diskte yeterli yer yok; kopyalanmadı.'); return
+
+    def robocopy(baslik):
+        """Kaynak salt okunur; /MT:8 paralel; ilerleme her 15 sn hedef boyutundan yazılır."""
+        hedef.mkdir(parents=True, exist_ok=True)
+        bitti = threading.Event()
+
+        def izle():
+            ts = time.perf_counter()
+            while not bitti.wait(15):
+                b = sum(f.stat().st_size for f in hedef.rglob('*') if f.is_file())
+                yaz(f'    ... {time.perf_counter() - ts:5.0f} sn: {b / 1e9:.2f} / {boyut / 1e9:.2f} GB')
+        th = threading.Thread(target=izle, daemon=True); th.start()
+        t = time.perf_counter()
+        r = subprocess.run(['robocopy', arsiv, str(hedef), '/E', '/XD', 'RAPORLAR', '/MT:8', '/R:1', '/W:1', '/NP', '/NFL', '/NDL', '/NJH'],
+                           capture_output=True, text=True, encoding='oem', errors='replace', creationflags=NW)
+        sn = time.perf_counter() - t
+        bitti.set()
+        ozet = [x.rstrip() for x in r.stdout.splitlines() if x.strip()][-6:]   # robocopy özet tablosu (dil Windows'a göre)
+        yaz(f'  {baslik}: {sn:.1f} sn ({boyut / 1e6 / max(sn, .01):.1f} MB/s) | robocopy çıkış {r.returncode}' + (' (HATA)' if r.returncode >= 8 else ''))
+        for x in ozet:
+            yaz('    ' + x)
+        return sn
+
+    adim('İlk kopyalama (ağ -> yerel disk, 8 paralel)', f'~{boyut / 1e9:.1f} GB; ağ hızına göre 1-20 dk')
+    sn1 = robocopy('İlk kopya')
+    adim('Eşitleme (değişiklik yokken yeniden; her üretimden önce yapılacak iş)', '5 sn - 2 dk')
+    sn2 = robocopy('Eşitleme')
+    adim('Okuma hızı: ağdan ve yerel kopyadan aynı 150 IS2', '10 sn - 2 dk')
+    is2 = [y for y, _ in dosyalar if y.lower().endswith('.is2')]
+    ornek = random.Random(7).sample(is2, min(150, len(is2)))
+    def oku(liste):
+        t = time.perf_counter(); n = 0
+        for y in liste:
+            with open(y, 'rb') as f:
+                n += len(f.read())
+        return time.perf_counter() - t, n
+    s_ag, n = oku(ornek)
+    s_yr, _ = oku([str(hedef / os.path.relpath(y, arsiv)) for y in ornek])
+    yaz(f'  Ağdan   : {s_ag:.2f} sn ({s_ag / max(len(ornek), 1) * 1000:.0f} ms/çekim, {n / 1e6 / max(s_ag, .01):.1f} MB/s)')
+    yaz(f'  Yerelden: {s_yr:.2f} sn ({s_yr / max(len(ornek), 1) * 1000:.0f} ms/çekim)  (yeni yazıldığı için önbellekten gelebilir)')
+    adim('Özet (bütün arşiv için)', 'anında')
+    ag_tum = s_ag / max(len(ornek), 1) * len(is2)
+    sr = lambda x: f'{x:.0f} sn' if x < 90 else f'{x / 60:.1f} dk'
+    yaz(f'  IS2 sayısı                      : {len(is2)}')
+    yaz(f'  Ağdan bir kez okuma (tahmini)  : {sr(ag_tum)}')
+    yaz(f'  İlk kopya                       : {sr(sn1)} (bir kez)')
+    yaz(f'  Sonraki eşitleme (değişiklik yok): {sr(sn2)} (her üretimden önce)')
+    yaz('  Not: rapor üretiminde süreyi çoğunlukla analiz (model) belirler; okuma farkı bunun yanında küçük kalabilir.')
+    yaz('  Kopyayla üretim süresi = ilk kopya (ya da eşitleme) + aynı üretimin yerel kopyadan süresi.')
+    yaz('  Dikkat: analiz önbelleği çekimin içeriğine göre tutulur; aynı çekimler ikinci kez üretilirse analiz yapılmaz.')
+    yaz('  Adil karşılaştırma için iki yöntem ayrı ve boş önbellekle (ya da yalnız hızlı tarama ile) ölçülmeli.')
+    yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}')
+    yaz(f'Yerel kopya duruyor: {hedef}')
+    _f.close()
+    try:
+        c = input('\nYerel kopya silinsin mi? Demo için tutmak isterseniz Enter (H). (E/H): ').strip().lower()
+    except EOFError:
+        c = ''
+    if c in ('e', 'evet'):
+        t = time.perf_counter(); shutil.rmtree(hedef.parent, ignore_errors=True)
+        print(f'Silindi ({time.perf_counter() - t:.1f} sn).')
+    else:
+        print('Tutuldu. Programda Ayarlar > arşiv olarak bu klasörü seçip demo üretebilirsiniz. İşiniz bitince klasörü silin.')
+    if 'gonderme' not in sys.argv[1:]:
+        print('\nGünlük GitHub\'a (ayrı "teshis" dalına) gönderiliyor (sormadan; programın kendisi değişmez)...')
         gonder(LOG)
 
 
@@ -524,6 +652,8 @@ if __name__ == '__main__':
         else:
             print('Gönderilecek günlük:', son[-1].name)
             gonder(son[-1])
+    elif KOPYA:
+        kopya()
     elif IKINCI:
         ikinci()
     else:
