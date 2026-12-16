@@ -842,6 +842,9 @@ class State:
                 kendi = [x for x in cl if x.get('pc') == ben and x.get('ilerleme')]
                 if r['calisiyor'] and kendi:   # bu çalıştırmanın canlı sayaçları (klasör bitince güncellenir)
                     r['ilerleme'] = max(kendi, key=lambda x: x.get('basla_ts', 0))['ilerleme']
+                kk = [x for x in cl if x.get('pc') == ben and x.get('kopya')]
+                if r['calisiyor'] and kk:   # yerel kopya aşaması (rapor üretimi başlamadan): çubukta gösterilir
+                    r['kopya'] = max(kk, key=lambda x: x.get('basla_ts', 0))['kopya']
                 r['durduruluyor'] = r['calisiyor'] and tr.durdur_yolu(d, platform.node()).exists()
                 diger = [x for x in cl if x.get('pc') != ben]
                 kl = kilit_bilgi(d)
@@ -858,6 +861,8 @@ class State:
                     mm = next((m for m in (_re.search(r'birim=(\d+)', x) for x in son if ' BASLA ' in x) if m), None); r['birim'] = int(mm.group(1)) if mm else None
                     r['biten'] = len({x.split('[', 1)[1].split('/', 1)[0] for x in son if ' TAMAM [' in x})
                     r['hata'] = sum(1 for x in son if ' HATA ' in x and 'yerel kopya' not in x)
+                    kt = next((x for x in son if ' KOPYA tamam' in x), None)   # bu çalıştırmada yerel kopya yapıldı mı, kaç sn
+                    mm = _re.search(r'· (\d+) sn', kt or ''); r['kopya_sn'] = int(mm.group(1)) if mm else None
                     hat = {}
                     for x in son:   # bu çalıştırmanın hataları, klasör bazında (yeniden denemek için)
                         mm = _re.search(r' HATA (.+?)(?: bölüm \d+)?: (.*)$', x)
