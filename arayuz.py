@@ -777,7 +777,7 @@ class State:
                 sat = g.read_text(encoding='utf-8').strip().splitlines()
                 bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
                 son = sat[bas:] if bas is not None else []
-                bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU '))
+                bitti = bool(son) and any(k in son[-1] for k in (' BITTI ', ' DURDURULDU ', ' IPTAL '))
                 cl = calisanlar(d); ben = platform.node()
                 r['calisiyor'] = benim or any(x.get('pc') == ben for x in cl)   # bu bilgisayarın üretimi (uygulama yeniden açılmış olabilir)
                 kendi = [x for x in cl if x.get('pc') == ben and x.get('ilerleme')]
@@ -805,7 +805,7 @@ class State:
                         if mm and (self.root / mm.group(1)).is_dir():
                             hat[mm.group(1).replace('\\', '/')] = mm.group(2)[:220]
                     r['hatalar'] = [{'birim': k, 'mesaj': v} for k, v in hat.items()]
-                    r['durduruldu'] = ' DURDURULDU ' in son[-1] and not r['calisiyor']
+                    r['durduruldu'] = ' DURDURULDU ' in son[-1] and not r['calisiyor'] and son[-1] != self.iptal_isareti(mod)
                     t0 = time.mktime(time.strptime(son[0][:19], '%d.%m.%Y %H:%M:%S'))
                     r['basla'] = son[0][:16]
                 # tüm arşiv süresi: en çok klasörlü, BITTI ile biten son çalıştırma (sonraki kısmi düzeltmeler sayılmaz)
@@ -814,7 +814,7 @@ class State:
                     if ' BASLA ' not in x:
                         continue
                     mb = _re.search(r'birim=(\d+)', x); n = int(mb.group(1)) if mb else 0
-                    bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y), None)
+                    bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y or ' IPTAL ' in y), None)
                     j = sat.index(bit, i + 1) if bit else i
                     uretti = any(' TAMAM ' in y and 'güncel' not in y for y in sat[i + 1:j])
                     if bit and ' BITTI ' in bit and uretti and (tum is None or n >= tum[0]):
@@ -824,7 +824,7 @@ class State:
                     r['tum'] = {'birim': tum[0], 'basla': tum[1], 'dk': tum[2]}
                 # hız (tahmini süre için): üretim yapan son çalıştırmanın süresi / ürettiği çekim (güncel diye atlananlar sayılmaz)
                 for i in reversed([i for i, x in enumerate(sat) if ' BASLA ' in x]):
-                    bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y), None)
+                    bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y or ' IPTAL ' in y), None)
                     if not bit or ' BASLA ' in bit:
                         continue
                     j = sat.index(bit, i + 1)
@@ -1110,6 +1110,32 @@ class State:
         self.sira_yaz()
         return {'ok': True}
 
+    @staticmethod
+    def iptal_isareti(mod):   # duraklatılmış üretimi "iptal et": o duraklatma satırı artık Sürdür göstermez
+        try:
+            return (OUT / f'_toplu_{mod}_iptal.txt').read_text(encoding='utf-8')
+        except OSError:
+            return None
+
+    def toplu_iptal(self, mod):
+        """Çalışıyorsa hemen durdurur (toplu_rapor yarım klasörleri ortak klasöre yazmadan çıkar); duraklatılmışsa Sürdür'ü kaldırır."""
+        if mod not in self.TOPLU:
+            return {'hata': 'bilinmeyen tür'}
+        p = self.toplu_p.get(mod)
+        if p and p.poll() is None:
+            f = OUT / '_toplu' / mod / '_iptal'; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
+            return {'ok': True, 'calisiyor': True}
+        m = next((x for x in self.toplu_durum()['modlar'] if x['mod'] == mod), {})
+        if m.get('calisiyor'):
+            return {'hata': 'Bu üretim başka bir pencereden ya da bilgisayardan başlatılmış; buradan iptal edilemez, Duraklat\'ı kullanın.'}
+        d = self.cikti_kok() / self.TOPLU[mod] / '_uretim_gunlugu.txt'
+        try:
+            son = [x.rstrip('\n') for x in d.read_text(encoding='utf-8').splitlines() if x.strip()][-1]
+            (OUT / f'_toplu_{mod}_iptal.txt').write_text(son, encoding='utf-8')
+        except (OSError, IndexError):
+            pass
+        return {'ok': True}
+
     def toplu_durdur(self, mod):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
@@ -1308,6 +1334,8 @@ def make_handler(st):
             if self.path == '/api/toplu/eski-durdur':   # bu bilgisayardaki eski sürüm üretimini durdur (arayüz onay aldıktan sonra)
                 ad = st.TOPLU.get(str(body.get('mod', '')))
                 return self.js(tr.eski_durdur(st.cikti_kok() / ad / '_kilit.json') if ad else {'hata': 'bilinmeyen tür'})
+            if self.path == '/api/toplu/iptal':
+                return self.js(st.toplu_iptal(str(body.get('mod', ''))))
             if self.path == '/api/toplu/durdur':
                 return self.js(st.toplu_durdur(str(body.get('mod', ''))))
             if self.path == '/api/guncelle':

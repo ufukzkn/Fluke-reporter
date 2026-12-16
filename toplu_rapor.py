@@ -33,6 +33,7 @@ from rapor_index import AYAR, OUT, SURUM_IMZASI, is2_bilgi, rapor_dosya  # noqa:
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
+ALT_SURECLER = []   # bu çalıştırmanın başlattığı süreçler: İptal'de ağaçlarıyla kapatılır
 BPS0 = {'hizli': 100_000, 'tam': 110_000}
 
 
@@ -108,9 +109,11 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
     try:
         for kay, hed, desen, ek in islerler:
             hed.mkdir(parents=True, exist_ok=True)
-            r = subprocess.run(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:2', '/W:2',
-                                '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-            if r.returncode >= 8:
+            r = subprocess.Popen(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:2', '/W:2',
+                                  '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            ALT_SURECLER.append(r)
+            if r.wait() >= 8:
                 yaz(f'UYARI yerel kopya: {kay} kopyalanamadı (robocopy {r.returncode}); çekimler ağdan okunacak'); return root
     finally:
         bitti.set(); durum_k.pop('kopya', None)
@@ -503,11 +506,41 @@ def main():
     gun = open(hedef / '_uretim_gunlugu.txt', 'a', encoding='utf-8')
     kilit = threading.Lock()
 
+    iptal_oldu = threading.Event()
+
     def yaz(m):
+        if iptal_oldu.is_set() and not m.startswith('IPTAL'):   # iptalden sonra kapanan motorların hataları yazılmaz
+            return
         line = time.strftime('%d.%m.%Y %H:%M:%S ') + m
         with kilit:
             print(line, flush=True); gun.write(line + '\n'); gun.flush()
 
+    iptal_f = is_kok / '_iptal'   # arayüzün "İptal et" isteği: hemen durulur, yarım klasörler ortak klasöre yazılmaz
+    iptal_f.unlink(missing_ok=True)
+
+    def iptal_izle():
+        while not iptal_f.exists():
+            time.sleep(1)
+        durdur.touch(); iptal_oldu.set()
+        try:
+            n = len(dizin)
+        except NameError:   # henüz kopyalama/hazırlık aşamasında
+            n = 0
+        yaz(f'IPTAL kullanıcı iptal etti; yarıda kalan klasörler ortak klasöre yazılmadı · {n} rapor hazır')
+        for q in list(ALT_SURECLER):   # bu çalıştırmanın başlattığı süreçler (motorlar, kopyalama) ve onların alt süreçleri
+            try:
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(q.pid)], capture_output=True,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            except OSError:
+                pass
+        for f in [kf, *tutulan, durdur, iptal_f]:
+            sil(f)
+        try:
+            gun.close()
+        except OSError:
+            pass
+        os._exit(6)
+    threading.Thread(target=iptal_izle, daemon=True).start()
     bl = birimler(root, a.kapsam or [''], haric=[hedef.parent, hedef])
     if a.yerel_kopya and bl:
         ayna = yerel_kopyala(root, a.kapsam or [''], bl, hedef, yaz, durum_k, kayit_yaz, mod)
@@ -546,7 +579,7 @@ def main():
                                            text=True, encoding='utf-8', errors='replace',
                                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             with kilit:
-                isciler.append(p)
+                isciler.append(p); ALT_SURECLER.append(p)
         try:
             p.stdin.write(json.dumps({'argv': argv, 'log': str(log)}, ensure_ascii=False) + '\n'); p.stdin.flush()
             for satir in p.stdout:   # kütüphanelerin doğrudan yazdıkları atlanır; yalnız SONUC satırı beklenir
