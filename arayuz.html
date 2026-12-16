@@ -766,7 +766,7 @@ async function toplu(T0){clearTimeout(window._tpT);const T=T0||await J('api/topl
  ${klasorKart(T)}<div id="tpeksik">${window._tpEkHTML||''}</div>
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam tarama; tüm arşiv. Tam taramada kartındaki yöntem ve cihaz kullanılır.">${IC.oynat}Hızlı tarama + tam tarama, sırayla</button><label class="sub" title="Güncel sayılan raporlar da baştan üretilir"><input type="checkbox" id="tz_ikisi" ${window._tzIkisi?'checked':''} onchange="window._tzIkisi=this.checked"> güncel olsa da yeniden üret</label></div>${siraKart(T)}
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>
- <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> ${window._isyOzet||'<span class="sub">çalışan, takılan ya da yarım kalan işler</span>'}</summary><div id="isyg">${window._isyHTML||'<p class="sub">Yükleniyor…</p>'}</div></details>`;
+ <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> ${window._isyOzet||'<span class="sub">çalışan, takılan ya da yarım kalan işler</span>'}</summary><div id="isyg">${window._isy?isyCiz(window._isy,true):'<p class="sub">Yükleniyor…</p>'}</div></details>`;
  if(document.querySelector('#main>h1')?.textContent==='Klasör başına raporlar')yamala($('#main'),_tpHtml);else $('#main').innerHTML=_tpHtml;
  tpEksik(T);if(isyAcik()&&!window._isyT)isyYukle();
  if(mesgul||T.kuyruk.length||T.guncelleniyor)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus,.tp-km[open]'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
@@ -776,6 +776,10 @@ const ISD={calisiyor:['Çalışıyor','#2e9d4f'],gecikiyor:['Sinyal gecikiyor','
 const dkYaz=sn=>sn<90?Math.round(sn)+' sn önce':sn<5400?Math.round(sn/60)+' dk önce':(sn/3600).toFixed(1).replace('.',',')+' sa önce';
 window._isyBekle={};
 async function isyYukle(){clearTimeout(window._isyT);window._isyT=null;const el=$('#isyg');if(!el)return;let X;try{X=await J('api/isyon')}catch(e){return}window._isy=X;
+ isyCiz(X);if(tab==='toplu'&&isyAcik())window._isyT=setTimeout(isyYukle,5000)}
+/* İş yönetimi içeriği: açık "Ayrıntı" kutuları (_isyAc) her çizimde o anki hâliyle yazılır. sadeceHTML: Toplu sekmesi
+   yeniden çizilirken bayat HTML yerine bununla (16.12.2026'ya dek eski kopya 3 sn'de bir açık Ayrıntı'yı kapatıyordu). */
+function isyCiz(X,sadeceHTML){
  const I=X.isler,P=X.surecler,AC=window._isyAc||(window._isyAc={});
  const dikkat=j=>['yanit_yok','sahipsiz','terk'].includes(j.durum);
  const D=I.filter(dikkat),C=I.filter(j=>!dikkat(j));
@@ -806,9 +810,9 @@ async function isyYukle(){clearTimeout(window._isyT);window._isyT=null;const el=
  const h=(I.length?grup('Dikkat istiyor',D)+grup('Çalışıyor',C):'<p class="sub isy-bos">Şu an çalışan ya da yarım kalmış iş yok.</p>')
   +`<details class="isy-dg" ${AC._dg?'open':''} ontoggle="window._isyAc._dg=this.open"><summary class="sub">Diğer ayrıntılar${P.length?` · ${P.length} süreç`:''}${X.sira.length?' · ortak sıra':''}${X.gunluk.length?' · son işlemler':''}</summary>${diger}</details>`;
  window._isyHTML=h;window._isyOzet=(C.length?`<span class="cip" style="border-color:#2e9d4f;color:#2e9d4f">${C.length} çalışıyor</span> `:'')+(D.length?`<span class="cip" style="border-color:#e8590c;color:#e8590c">${D.length} dikkat istiyor</span>`:'')||'<span class="sub">çalışan ya da yarım kalmış iş yok</span>';
+ if(sadeceHTML)return h;
  const ozEl=document.querySelector('.tp-isy>summary');if(ozEl)yamala(ozEl,`<b>İş yönetimi</b> ${window._isyOzet}`);
- if($('#isyg'))yamala($('#isyg'),h);
- if(tab==='toplu'&&isyAcik())window._isyT=setTimeout(isyYukle,5000)}
+ if($('#isyg'))yamala($('#isyg'),h);return h}
 async function isyEylem(tur,mod,pc,pid){const j=(window._isy?.isler||[]).find(x=>x.mod===mod&&x.pc===pc&&x.pid===pid);const ad=j?j.ad:'Süreç';
  const M={durdur:['Durdur',`Bu bilgisayardaki ${ad} işi duraklatılır: yeni klasör başlamaz, sürmekte olan motor birkaç saniye içinde durur.`,'Bitmiş klasörlerin raporları korunur; yarım klasör sonraki üretimde kaldığı yerden sürer. Hiçbir dosya silinmez. 60 sn içinde durmazsa zorla kapatmak için ayrıca sorulur.'],
   zorla:['Zorla kapat','Süreç ve alt süreçleri (rapor motoru, Edge) hemen kapatılır.','O an yazılan klasör yarım kalır; bitmiş klasörler korunur. Kayıtları kalırsa "Sahipsiz kayıtları kapat" ile kapatabilirsiniz.'],
