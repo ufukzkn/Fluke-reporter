@@ -281,7 +281,7 @@ class State:
         self.status, self.kaynak, self.t = [], {}, ''
         try:
             o = json.loads(DURUM_ONB.read_text(encoding='utf-8'))
-            if o.get('root') == str(self.root) and o.get('surum') == 2:
+            if o.get('root') == str(self.root) and o.get('surum') == 3:
                 self.status, self.t = o['status'], o['t']
                 self.kaynak = {(g, k): v for g, k, v in o['kaynak']}
         except Exception:  # noqa: BLE001   bozuk / eski önbellek: sessizce yeniden hesaplanır
@@ -418,6 +418,7 @@ class State:
                         tp_.append({'mod': mod, 'ad': self.TOPLU[mod], 'yol': x['yol'], 'zaman': x.get('zaman', 0),
                                     'parca': f"{x.get('bolum', 1)}/{x.get('bolumler', 1)}" if x.get('bolumler', 1) > 1 else ''})
             p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [], toplu=tp_,
+                     tam=any(t['mod'] == 'tam' for t in tp_), hizli=any(t['mod'] == 'hizli' for t in tp_),
                      durum='Çekim yok' if n == 0 else 'Tam taramada' if any(t['mod'] == 'tam' for t in tp_)
                      else 'Hızlı taramada' if tp_ else 'Raporlanmadı')
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
@@ -425,7 +426,7 @@ class State:
         self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
         try:   # sonraki açılış bunu hemen gösterir
             tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
-            tmp.write_text(json.dumps({'surum': 2, 'root': str(self.root), 't': self.t, 'status': self.status,
+            tmp.write_text(json.dumps({'surum': 3, 'root': str(self.root), 't': self.t, 'status': self.status,
                                        'kaynak': [[g, k, v] for (g, k), v in kaynak.items()]}, ensure_ascii=False), encoding='utf-8')
             os.replace(tmp, DURUM_ONB)
         except OSError:
