@@ -61,6 +61,15 @@ def _ag_yolu_(p):
     return _ag_yolu(p)
 
 
+PALET_BG = {
+    'mevcut': ('#f6f7f9', '#0f1115'),
+    'notr':   ('#e7e8ea', '#202225'),
+    'sicak':  ('#f2ede4', '#1d1a16'),
+    'orman':  ('#eaf1ea', '#0e1d16'),
+    'kum':    ('#e9e3d8', '#2a2520'),
+}
+
+
 def ayar_oku():
     try:
         return json.loads(AYAR_F.read_text(encoding='utf-8'))
@@ -1027,6 +1036,7 @@ class State:
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
+                'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
                 'kopya_sakla': bool(a.get('kopya_sakla')), 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9,
                 'birimler': self.toplu_birimler()}
 
@@ -1583,6 +1593,8 @@ def make_handler(st):
                     ayar_yaz(kopya_sakla=bool(body['kopya_sakla'])); st._temiz = False; return self.js({'ok': True})
                 if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
                     ayar_yaz(hizalama='hassas' if body['hizalama'] == 'hassas' else 'hizli'); return self.js({'ok': True})
+                if 'palet' in body:   # arayüz renk paleti: mevcut (varsayılan) | notr | sicak | orman | kum
+                    ayar_yaz(palet=body['palet'] if body['palet'] in PALET_BG else 'mevcut'); return self.js({'ok': True})
                 if 'excel' in body or 'pdf' in body or 'max_mb' in body:   # toplu üretimin biçimleri ve PDF parça sınırı
                     a = ayar_oku(); y = {k: bool(body[k]) for k in ('excel', 'pdf') if k in body}
                     if not y.get('excel', bool(a.get('excel'))) and not y.get('pdf', a.get('pdf', True) is not False):
@@ -1751,8 +1763,9 @@ def webview_pencere(url, ikon=None, st=None):
                 acik = bool(winreg.QueryValueEx(k, 'AppsUseLightTheme')[0])
         except OSError:
             pass
+    pbg = PALET_BG.get(ayar_oku().get('palet'), PALET_BG['mevcut'])
     w = webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
-                              js_api=Api(), background_color='#f6f7f9' if acik else '#0f1115', hidden=True)
+                              js_api=Api(), background_color=pbg[0] if acik else pbg[1], hidden=True)
     global ANA_PENCERE
     ANA_PENCERE = w   # klasör seçme penceresi bunu kullanır (tkinter'den hızlı)
     gosterildi = threading.Event()
