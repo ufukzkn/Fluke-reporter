@@ -915,7 +915,7 @@ class State:
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9,
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9,
                 'birimler': self.toplu_birimler()}
 
     def toplu_eksik(self, mod):
@@ -1094,13 +1094,29 @@ class State:
             return 0
 
     def kopya_temizle(self):
-        """Saklama kapalıysa ve bu bilgisayarda üretim sürmüyor, sırada iş yoksa arşivin yerel kopyası silinir."""
-        k = OUT / '_arsiv_kopya'
-        if not k.is_dir() or ayar_oku().get('kopya_sakla') or self.kuyruk:
-            return
-        if any(p.poll() is None for p in self.toplu_p.values() if p) or any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
-            return
-        shutil.rmtree(k, ignore_errors=True)
+        """Bu bilgisayarda üretim sürmüyor ve sırada iş yoksa: arşivin yerel kopyası (saklama kapalıysa) ve toplu üretimin
+        yerel çalışma kopyaları (PDF/Excel/HTML ve görseller; ortak klasöre yazıldılar, saklama kapalıysa) silinir.
+        Günlükler (uretim.log) ve küçük kayıtlar kalır: İş yönetimi ve hata ayrıntısı onları okur."""
+        a = ayar_oku(); k = OUT / '_arsiv_kopya'
+        ayna = k.is_dir() and not a.get('kopya_sakla')
+        calisma = not a.get('calisma_sakla') and (OUT / '_toplu').is_dir()
+        if not (ayna or calisma):
+            return True
+        if self.kuyruk or any(p.poll() is None for p in self.toplu_p.values() if p) \
+                or any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
+            return 'mesgul'   # üretim sürüyor / sırada iş var: sonra yeniden denenir
+        if ayna:
+            shutil.rmtree(k, ignore_errors=True)
+        if calisma:
+            for d in sorted((OUT / '_toplu').rglob('*'), key=lambda x: -len(x.parts)):
+                try:
+                    if d.is_dir() and d.name == 'img':
+                        shutil.rmtree(d, ignore_errors=True)
+                    elif d.is_file() and d.suffix.lower() in ('.pdf', '.xlsx', '.html'):
+                        d.unlink()
+                except OSError:
+                    pass
+        return True
 
     def kopya_kontrol(self, mod, kapsam):
         if not self.yerel_kopya_acik():
@@ -1161,8 +1177,11 @@ class State:
                     k = self.kuyruk.pop(0); self.sira_yaz()
                     x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'], k.get('ensemble', False), k.get('bicim'))
                     self.kuyruk_hata = f"{self.TOPLU[k['mod']]}: {x['hata']}" if x.get('hata') else ''
-                if (OUT / '_arsiv_kopya').is_dir() and time.time() - getattr(self, '_kt_son', 0) > 30:   # iş bitince yerel kopya
-                    self._kt_son = time.time(); self.kopya_temizle()
+                # iş bitince (ve açılışta bir kez) yerel kopyalar temizlenir; üretim sürerken bayrak sıfırlanır
+                if any(p and p.poll() is None for p in self.toplu_p.values()):
+                    self._temiz = False
+                elif not getattr(self, '_temiz', False) and time.time() - getattr(self, '_kt_son', 0) > 30:
+                    self._kt_son = time.time(); self._temiz = self.kopya_temizle() != 'mesgul'
             except Exception:  # noqa: BLE001
                 pass
 
@@ -1427,8 +1446,10 @@ def make_handler(st):
             if self.path == '/api/yeniden-baslat':
                 yeniden_baslat(); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
+                if 'calisma_sakla' in body:   # toplu üretimin yerel çalışma kopyaları iş bitince saklansın mı (varsayılan: silinir)
+                    ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
                 if 'kopya_sakla' in body:   # ağdaki arşivin yerel kopyası iş bitince saklansın mı (varsayılan: silinir)
-                    ayar_yaz(kopya_sakla=bool(body['kopya_sakla'])); return self.js({'ok': True})
+                    ayar_yaz(kopya_sakla=bool(body['kopya_sakla'])); st._temiz = False; return self.js({'ok': True})
                 if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
                     ayar_yaz(hizalama='hassas' if body['hizalama'] == 'hassas' else 'hizli'); return self.js({'ok': True})
                 if 'excel' in body or 'pdf' in body or 'max_mb' in body:   # toplu üretimin biçimleri ve PDF parça sınırı
