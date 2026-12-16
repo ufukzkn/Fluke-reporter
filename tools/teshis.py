@@ -581,7 +581,7 @@ def tamdemo():
     Raporlar geçici klasöre yazılır (ortak RAPORLAR'a dokunulmaz), sonunda hepsi silinir. Kaynak arşiv yalnız okunur."""
     import tempfile
     global TOPLAM
-    TOPLAM = 8
+    TOPLAM = 9
     yaz('FLUKE REPORTER TEŞHİS 4 (1-2 klasörde ağdan ve yerel kopyadan üretim süresi)')
     yaz('Günlük:', LOG)
     t0 = time.time()
@@ -612,6 +612,20 @@ def tamdemo():
     if not secilen:
         yaz('  Uygun klasör bulunamadı.'); return
     yaz(f'  Toplam: {toplam_n} çekim, {toplam_b / 1e6:.0f} MB')
+    adim('Arşivin "güncel mi" imzası: eski yöntem (dosya başına stat) / yeni (klasör listesinden)', 'ağda 10 sn - 1 dk')
+    sys.path.insert(0, str(KOK))
+    try:
+        from rapor_index import is2_bilgi
+        t = time.perf_counter(); bilgi = is2_bilgi([arsiv]); yeni = time.perf_counter() - t
+        orn = sorted(bilgi)[::max(1, len(bilgi) // 400)]
+        t = time.perf_counter()
+        for f_ in orn:
+            f_.stat()
+        eski_dosya = (time.perf_counter() - t) / max(len(orn), 1)
+        yaz(f'  Yeni (klasör listesinden, bütün arşiv {len(bilgi)} IS2): {yeni:.1f} sn')
+        yaz(f'  Eski (dosya başına stat): {eski_dosya * 1000:.0f} ms/dosya ({len(orn)} örnek) -> bütün arşiv için +{eski_dosya * len(bilgi):.0f} sn')
+    except Exception as e:  # noqa: BLE001
+        yaz('  ölçülemedi:', e)
     tmp = pathlib.Path(tempfile.gettempdir()) / 'fluke_teshis4'
     shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
     py = sys.executable

@@ -53,18 +53,45 @@ SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
 
+def is2_bilgi(yollar):
+    """{yol: (boyut, değişme zamanı)}: verilen klasörlerin altındaki (ya da verilen) IS2 dosyaları.
+    Boyut/zaman klasör listesinin kendisinden gelir (os.scandir; Windows'ta dosya başına ayrı istek yok). Ağdaki arşivde
+    dosya başına stat() 2.948 çekimde dakikalar sürüyordu (16.12.2026: ortak klasörde ~55 ms/dosya)."""
+    import os
+    out = {}
+
+    def gez(d):
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            gez(e.path)
+                        elif pathlib.PurePath(e.name).suffix.lower() == '.is2':
+                            st = e.stat(); out[pathlib.Path(e.path)] = (st.st_size, st.st_mtime)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    for y in yollar:
+        p = pathlib.Path(y)
+        if p.is_file():
+            if p.suffix.lower() == '.is2':
+                st = p.stat(); out[p] = (st.st_size, st.st_mtime)
+        else:
+            gez(str(p))
+    return out
+
+
 def imza(yollar, model_anahtari):
     """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
     Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
     import hashlib
     h = hashlib.sha256(model_anahtari.encode())
     h.update((ROOT / 'config' / 'esik_tablosu.json').read_bytes()); h.update(SURUM_IMZASI)
-    files = set()
-    for y in yollar:
-        p = pathlib.Path(y)
-        files.update([p] if p.is_file() else (q for q in p.rglob('*') if q.suffix.upper() == '.IS2'))
-    for f in sorted(files):
-        st = f.stat(); h.update(f'{f.as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
+    bilgi = is2_bilgi(yollar)
+    for f in sorted(bilgi):
+        b, m = bilgi[f]; h.update(f'{f.as_posix()}|{b}|{m:.0f};'.encode())
     return h.hexdigest()[:20]
 
 

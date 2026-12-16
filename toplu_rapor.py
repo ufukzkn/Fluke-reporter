@@ -29,7 +29,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, SURUM_IMZASI, rapor_dosya  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, is2_bilgi, rapor_dosya  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -230,9 +230,9 @@ def ortak_imza(root, uyeler, anahtar):
     import hashlib
     h = hashlib.sha256(anahtar.encode())
     h.update((ROOT / 'config' / 'esik_tablosu.json').read_bytes()); h.update(SURUM_IMZASI)   # kod değil sürüm (rapor_index.py)
-    dosyalar = sorted({f for d in map(pathlib.Path, uyeler) for f in ([d] if d.is_file() else d.rglob('*')) if f.suffix.lower() == '.is2'})
+    bilgi = is2_bilgi(uyeler); dosyalar = sorted(bilgi)   # boyut/zaman klasör listesinden (dosya başına ağ isteği yok)
     for f in dosyalar:
-        st = f.stat(); h.update(f'{f.relative_to(root).as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
+        b, m = bilgi[f]; h.update(f'{f.relative_to(root).as_posix()}|{b}|{m:.0f};'.encode())
     return h.hexdigest()[:20]
 
 
@@ -241,9 +241,9 @@ def kaynak_imza(root, uyeler):
     klasör" ile "yalnız program güncellendiği için eskiyen klasörü" bununla ayırır."""
     import hashlib
     h = hashlib.sha256()
-    dosyalar = sorted({f for d in map(pathlib.Path, uyeler) for f in ([d] if d.is_file() else d.rglob('*')) if f.suffix.lower() == '.is2'})
+    bilgi = is2_bilgi(uyeler); dosyalar = sorted(bilgi)   # boyut/zaman klasör listesinden (dosya başına ağ isteği yok)
     for f in dosyalar:
-        st = f.stat(); h.update(f'{f.relative_to(root).as_posix()}|{st.st_size}|{st.st_mtime:.0f};'.encode())
+        b, m = bilgi[f]; h.update(f'{f.relative_to(root).as_posix()}|{b}|{m:.0f};'.encode())
     return h.hexdigest()[:20], len(dosyalar)
 
 
