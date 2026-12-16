@@ -3,12 +3,13 @@
 Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktısı üreten Python pilotu. Yüklenen orijinal çekimler üzerinde yazma yapmaz.
 
 ## En kolay kurulum: Kurulum sihirbazı (ortak klasördeki herkes için)
-Ortak klasörün en üstüne yalnız `Fluke_Reporter_Kurulum.cmd` dosyası konur; herkes ona çift tıklar. Dosya en güncel sihirbazı GitHub'dan indirip çalıştırır (repo herkese açık olmalı). Sihirbaz:
-1. programı bu bilgisayarın kendi diskine kurar (varsayılan `%USERPROFILE%\FlukeReporter`; yeri sorar). git ve GitHub erişimi varsa en güncel sürümü çeker, yoksa ortak klasördeki sürümü kopyalar;
-2. model dosyalarını ortak klasörden alır, Python ortamını kurar (`Kur.ps1`; ilk kurulumda 5–20 dk);
-3. arşiv klasörünü önerir (yanındaki `2026 KAYITLARI` gibi), masaüstü ve Başlat menüsü kısayollarını sorar.
+Ortak klasörün en üstüne yalnız `Fluke_Reporter_Kurulum.cmd` dosyası konur; herkes ona çift tıklar. Yanında sihirbaz (`.ps1`) yoksa en güncelini GitHub'dan indirir (repo herkese açık olmalı); dosyanın kendisinin güncellenmesi gerekmez.
 
-Her adım ve tahmini süresi ekranda görünür. Yeniden çalıştırmak güvenlidir: kurulumu günceller, ayarları ve önbelleği korur, hiçbir şey silmez. Program açıkken çıktı klasöründeki `_kurulumlar\` klasörüne bilgisayar, kullanıcı, program sürümü ve "şu an açık" bilgisi yazılır (yalnız bilgi; hiçbir işi engellemez).
+- **Kurulum:** tek pencerede kurulum yeri (varsayılan `%LOCALAPPDATA%\Programs\FlukeReporter`, Gözat ile değiştirilir), arşiv klasörü (yanındaki `2026 KAYITLARI` önerilir), kısayollar ve "bitince aç" seçilir. git yoksa winget ile sessizce kurulur, olmazsa program zip olarak iner. Python ortamı `Kur.ps1` ile kurulur (ilk kurulumda 5–20 dk). Windows Ayarlar > Uygulamalar listesine eklenir.
+- **Güncelleme:** programdaki Güncelle düğmesi, `tools\Guncelle.cmd` ya da kurulum dosyasını yeniden çalıştırmak. Kurulum dosyası var olan kurulumu bulur ve günceller; açık programı kapatmayı sorar, süren toplu üretimde güncellemez. Ayarlar ve önbellek korunur.
+- **Kaldırma:** `Fluke_Reporter_Kaldir.cmd` ya da Windows Ayarlar > Uygulamalar > Fluke Reporter. Ortak klasördeki kayıtlar ve raporlar silinmez; ayarlar ve analiz önbelleği istenirse saklanır. Yalnız sihirbazla kurulmuş klasörü kaldırır.
+
+Her adım ve tahmini süresi ekranda görünür. Program açıkken çıktı klasöründeki `_kurulumlar\` klasörüne bilgisayar, kullanıcı, program sürümü ve "şu an açık" bilgisi yazılır (yalnız bilgi; hiçbir işi engellemez).
 
 Program ortak klasörden çalıştırılmamalı: paketlerin ağdan yüklenmesi dakikalar sürüyor (teşhis 15.12.2026: torch 189 sn).
 

@@ -4,6 +4,7 @@
 # Yeniden çalıştırmak güvenlidir: var olan kurulumu günceller/onarır, ayarlara ve önbelleğe dokunmaz, hiçbir şey silmez.
 # Ortak klasördeki programa ve başka bilgisayarlara dokunmaz.
 param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$OrtamAtla, [switch]$KisayolYok, [switch]$Acma, [switch]$GitYok)
+# -KisayolYok: kısayol ve Windows "Uygulamalar" kaydı yapılmaz (deneme kurulumları için)
 $ErrorActionPreference = 'Continue'
 $GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'   # herkese açık repo (oturum gerekmez)
 $MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
@@ -44,6 +45,56 @@ function KlasorSec($baslik, $baslangic) {
     $y = Split-Path $d.FileName -Parent; Bilgi "  Seçilen: $y"; return $y
 }
 function AgYolu($p) { if ($p -like '\\*') { return $true }; try { return ([IO.DriveInfo]$p.Substring(0, 3)).DriveType -eq 'Network' } catch { return $false } }
+function ArsivOner {
+    $o = ''
+    $ka = Join-Path $kaynak 'ciktilar\_ayarlar.json'
+    if (Test-Path $ka) { try { $o = (Get-Content $ka -Raw -Encoding UTF8 | ConvertFrom-Json).arsiv } catch {} }
+    if (-not $o) {   # kurulum dosyası ortak klasördeyse yanındaki "2026 KAYITLARI" gibi klasör
+        $o = @($kaynak, (Split-Path $kaynak)) | ForEach-Object { Get-ChildItem $_ -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.Name -match '^\d{4} KAYITLARI$' } |
+             Sort-Object Name | Select-Object -Last 1 | ForEach-Object { $_.FullName }
+    }
+    return $o
+}
+function KurulumFormu($yol, $arsiv) {
+    # Alışılmış kurulum ekranı: yol kutusu + Gözat, arşiv kutusu + Gözat, seçenekler, Kur / İptal
+    $f = New-Object System.Windows.Forms.Form -Property @{ Text = 'Fluke Reporter kurulumu'; Width = 640; Height = 400; StartPosition = 'CenterScreen';
+        FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false; TopMost = $true; Font = New-Object System.Drawing.Font('Segoe UI', 9) }
+    $ico = Join-Path $kaynak 'assets\fluke_reporter.ico'; if (Test-Path $ico) { try { $f.Icon = New-Object System.Drawing.Icon $ico } catch {} }
+    function E($t, $x, $y, $w, $h = 20, $kalin = $false) { $l = New-Object System.Windows.Forms.Label -Property @{ Text = $t; Left = $x; Top = $y; Width = $w; Height = $h }
+        if ($kalin) { $l.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold) }; $f.Controls.Add($l); $l }
+    [void](E 'Fluke Reporter bu bilgisayara kurulacak' 20 15 580 26 $true)
+    [void](E 'Program bu bilgisayarın kendi diskine kurulur; termal kayıtlar ve raporlar ortak klasörde kalır.' 20 42 590)
+    [void](E 'Kurulum yeri' 20 75 300)
+    $t1 = New-Object System.Windows.Forms.TextBox -Property @{ Left = 20; Top = 96; Width = 480; Text = $yol }; $f.Controls.Add($t1)
+    $b1 = New-Object System.Windows.Forms.Button -Property @{ Left = 510; Top = 94; Width = 95; Height = 26; Text = 'Gözat...' }; $f.Controls.Add($b1)
+    $alan = E '' 20 122 590
+    $guncel = { try { $d = [IO.Path]::GetPathRoot($t1.Text); $b = (New-Object IO.DriveInfo $d).AvailableFreeSpace / 1GB
+        $alan.Text = ('Gerekli alan: yaklaşık 1-4 GB (Python ve paketler)  ·  {0} sürücüsünde {1:N0} GB boş' -f $d.TrimEnd('\'), $b) } catch { $alan.Text = '' } }
+    & $guncel; $t1.Add_TextChanged($guncel)
+    $b1.Add_Click({ $s = KlasorSec 'Programın kurulacağı klasörü seçin (içinde FlukeReporter klasörü açılır)' (Split-Path $t1.Text)
+        if ($s) { $t1.Text = $(if ((Split-Path $s -Leaf) -eq 'FlukeReporter') { $s } else { Join-Path $s 'FlukeReporter' }) } })
+    [void](E 'Termal kayıt (arşiv) klasörü  (ör. 2026 KAYITLARI; boş bırakılırsa programın Ayarlar sekmesinden seçilir)' 20 155 590)
+    $t2 = New-Object System.Windows.Forms.TextBox -Property @{ Left = 20; Top = 176; Width = 480; Text = $arsiv }; $f.Controls.Add($t2)
+    $b2 = New-Object System.Windows.Forms.Button -Property @{ Left = 510; Top = 174; Width = 95; Height = 26; Text = 'Gözat...' }; $f.Controls.Add($b2)
+    $b2.Add_Click({ $s = KlasorSec 'Termal kayıt (arşiv) klasörünü seçin (ör. 2026 KAYITLARI)' $(if ($t2.Text) { Split-Path $t2.Text } else { $kaynak }); if ($s) { $t2.Text = $s } })
+    $c1 = New-Object System.Windows.Forms.CheckBox -Property @{ Left = 20; Top = 215; Width = 400; Text = 'Masaüstüne kısayol koy'; Checked = $true }
+    $c2 = New-Object System.Windows.Forms.CheckBox -Property @{ Left = 20; Top = 240; Width = 400; Text = 'Başlat menüsüne ekle'; Checked = $true }
+    $c3 = New-Object System.Windows.Forms.CheckBox -Property @{ Left = 20; Top = 265; Width = 400; Text = 'Kurulum bitince programı aç'; Checked = $true }
+    $f.Controls.AddRange(@($c1, $c2, $c3))
+    [void](E "İlk kurulum internet hızına göre 5-20 dakika sürer.`nİlerleme siyah pencerede görünür." 20 312 380 36)
+    $ok = New-Object System.Windows.Forms.Button -Property @{ Left = 420; Top = 320; Width = 90; Height = 30; Text = 'Kur'; DialogResult = 'OK' }
+    $ip = New-Object System.Windows.Forms.Button -Property @{ Left = 515; Top = 320; Width = 90; Height = 30; Text = 'İptal'; DialogResult = 'Cancel' }
+    $f.Controls.AddRange(@($ok, $ip)); $f.AcceptButton = $ok; $f.CancelButton = $ip
+    while ($true) {
+        if ($f.ShowDialog() -ne 'OK') { return $null }
+        $y = $t1.Text.Trim().Trim('"')
+        if (-not $y -or -not [IO.Path]::IsPathRooted($y)) { [void][System.Windows.Forms.MessageBox]::Show($f, 'Geçerli bir kurulum yeri seçin.', 'Fluke Reporter kurulumu'); continue }
+        if ((AgYolu $y) -and [System.Windows.Forms.MessageBox]::Show($f, "Seçilen yer bir ağ klasörü; program buradan çok yavaş açılır. Bilgisayarın kendi diski önerilir.`n`nYine de buraya kurulsun mu?", 'Fluke Reporter kurulumu', 'YesNo', 'Warning') -ne 'Yes') { continue }
+        $a = $t2.Text.Trim().Trim('"')
+        if ($a -and -not (Test-Path $a)) { [void][System.Windows.Forms.MessageBox]::Show($f, "Arşiv klasörü bulunamadı:`n$a`n`nDüzeltin ya da boş bırakın.", 'Fluke Reporter kurulumu'); continue }
+        return @{ yol = $y; arsiv = $a; masaustu = $c1.Checked; baslat = $c2.Checked; ac = $c3.Checked }
+    }
+}
 function YazJson($f, $o) { [IO.File]::WriteAllText($f, ($o | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false)) }
 $t0 = Get-Date
 
@@ -67,13 +118,15 @@ if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyCo
 Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu klasörden alınır)' } else { 'yok (program dosyaları bu klasörden kopyalanacak)' }))
 
 Adim "Kurulum yeri" "anında"
-$varsay = Join-Path $env:USERPROFILE 'FlukeReporter'
+# Varsayılan: %LOCALAPPDATA%\Programs\FlukeReporter (yönetici izni gerekmez, profille dolaşmaz; VS Code vb. kullanıcı kurulumlarının yeri)
+$varsay = Join-Path $env:LOCALAPPDATA 'Programs\FlukeReporter'
+$secim = @{ arsiv = ''; masaustu = $true; baslat = $true; ac = $true }
 # Bu bilgisayarda zaten kurulu mu? (varsayılan yer ya da masaüstü/Başlat kısayolunun gösterdiği yerel klasör)
 $guncelle = $false
 if (-not $Hedef) {
     $wsh = New-Object -ComObject WScript.Shell
     $kl = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | Where-Object { $_ }
-    $adaylar = @($varsay) + @($kl | ForEach-Object { (Join-Path $_ 'Fluke Reporter.lnk'), (Join-Path $_ 'Fluke Reporter\Fluke Reporter.lnk') } |
+    $adaylar = @($varsay, (Join-Path $env:USERPROFILE 'FlukeReporter')) + @($kl | ForEach-Object { (Join-Path $_ 'Fluke Reporter.lnk'), (Join-Path $_ 'Fluke Reporter\Fluke Reporter.lnk') } |
         Where-Object { Test-Path $_ } | ForEach-Object { try { $wsh.CreateShortcut($_).WorkingDirectory } catch {} })
     $mevcut = $adaylar | Where-Object { $_ -and -not (AgYolu $_) -and (Test-Path (Join-Path $_ 'arayuz.py')) -and (Test-Path (Join-Path $_ '.venv-ml')) } | Select-Object -First 1
     if ($mevcut) {
@@ -84,16 +137,19 @@ if (-not $Hedef) {
     }
 }
 if (-not $Hedef) {
-    $Hedef = $varsay
-    if (-not $Sessiz -and -not (Evet "Program şu klasöre kurulacak:`n`n$varsay`n`nUygun mu?" "Hayır derseniz başka bir klasör seçebilirsiniz (içinde 'FlukeReporter' klasörü açılır).")) {
-        $sec = KlasorSec 'Programın kurulacağı yeri seçin (içinde FlukeReporter klasörü açılır)' $env:USERPROFILE
-        if (-not $sec) { Mesaj 'Kurulum iptal edildi.'; exit 1 }
-        $Hedef = if ((Split-Path $sec -Leaf) -eq 'FlukeReporter') { $sec } else { Join-Path $sec 'FlukeReporter' }
+    if ($Sessiz) { $Hedef = $varsay; $secim.arsiv = ArsivOner }
+    else {
+        Bilgi "Kurulum penceresi açıldı (yer, arşiv ve seçenekler)..."
+        $secim = KurulumFormu $varsay (ArsivOner)
+        if (-not $secim) { Bilgi "Kurulum iptal edildi."; exit 1 }
+        $Hedef = $secim.yol
+        Bilgi "Seçilen yer: $Hedef | arşiv: $(if ($secim.arsiv) { $secim.arsiv } else { '(sonra seçilecek)' })"
     }
-}
+} elseif (-not $guncelle) { $secim.arsiv = ArsivOner }
 $Hedef = [IO.Path]::GetFullPath($Hedef)
-if ($Hedef.TrimEnd('\') -ieq $kaynak.TrimEnd('\')) { Write-Host "  Kurulum yeri sihirbazın kendi klasörü olamaz." -ForegroundColor Red; exit 1 }
-if (AgYolu $Hedef) { Uyari "Seçilen yer bir ağ klasörü; program yavaş açılır."; if (-not (Evet "Seçilen yer bir ağ klasörü; program buradan çok yavaş açılır. Bilgisayarın kendi diski (C:) önerilir.`n`nYine de buraya kurulsun mu?")) { exit 1 } }
+$yerinde = $Hedef.TrimEnd('\') -ieq $kaynak.TrimEnd('\')   # kurulumun kendi içindeki kurulum dosyası (git'siz kurulumu güncelleme)
+if ($yerinde -and -not (Test-Path (Join-Path $Hedef '.venv-ml'))) { Write-Host "  Kurulum yeri kurulum dosyasının kendi klasörü olamaz." -ForegroundColor Red; exit 1 }
+if (AgYolu $Hedef) { Uyari "Seçilen yer bir ağ klasörü; program yavaş açılır." }
 $var = Test-Path (Join-Path $Hedef 'arayuz.py')
 if ($var) {   # açık program / süren toplu üretim: güncellemeden önce
     $calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Hedef) }
@@ -142,7 +198,7 @@ if (-not $yontem) {   # git yok ya da GitHub'dan klonlanamadı: GitHub'dan zip o
         Expand-Archive $zipDosya $zipKlasor -Force
         $kopyaKaynagi = (Get-ChildItem $zipKlasor -Directory | Select-Object -First 1).FullName
         Bilgi ("İndirildi: {0:N0} MB" -f ((Get-Item $zipDosya).Length / 1MB))
-    } catch { Uyari "GitHub'dan indirilemedi: $($_.Exception.Message)"; if (-not $kaynakProgram) { Write-Host "  Program dosyaları alınamadı." -ForegroundColor Red; exit 1 } }
+    } catch { Uyari "GitHub'dan indirilemedi: $($_.Exception.Message)"; if (-not $kaynakProgram -or $yerinde) { Write-Host "  Program dosyaları alınamadı." -ForegroundColor Red; exit 1 } }
 }
 if (-not $yontem) {
     Bilgi "Program dosyaları kuruluyor (etiket, test ve geçici klasörler hariç)..."
@@ -192,18 +248,7 @@ $ayar = [ordered]@{}
 if (Test-Path $af) { try { (Get-Content $af -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $ayar[$_.Name] = $_.Value } } catch {} }
 if ($ayar['arsiv']) { Bilgi "Kayıtlı arşiv korunuyor: $($ayar['arsiv'])" }
 else {
-    $oneri = ''
-    $ka = Join-Path $kaynak 'ciktilar\_ayarlar.json'
-    if (Test-Path $ka) { try { $oneri = (Get-Content $ka -Raw -Encoding UTF8 | ConvertFrom-Json).arsiv } catch {} }
-    if (-not $oneri) {   # sihirbaz ortak klasördeyse yanındaki "2026 KAYITLARI" gibi klasör
-        $oneri = @($kaynak, (Split-Path $kaynak)) | ForEach-Object { Get-ChildItem $_ -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.Name -match '^\d{4} KAYITLARI$' } |
-                 Sort-Object Name | Select-Object -Last 1 | ForEach-Object { $_.FullName }
-    }
-    if ($oneri) {
-        $c = if (Evet "Termal kayıt (arşiv) klasörü bulundu:`n`n$oneri`n`nBu klasör kullanılsın mı?" "Raporlar bu klasörün içindeki RAPORLAR'a yazılır. Hayır derseniz kendiniz seçebilirsiniz.") { $oneri } else { KlasorSec 'Termal kayıt (arşiv) klasörünü seçin (ör. 2026 KAYITLARI)' (Split-Path $oneri) }
-    } elseif (-not $Sessiz -and (Evet "Termal kayıtların (arşivin) bulunduğu klasörü şimdi seçmek ister misiniz?" "Örneğin '2026 KAYITLARI'. Sonra programın Ayarlar sekmesinden de seçebilirsiniz.")) {
-        $c = KlasorSec 'Termal kayıt (arşiv) klasörünü seçin (ör. 2026 KAYITLARI)' $kaynak
-    } else { $c = $null }
+    $c = $secim.arsiv
     if ($c -and (Test-Path $c)) { $ayar['arsiv'] = $c; Bilgi "Arşiv: $c (raporlar varsayılan olarak içindeki RAPORLAR'a yazılır)" }
     else { Bilgi "Arşiv klasörü programın Ayarlar sekmesinden seçilir." }
     if ($ayar.Count) { New-Item -ItemType Directory -Force (Split-Path $af) | Out-Null; YazJson $af $ayar }
@@ -221,8 +266,8 @@ else {
         if (Test-Path $eski) { $yerler += $msk }
         if (Test-Path (Join-Path $bas 'Fluke Reporter.lnk')) { $yerler += $bas }
     } else {
-    if (Evet "Masaüstüne 'Fluke Reporter' kısayolu konsun mu?") { $yerler += $msk }
-    if (Evet "Başlat menüsüne 'Fluke Reporter' eklensin mi?") { New-Item -ItemType Directory -Force $bas | Out-Null; $yerler += $bas }
+        if ($secim.masaustu) { $yerler += $msk }
+        if ($secim.baslat) { New-Item -ItemType Directory -Force $bas | Out-Null; $yerler += $bas }
     }
     foreach ($d in $yerler) {
         $s = $w.CreateShortcut((Join-Path $d 'Fluke Reporter.lnk'))
@@ -230,13 +275,27 @@ else {
         $s.WorkingDirectory = $Hedef; $s.IconLocation = (Join-Path $Hedef 'assets\fluke_reporter.ico') + ',0'; $s.Save()
         Bilgi "Kısayol: $(Join-Path $d 'Fluke Reporter.lnk')"
     }
+    # Windows Ayarlar > Uygulamalar listesine kayıt (kullanıcıya özel; yönetici izni gerekmez): oradan da kaldırılabilir
+    try {
+        $rk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FlukeReporter'
+        New-Item -Path $rk -Force | Out-Null
+        $kb = [int]((Get-ChildItem $Hedef -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1KB)
+        $deg = [ordered]@{ DisplayName = 'Fluke Reporter'; DisplayVersion = ($surum -split ' ')[0]; Publisher = 'Fluke Reporter'; InstallLocation = $Hedef
+            DisplayIcon = (Join-Path $Hedef 'assets\fluke_reporter.ico'); UninstallString = ('"' + (Join-Path $Hedef 'Fluke_Reporter_Kaldir.cmd') + '"')
+            InstallDate = (Get-Date -Format 'yyyyMMdd') }
+        foreach ($k in $deg.Keys) { Set-ItemProperty -Path $rk -Name $k -Value $deg[$k] }
+        foreach ($k in 'NoModify', 'NoRepair') { Set-ItemProperty -Path $rk -Name $k -Value 1 -Type DWord }
+        Set-ItemProperty -Path $rk -Name EstimatedSize -Value $kb -Type DWord
+        Bilgi "Windows Uygulamalar listesine eklendi (oradan da kaldırılabilir)."
+    } catch { Uyari "Uygulamalar listesine eklenemedi: $($_.Exception.Message)" }
 }
 
 Write-Host ""
 Write-Host ("Kurulum tamam ({0:N0} sn). Program: {1}" -f ((Get-Date) - $t0).TotalSeconds, $Hedef) -ForegroundColor Green
-if ($OrtamAtla -or $Acma -or -not (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'))) { Mesaj "Fluke Reporter kurulumu tamamlandı.`n`nKonum: $Hedef" }
-Bilgi "Güncellemek için: programdaki Güncelle düğmesi (git varsa) ya da ortak klasördeki 'Fluke_Reporter_Kurulum.cmd' yeniden çalıştırılır."
+if ($OrtamAtla -or $Acma -or -not $secim.ac -or -not (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'))) { Mesaj "Fluke Reporter kurulumu tamamlandı.`n`nKonum: $Hedef" }
+Bilgi "Güncellemek için: programdaki Güncelle düğmesi, tools\Guncelle.cmd ya da ortak klasördeki 'Fluke_Reporter_Kurulum.cmd'."
+Bilgi "Kaldırmak için: Windows Ayarlar > Uygulamalar > Fluke Reporter ya da $(Join-Path $Hedef 'Fluke_Reporter_Kaldir.cmd')"
 if ($kaynakProgram) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
-if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and (Evet "Fluke Reporter $(if ($guncelle) { 'güncellendi' } else { 'kurulumu tamamlandı' }).`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'Fluke Reporter' kısayoluyla açabilirsiniz.")) {
+if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and $(if (-not $guncelle) { $secim.ac -and -not $Sessiz } else { Evet "Fluke Reporter $(if ($guncelle) { 'güncellendi' } else { 'kurulumu tamamlandı' }).`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'Fluke Reporter' kısayoluyla açabilirsiniz." })) {
     Start-Process (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe') -ArgumentList '-X', 'utf8', 'arayuz.py' -WorkingDirectory $Hedef
 }
