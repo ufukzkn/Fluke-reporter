@@ -249,7 +249,11 @@ def program_surumu():   # bu programın sürümü (git kısa kimliği; git yoksa
             r = g / h[5:]
             h = r.read_text().strip() if r.exists() else next((x.split()[0] for x in (g / 'packed-refs').read_text().splitlines()
                                                                  if x.endswith(' ' + h[5:])), '')
-        return f'{h[:7]} · {RAPOR_SURUM}' if h else RAPOR_SURUM
+        try:
+            no = (ROOT / 'SURUM').read_text(encoding='utf-8').strip()
+        except OSError:
+            no = ''
+        return ' · '.join(x for x in (no, h[:7], RAPOR_SURUM) if x)
     except Exception:  # noqa: BLE001
         return RAPOR_SURUM
 

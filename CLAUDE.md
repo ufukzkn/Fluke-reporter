@@ -28,3 +28,4 @@ Ayrıntılar, kararlar, veri tuhaflıkları ve sıradaki adımlar: **[docs/devir
 - Kaynak IS2/Excel dosyalarına asla yazma; salt okunur.
 - Sıcaklık/anomali iddialarını doğrulanmış radyometrik veriye dayandır; doğrulanmamışsa raporda açıkça "doğrulanmadı" de.
 - Emin olmadığın bölge/alan/pano eşleşmelerini kullanıcıya sor.
+- Sürüm: kullanıcının fark edeceği bir değişikliği main'e gönderirken `SURUM` dosyasını artır (düzeltme 1.0.x, özellik 1.x.0) ve `YENILIKLER.md`'nin başına `## <sürüm> — <gg.aa.yyyy>` başlığıyla kısa, sade maddeler ekle. Program bunları Ayarlar › Program'da ve güncelleme sonrasında gösterir.

@@ -101,13 +101,43 @@ def _kod_imzasi():   # çalışan kodun sürümü: .py dosyalarının değişme 
 BASLANGIC_KODU = _kod_imzasi()
 
 
+def surum_no():
+    """Kullanıcıya gösterilen sürüm numarası (depo kökündeki SURUM dosyası)."""
+    try:
+        return (ROOT / 'SURUM').read_text(encoding='utf-8').strip() or '0'
+    except OSError:
+        return '0'
+
+
+def _sv(s):   # '1.10.2' → (1, 10, 2): sürümleri sayı olarak karşılaştırmak için
+    try:
+        return tuple(int(x) for x in str(s).strip().split('.'))
+    except ValueError:
+        return (0,)
+
+
+def yenilikler(metin, sonra=None, en_cok=None):
+    """YENILIKLER.md → [{'surum', 'tarih', 'maddeler'}], en yeni önce; sonra verilirse yalnız ondan yeni sürümler."""
+    import re as _re
+    out = []
+    for blok in _re.split(r'(?m)^## ', metin or '')[1:]:
+        bas, _, govde = blok.partition('\n')
+        sv, _, tarih = bas.partition('—')
+        sv = sv.strip()
+        if sonra is not None and _sv(sv) <= _sv(sonra):
+            continue
+        out.append({'surum': sv, 'tarih': tarih.strip(), 'maddeler': [x[2:].strip() for x in govde.splitlines() if x.startswith('- ')]})
+    out.sort(key=lambda x: _sv(x['surum']), reverse=True)
+    return out[:en_cok] if en_cok else out
+
+
 def program_surumu():
     """Bu kurulumun sürümü: git varsa son commit (kısa kimlik · tarih), yoksa kurulum bilgisinden (sihirbazın yazdığı)."""
     try:
         if shutil.which('git') and (ROOT / '.git').exists():
             k, s, _ = _git('log', '-1', '--format=%h · %cd', '--date=format:%d.%m.%Y %H:%M', zaman=10)
             if k == 0 and s:
-                return s
+                return f'{surum_no()} ({s})'
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -202,13 +232,22 @@ def guncelleme_durum(getir):
     if k:
         return {'hata': _git_hata(e)}
     _, surum, _ = _git('log', '-1', '--format=%h · %cd · %s', '--date=format:%d.%m.%Y %H:%M')
-    r = {'dal': dal, 'surum': surum, 'ana': 'main'}
+    r = {'dal': dal, 'surum': surum, 'ana': 'main', 'numara': surum_no()}
+    try:
+        r['notlar'] = yenilikler((ROOT / 'YENILIKLER.md').read_text(encoding='utf-8'), en_cok=3)   # kurulu sürümün son notları
+    except OSError:
+        r['notlar'] = []
     k, ust, _ = _git('rev-parse', '--abbrev-ref', '@{u}')
     hedef = ust if (k == 0 and dal == 'main') else 'origin/main'
     _, n, _ = _git('rev-list', '--count', f'HEAD..{hedef}')
     _, yeni, _ = _git('log', '-8', '--format=%cd · %s', '--date=format:%d.%m.%Y', f'HEAD..{hedef}')
     _, degisik, _ = _git('status', '--porcelain', '-uno')
     r.update(geride=int(n or 0), yeniler=yeni.splitlines() if yeni else [], yerel_degisiklik=bool(degisik))
+    if r['geride']:   # sunucudaki sürüm numarası ve kurulu sürümden sonraki yenilikler
+        _, ys, _ = _git('show', f'{hedef}:SURUM')
+        _, ym, _ = _git('show', f'{hedef}:YENILIKLER.md')
+        r['yeni_numara'] = ys.strip() or None
+        r['gelecek'] = yenilikler(ym, sonra=r['numara'])
     return r
 
 
@@ -229,7 +268,11 @@ def guncelle():
         return {'hata': _git_hata(e)}
     _, degisen, _ = _git('diff', '--name-only', once, 'HEAD')
     dg = degisen.splitlines()
-    return {'ok': True, 'degisen': len(dg), 'kur': any(x in ('requirements.txt', 'Kur.ps1') for x in dg),
+    try:
+        yn = yenilikler((ROOT / 'YENILIKLER.md').read_text(encoding='utf-8'), sonra=d['numara'])
+    except OSError:
+        yn = []
+    return {'ok': True, 'degisen': len(dg), 'kur': any(x in ('requirements.txt', 'Kur.ps1') for x in dg), 'numara': surum_no(), 'gelecek': yn,
             'surum': _git('log', '-1', '--format=%h · %cd · %s', '--date=format:%d.%m.%Y %H:%M')[1]}
 
 
