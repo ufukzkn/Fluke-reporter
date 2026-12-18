@@ -8,6 +8,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Ayarlar › Klasörler: Raporlar sekmesindeki raporlar için ayrı "Tek raporlar klasörü" seçilebilir (varsayılan bu bilgisayar).
 - Raporlar sekmesi: "klasörlere göre ayrı raporlar" seçeneği; ağdaki arşivde çekimler önce bu bilgisayara kopyalanır.
 - Özet: tam ve hızlı tarama sayıları ayrı ayrı gösterilir.
+- Raporlar sekmesi: klasör başına raporlar yan yana iki kartta (hızlı / tam tarama), sayılar ve düğmelerle.
 - Rapor listesi (eski adıyla Dizin): yalnız gerçekten değişen raporlar "yeni" işaretlenir, ne değiştiği açılır, "Gördüm" ile kapatılır.
 - Fotoğraf bulanıksa raporda "Fotoğraf bulanık; hizalama güvenilmez" notu; hizalanamayan çekimde düğmede "hizasız" / "belirsiz" etiketi.
 - Toplu üretim: yalnız güncel olmayan klasörler kopyalanır; ağ kesintisinde yeniden dener; üretim sürerken bilgisayar uyku moduna geçmez.
