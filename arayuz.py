@@ -284,7 +284,7 @@ class State:
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
         self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle()
-        self.toplu_p = {}; self.kuyruk_hata = ''
+        self.toplu_p = {}; self.toplu_t0 = {}; self.kuyruk_hata = ''
         # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
         self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
         self.status, self.kaynak, self.t = [], {}, ''
@@ -669,7 +669,7 @@ class State:
         ad = (kapsam or (konum_adi(kon) if kon else 'Seçim')).replace('/', '-').replace('\\', '-').strip() or 'Seçim'
         mod = 'hizli' if hizli else 'tam'
         jid = jid or str(int(time.time() * 1000))
-        kok_h = OUT / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
+        kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
                '--cihaz', cihaz, '--is-adi', 'bol_' + jid] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
             + (['--zorla'] if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
@@ -702,7 +702,9 @@ class State:
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root):
             j.update(durum='guncel', bitis=time.time())
-            self.jobs[jid] = j; self._isler_yaz(); return jid
+            self.jobs[jid] = j; self._isler_yaz()
+            threading.Thread(target=self.teslim, args=(j,), daemon=True).start()   # klasör sonradan değiştiyse oraya da kopyalanır
+            return jid
         out.mkdir(parents=True, exist_ok=True)
         (out / 'kaynaklar.txt').write_text('\n'.join(yollar), encoding='utf-8')
         (out / '_duraklat').unlink(missing_ok=True)
@@ -864,6 +866,8 @@ class State:
                 j['durum'] = durum; j['bitis'] = time.time(); self._isler_yaz()
                 if durum == 'bitti':
                     self.refresh_arka()
+                    if not bol and not j.get('analiz'):
+                        self.teslim(j)
         bit = j.get('bitis') or time.time(); r['sure'] = int(bit - j['basla'])
         # hız: son ~2 dakikadaki ilerlemeden (önbellekten gelenler hızlı, yeniler yavaş; ikisi birlikte)
         h = self.hiz.setdefault(jid, []); now = time.time()
@@ -1021,6 +1025,10 @@ class State:
                         r['hiz'] = round(max(sn, 1) / n, 2)
                         r['hiz_yeni'] = ya / n if any(' yeni analiz' in y for y in ur) else None   # ölçülen çalıştırmada yeni analiz oranı
                         break
+                rt0 = max([self.toplu_t0.get(mod, 0)] + [x.get('basla_ts', 0) for x in cl if x.get('pc') == ben]) if r['calisiyor'] else 0
+                if rt0 and (not son or t0 < rt0 - 120):   # yeni çalıştırma henüz günlüğe yazmadı: sabahki eski çalıştırmanın süresi/sayaçları gösterilmez
+                    son = []; r.update(son=[], biten=0, birim=None, hata=0, hatalar=[], kopya_sn=None, basla=time.strftime('%d.%m.%Y %H:%M', time.localtime(rt0)),
+                                       sure_dk=round((time.time() - rt0) / 60, 1))
                 if son:   # geçen süre: BASLA'dan şimdiye (çalışırken canlı), bitmişse son satıra dek (15.12: tum yoksa hiç hesaplanmıyordu, "0 dk")
                     r['sure_dk'] = round(((time.time() if r['calisiyor'] else time.mktime(time.strptime(son[-1][:19], '%d.%m.%Y %H:%M:%S'))) - t0) / 60, 1)
             except Exception:  # noqa: BLE001
@@ -1033,7 +1041,8 @@ class State:
                 'diger_sira': self.diger_siralar(),
                 'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,
                 'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
-                'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')), 'yapi': a.get('yapi', 'agac'),
+                'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')),
+                'tek_cikti': str(self.tek_kok()), 'tek_ozel': bool(a.get('tek_cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
@@ -1197,6 +1206,7 @@ class State:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
         (OUT / f'_toplu_{mod}_kapsam.json').write_text(json.dumps(kapsam, ensure_ascii=False), encoding='utf-8')   # Sürdür için
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
+        self.toplu_t0[mod] = time.time()   # bu çalıştırmanın başlangıcı: günlükte henüz kendi satırı yokken eskisi gösterilmesin
         self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
                                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         return {'ok': True}
@@ -1379,6 +1389,43 @@ class State:
         if d.is_dir():
             tr.durdur_yolu(d, platform.node()).parent.mkdir(parents=True, exist_ok=True); tr.durdur_yolu(d, platform.node()).touch()   # yalnız bu bilgisayarın üretimi duraklar
         return {'ok': True}
+
+    def tek_kok(self):   # Raporlar sekmesindeki (toplu olmayan) raporların kökü: ayarda seçilmişse o, yoksa bu bilgisayardaki ciktilar
+        c = ayar_oku().get('tek_cikti')
+        return pathlib.Path(c) if c else OUT
+
+    def teslim(self, j):
+        """Tek rapor ayarda seçilen klasöre de kopyalanır (çalışma kopyası ciktilar'da kalır: arayüz oradan gösterir).
+        Yalnız PDF/Excel/HTML; aynı adlı eski dosyanın üstüne yazılır."""
+        if not ayar_oku().get('tek_cikti'):
+            return None
+        src = OUT / j['rapor']; hedef = self.tek_kok() / j['rapor']
+        try:
+            hedef.mkdir(parents=True, exist_ok=True)
+            for f in src.iterdir():
+                if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx', '.html'):
+                    tr.kopyala_atomik(f, hedef / f.name)
+            j['teslim'] = str(hedef); self._isler_yaz(); return hedef
+        except Exception as e:  # noqa: BLE001  (ağ kesintisi vb.: rapor ciktilar'da duruyor)
+            j['teslim_hata'] = str(e); self._isler_yaz(); return None
+
+    def tek_degis(self, yol, sec, varsayilan):
+        if varsayilan:
+            ayar_yaz(tek_cikti=None); return {'ok': True}
+        if sec:
+            yol = klasor_penceresi('Raporlar sekmesindeki raporların yazılacağı klasörü seçin', self.tek_kok())
+            if yol is None:
+                return {'hata': 'Klasör seçme penceresi açılamadı.'}
+            if not yol:
+                return {'iptal': True}
+        p = pathlib.Path(str(yol or '')).expanduser()
+        if not p.is_dir():
+            return {'hata': 'klasör bulunamadı'}
+        p = p.resolve()
+        if self.root.is_dir() and (p == self.root or p.is_relative_to(self.root)):
+            return {'hata': 'Arşivin içi seçilemez; arşiv dışında bir klasör seçin.'}
+        ayar_yaz(tek_cikti=None if p == OUT.resolve() else str(p))
+        return {'ok': True, 'cikti': str(p)}
 
     def cikti_kok(self):   # toplu raporların kökü: ayarda seçilmişse o, yoksa arşivin içindeki RAPORLAR
         c = ayar_oku().get('cikti')
@@ -1602,6 +1649,8 @@ def make_handler(st):
                     if 'max_mb' in body:
                         y['max_mb'] = max(5, min(100, float(body['max_mb'])))
                     ayar_yaz(**y); return self.js({'ok': True})
+                if body.get('tek'):   # Raporlar sekmesinin (toplu olmayan) çıktı klasörü
+                    return self.js(st.tek_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan'))))
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
@@ -1652,6 +1701,9 @@ def make_handler(st):
                 if not d.is_dir() or OUT.resolve() not in d.parents:
                     return self.js({'hata': 'rapor klasörü bulunamadı'})
                 f = rapor_dosya(d, '.pdf')
+                j = next((x for x in st.jobs.values() if x.get('rapor') == str(body.get('rapor', '')) and x.get('teslim')), None)
+                if j and (pathlib.Path(j['teslim']) / f.name).exists():   # seçilen klasöre kopyalanmışsa orada göster
+                    f = pathlib.Path(j['teslim']) / f.name
                 subprocess.Popen(['explorer', '/select,', str(f)] if f.exists() else ['explorer', str(d)])
                 return self.js({'ok': True})
             if self.path == '/api/is/geri':
