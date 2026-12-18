@@ -3,7 +3,7 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
-## 1.2.0 — 18.12.2026
+## 1.1.1 — 18.12.2026
 - Ayarlar üst menüden çıktı; sağ üstte tema düğmesinin yanında dişli simgesiyle açılır.
 
 ## 1.1.0 — 18.12.2026
