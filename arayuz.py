@@ -212,6 +212,9 @@ def kurulumlar(st):
     return out
 
 
+ESKI_DALLAR = {'claude/devir-notu', 'old-main', 'antigravity'}   # eski kurulum/deneme dalları: main'e geçiş önerilir
+
+
 def guncelleme_durum(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
     import shutil
@@ -232,13 +235,16 @@ def guncelleme_durum(getir):
     if k:
         return {'hata': _git_hata(e)}
     _, surum, _ = _git('log', '-1', '--format=%h · %cd · %s', '--date=format:%d.%m.%Y %H:%M')
-    r = {'dal': dal, 'surum': surum, 'ana': 'main', 'numara': surum_no()}
+    k, ust, _ = _git('rev-parse', '--abbrev-ref', '@{u}')
+    # Program bulunduğu dalı izler (şirket kurulumu main, geliştirme kopyası dev). Yalnız sunucuda karşılığı olmayan ya da
+    # eski deneme dallarındaki kurulumlara main'e geçiş önerilir.
+    izle = k == 0 and ust.startswith('origin/') and dal not in ESKI_DALLAR
+    r = {'dal': dal, 'surum': surum, 'ana': dal if izle else 'main', 'numara': surum_no()}
     try:
         r['notlar'] = yenilikler((ROOT / 'YENILIKLER.md').read_text(encoding='utf-8'), en_cok=3)   # kurulu sürümün son notları
     except OSError:
         r['notlar'] = []
-    k, ust, _ = _git('rev-parse', '--abbrev-ref', '@{u}')
-    hedef = ust if (k == 0 and dal == 'main') else 'origin/main'
+    hedef = ust if izle else 'origin/main'
     _, n, _ = _git('rev-list', '--count', f'HEAD..{hedef}')
     _, yeni, _ = _git('log', '-8', '--format=%cd · %s', '--date=format:%d.%m.%Y', f'HEAD..{hedef}')
     _, degisik, _ = _git('status', '--porcelain', '-uno')
@@ -252,15 +258,15 @@ def guncelleme_durum(getir):
 
 
 def guncelle():
-    """main dalına geçer (gerekirse) ve yalnız ileri sarar (--ff-only); yerel değişiklik varsa dokunmaz."""
+    """Bulunduğu dalı (eski deneme dalındaysa main'e geçerek) yalnız ileri sarar (--ff-only); yerel değişiklik varsa dokunmaz."""
     d = guncelleme_durum(True)
     if d.get('hata'):
         return d
     if d['yerel_degisiklik']:
         return {'hata': 'Program dosyalarında yerel değişiklik var; güvenlik için otomatik güncellenmedi.'}
     _, once, _ = _git('rev-parse', 'HEAD')
-    if d['dal'] != 'main':
-        k, _, e = _git('checkout', 'main')
+    if d['dal'] != d['ana']:
+        k, _, e = _git('checkout', d['ana'])
         if k:
             return {'hata': _git_hata(e)}
     k, _, e = _git('pull', '--ff-only', '-q')

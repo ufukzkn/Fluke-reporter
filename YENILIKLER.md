@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.1.2 — 18.12.2026
+- Güncelleme, programın kurulu olduğu dalı izler: şirket kurulumu kararlı sürümü (main), geliştirme kopyası dev dalını alır. Ayarlar'da dal adı görünür.
+
 ## 1.1.1 — 18.12.2026
 - Ayarlar üst menüden çıktı; sağ üstte tema düğmesinin yanında dişli simgesiyle açılır.
 
