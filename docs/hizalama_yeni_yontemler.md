@@ -125,6 +125,8 @@ Kabul gerekçeleri (`n = 1.832`): `1.638` (%89,4) *"iki yöntem merkezde uyuştu
 
 ## 5. Önerilen Nihai Üretim Yaması Planı (Claude Code İçin Uygulama Rehberi)
 
+> **Uygulandı (18.12.2026, sürüm 1.1.0, ANALIZ_SURUM a6):** `thermal_alignment.witness_retry`, `fluke_rapor.analyze` içinde sıcak-cihaz teyidinden sonra (belirsiz + foto_netlik ≥ 0,13). Tüm arşiv deneyi: 2.468 çekim, kabulden kayıp 0, +125 kabul (gözle 118 doğru / 2 yanlış: U2-TR21ADP15 IR_00152 (2), U1-TR13ADP9 IR_00478 (2) / 4 kararsız / 1 bakılmadı). Üretim kodu deneyle 635 kabul-dışı çekimde birebir aynı karar ve konum (tek fark Ü2-09002 IR_00799: ilk deneme zaten eşikte). Ek süre: ikinci deneme yalnız ~334 çekimde çalışır, çekim başına ~1,5 s (6 işçi yükünde ölçüldü; piramit yeniden hesaplanıyor, deneydeki ~0,2 s paylaşımlı hesaptandı).
+
 Aşağıdaki yama tek bir `ANALIZ_SURUM` artışıyla (`a6-2026-12-...`) devreye alınacak şekilde tasarlanmıştır; mevcut `kabul` ve `uyumsuz` çekimlerin hiçbirinin kararını veya dönüşümünü değiştirmez.
 
 ### 5.1. `thermal_alignment.py` Değişiklikleri

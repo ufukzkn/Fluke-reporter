@@ -364,3 +364,177 @@ def hot_device_confirm(al, temperature, boxes, agree_px=25, min_mass=2000):
             return al
     al['hot_device'] = h
     return al
+
+
+# --- Tanıklı ikinci deneme (M4_WITNESS, 18.12.2026) ------------------------------------------------
+# Yalnız align() + sıcak-cihaz teyidinden sonra hâlâ 'belirsiz' kalan ve fotoğrafı net (foto_netlik ≥ 0,13) karede çalışır.
+# Kaynak: tools/hiza_yeni_deney.py M4_WITNESS (buradaki kod oradan birebir alındı). Tüm arşivde (2.468 çekim) kabulden kayıp 0,
+# 125 yeni kabul (gözle 118 doğru, 2 yanlış, 4 kararsız, 1 bakılmadı), 9 çekim belirsiz → uyumsuz. Ayrıntı: docs/hizalama_yeni_yontemler.md §5.
+
+def _orient_ms(gray, blurs=(1.2, 2.8), weights=(0.55, 0.45)):
+    """Çok ölçekli yönelim haritası (cos 2θ, sin 2θ)."""
+    gray = gray.astype(np.float32)
+    acc = np.zeros((*gray.shape, 2), np.float32)
+    for b, w in zip(blurs, weights):
+        g = cv.GaussianBlur(gray, (0, 0), b)
+        gx, gy = cv.Sobel(g, cv.CV_32F, 1, 0), cv.Sobel(g, cv.CV_32F, 0, 1)
+        norm = np.sqrt(gx * gx + gy * gy) + 1e-4
+        wt = np.minimum(norm / (float(np.quantile(norm, 0.90)) + 1e-4), 1.0)
+        nsq = norm * norm
+        acc += w * np.stack(((gx * gx - gy * gy) * wt / nsq, 2.0 * gx * gy * wt / nsq), axis=-1)
+    return acc
+
+
+def _quad_consistency(ve_640, te_640, mask_640, fit):
+    """Önizleme eşleşmesinin 4 yarıdaki (sol, sağ, üst, alt) en düşük benzerliği."""
+    if not fit:
+        return 0.0
+    M = np.float32([[fit['scale'], 0.0, fit['tx']], [0.0, fit['scale'], fit['ty']]])
+    vw = cv.warpAffine(ve_640, M, (WIDTH, HEIGHT))
+    wm = (cv.warpAffine(np.ones((HEIGHT, WIDTH), np.float32), M, (WIDTH, HEIGHT)) > 0.99).astype(np.float32)
+    valid = mask_640 * wm
+    te_m, vw_m = te_640 * valid[..., None], vw * valid[..., None]
+
+    def sim(ys, xs):
+        a, b = vw_m[ys, xs], te_m[ys, xs]
+        bn = float(np.linalg.norm(b))
+        if bn < 1e-4:
+            return 0.0
+        return float(np.sum(a * b) / (np.sqrt(max(float(np.sum(a * a)), 1.0)) * bn + 1e-9))
+
+    return round(min(sim(slice(0, 480), slice(0, 320)), sim(slice(0, 480), slice(320, 640)),
+                     sim(slice(0, 240), slice(0, 640)), sim(slice(240, 480), slice(0, 640))), 4)
+
+
+def _score_pyramid(vl_1280, t_384, widths=range(800, 921, 10), margin=12):
+    tpl = _orient_features(t_384, 1.2)[margin:288 - margin, margin:384 - margin]
+    tn = float(np.linalg.norm(tpl))
+    ones = np.ones(tpl.shape[:2], np.float32)
+    pyr = []
+    for W in widths:
+        f = 384.0 / W
+        fv = _orient_features(cv.resize(vl_1280, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA), 1.2)
+        cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), ones, cv.TM_CCORR)
+        pyr.append((int(W), f, cross / (np.sqrt(np.maximum(energy, 1.0)) * tn + 1e-9)))
+    return pyr
+
+
+def _pick(pyr, center_x=(580, 700), center_y=(330, 590), margin=12, prior_lam=0.0):
+    """Skor piramidinden tipik kamera geometrisine uzaklık cezasıyla (prior_lam) en iyi tepe ve 25 px dilim adayları."""
+    best, cands = None, {}
+    for W, f, raw in pyr:
+        ys, xs = np.mgrid[:raw.shape[0], :raw.shape[1]]
+        x0, y0 = (xs - margin) / f, (ys - margin) / f
+        cx, cy = x0 + W / 2.0, y0 + W * 0.375
+        ok = (cx >= center_x[0]) & (cx <= center_x[1]) & (cy >= center_y[0]) & (cy <= center_y[1])
+        pen = prior_lam * (np.maximum(0.0, np.abs(W - 850.0) - 15.0) / 25.0 + np.maximum(0.0, np.abs(cx - 646.0) - 15.0) / 22.0 +
+                           np.maximum(0.0, np.abs(cy - 444.0) - 25.0) / 34.0) if prior_lam > 0 else 0.0
+        eff = np.where(ok, raw - pen, -1.0)
+        cyb = (cy // 25).astype(int)
+        for b in np.unique(cyb[ok]):
+            s = np.where(cyb == b, eff, -1.0)
+            jj, ii = np.unravel_index(s.argmax(), s.shape)
+            if s[jj, ii] > cands.get(b, {'eff': -2.0})['eff']:
+                cands[b] = {'eff': float(s[jj, ii]), 'score': float(raw[jj, ii]), 'W': W, 'x0': float(x0[jj, ii]), 'y0': float(y0[jj, ii])}
+        j, i = np.unravel_index(eff.argmax(), eff.shape)
+        if best is None or eff[j, i] > best['eff']:
+            far = np.hypot(ys - j, xs - i) > 22
+            best = {'eff': float(eff[j, i]), 'second_eff': float(np.where(far, eff, -1.0).max()),
+                    'score': float(raw[j, i]), 'second': float(np.where(far, np.where(ok, raw, -1.0), -1.0).max()),
+                    'W': W, 'x0': float(x0[j, i]), 'y0': float(y0[j, i])}
+    return best, cands
+
+
+def _refine_v2(vis_640, t_640, fit, max_shift=72, margin=28):
+    """refine_to_ir'in onarılmış hâli: %2–%98 + CLAHE termal, %79 şablon alanı, 850 px ayak izine ölçek düzeltmesi."""
+    sc = fit['scale'] * (800.0 / 850.0)
+    xc, yc = (320.0 - fit['tx']) / fit['scale'], (240.0 - fit['ty']) / fit['scale']
+    tx_c, ty_c = 320.0 - sc * xc, 240.0 - sc * yc
+    P = max_shift
+    m = np.float32([[sc, 0.0, tx_c + P - margin], [0.0, sc, ty_c + P - margin]])
+    size = ((WIDTH - 2 * margin) + 2 * P, (HEIGHT - 2 * margin) + 2 * P)
+    warped = cv.warpAffine(vis_640, m, size)
+    wmask = cv.warpAffine(np.ones_like(vis_640), m, size)
+    fv = _orient_ms(warped, blurs=(1.4, 2.8), weights=(0.5, 0.5)) * (wmask > 0.99)[..., None]
+    tpl = _orient_ms(t_640, blurs=(1.3, 2.6), weights=(0.5, 0.5))[margin:HEIGHT - margin, margin:WIDTH - margin]
+    cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+    score = cross / (np.sqrt(np.maximum(energy, 1.0)) * float(np.linalg.norm(tpl)) + 1e-9)
+    _, best, _, (x, y) = cv.minMaxLoc(score)
+    dx, dy = P - x, P - y
+    a = 0.6 * sc
+    return {'dx': dx, 'dy': dy, 'score': float(best), 'A': (a, 1.2 * (tx_c + dx), a, 1.2 * (ty_c + dy)),
+            'boundary': x in (0, 2 * P) or y in (0, 2 * P)}
+
+
+def _kenarda(d, center_x=(580, 700), center_y=(330, 590), tol=5.0):
+    cx, cy = d['x0'] + d['W'] / 2.0, d['y0'] + d['W'] * 0.375
+    return cx <= center_x[0] + tol or cx >= center_x[1] - tol or cy <= center_y[0] + tol or cy >= center_y[1] - tol
+
+
+def _merkez_px(A):
+    return A[0] * 640.0 + A[1], A[2] * 480.0 + A[3]
+
+
+def witness_retry(visible, preview, temperature, al, boxes):
+    """'belirsiz' align() sonucu için tanıklı ikinci deneme. Yeni karar sözlüğü döner (align() ile aynı anahtarlar);
+    sonuç yine 'belirsiz' ya da 'uyumsuz' olabilir. boxes: hot_device_confirm ile aynı (görünür 1280×960)."""
+    fit = al.get('fit')
+    vis_pil = Image.open(io.BytesIO(visible)).convert('L')
+    vl_1280 = _vis_norm(np.asarray(vis_pil.resize((1280, 960)), np.float32))
+    vis_640 = _vis_norm(np.asarray(vis_pil.resize((WIDTH, HEIGHT)), np.float32))
+    T = np.asarray(temperature, np.float32)
+    t_384 = _t_norm(cv.resize(T, (384, 288), interpolation=cv.INTER_AREA), 'p2p98')
+    t_640 = _t_norm(cv.resize(T, (WIDTH, HEIGHT)), 'p2p98')
+    mask = np.ones((HEIGHT, WIDTH), np.float32)
+    for x0, y0, x1, y1 in SCREEN_GRAPHICS:
+        mask[y0:y1, x0:x1] = 0.0
+    quad = _quad_consistency(gradient_features(rgb(visible)), gradient_features(rgb(preview)), mask, fit)
+    rv2 = _refine_v2(vis_640, t_640, fit) if (fit and fit['similarity'] >= 0.20) else None
+    d, cands = _pick(_score_pyramid(vl_1280, t_384), prior_lam=0.008)
+    h = hot_device_surface(temperature, boxes) if boxes else None
+    out = {'status': 'belirsiz', 'affine': None, 'reason': '', 'direct': d, 'fit': fit, 'ref': al.get('ref'), 'disagreement': None,
+           'ikinci_deneme': True}
+    dist_b0 = None
+    if rv2 and not rv2['boundary']:
+        ax, ay = _merkez_px(rv2['A'])
+        bx, by = _merkez_px(_affine_768(direct=d))
+        dist_b0 = float(np.hypot(ax - bx, ay - by))
+        out['disagreement'] = round(dist_b0, 1)
+    if d['score'] >= 0.20 and d['eff'] - d['second_eff'] >= 0.04:
+        out.update(status='kabul', affine=_affine_768(direct=d), reason='ikinci deneme: doğrudan eşleşme güçlü ve tekil')
+        return out
+    if fit and fit['similarity'] >= 0.23 and quad >= 0.16 and rv2 and not rv2['boundary']:
+        ax, ay = _merkez_px(rv2['A'])
+        for c in sorted(cands.values(), key=lambda z: -z['eff']):
+            if c['score'] < 0.10 or c['score'] < d['score'] - 0.035:
+                continue
+            if c['score'] < 0.13 and not (fit['similarity'] >= 0.35 and quad >= 0.24 and rv2['score'] >= 0.105):
+                continue
+            if rv2['score'] < 0.115 and fit['similarity'] < 0.35:
+                continue
+            if _kenarda(c, tol=3.0) and fit['similarity'] < 0.38:
+                continue
+            B = _affine_768(direct=c)
+            dist = float(np.hypot(ax - (B[0] * 640.0 + B[1]), ay - (B[2] * 480.0 + B[3])))
+            if dist <= 25.0:
+                out.update(status='kabul', direct=c, affine=B, disagreement=round(dist, 1),
+                           reason='ikinci deneme: onarılmış önizleme tanığı çoklu tepeyle uyuştu')
+                return out
+    if (not fit or fit['similarity'] < 0.20) and d['score'] < 0.12:
+        out.update(status='uyumsuz', reason='görünür fotoğraf termal kareyle aynı anı göstermiyor (kamera hareketliyken kaydedilmiş)')
+        return out
+    fb = fallback_pick({k: {'score': v['score'], 'W': v['W'], 'x0': v['x0'], 'y0': v['y0']} for k, v in cands.items()})
+    if fb and fb['adj'] >= 0.10 and fb['adj'] - fb['adj_second'] >= 0.02:
+        out['fallback'] = fb
+        out['fallback_affine'] = _affine_768(direct=fb)
+    if h and h['mass'] >= 2000 and not _kenarda(h, tol=4.0):
+        c = lambda z: np.array([z['x0'] + z['W'] / 2.0, z['y0'] + z['W'] * 0.375])
+        for name, z in (('ana tepe', d), ('ikincil aday', out.get('fallback'))):
+            if z and not _kenarda(z, tol=4.0) and float(np.hypot(*(c(h) - c(z)))) <= 25.0:
+                out.update(status='kabul', affine=_affine_768(direct=z), hot_device=h,
+                           reason=f'ikinci deneme: sıcak-cihaz teyidi ({name})')
+                return out
+    out['hot_device'] = h
+    return out

@@ -47,42 +47,11 @@ OUT = pathlib.Path(_yerel) if _yerel else (
 # ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
-ANALIZ_SURUM = 'a5-2026-12-10'   # a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+ANALIZ_SURUM = 'a6-2026-12-18'   # a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
 RAPOR_SURUM = 'r5-2026-12-16'   # r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
-
-def surumler(metin=None):
-    """DEGISIKLIKLER.md: [{'surum': '1.0', 'tarih': '16.12.2026', 'maddeler': [...]}, ...] (en yeni başta)."""
-    import re
-    if metin is None:
-        try:
-            metin = (ROOT / 'DEGISIKLIKLER.md').read_text(encoding='utf-8')
-        except OSError:
-            return []
-    out = []
-    for satir in metin.splitlines():
-        m = re.match(r'^##\s+([0-9][^\s·]*)\s*(?:·\s*(.*))?$', satir.strip())
-        if m:
-            out.append({'surum': m.group(1), 'tarih': (m.group(2) or '').strip(), 'maddeler': []})
-        elif out and satir.startswith('- '):
-            out[-1]['maddeler'].append(satir[2:].strip())
-    return out
-
-
-def yeni_surumler(eski, liste=None):
-    """eski sürümden sonra gelenler (en yeni başta). eski bilinmiyorsa yalnız en son sürüm."""
-    liste = surumler() if liste is None else liste
-    if not eski:
-        return liste[:1]
-    for i, s in enumerate(liste):
-        if s['surum'] == eski:
-            return liste[:i]
-    return liste[:1]
-
-
-PROGRAM_SURUM = (surumler() or [{'surum': ''}])[0]['surum']
 
 
 def is2_bilgi(yollar):

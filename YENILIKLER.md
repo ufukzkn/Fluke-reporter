@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.1.0 — 18.12.2026
+- Hizalama: fotoğrafı net olup ilk denemede eşleşmeyen çekimlerde ikinci bir yöntem deneniyor. Tüm arşivde yaklaşık 125 çekim daha (%74 → %79) elemanlara sıcaklık atanabilir hâle geliyor.
+- Bozuk sensör verisi: 3 çekimde kameranın kaydettiği en alt satır bozuktu ve sahte -30 / 155 °C "Acil" bulgular üretiyordu. Bu satır artık onarılıyor, raporda not düşülüyor.
+- 155 °C'ye ulaşan gerçek sıcak noktalarda "kameranın ölçüm üst sınırı; gerçek sıcaklık daha yüksek olabilir" notu.
+- Bu sürümde analiz değiştiği için güncelleme sonrası raporlar baştan üretilir (tam tarama birkaç saat sürebilir).
+
 ## 1.0.0 — 18.12.2026
 - Sürüm numarası ve bu "Yenilikler" listesi. Ayarlar'da güncelleme denetimi en üstte.
 - Ayarlar › Klasörler: Raporlar sekmesindeki raporlar için ayrı "Tek raporlar klasörü" seçilebilir (varsayılan bu bilgisayar).
@@ -13,3 +19,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Fotoğraf bulanıksa raporda "Fotoğraf bulanık; hizalama güvenilmez" notu; hizalanamayan çekimde düğmede "hizasız" / "belirsiz" etiketi.
 - Toplu üretim: yalnız güncel olmayan klasörler kopyalanır; ağ kesintisinde yeniden dener; üretim sürerken bilgisayar uyku moduna geçmez.
 - Renk paleti seçimi (Ayarlar › Görünüm).
+
+## 0.9 — 16.12.2026
+- İlk dağıtım sürümü: program her bilgisayarın kendi diskine kurulur, raporlar ortak klasörde toplanır.
+- Kurulum, güncelleme ve kaldırma tek tıkla: Fluke_Reporter_Kurulum.cmd, tools\Guncelle.cmd, Fluke_Reporter_Kaldir.cmd.
+- Hızlı tarama ve tam tarama raporları, filtrelenebilir bulgu listesi ve toplu üretim.

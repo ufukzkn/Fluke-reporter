@@ -322,9 +322,15 @@ def analyze(path, det, hazir=None):
     thumb = Image.open(io.BytesIO(thumb_b)).convert('RGB')
     hizli = al['status'] == 'atlandi'
     preds = det(vis) if al['status'] not in ('uyumsuz', 'atlandi') else []
+    netlik = foto_netlik(vis_b)
     if not hizli:
-        ta.hot_device_confirm(al, T, [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H]
-                                      for c, b, s in preds if c not in ta.HOT_EXCLUDE])
+        boxes = [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H] for c, b, s in preds if c not in ta.HOT_EXCLUDE]
+        ta.hot_device_confirm(al, T, boxes)
+        # tanıklı ikinci deneme (M4_WITNESS): yalnız hâlâ belirsiz ve fotoğrafı net karede (bulanıkta yanlış kabul riski)
+        if al['status'] == 'belirsiz' and netlik >= FOTO_BULANIK:
+            al = ta.witness_retry(vis_b, thumb_b, T, al, boxes)
+            if al['status'] == 'uyumsuz':
+                preds = []
     ok = al['status'] == 'kabul'
 
     def to_ir(b, A):
@@ -372,6 +378,11 @@ def analyze(path, det, hazir=None):
                         'kalibrasyon anında kaydetmiş olabilir). Sıcaklıklar DOĞRULANMADI, kritiklik verilmedi; kamera ekran görüntüsüne bakın.')
     if info.get('extrapolated'):
         notes.append('Kamera iç sıcaklığı doğrulama aralığı dışında: sıcaklıklar DOĞRULANMADI.')
+    if info.get('bozuk_satir'):
+        notes.append(f"Kamera kaydında bozuk sensör verisi vardı ({info['bozuk_satir']} satır; imkânsız değerler, ör. -30 / 155 °C). "
+                     'O satır komşusuyla değiştirildi; kamera ekranındaki uç değerler bu bozukluktan kaynaklanıyor olabilir.')
+    if float(T.max()) >= 154.9:
+        notes.append('En sıcak nokta kameranın ölçüm üst sınırında (155 °C); gerçek sıcaklık daha yüksek olabilir.')
     lo, hi = float(np.percentile(T, 1)), float(max(np.percentile(T, 99.8), np.percentile(T, 1) + 5))
     th = cv2.applyColorMap(np.clip((T - lo) / (hi - lo) * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
     imgs = {'v': vis.resize((880, round(880 * H / W))), 'k': thumb,
@@ -383,7 +394,7 @@ def analyze(path, det, hazir=None):
               onizleme_benzerlik=(al.get('fit') or {}).get('similarity'), aday_var=bool(al.get('fallback')),
               kamera_doymus=doymus, bright=round(bright), sharp=round(sharp, 4), dets=dets, peaks=tepe, notes=notes, emis=info.get('emissivity'),
               verified=not (info.get('extrapolated') or suspect), suspect=suspect, extrap=bool(info.get('extrapolated')),
-              netlik=round(foto_netlik(vis_b), 4))
+              netlik=round(netlik, 4), bozuk_satir=info.get('bozuk_satir', 0))
     foto_notu(an)
     return _js(an), imgs
 

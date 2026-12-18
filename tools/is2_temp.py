@@ -64,6 +64,27 @@ _MODEL = None
 S_RANGE = (2.46, 5.21)   # modelin uydurulduğu alan 7.23/1000 aralığı; dışı = dış kestirim
 
 
+# Sensörün üretebileceği ham değerin çok dışı (tüm arşivde 2.947 dosyada geçerli pikseller -1.738…+8.403; 155 °C'ye çıkan gerçek
+# sıcak noktalar dahil). 3 çekimde en alt satır baştan sona bozuk bayt (±32.000'e varan değerler, 157 sıcak + 34 soğuk piksel, üç
+# dosyada aynı desen; eşiğin altında kalan pikselleri de üst satırla tutarsız; kamera ekranında da -30/155 °C görünüyor). Böyle bir
+# değer içeren satır ölçüm değildir: tamamı komşu satırla değiştirilir, analizde not düşülür.
+HAM_SINIR = 15000
+
+
+def bozuk_onar(px):
+    """İmkânsız ham değer içeren sensör satırlarını komşu satırla değiştirir. Döner: (px, değiştirilen satır sayısı)."""
+    bad = np.flatnonzero((np.abs(px) > HAM_SINIR).any(axis=1))
+    if not len(bad):
+        return px, 0
+    iyi = np.setdiff1d(np.arange(px.shape[0]), bad)
+    if not len(iyi):
+        return px, 0
+    px = px.copy()
+    for r in bad:
+        px[r] = px[iyi[np.abs(iyi - r).argmin()]]
+    return px, int(len(bad))
+
+
 def temperature(path, full=True):
     """°C sıcaklık matrisi döndürür: (T, bilgi). full=True → IR kare boyutu (768×576, en yakın komşu ile 2×).
 
@@ -75,6 +96,7 @@ def temperature(path, full=True):
     if _MODEL is None:
         _MODEL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'temp_model.json')))['w']
     lut, px, props, top = read_raw(path)
+    px, bozuk = bozuk_onar(px)
     f7 = dict(_fields(top[7])); f1 = dict(_fields(top[1]))
     s, u = f7[23] / 1000, f7[26] / 1000
     w = _MODEL
@@ -82,7 +104,7 @@ def temperature(path, full=True):
     T = np.interp(idx, np.arange(len(lut)), lut) / 10.0
     info = {'s': s, 'u': u, 'extrapolated': not (S_RANGE[0] - 0.1 <= s <= S_RANGE[1] + 0.1),
             'emissivity': f1.get(1, 0) / 100, 'bg_C': f1.get(4), 'sensor_shape': px.shape,
-            'saturated': bool((idx <= 1094).any() or (idx >= 9403).any())}
+            'saturated': bool((idx <= 1094).any() or (idx >= 9403).any()), 'bozuk_satir': bozuk}
     if full:
         T = np.repeat(np.repeat(T, 2, axis=0), 2, axis=1)
     return T, info
