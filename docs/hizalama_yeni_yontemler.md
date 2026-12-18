@@ -178,3 +178,96 @@ cd c:\Users\ufuk_\Downloads\fluke-report\Fluke-reporter
 # Tüm 636 hizasız + 150 kabul (786 çekim) tam ölçüm (kesintide kaldığı yerden devam için --devam ekleyin):
 .venv-ml\Scripts\python.exe -X utf8 tools\hiza_yeni_deney.py --cikti ciktilar\_deney\hiza_yeni --is 10 --n 150 --devam
 ```
+
+---
+
+## 7. İkinci Tur Deneyleri (18.12.2026): `M4_WITNESS` Sonrası Kalanlar, Epipolar Kısıt, Karanlık/Bulanık/Düz-Termal Kurtarma ve Net `uyumsuz` Analizi
+
+Tam arşiv ölçümü (`ciktilar/_deney/hiza_tum/sonuc.json`, **2.468 çekim**: `O` ile `1.833 kabul`, `357 belirsiz`, `278 uyumsuz`) tamamlandıktan sonra `M4_WITNESS`'in (`netlik >= 0,13` ile `+125 kabul`: `120 doğru / 4 kararsız / 1 yanlış`) geride bıraktığı **232 `belirsiz`** ve **278 `uyumsuz`** çekim üzerinde ikinci tur deneyler yapıldı.
+
+- **Deney betiği:** `tools/hiza_kalanlar_deney.py` (salt okunur; üretim koduna dokunulmadı)
+- **Çıktılar ve doğrulama görselleri:** `ciktilar/_deney/hiza_kalanlar/` (`sonuc.json` [790 çekim], `r2_yeni_manifest.json`, `gozle_dogrulama_r2.json`, `dogrulama_r2/sayfa_01..09.jpg` [50 yeni/farklı çekim], `dogrulama_uyumsuz_net_01..02.jpg` [18 net `uyumsuz` örneği]).
+
+### 7.1. Fiziksel Keşif: Fluke TiS75+ Dikey Çift-Lens Epipolar Geometrisi
+Arşivdeki 160 yüksek güvenli kabul çekiminde (`O.skor >= 0,25`, `onizleme >= 0,45`, `quad >= 0,35`) `fit_preview` ekran dönüşümü ile gerçek `direct_to_ir` IR ayak izi `(W_true, cx_true, cy_true)` karşılaştırıldı:
+- **Optik ölçek oranı:** `W_true / (1280 / fit['scale'])` medyanı tam **`1,0625`** (`850 / 800 = 1,0625`; `MAE = 11,0 px`, `p90 = 20,8 px`).
+- **Yatay eksen (`cx`):** Görünür ve IR mercekler kamerada **dikey eksende üst üste** dizili olduğu için yatay paralaks neredeyse sıfırdır: `cx_true - cx_fit` medyan **`+0,6 px`**, standart sapma **`5,6 px`** (`%10–%90` aralığı `-6,7 .. +7,2 px`).
+- **Dikey eksen (`cy`):** Çalışma mesafesine bağlı paralaks yalnız dikey yöndedir: `cy_true - cy_fit` medyan **`+13,4 px`**, standart sapma **`32,5 px`** (`-22,1 .. +43,7 px`).
+- **Sonuç:** `fit_preview` tutarlı olduğunda 3B `(W, cx, cy)` arama uzayını fiziksel **epipolar tüp** (`|W - W_fit| <= 25 px`, `|cx - cx_fit| <= 18 px`, `|cy - cy_fit| <= 62 px`) ve `refine_epipolar` (`max_dx = 14 px`, `max_dy = 58 px`, `640×480` düzleminde) içine kilitlemek, yan şalter sütunlarına/kablo kanallarına yatay sıçramaları ortadan kaldırır ve `refine` süresini **~3 kat hızlandırır (~55 ms)**.
+
+### 7.2. `M4_WITNESS`'in 1 Yanlış Kabulü ve 4 Kararsız Örneğinin İncelemesi (`M4_CORE` Kapısı)
+`M4_WITNESS`'in tüm arşivdeki 125 yeni kabulü içinde gözle doğru olmayan 5 kayıt tek tek incelendi:
+- **Tek yanlış kabul (`#8 U2-TR21ADP15/IR_00152 (2).IS2`):** Kamera ekranında orta hücrede büyük bir kompakt şalter (MCCB) varken, görünür fotoğrafta kamera bir alt boş kablo hücresine inmiştir. Dış metal pano kasası ve yan dikmeler iki hücrede de aynı olduğu için 4-yarı benzerliği `q4 = 0,229 >= 0,16` çıkmış, ancak dış kasayı dışarıda bırakan **iç cihaz bölgesi benzerliği (`core_sim`, `640×480`'ta `y = 105..385, x = 150..490`) yalnız `0,064`** kalmıştır.
+- **120 doğru kabulün tamamında** ise `min(core_sim) = 0,070` olup `117 / 120`'sinde `core_sim >= 0,120`'dir (`< 0,10` olan 3 doğru çekimin üçünde de ya saf-termal ekranda `direct >= 0,24` ya da orta nişangâh örtmesiyle `oniz >= 0,44, q4 >= 0,39` vardır).
+- **Çözüm (`core_gate_ok`, +0,2 ms):** `oniz >= 0,23` iken `core_sim >= 0,10` (veya `oniz >= 0,40` ve `q4 >= 0,35`) şartı eklendiğinde (ve öncül desteğiyle geçen `raw_marj < 0,040, skor < 0,24` doğrudan kabullere de uygulandığında), `#8` elenir ve **120 doğru kabulden kayıp `0` olur** (`M4_CORE`: **+124 kabul → 120 doğru [%96,8] / 4 kararsız [%3,2] / 0 yanlış [%0,0]**).
+- **4 kararsız çekim (`#21 IR_01236`, `#28 IR_01242`, `#123 IR_02550`, `#135 IR_02295`):** İç-bölge benzerlikleri `core_sim = 0,384 .. 0,762` düzeyindedir; yani görünür fotoğraf ile kamera ekranındaki pano içi gerçekte aynı sahnedir (yalnız termal karede belirgin noktasal sıcak eleman bulunmadığı için gözle doğrulamada muhafazakâr biçimde "düz/kararsız" sayılmıştır; ek bir eşikle elenmeleri gerekmez ve elenirse soğuk doğru panolardan kayıp doğar).
+
+### 7.3. `M4_WITNESS` Sonrası Kalan 232 `belirsiz` Çekimin Kırılımı ve Yeni Kurtarma Yöntemleri
+`M4_WITNESS` sonrasında kalan 232 `belirsiz` çekimin elenme nedenleri:
+1. **Karanlık / gölgeli pano içi (`bright < 65` veya `bright_merkez < 65`):** **55 çekim** (`bright_merkez < 75` olan **65 çekim**). `fit_preview` ham karanlık JPEG üzerinde çalıştığı için gölgedeki kenarlar kuantizasyon gürültüsünde kayboluyordu.
+2. **Güçlü/orta önizleme + düz/soğuk termal (`oniz >= 0,20`, `sharp_termal < 0,020`):** **39 çekim** (`17`'sinde `oniz >= 0,35`). Sağlıklı soğuk panoda termal kenar olmadığı için `direct < 0,10` veya `rv2` sınır hatası oluşuyordu.
+3. **Güçlü/orta önizleme + tekrarlı yapı / 1B dilim tepe kaybı (`oniz >= 0,20`, `sharp_termal >= 0,020`):** **54 çekim**. `cands` her `25 px` yatay şeritte tek tepe tuttuğu ve `refine_v2` yatayda `±72 px` gezebildiği için yan sütuna atlıyordu.
+4. **Zayıf/saf-termal önizleme (`oniz < 0,20`):** **62 çekim** (`34`'ünde `direct >= 0,15`, `28`'inde her ikisi de düşük/kısmi kapak örtmesi).
+5. **Bulanık görünür fotoğraf (`netlik < 0,13`):** **22 çekim** (`9`'u `0,10–0,13` sınırında).
+
+Bu gruplar için tasarlanan yöntemler ve **790 çekimde (`357 belirsiz` + `278 uyumsuz` + `155 O-kabul`)** tam ölçüm + **%100 gözle doğrulama** sonuçları:
+
+| İkinci Deneme Yöntemi (`O` kabul değilse) | Yeni Kabul (/635) | `belirsiz` → Kabul (/357) | `uyumsuz` → Kabul (/278) | 155 Kabul Kayıp (2.Den) | Gözle Doğru | Gözle Kararsız | Gözle Yanlış | `belirsiz` Ek Süre (1 çekirdek) | Arşiv Ort. Ek Süre (/2.468) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `L` (1. tur aydınlatma bazı) | +42 | +40 | +2 | 0 | 30 (%71,4) | 9 (%21,4) | 3 (%7,1) | ~1.200–4.000 ms | ~200–580 ms |
+| `M4_WITNESS` (1. tur önerisi) | +125 | +125 | +0 | 0 | 120 (%96,0) | 4 (%3,2) | 1 (%0,8) | +207 ms | +30 ms |
+| **`M4_CORE` (`M4` + `core_sim` kapısı)** | **+124** | **+124** | **+0** | **0** | **120 (%96,8)** | **4 (%3,2)** | **0 (%0,0)** | **+194 ms** | **+28 ms** |
+| `R1_EPIPOLAR` (epipolar tüp + 2B-NMS + kaba LCN) | +111 | +111 | +0 | 0 | 106 (%95,5) | 4 (%3,6) | 1* (%0,9) | +584 ms | +84 ms |
+| `R2_DARK` (ön-yumuşatmalı adaptif gölge-gamma + CLAHE) | +40 | +39 | +1 | 0 | 36 (%90,0) | 3 (%7,5) | 1* (%2,5) | +722 ms | +155 ms |
+| `R3_BLUR` (`0,10<=netlik<0,20` PSF yumuşatma + kaba ölçek) | +6 | +6 | +0 | 0 | 6 (%100,0) | 0 (%0,0) | 0 (%0,0) | +193 ms | +28 ms |
+| `R4_FLAT` (soğuk/düz termalde 5-bölge `>=0,32` IR-Fusion) | +41 | +41 | +0 | 0 | 41 (%100,0) | 0 (%0,0) | 0 (%0,0) | +39 ms | +6 ms |
+| **`M4_PLUS_FAST` (`M4_CORE` → `R1` → `R4` → koyuda `R2`)** | **+155** | **+155** | **+0** | **0** | **151 (%97,4)** | **4 (%2,6)** | **0 (%0,0)** | **+627 ms** | **+91 ms** *(fit önbellekle **+62 ms**)* |
+| **`M4_PLUS` (tam kademeli: `br_mer<72` veya `p25<35` dahil)** | **+156** | **+156** | **+0** | **0** | **152 (%97,4)** | **4 (%2,6)** | **0 (%0,0)** | **+1.035 ms** | **+182 ms** |
+
+*\*Not (`R1`/`R2` içindeki 1 yanlış — `R2#14 U3-TR26ADP1/IR_00672`): `onizleme = 0,12 < 0,20` iken kamera yakın termal çekimden sonra geri çekilmiş ve `hot_device_confirm` ölçek farkını yakalayamamıştır. Kademeli `M4_PLUS` / `M4_PLUS_FAST` içinde ek adımlarda `onizleme < 0,20` iken `hot_device_confirm` devre dışı bırakıldığı için bu hata **elenmiştir (0 yanlış)**.*
+
+**`M4_PLUS`'ın `M4_CORE` üstüne eklediği +32 net yeni kabulün (%100 gözle doğru!) dağılımı ve kurtardığı kritik bulgular:**
+- **`+26 doğru` — `R1_EPIPOLAR` (epipolar `(W_fit, cx_fit)` tüpü + 2B-NMS + 3-ölçekli `σ = 1.3, 2.8, 4.4` LCN piramidi):** Tek başına `M4_CORE`'da 1B şerit üzerine yazma veya `refine_v2` yatay sapması yüzünden kaçan çekimleri yakalar. Kurtarılanlar arasında **`Ü2-10005/IR_00723` (`163,5 °C` ACİL sıcak nokta, `dogrulama_r2/sayfa_05.jpg` R2#27)**, **`U2-TR21ADP5/IR_00232 (2)` (`76,5 °C` bara/şalter, R2#20)** ve **`U3-TR24ADP11/IR_00624` (`69,4 °C` bulanık `net=0,15` kontaktör kablosu, R2#10)** bulunmaktadır!
+- **`+4 doğru` — `R2_DARK` (gürültü bastırmalı adaptif gölge-gamma + önizleme L-CLAHE):** Çok karanlık kablo/şalter bölmelerini (`U2-TR21ADP8/IR_00254 (2)` [`br_mer=24`], `U4-09001/IR_02386` [`br_mer=24, net=0,14`], `OCT-02072/IR_02138` [`br=34`], `U2-TR22ADP3/IR_00190 (2)` [`br_mer=50`], `U2-TR22ADP11/IR_00209 (2)` [`br_mer=52`]) doğru hizalar. Üstelik 4 çekimin 3'ünde `O_oniz >= 0,23` zaten mevcut olduğundan ikinci `fit_preview` yalnız `O_oniz < 0,23` ve `br_mer < 58` iken (tüm arşivde **yalnız 15 çekimde!**) çağrıldığında süre maliyeti neredeyse sıfırlanır.
+- **`+2 doğru` — `R4_FLAT` (5-bölge `>= 0,32` yüksek güvenli düz-termal uzlaşması):** `direct` skoru `0,07` olduğu için `M4`'ün reddettiği **`Ü2-08148/IR_01133` (`70,8 °C` röle/kontaktör ısınması, `oniz=0,72, core=0,73, d=1,2 px`, R2#48)** ve **`Ü2-07004/IR_00846` (`47,7 °C`, `oniz=0,56, core=0,57`, R2#39)** çekimlerini yakalar (`R4_FLAT` tek başına da 41/41 = **%100 doğru** çalışmıştır).
+- **`0,10 <= netlik < 0,13` bulanık sınır denemesi:** Sıkı 5-bölge kapısıyla (`oniz >= 0,34, q4 >= 0,22, core >= 0,20, d <= 18 px`) `netlik < 0,13` grubundan **hiçbir çekim geçmemiştir (`0 kabul`)**. Bu sonuç `FOTO_BULANIK = 0,13` sınırının çok doğru yerde durduğunu; `< 0,13` çekimlerin sabit odak bulanıklığı değil kamera hareketi bulanıklığı olduğunu kanıtlar. `0,13 <= netlik < 0,20` yumuşak odaklı çekimlerde ise `R1_EPIPOLAR`'ın kaba ölçekli (`σ = 2.8, 4.4`) LCN piramidi `R3_BLUR`'ün yakaladığı 6 doğru çekimin tamamını ayrı bir `fit_preview` çağrısına gerek kalmadan zaten yakalamaktadır.
+
+**`M4_PLUS` sonrasında hâlâ `belirsiz` kalan 201 çekimin neden zorlanmaması gerektiği:**
+1. `netlik < 0,13` hareket bulanıklığı: **22 çekim**
+2. Saf termal / çok düşük önizleme (`oniz < 0,20`) ve tekrarlı rayda düşük `direct` marjı: **81 çekim** (bağımsız ikinci tanık yok)
+3. Kısmi pano kapağı örtmesi veya komşu hücre kayması (`oniz >= 0,20` ama `q4 < 0,16` veya `core < 0,10`): **36 çekim** (gerçekten kayık/örtülü)
+4. Düz termal + orta önizleme (`0,20 <= oniz < 0,45`, `shT < 0,020`): **25 çekim** (dikey paralaks `±33 px` belirsiz)
+5. Yüksek yakın-çekim paralaksı veya çelişkili tepe (`fark > 25 px`): **37 çekim**
+
+### 7.4. `uyumsuz` Ama Fotoğrafı Net Çekimler (`n = 134`) ve Kamera Ekranını (`Thumbnails/`) Görünür Kaynak Olarak Kullanma Analizi
+`O` sonucunda `uyumsuz` kalan 278 çekimin **144'ü (%51,8)** bulanık (`netlik < 0,13`), **134'ü (%48,2)** ise nettir (`netlik >= 0,13`: 29 karanlık, 27 eşik altı, 78 düşük skorlu).
+
+1. **Gerçekten başka an / başka kadraj mı?**
+   - Katmanlı örneklem görselleri (`dogrulama_uyumsuz_net_01..02.jpg`) ve `R2_DARK` sonuçları incelendiğinde **~%95'inin gerçekten farklı an veya farklı ölçek** olduğu doğrulandı:
+     - En yaygın örüntü (**yakın termal → geri çekilip görünür fotoğraf**): Teknisyen şaltere 30–40 cm yaklaşıp termal kareyi kaydettikten sonra elini geri çekerken görünür fotoğraf 1–1,5 m uzaktan çekilmiştir (`fit_preview` en çok `1,92` ölçeğe [`W >= 667 px`] baktığı için `W ≈ 350–550 px` kalan uzak görünür kare eşleşmez; örnekler: `IR_02193`, `IR_00273 (2)`, `IR_02161`, `IR_00602 (2)`, `IR_00679`, `IR_00706`, `IR_00281 (2)`, `IR_00310 (2)`).
+     - İkinci örüntü: Kamera indirilirken duvar, zemin veya kapalı dış pano kapağı çekilmiştir (`IR_02204`, `IR_00648`, `IR_02062`).
+2. **Kamera önizlemesini (`k.jpg` / `Thumbnails/`) görünür kaynak olarak kullanmak mümkün mü?**
+   - **Görsel raporlama olarak ("fotoğraf yok, kamera ekranı var"):** `fluke_rapor.py` (`ekran_mi()`, satır 566–588) **`uyumsuz` çekimlerde zaten `v.jpg` yerine `k.jpg`'yi basmakta** ve *"Görünür fotoğraf termal kareyle aynı anı göstermiyor... kamera ekran görüntüsü gösteriliyor"* notunu düşmektedir.
+     - 134 net `uyumsuz` çekimde ekran içeriği: **33 zengin IR-Fusion (%24,6)** + **53 zayıf IR-Fusion (%39,6)** = **86 çekimde (%64,2)** `k.jpg` insan okuyucuya sahne/şalter bağlamı sağlamaktadır; **48 çekim (%35,8)** ise saf termal ekrandır (`t.jpg` ile aynı).
+   - **Otomatik eleman tespiti (YOLO ile `k.jpg`'den cihaz bulup sıcaklık atamak) için KULLANILMAMALIDIR — 3 somut risk:**
+     1. **%42,6 sahte UI kutusu:** `A_v12_tum` modeli 134 `k.jpg` üzerinde çalıştırıldığında bulunan 188 kutunun **80'i (%42,6)** `SCREEN_GRAPHICS` (`FLUKE` logosu, `MAKS/MİN`, `Kimlik` bandı, renk çubuğu — ekran alanının **%27,8'ini** kaplıyor) üstüne sahte eleman olarak düştü; geçerli alanda yalnız 54/134 (%40,3) çekimde kutu çıktı.
+     2. **Fabrika IR-Fusion iç paralaks kayması (`p90 = 15,3 px` / maks `44,2 px` @ `640×480`, `1280×960` eşdeğeri `~31–88 px`):** `k.jpg` üzerindeki renkli ısı haritası `T` ile `0 px` hizalıdır; ancak Fluke'un ekrana bindirdiği görünür IR-Fusion konturları sabit fabrika paralaksı kullandığından özellikle yakın çekimlerde (örn. `U4-07001/IR_02452`: `44,2 px`) gerçek sıcak noktadan **1–2 klemens/otomat boyu kayıktır**.
+     3. **Sahte renk (ironbow) alan kayması:** Doğal RGB'de eğitilmiş model, parlak sarı/turuncu termal lekeleri cihaz gövdesi sanabilmektedir.
+   - **Sonuç:** `uyumsuz` çekimlerde bugünkü tasarım (`k.jpg`'yi görsel referans olarak gösterip genel sıcaklık kuralı uygulamak, elemana otomatik sıcaklık atamamak) korunmalıdır.
+
+### 7.5. Tek `ANALIZ_SURUM` Artışı İçin Karar Tablosu (Kullanıcı / Claude Code Seçimi)
+
+Arşivde kabul oranını tek seferlik `ANALIZ_SURUM` (`a6`) artışıyla yükseltmek için iki temiz seçenek hazırdır:
+
+| Seçenek | Kapsam | Arşiv Kabul Oranı (/2.468) | Net Yeni Kabul | Gözle Doğru / Kararsız / Yanlış | 155 Kabul Kayıp | Arşiv Ort. Ek Süre | Kod Karmaşıklığı ve Yorum |
+|---|---|---:|---:|---|---:|---:|---|
+| **Seçenek A: `M4_CORE`** *(Sade & Çok Hızlı)* | §5'teki `M4_WITNESS` + 6 satırlık `core_gate_ok` (`y=105..385, x=150..490`, `core>=0,10`) | `%74,3 → %79,3` (`1.957`) | **+124** | **120 (%96,8) / 4 / 0 (%0,0)** | **0** | **+28 ms** (`belirsiz`: +194 ms) | En küçük kod değişikliği (~70 satır); `M4`'ün tek yanlışını sıfır kayıpla temizler. |
+| **Seçenek B: `M4_PLUS_FAST`** *(Önerilen — En Yüksek Başarı & Sıfır Yanlış)* | `M4_CORE` + başarısızsa `R1_EPIPOLAR` (epipolar tüp + 2B-NMS + 640p LCN) + düz termalde `R4_FLAT` + çok karanlıkta (`br_mer<58, oniz<0,23`) `R2_DARK` | **`%74,3 → %80,6` (`1.988`)** | **+155** *(+156 tam)* | **151 (%97,4) / 4 / 0 (%0,0)** | **0** | **+62–91 ms** (`belirsiz`: ~450–627 ms) | `M4_CORE` üstüne **+31/+32 net doğru** çekim daha kurtarır (`163,5 °C`, `76,5 °C`, `70,8 °C`, `69,4 °C` sıcak bulgulu panolar ve `br=24` karanlık panolar dahil); yanlış kabul **0**. |
+
+### 7.6. İkinci Tur Yeniden Çalıştırma Komutları
+```powershell
+cd c:\Users\ufuk_\Downloads\fluke-report\Fluke-reporter
+
+# 635 hizasız + 155 kabul (790 çekim) üzerinde 2. tur deneyini çalıştırma (--devam ile kaldığı yerden sürer):
+.venv-ml\Scripts\python.exe -X utf8 tools\hiza_kalanlar_deney.py --cikti ciktilar\_deney\hiza_kalanlar --is 10 --n 150 --devam
+```
