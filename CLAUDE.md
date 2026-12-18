@@ -28,4 +28,5 @@ Ayrıntılar, kararlar, veri tuhaflıkları ve sıradaki adımlar: **[docs/devir
 - Kaynak IS2/Excel dosyalarına asla yazma; salt okunur.
 - Sıcaklık/anomali iddialarını doğrulanmış radyometrik veriye dayandır; doğrulanmamışsa raporda açıkça "doğrulanmadı" de.
 - Emin olmadığın bölge/alan/pano eşleşmelerini kullanıcıya sor.
-- Sürüm: kullanıcının fark edeceği bir değişikliği main'e gönderirken `SURUM` dosyasını artır (düzeltme 1.0.x, özellik 1.x.0) ve `YENILIKLER.md`'nin başına `## <sürüm> — <gg.aa.yyyy>` başlığıyla kısa, sade maddeler ekle. Program bunları Ayarlar › Program'da ve güncelleme sonrasında gösterir.
+- Dallar (18.12.2026'dan beri): geliştirme `dev` dalında yapılır ve `dev`'e gönderilir. `main` kararlı daldır; şirket bilgisayarındaki program "Güncelle" ile `main`'i çeker. `main`'e yalnız kullanıcının onayladığı PR/birleştirme ile geçilir; doğrudan `main`'e push yok.
+- Sürüm: kullanıcının fark edeceği bir değişikliği `dev`'e gönderirken `SURUM` dosyasını artır (düzeltme 1.0.x, özellik 1.x.0) ve `YENILIKLER.md`'nin başına `## <sürüm> — <gg.aa.yyyy>` başlığıyla kısa, sade maddeler ekle. Program bunları Ayarlar › Program'da ve güncelleme sonrasında gösterir.
