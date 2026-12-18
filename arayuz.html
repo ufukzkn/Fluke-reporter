@@ -46,7 +46,7 @@ header{position:sticky;top:0;z-index:10;background:var(--surf);border-bottom:1px
 nav{display:flex;gap:2px;flex-wrap:wrap}nav button{border:0;background:none;padding:6px 11px;font:inherit;cursor:pointer;border-radius:6px;color:var(--mut)}
 nav button:hover{background:var(--surf2);color:var(--ink)}nav button.on{background:var(--surf2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)}
 .hr{margin-left:auto;display:flex;align-items:center;gap:6px}.ib{border:1px solid var(--line);background:var(--surf);color:var(--mut);border-radius:6px;height:30px;min-width:30px;padding:0 8px;cursor:pointer;font:inherit}
-.ib:hover{color:var(--ink);border-color:var(--line2)}
+.ib:hover{color:var(--ink);border-color:var(--line2)}#ayr{display:inline-grid;place-items:center;padding:0}#ayr .ic{width:17px;height:17px;margin:0}#ayr.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 8%,var(--surf))}
 main{max-width:1320px;margin:0 auto;padding:18px max(3vw,16px) 48px}
 h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:22px 0 8px}h3{font-size:14px;margin:18px 0 6px}
 .sub{color:var(--mut);font-size:12.5px}.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
@@ -282,7 +282,7 @@ html[data-theme=dark] .pal-sw{--sw-bg:var(--sw-d-bg);--sw-sf:var(--sw-d-sf);--sw
 @media (max-width:640px){.ay-s{flex-wrap:wrap}.ay-d{justify-content:flex-start}}
 </style></head><body>
 <header><div class="hbar"><a class="brand" href="#durum" title="Ana sayfa" onclick="event.preventDefault();anaSayfa()">Fluke <span>Reporter</span></a><nav id="nav"></nav>
-<div class="hr"><span class="sub gnc" id="gnc" hidden title="Arşiv arka planda taranıyor; ekrandaki son bilinen durum, bitince kendiliğinden yenilenir"><i></i>güncelleniyor</span><span class="sub" id="upd"></span><button class="ib" id="ren" title="Arşivi yeniden tara" aria-label="Arşivi yeniden tara"></button><button class="ib" id="tema" title="Tema"></button></div></div></header>
+<div class="hr"><span class="sub gnc" id="gnc" hidden title="Arşiv arka planda taranıyor; ekrandaki son bilinen durum, bitince kendiliğinden yenilenir"><i></i>güncelleniyor</span><span class="sub" id="upd"></span><button class="ib" id="ren" title="Arşivi yeniden tara" aria-label="Arşivi yeniden tara"></button><button class="ib" id="ayr" title="Ayarlar" aria-label="Ayarlar" onclick="go('ayarlar')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="ib" id="tema" title="Tema"></button></div></div></header>
 <div id="arsivyok" hidden></div><div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
 const SC={'Acil':'#c62828','Öncelikli':'#e8590c','İzle':'#d9a400','Normal':'#8a919c'};
@@ -378,7 +378,7 @@ function go(t){location.hash=t}
 function anaSayfa(){if(location.hash==='#durum'||!location.hash)route();else go('durum');scrollTo(0,0)}
 function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);const t=parts[0]||'durum';
  tab=SAYFA[t]?t:({incele:'inceleme',pano:'durum'}[t]||'durum');const ust=SAYFA[tab];
- $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k}')">${v}</button>`).join('');isRozet();
+ $('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='ayarlar').map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k}')">${v}</button>`).join('');{const a=$('#ayr');a.classList.toggle('on',ust==='ayarlar');a.setAttribute('aria-current',ust==='ayarlar'?'page':'false')}isRozet();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}</button>`).join('')}</div>`:'';
  if(t=='incele'&&parts[1])return incele(parts[1]);if(t=='pano'&&parts[2])return pano(parts[1],parts.slice(2).join('/'));
  clearTimeout(window._tpT);({durum,toplu,arama,inceleme,uret,raporlar,esik,ayarlar})[tab]();window.scrollTo(0,0)}

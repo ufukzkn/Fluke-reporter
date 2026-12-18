@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.0 — 18.12.2026
+- Ayarlar üst menüden çıktı; sağ üstte tema düğmesinin yanında dişli simgesiyle açılır.
+
 ## 1.1.0 — 18.12.2026
 - Hizalama: fotoğrafı net olup ilk denemede eşleşmeyen çekimlerde ikinci bir yöntem deneniyor. Tüm arşivde yaklaşık 125 çekim daha (%74 → %79) elemanlara sıcaklık atanabilir hâle geliyor.
 - Bozuk sensör verisi: 3 çekimde kameranın kaydettiği en alt satır bozuktu ve sahte -30 / 155 °C "Acil" bulgular üretiyordu. Bu satır artık onarılıyor, raporda not düşülüyor.
