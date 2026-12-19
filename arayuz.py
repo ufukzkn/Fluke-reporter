@@ -1158,7 +1158,29 @@ class State:
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
                 'kopya_sakla': bool(a.get('kopya_sakla')), 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
-    def toplu_eksik(self, mod):
+    def toplu_eksik(self, mod, bekle=3):
+        """Hesap arka planda, tür başına tek iş parçacığında: istek en çok `bekle` sn bekler, sonra son bilinen sonucu
+        (yoksa boş + hesaplaniyor) döner. Eskiden her sekme açılışı yeni bir hesap başlatıyordu; ağda biri 15-20 dk
+        sürüyor, üst üste 6'sı birikince pencerenin bütün bağlantıları doluyor, Ayarlar dahil hiçbir sayfa açılmıyordu
+        (20.12.2026 şirket PC günlüğü)."""
+        if mod not in self.TOPLU:
+            return {'birimler': []}
+        self._eks_th = getattr(self, '_eks_th', {}); self._eks_son = getattr(self, '_eks_son', {})
+        th = self._eks_th.get(mod)
+        if th is None or not th.is_alive():
+            def is_():
+                try:
+                    self._eks_son[mod] = self._toplu_eksik_hesap(mod)
+                except Exception as e:  # noqa: BLE001
+                    yavas_kaydet(f'HATA eksik hesabı {mod}: {e}')
+            th = threading.Thread(target=is_, daemon=True, name=f'eksik_{mod}'); th.start(); self._eks_th[mod] = th
+        th.join(bekle)
+        son = self._eks_son.get(mod)
+        if son is None:
+            return {'birimler': [], 'hesaplaniyor': True}
+        return {**son, 'hesaplaniyor': th.is_alive()}
+
+    def _toplu_eksik_hesap(self, mod):
         """Toplu raporu güncel olmayan klasörler ve nedeni: yeni (hiç üretilmemiş), degisti (yeni / değişen çekim),
         bicim (istenen PDF/Excel eksik), surum (yalnız program ya da eşikler değişti). Toplu üretimle aynı imzalar kullanılır."""
         if mod not in self.TOPLU or not self.root.is_dir():

@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.9 — 20.12.2026
+- Toplu rapor ↔ Ayarlar arasında gidip gelince program takılıyordu, düzeltildi. "Güncel olmayan klasörler" hesabı artık arka planda tek seferde yapılıyor; sekme her açıldığında yeniden başlamıyor.
+- Bu hesap ağ klasöründe çok daha hızlı.
+
 ## 1.2.8 — 20.12.2026
 - Güncellemeden sonra "Yeniden başlat": yeni pencere, eskisi tamamen kapanınca açılıyor. Önceden ilk açılışta takılma ve sekme karışıklığı oluyor, kapatıp açınca düzeliyordu.
 - Ayarlar sayfası artık toplu rapor durumunun hesaplanmasını beklemiyor; hemen açılıyor.
