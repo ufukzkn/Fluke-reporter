@@ -326,11 +326,20 @@ def analyze(path, det, hazir=None):
     if not hizli:
         boxes = [[b[0] * 1280 / W, b[1] * 960 / H, b[2] * 1280 / W, b[3] * 960 / H] for c, b, s in preds if c not in ta.HOT_EXCLUDE]
         ta.hot_device_confirm(al, T, boxes)
+        ilk = al['status']
         # tanıklı ikinci deneme (M4_WITNESS): yalnız hâlâ belirsiz ve fotoğrafı net karede (bulanıkta yanlış kabul riski)
         if al['status'] == 'belirsiz' and netlik >= FOTO_BULANIK:
             al = ta.witness_retry(vis_b, thumb_b, T, al, boxes)
-            if al['status'] == 'uyumsuz':
-                preds = []
+        # üçüncü deneme (hiza_ek: epipolar, karanlık, hafif bulanık, düz termal)
+        if ilk in ('belirsiz', 'uyumsuz') and al['status'] != 'kabul':
+            import hiza_ek
+            al3 = hiza_ek.ucuncu_deneme(vis_b, thumb_b, T, ilk, al.get('fit'), netlik, thermal_sharpness(T), doymus)
+            if al3:
+                al = al3
+                if not preds:
+                    preds = det(vis)
+        if al['status'] == 'uyumsuz':
+            preds = []
     ok = al['status'] == 'kabul'
 
     def to_ir(b, A):
@@ -367,6 +376,8 @@ def analyze(path, det, hazir=None):
                      'yalnız genel sıcaklık kuralı uygulandı, kamera ekran görüntüsü gösteriliyor.')
     elif not ok and not hizli:
         notes.append('Fotoğraf termal kareye güvenle hizalanamadı; elemanlara sıcaklık atanmadı, yalnız genel sıcaklık kuralı uygulandı.')
+    elif al.get('ucuncu_deneme'):
+        notes.append('Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu; eleman eşleşmesini görselden kontrol edin.')
     if bright < DARK and not hizli:
         notes.append(f'Görünür fotoğraf karanlık ({bright:.0f}/255); eleman tanıma güvenilmez.')
     sharp = thermal_sharpness(T)

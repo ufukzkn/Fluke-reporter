@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.0 — 19.12.2026
+- Hizalama: karanlık, düz (soğuk) ya da zayıf görüntülü çekimlerde üçüncü bir deneme yapılıyor; arşivde ~30 çekim daha hizalanıyor. Bu çekimlerde raporda "Hizalama şüpheli" notu çıkar. Çekimler yeniden analiz edilir.
+
 ## 1.1.4 — 19.12.2026
 - Hizalama: ikinci deneme, pano kasası benzeyip içi farklı olan (komşu hücreye kaymış) fotoğrafları artık kabul etmiyor. Çekimler yeniden analiz edilir.
 
