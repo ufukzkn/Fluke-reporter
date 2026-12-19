@@ -213,12 +213,13 @@ def birimler(root, kapsamlar, haric=()):
     içinde doğrudan IS2 olan her klasör bir pano klasörüdür; pano klasörünün üst klasörü rapor birimidir
     (üst klasör arşiv kökünün kendisiyse pano klasörü kendi biriminde). Çıktı ağacı bu birimlerin yollarını aynen izler.
     IS2 dışındaki dosyalar ve IS2'siz klasörler yok sayılır; haric (ör. çıktı klasörü) taranmaz."""
-    haric = {pathlib.Path(h).resolve() for h in haric}
+    nc = lambda x: os.path.normcase(os.path.abspath(x))   # dosya sistemine sormaz: ağda klasör başına resolve() çok yavaştı
+    haric = {nc(pathlib.Path(h).resolve()) for h in haric}
     panolar = []
     for k in kapsamlar:
         for cur, dirs, files in os.walk((root / k).resolve()):
             c = pathlib.Path(cur)
-            dirs[:] = sorted(d for d in dirs if (c / d).resolve() not in haric and not d.startswith(('.', '_')))
+            dirs[:] = sorted(d for d in dirs if nc(os.path.join(cur, d)) not in haric and not d.startswith(('.', '_')))
             if any(f.lower().endswith('.is2') for f in files):
                 panolar.append(c)
     out = {}
