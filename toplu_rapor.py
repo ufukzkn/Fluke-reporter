@@ -1029,7 +1029,7 @@ GORDUM_JS = ('<script>(()=>{const K="dz_gordum_MOD";let G={};try{G=JSON.parse(lo
              'r.querySelector("details").open=false;uygula()});'
              'const h=document.getElementById("grh");if(h)h.onclick=()=>{document.querySelectorAll("tr.y").forEach(r=>G[r.dataset.k]=1);kaydet();uygula()};'
              'uygula()})()</script>')
-DIZIN_SURUM = 'd5'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
+DIZIN_SURUM = 'd6'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
 
 
 def son_uretim_basi(hedef, dizin):
@@ -1096,7 +1096,8 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
                        + ' · '.join(f'{k} {o.get(k, 0)}→{d.get(k, 0)}' for k in SEV if o.get(k, 0) or d.get(k, 0))
                        + f' · çekim {o.get("cekim", 0)}→{d.get("cekim", 0)}</div>')
             ic += '<button type="button" class="gr">Gördüm</button>'
-            rozet = f'<details class="dg"><summary class="yn">{"yeni" if ilk else "güncellendi"}</summary>{ic}</details>'
+            rozet = (f'<details class="dg"><summary class="yn{" ilk" if ilk else ""}" title="{"İlk kez üretildi" if ilk else "Son üretimde güncellendi"}'
+                     f' · ne değiştiğini görmek için tıklayın">●</summary>{ic}</details>')
         rows.append(f'<tr{" class=y" if y else ""} data-k="{e(d["yol"])}|{d.get("zaman", 0):.0f}"><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a>{rozet}</td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
     baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
@@ -1110,11 +1111,13 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         'table.top{table-layout:fixed;width:100%;max-width:720px;margin:0 0 18px;border-radius:10px;overflow:hidden}'
         'table.top th{cursor:default;text-align:center;font-weight:600;padding:6px 4px}'
         'table.top td{text-align:center;font-size:24px;font-weight:700;padding:10px 4px;font-variant-numeric:tabular-nums}'
-        'tr.y td{background:#eef4ff}.yn{display:inline-block;margin-left:6px;padding:0 6px;border-radius:9px;background:#1a5fb4;color:#fff;font-size:11px;font-weight:700;line-height:17px;vertical-align:1px;cursor:pointer}'
-        '.dg{display:inline}.dg summary{list-style:none}.dg summary::-webkit-details-marker{display:none}.dg summary::after{content:" \\25B8"}.dg[open] summary::after{content:" \\25BE"}'
+        '.yn{display:inline-block;margin-left:6px;color:#1a5fb4;font-size:11px;line-height:1;vertical-align:1px;cursor:pointer}.yn.ilk{color:#2e7d32}'
+        '.dg{display:inline}.dg summary{list-style:none}.dg summary::-webkit-details-marker{display:none}'
+        '.ust{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0 0 18px}.ust table.top{margin:0;flex:1 1 480px}'
+        '.lej{font-size:12px;color:#626a77;line-height:1.7}.lej b{font-weight:400}'
         '.dg[open]>div,.dg[open]>button{display:block;margin:4px 0 2px;color:#3d4450;font-size:13px}.dgk{color:#626a77}'
         '.gr,.grh{border:1px solid #c5ccd6;background:#fff;border-radius:6px;padding:1px 8px;font:inherit;font-size:12px;cursor:pointer;color:#1b1e24}'
-        'tr.y.gor td{background:none}tr.y.gor .yn{background:#d5d9e0;color:#3d4450}tr.y.gor .gr{display:none!important}'
+        'tr.y.gor .yn{color:#c5ccd6}tr.y.gor .gr{display:none!important}'
         'body.sd #dz tr:not(.y):not(:first-child){display:none}.sd-l{display:inline-flex;gap:6px;align-items:center;margin-left:10px;cursor:pointer;color:#1b1e24}'
         '</style></head><body>'
         f'<div style="color:#626a77">Termal raporlar · {baslik}</div><h1 style="margin:2px 0 4px">Rapor listesi</h1>'
@@ -1126,7 +1129,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
               ' <button type="button" class="grh" id="grh">Hepsini gördüm</button>' if yeni else '')
            + '</div>' if bas else '')
         # toplamlar: tek satırlık tablo, eşit sütunlar, sayılar ortalı (seviyeler kendi renginde)
-        + '<table class="top"><tr>'
+        + '<div class="ust"><table class="top"><tr>'
         + ''.join(f'<th style="{st}">{ad}</th>' for ad, st in (('Rapor', ''), ('Pano', ''), ('Çekim', ''),
                   ('Acil', f'background:{renk["Acil"]};color:#fff'), ('Öncelikli', f'background:{renk["Öncelikli"]};color:#fff'),
                   ('İzle', f'background:{renk["İzle"]};color:#1b1e24')))
@@ -1134,6 +1137,8 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
             (len(dizin), '#1b1e24'), (sum(d['pano'] for d in dizin), '#1b1e24'), (sum(d['cekim'] for d in dizin), '#1b1e24'),
             (sum(d.get('Acil', 0) for d in dizin), renk['Acil']), (sum(d.get('Öncelikli', 0) for d in dizin), renk['Öncelikli']),
             (sum(d.get('İzle', 0) for d in dizin), '#8a6100'))) + '</tr></table>'
+        + ('<div class="lej"><b style="color:#1a5fb4">●</b> son üretimde güncellendi<br><b style="color:#2e7d32">●</b> ilk kez üretildi<br>'
+           '<b style="color:#c5ccd6">●</b> görüldü<br>Noktaya tıklayınca ne değiştiği görünür.</div>' if yeni else '') + '</div>'
         '<table id="dz"><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
         + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + GORDUM_JS.replace('MOD', mod) + '</body></html>')
