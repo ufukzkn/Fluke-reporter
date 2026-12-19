@@ -441,6 +441,9 @@ def classify(an):
             sp['sev'], sp['neden'] = judge(base, sp['tmax'], amb, dt_f if faz_ok else None, 'faz komşularına göre')
         else:   # hızlı taramada yalnız mutlak sıcaklık: komşu farkı eleman bilinmeden öznel kalıyor (kullanıcı kararı 14.12.2026)
             sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, None if hizli else dt_f, 'faz komşularına göre')
+            if hizli and sp['sev'] and min(sp['x'], sp['y'], 767 - sp['x'], 575 - sp['y']) <= 25:
+                # eleman bilinmiyor; arşivde kenardaki hızlı Acil'lerin ~yarısı tam taramada pano dışı (fırın, tavan) çıktı
+                sp['neden'] = sp['neden'] + ['karenin kenarında: pano dışı olabilir, fotoğrafla kontrol edin']
             if sp['sev'] and sp.get('near') is None and pano_disi(an, sp):
                 sp['disari'] = True
                 if min(sp['x'], sp['y'], 767 - sp['x']) <= 60 or (575 - sp['y'] <= 60 and not _eleman_altinda(an, sp)):
@@ -842,7 +845,7 @@ def render_html(out, shots, meta, embed=True):
     alt = ' · '.join(alan_adi(kod_okunur(a)) for _, a in als) if len(gs) == 1 and len(als) > 1 else ''
     tur = 'Termal pano raporu' + (' — hızlı tarama' if hizli else '') + (f" · part {meta['parca']}" if meta.get('parca') else '')
     # panoların en ağır durumuna göre sayım (özet listesi): hangi pano hangi durumda, tablo aşağıda
-    pdur = Counter(next((k for k in ('Acil', 'Öncelikli', 'İzle') if r[5][k]), 'Normal') for r in prow)
+    pdur = Counter(next((k for k in ('Acil', 'Öncelikli', 'İzle') if r[5][k]), 'Doğrulanamadı' if all(x.get('suspect') for x in r[8]) else 'Normal') for r in prow)
     # her satır kendi başına okunur: "6 panoda acil bulgu var · bu panolarda toplam 23 acil bulgu" (bir pano birden çok satırda olabilir)
     sat = [(len(prow), 'pano incelendi', f'toplam {len(shots)} çekim', None)]
     for k, ad in (('Acil', 'acil'), ('Öncelikli', 'öncelikli'), ('İzle', 'izlenecek')):
@@ -850,6 +853,8 @@ def render_html(out, shots, meta, embed=True):
         if pk:
             sat.append((pk, f'panoda {ad} bulgu var', f'bu panolarda toplam {cnt[k]} {ad} bulgu', k))
     sat.append((pdur['Normal'], 'pano normal', 'eşik üstü ısınma yok', 'Normal'))
+    if pdur['Doğrulanamadı']:
+        sat.append((pdur['Doğrulanamadı'], 'panoda sıcaklık doğrulanamadı', 'kamera ekran görüntüsüne bakılmalı', None))
     h = [f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>{e(meta.get("dosya_adi") or "Termal pano raporu")}</title><style>{CSS}</style></head><body><div class="wrap" id="ozet">',
          f'<div class="crumb">{e(tur)}</div><h1>{e(baslik)}</h1>' + (f'<div class="sub">{e(alt)}</div>' if alt else ''),
@@ -903,9 +908,10 @@ def render_html(out, shots, meta, embed=True):
     h.append(f'<h2>Panolar ({len(prow)})</h2><div class="tbl"><table class="gr"><tr><th>Pano</th><th>Ad / değerlendirme</th>' + ('' if tek_alan else '<th>Alan</th>')
              + '<th class="c">Durum</th><th class="c">Çekim</th>'
              + ''.join(f'<th class="c sv" style="background:{sev_color(k)}{";color:#1b1e24" if k == "İzle" else ""}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle')) + '</tr>')
-    for g, sec, pan, ad, n, c, tm, anc, _ in prow:
+    for g, sec, pan, ad, n, c, tm, anc, ss in prow:
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), None)
-        dr = pill(ws) if ws else '<span class="pill" style="background:#2e7d32">Normal</span>'
+        dr = pill(ws) if ws else ('<span class="pill" style="background:#757575">Doğrulanamadı</span>' if all(x.get('suspect') for x in ss)
+                                  else '<span class="pill" style="background:#2e7d32">Normal</span>')
         h.append(f'<tr><td class="k"><a href="#{anc}"><b>{e(kod_okunur(pan))}</b></a></td><td>{e(ad)}<div class="yr">{e(yorum[anc][1])}</div></td>'
                  + ('' if tek_alan else f'<td class="sub">{e(alan_adi(sec))}</td>') + f'<td class="c">{dr}</td><td class="c">{n}</td>'
                  f'{sv("Acil", c["Acil"])}{sv("Öncelikli", c["Öncelikli"])}{sv("İzle", c["İzle"])}</tr>')
@@ -1053,9 +1059,9 @@ def render_xlsx(out, shots, base):
     wo.append([f'{len(shots)} çekim · ' + ' · '.join(f'{k}: {v}' for k, v in Counter(f['sev'] for s in shots for f in s['findings']).most_common())])
     wo.append([]); wo.append(['Pano', 'Pano adı', 'Grup', 'Alan', 'Çekim', 'Acil', 'Öncelikli', 'İzle', 'Durum', 'Görseller', 'Değerlendirme'])
     for g, sec, pan, ad, n, c, tm, anc, ss in panel_summary(shots):
-        ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), 'Normal')
+        ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), 'Doğrulanamadı' if all(x.get('suspect') for x in ss) else 'Normal')
         wo.append([pan, ad, g, sec, n, c['Acil'] or None, c['Öncelikli'] or None, c['İzle'] or None, ws, 'görsel →', pano_yorum(ss)[1]])
-        dc = wo.cell(wo.max_row, 9); dc.fill = PatternFill('solid', fgColor=(sev_color(ws) if ws != 'Normal' else '#2e7d32')[1:]); dc.font = Font(bold=True, color='FFFFFF')
+        dc = wo.cell(wo.max_row, 9); dc.fill = PatternFill('solid', fgColor=(sev_color(ws) if ws in SEV_ORDER else '#757575' if ws == 'Doğrulanamadı' else '#2e7d32')[1:]); dc.font = Font(bold=True, color='FFFFFF')
         x = wo.cell(wo.max_row, 10); git(x, grow[ss[0]['stem']]); x.font = link
     wo.append([]); wo.append(['Kritiklik ne demek?'])
     wo.cell(wo.max_row, 1).font = bold
@@ -1068,7 +1074,7 @@ def render_xlsx(out, shots, base):
         worst = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
         wc.append([s['group'], s['section'], s['panel'], s['title'], s['file'], s['date'][:16], s['tmin'], s['tmax'], s.get('amb'), s['align'],
                    len([d for d in s['dets'] if d['cls'] not in NO_TEMP]), sum(1 for d in s['dets'] if 'tmax' in d),
-                   len(s['findings']), worst or 'Normal', ' | '.join(s['notes']), s['source'], 'görsel →'])
+                   len(s['findings']), worst or ('Doğrulanamadı' if s.get('suspect') else 'Normal'), ' | '.join(s['notes']), s['source'], 'görsel →'])
         x = wc.cell(wc.max_row, 17); git(x, grow[s['stem']]); x.font = link
     for sh, hr in ((wf, 1), (wc, 1), (wo, 4)):
         for c in sh[hr]:

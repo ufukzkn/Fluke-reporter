@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.2 — 19.12.2026
+- Sıcaklığı doğrulanamayan çekim ve pano artık "Normal" değil, gri "Doğrulanamadı" görünür.
+- Hızlı taramada karenin kenarındaki sıcak noktaya "pano dışı olabilir, fotoğrafla kontrol edin" notu eklenir; seviye değişmez.
+
 ## 1.2.1 — 19.12.2026
 - Daha az yanlış alarm: türünün sınırının çok altındaki (ör. 43 °C) bir eleman, komşusundan sıcak diye "Öncelikli" olmaz, en çok "İzle" olur.
 - Karenin alt kenarında, panonun yanındaki fırın/brülör gövdesi artık "Acil" çıkmaz; "pano dışı olabilir" notuyla "İzle" olur.
