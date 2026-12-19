@@ -998,7 +998,7 @@ function etkinPalet(){const p=document.documentElement.dataset.palet||'mevcut';r
 function paletUygula(id,sessiz){if(!PALETLER.some(x=>x[0]===id))id='mevcut';const d=document.documentElement;if(id==='mevcut')delete d.dataset.palet;else d.dataset.palet=id;try{localStorage.setItem('palet',id)}catch(e){}
  document.querySelectorAll('.pal-b').forEach(b=>{const on=b.dataset.p===id;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
  if(!sessiz){const p=PALETLER.find(x=>x[0]===id);J('api/cikti',{palet:id}).catch(()=>{});toast('Renk paleti: '+p[1])}}
-async function ayarlar(){const T=await J('api/toplu');if(tab!=='ayarlar')return;
+async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')return;
  if(T.palet&&!localStorage.getItem('palet'))paletUygula(T.palet,1);
  const curP=etkinPalet();
  const mbs=MBS.some(([v])=>v==T.max_mb)?MBS:[...MBS,[T.max_mb,T.max_mb+' MB']];
