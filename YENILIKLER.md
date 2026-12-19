@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.10 — 20.12.2026
+- "Günlükleri geliştiriciye gönder" düğmesi kaldırıldı (takılma teşhisi bitti). Takılma kayıtları yalnız bu bilgisayarda tutulmaya devam ediyor.
+
 ## 1.2.9 — 20.12.2026
 - Toplu rapor ↔ Ayarlar arasında gidip gelince program takılıyordu, düzeltildi. "Güncel olmayan klasörler" hesabı artık arka planda tek seferde yapılıyor; sekme her açıldığında yeniden başlamıyor.
 - Bu hesap ağ klasöründe çok daha hızlı.
