@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.3 — 19.12.2026
+- Düzeltme: ağdaki arşivde, bir düğmeye bastıktan sonra üstteki ince "çalışıyor" çizgisi bazen hiç durmuyordu. Toplu rapor sekmesindeki "Toparla" denetimi arka planda üst üste birikiyordu; artık birikmiyor ve çizgi yalnız basılan düğmenin işini bekliyor.
+- "Arşivi yeniden tara", arka planda zaten süren taramayı bekler; aynı anda ikinci bir tarama başlatmaz.
+- Teşhis için yavaş işlemler `ciktilar/_yavas_istekler.log` dosyasına yazılır.
+
 ## 1.2.2 — 19.12.2026
 - Sıcaklığı doğrulanamayan çekim ve pano artık "Normal" değil, gri "Doğrulanamadı" görünür.
 - Hızlı taramada karenin kenarındaki sıcak noktaya "pano dışı olabilir, fotoğrafla kontrol edin" notu eklenir; seviye değişmez.

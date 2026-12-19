@@ -48,6 +48,17 @@ SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2
 ISLER_F = OUT / '_isler.json'
 DURUM_ONB = OUT / '_durum_onbellek.json'   # son arşiv taramasının sonucu: açılışta hemen gösterilir
 TOPLU_ONB = OUT / '_toplu_onbellek.json'   # son toplu durum (aynı amaçla)
+YAVAS_LOG = OUT / '_yavas_istekler.log'   # teşhis: 3 sn'den uzun süren arayüz istekleri ve uzun süren "meşgul" çizgisi
+
+
+def yavas_kaydet(satir):
+    try:
+        if YAVAS_LOG.exists() and YAVAS_LOG.stat().st_size > 2_000_000:
+            YAVAS_LOG.replace(YAVAS_LOG.with_suffix('.eski.log'))
+        with open(YAVAS_LOG, 'a', encoding='utf-8') as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {satir}\n")
+    except OSError:
+        pass
 SIRA_F = OUT / '_toplu_sira.json'   # toplu iş sırası (kalıcı); ortak klasördeki _sira/<bilgisayar>.json kopyası başkalarına bilgi içindir
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
 ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
@@ -1151,7 +1162,9 @@ class State:
         hedef = self.cikti_kok() / self.TOPLU[mod]
         E = self.toplu_eksik(mod)['birimler']
         yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim')}
-        m = next((x for x in self.toplu_durum()['modlar'] if x['mod'] == mod), {})
+        # son bilinen toplu durum yeter (yalnız hata listesi okunur); her seferinde baştan hesap ağda dakikalar sürüyordu (19.12.2026)
+        m = next((x for x in (self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else self.toplu_durum())['modlar']
+                  if x['mod'] == mod), {})
         for h in m.get('hatalar') or []:   # okunabilir çekimi olmayan klasör yeniden üretilerek düzelmez (veri sorunu): Toparla'ya girmez
             if 'Okunabilir IS2' not in h.get('mesaj', ''):
                 yeniden.setdefault(h['birim'].replace('\\', '/'), 'hata')
@@ -1558,6 +1571,22 @@ def make_handler(st):
             self.send(200, json.dumps(o, ensure_ascii=False, default=str))
 
         def do_GET(self):
+            self._zamanla(self._do_GET)
+
+        def do_POST(self):
+            self._zamanla(self._do_POST)
+
+        def _zamanla(self, f):
+            t = time.time()
+            try:
+                f()
+            finally:
+                sn = time.time() - t
+                if sn > 3 and not self.path.startswith('/api/yavas'):
+                    yavas_kaydet(f"SUNUCU {self.command} {self.path[:120]} {sn:.1f} sn · iş parçacığı {threading.active_count()}"
+                                 f" · arka tarama {'var' if st.guncelleniyor else 'yok'}")
+
+        def _do_GET(self):
             u = urlparse(self.path); p = unquote(u.path); a = {k: v[0] for k, v in parse_qs(u.query).items()}
             if p in ('/', '/incele'):
                 return self.send(200, (ROOT / 'arayuz.html').read_text(encoding='utf-8'), 'text/html; charset=utf-8', {'Cache-Control': 'no-cache'})   # güncellemeden sonra eski sayfa kalmasın
@@ -1633,7 +1662,7 @@ def make_handler(st):
                     return self.send(200, f.read_bytes(), ct, {'Content-Disposition': f"{disp}; filename*=UTF-8''{quote(f.name)}"})
             self.send(404, '{"hata":"yok"}')
 
-        def do_POST(self):
+        def _do_POST(self):
             if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):
                 return self.send(403, '{"hata":"yalnız yerel"}')
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
@@ -1793,8 +1822,14 @@ def make_handler(st):
                 else:
                     st.idx.add_note(body['sha'], body.get('etiket', 'Diğer'), body.get('metin', ''))
                 return self.js({'ok': True})
-            if self.path == '/api/yenile':
-                st.refresh(); return self.js({'ok': True, 't': st.t})
+            if self.path == '/api/yenile':   # arka planda tarama sürüyorsa ikincisi başlatılmaz, o beklenir (ağda iki tarama üst üste biniyordu)
+                st.refresh_arka(); th = st._rth
+                if th:
+                    th.join()
+                return self.js({'ok': True, 't': st.t})
+            if self.path == '/api/yavas':   # arayüz: meşgul çizgisi uzun sürdü, bekleyen istekler
+                yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}")
+                return self.js({'ok': True})
             if self.path == '/api/esik':
                 ESIK_F.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding='utf-8')
                 n = 0
