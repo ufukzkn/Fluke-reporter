@@ -51,6 +51,17 @@ TOPLU_ONB = OUT / '_toplu_onbellek.json'   # son toplu durum (aynı amaçla)
 YAVAS_LOG = OUT / '_yavas_istekler.log'   # teşhis: 3 sn'den uzun süren arayüz istekleri ve uzun süren "meşgul" çizgisi
 
 
+def is_parcaciklari():
+    """Teşhis: sunucunun bütün iş parçacıklarının o anda nerede beklediği (takılmada neyin kilitlendiğini gösterir)."""
+    import traceback
+    ad = {t.ident: t.name for t in threading.enumerate()}
+    out = []
+    for tid, fr in sys._current_frames().items():
+        yig = traceback.extract_stack(fr)[-6:]
+        out.append(f'  [{ad.get(tid, tid)}] ' + ' ← '.join(f'{pathlib.Path(x.filename).name}:{x.lineno} {x.name}' for x in reversed(yig)))
+    return '\n'.join(out)
+
+
 def yavas_kaydet(satir):
     try:
         if YAVAS_LOG.exists() and YAVAS_LOG.stat().st_size > 2_000_000:
@@ -1213,6 +1224,45 @@ class State:
         is_yonetimi._gunluk(self.cikti_kok(), {'eylem': 'toparla', 'mod': mod, 'ayrinti': yap})
         return {'ok': True, 'yapilan': yap}
 
+    def gunluk_paketi(self):
+        """Teşhis için tek metin dosyası: toplu üretim günlükleri, hata veren klasörlerin günlükleri, yavaş istekler.
+        Rapor ya da IS2 içeriği girmez; yalnız günlük satırları (klasör adları, süreler, hata mesajları)."""
+        def kuyruk(f, n):
+            try:
+                return '\n'.join(pathlib.Path(f).read_text(encoding='utf-8', errors='replace').splitlines()[-n:])
+            except OSError as e:
+                return f'(okunamadı: {e})'
+        bol = [f'Fluke Reporter günlük paketi · {time.strftime("%d.%m.%Y %H:%M:%S")} · bilgisayar {platform.node()} · sürüm {surum_no()}',
+               f'arşiv: {self.root} · çıktı: {self.cikti_kok()} · yerel: {OUT}']
+        T = self._toplu_son or {}
+        for mod, ad in self.TOPLU.items():
+            m = next((x for x in T.get('modlar') or [] if x.get('mod') == mod), {})
+            bol.append(f'\n===== {ad}: rapor {m.get("rapor")} · hata {m.get("hata")} · çalışıyor {m.get("calisiyor")} =====')
+            for h in m.get('hatalar') or []:
+                bol.append(f'--- HATA {h["birim"]}: {h["mesaj"]}')
+                g = self.toplu_gunluk(mod, h['birim'])
+                for x in g.get('gunlukler') or []:
+                    bol.append(f'[bölüm {x["bolum"]} · {x["zaman"]}]\n{x["metin"]}')
+                if g.get('hata'):
+                    bol.append(g['hata'])
+            bol.append(f'--- üretim günlüğü (ortak, son 300 satır)\n' + kuyruk(tr.sis(self.cikti_kok() / ad) / '_uretim_gunlugu.txt', 300))
+            bol.append(f'--- bu bilgisayardaki çalıştırma çıktısı (son 200 satır)\n' + kuyruk(OUT / f'_toplu_{mod}.log', 200))
+        bol.append('\n===== yavaş istekler (son 400 satır) =====\n' + kuyruk(YAVAS_LOG, 400))
+        bol.append('\n===== şu anki iş parçacıkları =====\n' + is_parcaciklari())
+        d = OUT / '_teshis'; d.mkdir(parents=True, exist_ok=True)
+        f = d / f'gunluk_{platform.node()}_{time.strftime("%Y%m%d_%H%M%S")}.txt'
+        f.write_text('\n'.join(bol), encoding='utf-8')
+        return f
+
+    def gunluk_gonder(self):
+        import teshis_gonder
+        try:
+            f = self.gunluk_paketi()
+        except Exception as e:  # noqa: BLE001
+            return {'hata': f'Günlük toplanamadı: {e}'}
+        ok, msg = teshis_gonder.gonder(f, 'gunluk')
+        return {'ok': True, 'yer': msg, 'dosya': str(f)} if ok else {'hata': f'Gönderilemedi: {msg}', 'dosya': str(f)}
+
     def toplu_gunluk(self, mod, birim):   # toplu_rapor'un ara klasöründeki (bölüm başına) uretim.log'lar, son 150 satır
         import hashlib
         if mod not in self.TOPLU:
@@ -1827,8 +1877,10 @@ def make_handler(st):
                 if th:
                     th.join()
                 return self.js({'ok': True, 't': st.t})
+            if self.path == '/api/gunluk_gonder':   # teşhis: günlükleri GitHub'daki ayrı 'teshis' dalına gönder
+                return self.js(st.gunluk_gonder())
             if self.path == '/api/yavas':   # arayüz: meşgul çizgisi uzun sürdü, bekleyen istekler
-                yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}")
+                yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}\n" + is_parcaciklari())
                 return self.js({'ok': True})
             if self.path == '/api/esik':
                 ESIK_F.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding='utf-8')

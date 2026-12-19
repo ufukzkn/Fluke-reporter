@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.7 — 19.12.2026
+- Ayarlar › Program'da ve toplu rapor hata kutusunda "Günlükleri geliştiriciye gönder" düğmesi: üretim günlükleri, hata veren klasörlerin günlükleri ve takılma kayıtları GitHub'daki ayrı "teshis" dalına gider. Rapor ve görüntü gönderilmez; program değişmez.
+- Takılma teşhisi: üstteki "çalışıyor" çizgisi 20 saniyeyi geçerse programın o an neyi beklediği kayda geçer.
+
 ## 1.2.6 — 19.12.2026
 - Düzeltme: sekmeler arasında geçerken, bilgisayar meşgulken eski sayfa ekranda kalıyordu. Artık sayfa hemen değişir ("Yükleniyor…"); geç gelen cevap başka sayfanın üstüne yazılmaz.
 - Raporlar ve Toplu rapor sekmeleri bilinen son durumu hemen gösterir, tazesini arkadan getirir.
