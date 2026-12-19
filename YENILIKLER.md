@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.1.3 — 19.12.2026
+- PDF üretimi hızlandı: rapor başına ~7–10 s yerine ~0,5–1 s (çok büyük raporlarda ~30 s yerine ~6 s). PDF'in içeriği değişmedi.
+- PDF sırasında arkada kapanmayan Edge pencereleri ve uzun takılmalar giderildi.
+
 ## 1.1.2 — 18.12.2026
 - Güncelleme, programın kurulu olduğu dalı izler: şirket kurulumu kararlı sürümü (main), geliştirme kopyası dev dalını alır. Ayarlar'da dal adı görünür.
 

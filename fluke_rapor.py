@@ -1340,7 +1340,26 @@ def edge_kapat(prof):
 
 
 def make_pdf(out, base):
-    """<ad>.html → <ad>.pdf (Edge başsız yazdırma). Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır."""
+    """<ad>.html → <ad>.pdf. Önce kalıcı başsız Edge (edge_pdf, CDP); olmazsa eski tek seferlik Edge yolu.
+    Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır."""
+    if os.environ.get('FLUKE_PDF_ESKI') != '1':
+        import edge_pdf
+        tmp = out / '_yazdir.html'
+        tmp.write_text((out / f'{base}.html').read_text(encoding='utf-8'), encoding='utf-8')
+        try:
+            edge_pdf.yazdir(tmp, (out / f'{base}.pdf').resolve(), bekle=lambda: duraklat_bak('PDF'))
+            return
+        except Duraklatildi:
+            raise
+        except Exception as e:  # noqa: BLE001
+            print(f'Kalıcı Edge ile PDF olmadı ({e}); eski yolla deneniyor.', flush=True)
+        finally:
+            tmp.unlink(missing_ok=True)
+    _make_pdf_tek(out, base)
+
+
+def _make_pdf_tek(out, base):
+    """Eski yol: her PDF için Edge'i --print-to-pdf ile ayrı açar (yedek)."""
     import subprocess
     edge = next((e for e in EDGE if e.exists()), None)
     if not edge:
