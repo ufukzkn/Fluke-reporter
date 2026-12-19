@@ -304,11 +304,43 @@ def guncelle():
             'surum': _git('log', '-1', '--format=%h · %cd · %s', '--date=format:%d.%m.%Y %H:%M')[1]}
 
 
-def yeniden_baslat():
-    subprocess.Popen([sys.executable, '-c', 'import time,subprocess,sys;time.sleep(2);subprocess.Popen(sys.argv[1:])',
+_YB_KOD = r'''
+import ctypes, socket, subprocess, sys, time
+pid, port = int(sys.argv[1]), int(sys.argv[2])
+try:   # eski süreç gerçekten bitene kadar (en çok 30 sn)
+    k = ctypes.windll.kernel32; h = k.OpenProcess(0x00100000, False, pid)   # SYNCHRONIZE
+    if h:
+        k.WaitForSingleObject(h, 30000); k.CloseHandle(h)
+except Exception:
+    time.sleep(3)
+t0 = time.time()
+while time.time() - t0 < 15:   # kapı (port) boşalana kadar: yoksa yeni süreç "zaten çalışıyor" sanıp eskiye bağlanır
+    s = socket.socket()
+    try:
+        s.bind(('127.0.0.1', port)); s.close(); break
+    except OSError:
+        s.close(); time.sleep(0.5)
+time.sleep(2)   # eski pencerenin tarayıcı bileşeni (WebView2) kapanabilsin: aynı profili iki pencere paylaşınca sayfa bozuluyordu
+subprocess.Popen(sys.argv[3:])
+'''
+
+
+def yeniden_baslat(port=8770):
+    """Güncellemeden sonra yeniden başlatma. Yeni süreç, eskisi ve onun penceresi tamamen kapanınca açılır (eskiden sabit
+    2 sn bekleniyordu: yavaş bilgisayarda yeni pencere eskisinin kapanmakta olan tarayıcı bileşenine takılıp sekmeler
+    karışıyordu; kapatıp açınca düzeliyordu)."""
+    subprocess.Popen([sys.executable, '-c', _YB_KOD, str(os.getpid()), str(port),
                       sys.executable, '-X', 'utf8', str(ROOT / 'arayuz.py'), *sys.argv[1:]],
                      cwd=str(ROOT), creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-    threading.Timer(0.8, os._exit, (0,)).start()
+    def _kapat():
+        if ANA_PENCERE is not None:
+            try:
+                ANA_PENCERE.destroy()   # pencere düzgün kapansın (tarayıcı bileşeni de)
+            except Exception:  # noqa: BLE001
+                pass
+        time.sleep(2.5)
+        os._exit(0)
+    threading.Timer(0.5, _kapat).start()
 
 
 ANA_PENCERE = None   # pywebview ana penceresi (uygulama kendi penceresinde açıldıysa)
@@ -399,14 +431,17 @@ class State:
                 self._tth = threading.Thread(target=self._toplu_hesapla, daemon=True); self._tth.start()
             th = self._tth
         th.join(1.5)
-        if self._toplu_son is None:   # hiç önbellek yok: beklenir
-            th.join()
-        return {**(self._toplu_son or {}), 'guncelleniyor': self.guncelleniyor, 'hesaplaniyor': bool(th and th.is_alive())}
+        if self._toplu_son is None:   # hiç önbellek yok: en çok 10 sn beklenir (ağda hesap dakikalar sürebilir; sayfa askıda kalmasın)
+            th.join(10)
+        if self._toplu_son is None:   # hâlâ yok: boş durum + "hesaplanıyor"; arayüz 3 sn'de bir yeniden sorar
+            return {'modlar': [], 'gruplar': [], 'kuyruk': [], 'birimler': [], 'guncelleniyor': self.guncelleniyor,
+                    'hesaplaniyor': True, **self.ayar_ozeti()}
+        return {**self._toplu_son, 'guncelleniyor': self.guncelleniyor, 'hesaplaniyor': bool(th and th.is_alive())}
 
     def _toplu_hesapla(self):
         try:
             r = self.toplu_durum(); self._toplu_son = r; self._toplu_son_t = time.time()
-            TOPLU_ONB.write_text(json.dumps(r, ensure_ascii=False), encoding='utf-8')
+            tr.yaz_atomik(TOPLU_ONB, json.dumps(r, ensure_ascii=False))   # "Yeniden başlat" yazarken keserse yarım dosya kalmasın
         except Exception:  # noqa: BLE001
             if self._toplu_son is None:
                 self._toplu_son = {'hata_ic': True, 'modlar': [], 'gruplar': [], 'kuyruk': [], 'birimler': []}
@@ -1106,10 +1141,14 @@ class State:
                 pass
             modlar.append(r)
         gruplar = sorted({p['grup_yol'] for p in self.status if p.get('grup_yol')})   # IS2 içeren en üst klasörler (taramadan)
-        a = ayar_oku()
-        return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili, 'gruplar': gruplar, 'modlar': modlar,
+        return {**self.ayar_ozeti(), 'gruplar': gruplar, 'modlar': modlar,
                 'kuyruk': [{**k, 'kapsam_ad': ', '.join(k['kapsam']) or 'Tüm arşiv'} for k in self.kuyruk], 'kuyruk_hata': self.kuyruk_hata,
                 'diger_sira': self.diger_siralar(),
+                'birimler': self.toplu_birimler()}
+
+    def ayar_ozeti(self):   # Ayarlar sayfasının ihtiyacı: hızlı (rapor klasörleri taranmaz); toplu durumunun da parçası
+        a = ayar_oku()
+        return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili,
                 'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,
                 'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')),
@@ -1117,8 +1156,7 @@ class State:
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9,
-                'birimler': self.toplu_birimler()}
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
     def toplu_eksik(self, mod):
         """Toplu raporu güncel olmayan klasörler ve nedeni: yeni (hiç üretilmemiş), degisti (yeni / değişen çekim),
@@ -1683,6 +1721,8 @@ def make_handler(st):
                 for r in rs:
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists(); r['xlsx'] = rapor_dosya(OUT / r['ad'], '.xlsx').exists()
                 return self.js(rs)
+            if p == '/api/ayar_ozet':   # Ayarlar sayfası: toplu durum hesabını beklemez
+                return self.js(st.ayar_ozeti())
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
                 return self.js(st.toplu_durum_api())
             if p == '/api/isyon':   # İş yönetimi: çalışan / takılı / sahipsiz işler, süreçler, sıra, son eylemler
@@ -1760,7 +1800,7 @@ def make_handler(st):
             if self.path == '/api/guncelle':
                 return self.js(guncelle())
             if self.path == '/api/yeniden-baslat':
-                yeniden_baslat(); return self.js({'ok': True})
+                yeniden_baslat(self.server.server_address[1]); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
                 if 'calisma_sakla' in body:   # toplu üretimin yerel çalışma kopyaları iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
