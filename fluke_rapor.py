@@ -76,7 +76,9 @@ def judge(cls, tmax, amb, dt_peer=None, peer_kind='benzerlerine göre'):
     alt = tmax < c['mutlak'][0]
     dus0 = lambda l: (None if l in (None, 'İzle') else LV[LV.index(l) - 1]) if alt and ESIK.get('fark_dusur', True) else l  # noqa: E731
     # Acil yalnız mutlak sınırdan (14.12 kullanıcı kararı, seçenek C): göreli farklar tek başına en çok Öncelikli
-    dus = lambda l: 'Öncelikli' if dus0(l) == 'Acil' and ESIK.get('acil_yalniz_mutlak', True) else dus0(l)  # noqa: E731
+    dus1 = lambda l: 'Öncelikli' if dus0(l) == 'Acil' and ESIK.get('acil_yalniz_mutlak', True) else dus0(l)  # noqa: E731
+    # türün İzle sınırının 10 °C+ altında göreli fark tek başına en çok İzle (ör. 43 °C'lik MPCB komşusundan +17 °C diye Öncelikli olmaz)
+    dus = lambda l: 'İzle' if tmax < c['mutlak'][0] - 10 and dus1(l) in ('Öncelikli', 'Acil') else dus1(l)  # noqa: E731
     lv = _lvl(tmax, c['mutlak'])
     crit = [(lv, f"{tmax:.0f} °C ≥ {c['mutlak'][LV.index(lv)] if lv else c['mutlak'][0]} °C sınırı")]
     if c['ortam']:
@@ -245,6 +247,12 @@ def tepeler(T, amb, dets, ok):
                      'dt_faz': round(tmax - ref_f, 1) if ref_f is not None else None, 'owner': owner, 'alt': alt, 'near': near,
                      'bolge': bolge, 'sira': sira})
     return tepe
+
+
+def _eleman_altinda(a, sp, pay=40):
+    """Nokta, tanınan elemanların yatay açıklığı içinde mi (alt kenarda: pano içi kablolar)?"""
+    qs = [d['ir'] for d in a['dets'] if d.get('ir')]
+    return bool(qs) and min(q[0] for q in qs) - pay <= sp['x'] <= max(q[2] for q in qs) + pay
 
 
 def pano_disi(a, sp, pay=40):
@@ -435,7 +443,8 @@ def classify(an):
             sp['sev'], sp['neden'] = judge('_genel', sp['tmax'], amb, None if hizli else dt_f, 'faz komşularına göre')
             if sp['sev'] and sp.get('near') is None and pano_disi(an, sp):
                 sp['disari'] = True
-                if min(sp['x'], sp['y'], 767 - sp['x']) <= 60:   # üst/yan kenarda: tavan, kapı, arka plan (ör. U3-10011) → en çok İzle
+                if min(sp['x'], sp['y'], 767 - sp['x']) <= 60 or (575 - sp['y'] <= 60 and not _eleman_altinda(an, sp)):
+                    # üst/yan kenarda: tavan, kapı, arka plan (ör. U3-10011); alt kenarda elemanların hizasında değilse fırın/brülör gövdesi (ör. Ü2-07073) → en çok İzle
                     sp['sev'] = sp['sev'] if SEV_ORDER[sp['sev']] >= SEV_ORDER['İzle'] else 'İzle'
                     sp['neden'] = [f"{sp['tmax']:.0f} °C, termal karenin kenarında ve tanınan elemanların dışında: pano dışı olabilir, fotoğrafla kontrol edin"]
                 else:
@@ -524,6 +533,10 @@ def findings(a):
         if ana and SEV_ORDER[f['sev']] >= SEV_ORDER[ana['sev']]:   # kablo elemandan daha kritikse ayrı kalır
             ana['aciklama'] += f" · {dict(altında='altındaki', üstünde='üstündeki').get(yon, 'yanındaki')} kablo/bağlantı da {f['tmax']:.0f} °C"
             out.remove(f)
+    if a.get('extrap'):   # sıcaklık kalibrasyon aralığı dışında (doğrulanmadı): Acil verilmez
+        for f in out:
+            if f['sev'] == 'Acil':
+                f['sev'] = 'Öncelikli'; f['aciklama'] += ' · sıcaklık doğrulanmadı (kalibrasyon dışı)'
     return sorted(out, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
 
 

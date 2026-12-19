@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.1 — 19.12.2026
+- Daha az yanlış alarm: türünün sınırının çok altındaki (ör. 43 °C) bir eleman, komşusundan sıcak diye "Öncelikli" olmaz, en çok "İzle" olur.
+- Karenin alt kenarında, panonun yanındaki fırın/brülör gövdesi artık "Acil" çıkmaz; "pano dışı olabilir" notuyla "İzle" olur.
+- Sıcaklığı doğrulanamayan çekimden "Acil" çıkmaz.
+
 ## 1.2.0 — 19.12.2026
 - Hizalama: karanlık, düz (soğuk) ya da zayıf görüntülü çekimlerde üçüncü bir deneme yapılıyor; arşivde ~30 çekim daha hizalanıyor. Bu çekimlerde raporda "Hizalama şüpheli" notu çıkar. Çekimler yeniden analiz edilir.
 
