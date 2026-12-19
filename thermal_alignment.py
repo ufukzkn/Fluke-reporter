@@ -386,9 +386,10 @@ def _orient_ms(gray, blurs=(1.2, 2.8), weights=(0.55, 0.45)):
 
 
 def _quad_consistency(ve_640, te_640, mask_640, fit):
-    """Önizleme eşleşmesinin 4 yarıdaki (sol, sağ, üst, alt) en düşük benzerliği."""
+    """Önizleme eşleşmesinin 4 yarıdaki (sol, sağ, üst, alt) en düşük benzerliği ve dış pano kasasını dışarıda bırakan
+    iç bölge (y 105–385, x 150–490) benzerliği: (q4, core)."""
     if not fit:
-        return 0.0
+        return 0.0, 0.0
     M = np.float32([[fit['scale'], 0.0, fit['tx']], [0.0, fit['scale'], fit['ty']]])
     vw = cv.warpAffine(ve_640, M, (WIDTH, HEIGHT))
     wm = (cv.warpAffine(np.ones((HEIGHT, WIDTH), np.float32), M, (WIDTH, HEIGHT)) > 0.99).astype(np.float32)
@@ -402,8 +403,17 @@ def _quad_consistency(ve_640, te_640, mask_640, fit):
             return 0.0
         return float(np.sum(a * b) / (np.sqrt(max(float(np.sum(a * a)), 1.0)) * bn + 1e-9))
 
-    return round(min(sim(slice(0, 480), slice(0, 320)), sim(slice(0, 480), slice(320, 640)),
-                     sim(slice(0, 240), slice(0, 640)), sim(slice(240, 480), slice(0, 640))), 4)
+    return (round(min(sim(slice(0, 480), slice(0, 320)), sim(slice(0, 480), slice(320, 640)),
+                      sim(slice(0, 240), slice(0, 640)), sim(slice(240, 480), slice(0, 640))), 4),
+            round(sim(slice(105, 385), slice(150, 490)), 4))
+
+
+def _core_ok(fit, quad, core):
+    """İç bölge kapısı: dış kasa ve yan dikmeler tutup pano içi farklıysa (komşu hücre çekimi) önizleme tanığına güvenme.
+    Ör. U2-TR21ADP15/IR_00152 (2): q4 0,23 ama core 0,06. Saf termal ekranda (benzerlik < 0,23) tanık zaten kullanılmaz."""
+    if not fit or fit['similarity'] < 0.23 or core >= 0.10:
+        return True
+    return fit['similarity'] >= 0.40 and quad >= 0.35   # ortadaki nişangâh iç bölgeyi örttüyse
 
 
 def _score_pyramid(vl_1280, t_384, widths=range(800, 921, 10), margin=12):
@@ -490,7 +500,8 @@ def witness_retry(visible, preview, temperature, al, boxes):
     mask = np.ones((HEIGHT, WIDTH), np.float32)
     for x0, y0, x1, y1 in SCREEN_GRAPHICS:
         mask[y0:y1, x0:x1] = 0.0
-    quad = _quad_consistency(gradient_features(rgb(visible)), gradient_features(rgb(preview)), mask, fit)
+    quad, core = _quad_consistency(gradient_features(rgb(visible)), gradient_features(rgb(preview)), mask, fit)
+    cok = _core_ok(fit, quad, core)
     rv2 = _refine_v2(vis_640, t_640, fit) if (fit and fit['similarity'] >= 0.20) else None
     d, cands = _pick(_score_pyramid(vl_1280, t_384), prior_lam=0.008)
     h = hot_device_surface(temperature, boxes) if boxes else None
@@ -502,10 +513,10 @@ def witness_retry(visible, preview, temperature, al, boxes):
         bx, by = _merkez_px(_affine_768(direct=d))
         dist_b0 = float(np.hypot(ax - bx, ay - by))
         out['disagreement'] = round(dist_b0, 1)
-    if d['score'] >= 0.20 and d['eff'] - d['second_eff'] >= 0.04:
+    if d['score'] >= 0.20 and d['eff'] - d['second_eff'] >= 0.04 and (d['score'] - d['second'] >= 0.04 or d['score'] >= 0.24 or cok):
         out.update(status='kabul', affine=_affine_768(direct=d), reason='ikinci deneme: doğrudan eşleşme güçlü ve tekil')
         return out
-    if fit and fit['similarity'] >= 0.23 and quad >= 0.16 and rv2 and not rv2['boundary']:
+    if fit and fit['similarity'] >= 0.23 and quad >= 0.16 and cok and rv2 and not rv2['boundary']:
         ax, ay = _merkez_px(rv2['A'])
         for c in sorted(cands.values(), key=lambda z: -z['eff']):
             if c['score'] < 0.10 or c['score'] < d['score'] - 0.035:
@@ -529,7 +540,7 @@ def witness_retry(visible, preview, temperature, al, boxes):
     if fb and fb['adj'] >= 0.10 and fb['adj'] - fb['adj_second'] >= 0.02:
         out['fallback'] = fb
         out['fallback_affine'] = _affine_768(direct=fb)
-    if h and h['mass'] >= 2000 and not _kenarda(h, tol=4.0):
+    if cok and h and h['mass'] >= 2000 and not _kenarda(h, tol=4.0):
         c = lambda z: np.array([z['x0'] + z['W'] / 2.0, z['y0'] + z['W'] * 0.375])
         for name, z in (('ana tepe', d), ('ikincil aday', out.get('fallback'))):
             if z and not _kenarda(z, tol=4.0) and float(np.hypot(*(c(h) - c(z)))) <= 25.0:

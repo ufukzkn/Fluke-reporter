@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.1.4 — 19.12.2026
+- Hizalama: ikinci deneme, pano kasası benzeyip içi farklı olan (komşu hücreye kaymış) fotoğrafları artık kabul etmiyor. Çekimler yeniden analiz edilir.
+
 ## 1.1.3 — 19.12.2026
 - PDF üretimi hızlandı: rapor başına ~7–10 s yerine ~0,5–1 s (çok büyük raporlarda ~30 s yerine ~6 s). PDF'in içeriği değişmedi.
 - PDF sırasında arkada kapanmayan Edge pencereleri ve uzun takılmalar giderildi.
