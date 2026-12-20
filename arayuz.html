@@ -451,9 +451,9 @@ function dlg(o){return new Promise(res=>{const d=document.createElement('dialog'
  document.body.appendChild(d);const inp=d.querySelector('input');
  d.addEventListener('close',()=>{const ok=d.returnValue==='tamam';res(ok?(inp?inp.value.trim():true):(o.iptal===false?true:null));setTimeout(()=>d.remove(),200)});
  d.addEventListener('click',e=>{if(e.target===d)d.close('iptal')});
- d.showModal();if(inp){inp.focus();inp.select()}else d.querySelector('.btn.pr').focus();
+ d.showModal();if(inp){inp.focus();inp.select()}else d.querySelector('.dlg-b .btn')?.focus();   /* ilk düğme: Tamam ya da kırmızı (tehlike) düğme; .btn.pr aranınca tehlikeli pencerelerde hata verip tıklamayı bozuyordu */
  /* o.oto sn: dokunulmazsa kendiliğinden onaylanır (Ayarlar › Üretim › Otomatik onay); dialoga dokunmak sayacı durdurur */
- if(o.oto>0){const b=d.querySelector('.btn.pr'),ad=b.textContent;let n=o.oto;const nt=document.createElement('p');nt.className='sub dlg-oto';d.querySelector('.dlg-b').before(nt);
+ if(o.oto>0){const b=d.querySelector('.dlg-b .btn'),ad=b.textContent;let n=o.oto;const nt=document.createElement('p');nt.className='sub dlg-oto';d.querySelector('.dlg-b').before(nt);
   const yaz=()=>{b.textContent=`${ad} (${n})`;nt.textContent=`Dokunulmazsa ${n} sn içinde kendiliğinden başlar. Durdurmak için pencerede herhangi bir yere tıklayın.`};yaz();
   const t=setInterval(()=>{if(!d.open)return clearInterval(t);if(--n<=0){clearInterval(t);d.close('tamam')}else yaz()},1000);
   const dur=()=>{clearInterval(t);b.textContent=ad;nt.textContent='Otomatik başlatma durduruldu.';d.removeEventListener('pointerdown',dur,true);d.removeEventListener('keydown',dur,true)};

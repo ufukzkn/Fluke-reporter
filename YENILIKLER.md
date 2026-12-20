@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.18 — 20.12.2026
+- Toplu üretimdeki "İptal et" düğmesi çalışmıyordu (onay penceresi açılırken hata veriyordu); düzeltildi.
+
 ## 1.2.17 — 20.12.2026
 - Teşhis: toplu başlatma kontrolleri ve "yeniden üret" seçimi günlüğe yazılıyor (hızlı + tam düğmesinin onay sormaması ve güncel saymasını incelemek için).
 
