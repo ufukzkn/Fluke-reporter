@@ -1061,13 +1061,14 @@ def render_xlsx(out, shots, base):
     bold = Font(bold=True); link = Font(color='1A5FB4', underline='single'); top = Alignment(vertical='top', wrap_text=True)
     wb = Workbook(); wo = wb.active; wo.title = 'Özet'
     wf = wb.create_sheet('Bulgular'); wg = wb.create_sheet('Görseller'); wc = wb.create_sheet('Çekimler'); we = wb.create_sheet('Eşik tablosu')
+    hz = lambda a: {'atlandi': 'yapılmadı (hızlı tarama)', 'kabul': 'uyumlu', 'belirsiz': 'belirsiz', 'uyumsuz': 'uyumsuz'}.get(a, a)   # Excel'de iç kod yerine okunur metin
     # Görseller: çekim başına bir blok (bilgi | fotoğraf | termal); diğer sayfalar buraya bağlanır
     wg.append(['Çekim', 'Fotoğraf', 'Termal (°C)']); grow = {}
     wg.column_dimensions['A'].width = 46; wg.column_dimensions['B'].width = 50; wg.column_dimensions['C'].width = 56
     for s in shots:
         r = wg.max_row + 1; grow[s['stem']] = r
         lines = [f"{s['panel']} · {s['title'] or ''}", f"{s['group']} › {s['section']}", f"{s['file']} · {s['date'][:16]}",
-                 f"ortam ≈{s.get('amb', s['med'])} °C · en sıcak {s['tmax']} °C · hizalama {s['align']}", '']
+                 f"ortam ≈{s.get('amb', s['med'])} °C · en sıcak {s['tmax']} °C · hizalama {hz(s['align'])}", '']
         lines += [f"{f['sev']}: {f['eleman']} {f['tmax']} °C — {f['aciklama']}" for f in s['findings']] or ['Bulgu yok']
         wg.cell(r, 1, '\n'.join(lines)).alignment = top
         for col, suf, wpx in (('B', '_v.jpg', 340), ('C', '_t.jpg', 380)):
@@ -1086,7 +1087,7 @@ def render_xlsx(out, shots, base):
             c = wf.cell(r, 12); git(c, grow[s['stem']]); c.font = link
     # Özet
     wo.append(['Termal pano raporu']); wo['A1'].font = Font(bold=True, size=14)
-    wo.append([f'{len(shots)} çekim · ' + ' · '.join(f'{k}: {v}' for k, v in Counter(f['sev'] for s in shots for f in s['findings']).most_common())])
+    wo.append([' · '.join([f'{len(shots)} çekim'] + [f'{k}: {v}' for k, v in Counter(f['sev'] for s in shots for f in s['findings']).most_common()])])   # bulgusuzda sonda ayraç kalmasın
     wo.append([]); wo.append(['Pano', 'Pano adı', 'Grup', 'Alan', 'Çekim', 'Acil', 'Öncelikli', 'İzle', 'Durum', 'Görseller', 'Değerlendirme'])
     for g, sec, pan, ad, n, c, tm, anc, ss in panel_summary(shots):
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), 'Doğrulanamadı' if all(x.get('suspect') for x in ss) else 'Normal')
@@ -1102,7 +1103,7 @@ def render_xlsx(out, shots, base):
                'Sıcaklığı okunan', 'Bulgu sayısı', 'En yüksek kritiklik', 'Notlar', 'Kaynak', 'Görsel'])
     for s in shots:
         worst = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
-        wc.append([s['group'], s['section'], s['panel'], s['title'], s['file'], s['date'][:16], s['tmin'], s['tmax'], s.get('amb'), s['align'],
+        wc.append([s['group'], s['section'], s['panel'], s['title'], s['file'], s['date'][:16], s['tmin'], s['tmax'], s.get('amb'), hz(s['align']),
                    len([d for d in s['dets'] if d['cls'] not in NO_TEMP]), sum(1 for d in s['dets'] if 'tmax' in d),
                    len(s['findings']), worst or ('Doğrulanamadı' if s.get('suspect') else 'Normal'), ' | '.join(s['notes']), s['source'], 'görsel →'])
         x = wc.cell(wc.max_row, 17); git(x, grow[s['stem']]); x.font = link

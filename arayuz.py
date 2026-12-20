@@ -78,13 +78,18 @@ def onbellek_bakim(guncel, ortak=None, gun=30, sinir=4e9, zorla=False):
         pass
     if not CACHE.is_dir() or not guncel:
         return None
-    ortakta = set()   # ortak analiz arşivinde sonucu olan çekimler (bütün analiz anahtarları)
-    try:
+    ortakta = {'analiz_hizli.json': set(), 'analiz.json': set()}   # ortak arşivde sonucu olan çekimler, tür başına
+    try:   # hızlı ve tam ayrı: yalnız hızlısı ortakta olan çekimin yereldeki tam analizi silinmesin (20.12.2026)
         for k in (os.scandir(ortak) if ortak and pathlib.Path(ortak).is_dir() else []):
             if k.is_dir():
-                ortakta |= {e.name[:-5] for e in os.scandir(k.path) if e.name.endswith('.json')}
+                try:
+                    anahtar = (pathlib.Path(k.path) / '_anahtar.txt').read_text(encoding='utf-8').strip()
+                except OSError:
+                    continue   # anahtarı bilinmeyen klasör sayılmaz (silme yönünde hata yapılmasın)
+                tur = 'analiz_hizli.json' if anahtar.endswith('|hizli') else 'analiz.json'
+                ortakta[tur] |= {e.name[:-5] for e in os.scandir(k.path) if e.name.endswith('.json') and not e.name.startswith('_')}
     except OSError:
-        ortakta = set()
+        ortakta = {'analiz_hizli.json': set(), 'analiz.json': set()}
     esik = time.time() - gun * 86400; silinen = 0; gorsel = 0; kalan = []
     for ust in list(CACHE.iterdir()):
         if not ust.is_dir():
@@ -95,7 +100,7 @@ def onbellek_bakim(guncel, ortak=None, gun=30, sinir=4e9, zorla=False):
             try:
                 m = d.stat().st_mtime
                 if d.name not in guncel and m < esik:
-                    if d.name in ortakta:
+                    if all(d.name in ortakta[t] for t in ortakta if (d / t).exists()) and any((d / t).exists() for t in ortakta):
                         shutil.rmtree(d, ignore_errors=True); silinen += 1; continue
                     for f in d.glob('*.jpg'):
                         f.unlink(missing_ok=True); gorsel += 1
@@ -153,15 +158,46 @@ PALET_BG = {
 }
 
 
+_AYAR_KILIT = threading.RLock()
+
+
 def ayar_oku():
-    try:
-        return json.loads(AYAR_F.read_text(encoding='utf-8'))
-    except Exception:  # noqa: BLE001
-        return {}
+    """Ayarlar. Dosya yoksa {}; bozuksa yedeklenir ve günlüğe yazılır (sessizce boş sayılıp ilk kayıtta silinmesin)."""
+    with _AYAR_KILIT:
+        try:
+            t = AYAR_F.read_text(encoding='utf-8')
+        except FileNotFoundError:
+            return {}
+        except OSError:
+            time.sleep(0.2)   # başka bir program anlık kilitlemiş olabilir
+            try:
+                t = AYAR_F.read_text(encoding='utf-8')
+            except OSError:
+                return {}
+        try:
+            return json.loads(t)
+        except ValueError:
+            try:
+                yedek = AYAR_F.with_name(AYAR_F.name + time.strftime('.bozuk_%Y%m%d_%H%M%S'))
+                shutil.copy2(AYAR_F, yedek); yavas_kaydet(f'AYAR dosyası bozuk, yedeklendi: {yedek.name}')
+            except OSError:
+                pass
+            return {}
 
 
 def ayar_yaz(**kw):
-    d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True); AYAR_F.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
+    # 20.12.2026: eşzamanlı iki kayıt (ya da yazma sırasında okuma) bütün ayarları silebiliyordu: kilit + geçici dosya + os.replace
+    with _AYAR_KILIT:
+        d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True)
+        tmp = AYAR_F.with_name(AYAR_F.name + '.tmp')
+        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
+        for i in range(5):
+            try:
+                os.replace(tmp, AYAR_F); break
+            except PermissionError:
+                if i == 4:
+                    raise
+                time.sleep(0.2)
 
 
 def _git(*a, zaman=90):
