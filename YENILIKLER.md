@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.19 — 20.12.2026
+- Toplu üretimin süresi artık çekimlerin kopyalanmasını da içeriyor (bitiş bildirimi ve rapor listesi). Kopyalama uzun sürdüyse üretimin kendi süresi ayrıca yazılır.
+- Kopyalama sırasında anlamsız "0 / ? klasör" yerine kaç çekimin kopyalandığı, ondan önce de "Hazırlanıyor" yazıyor.
+
 ## 1.2.18 — 20.12.2026
 - Toplu üretimdeki "İptal et" düğmesi çalışmıyordu (onay penceresi açılırken hata veriyordu); düzeltildi.
 

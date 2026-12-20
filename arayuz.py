@@ -1139,6 +1139,9 @@ class State:
                                        sure_dk=round((time.time() - rt0) / 60, 1))
                 if son:   # geçen süre: BASLA'dan şimdiye (çalışırken canlı), bitmişse son satıra dek (15.12: tum yoksa hiç hesaplanmıyordu, "0 dk")
                     r['sure_dk'] = round(((time.time() if r['calisiyor'] else time.mktime(time.strptime(son[-1][:19], '%d.%m.%Y %H:%M:%S'))) - t0) / 60, 1)
+                    mb_ = _re.search(r' (?:BITTI|DURDURULDU)\b.* · (\d+) dk', son[-1]) if bitti else None
+                    if mb_:   # bitmiş işin kendi ölçtüğü süre (işin başından: yerel kopya ve hazırlık dahil)
+                        r['sure_dk'] = max(r['sure_dk'], float(mb_.group(1)))
             except Exception:  # noqa: BLE001
                 pass
             modlar.append(r)
