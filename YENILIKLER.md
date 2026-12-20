@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.8 — 20.12.2026
+- Eşikler: boş ya da geçersiz kutu artık 0 olarak kaydedilmez; uyarı verir. Sınırlar İzle < Öncelikli < Acil sırasında olmalı.
+- Eşikler: hiçbir değer değişmediyse "Kaydet" raporları yeniden üretmez.
+- Eşikler: kaydedilen değerler ayrı bir dosyada tutuluyor; Eşikler'i kaydetmek artık "Güncelle"yi engellemiyor. Eski sürümde kaydedilmiş eşikler güncellemede kendiliğinden taşınır.
+- Sayfa, pano, çekim, ekran kartı ve analiz ekranları bir hata olunca "yükleniyor"da takılı kalmaz; hata ve "Yeniden dene" gösterilir.
+
 ## 1.3.7 — 20.12.2026
 - Ağdaki arşivde başlatma kontrolü ve "güncel olmayan klasörler" hesabı çok daha az tarama yapıyor: arşiv her kontrolde 3-4 kez değil bir kez geziliyor.
 - Toplu üretim sürerken arşiv arka planda sürekli yeniden taranmıyor; sayılar üretim bitince bir kez yenileniyor.

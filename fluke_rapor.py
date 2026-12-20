@@ -45,7 +45,8 @@ from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, ko
 
 MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
-ESIK = json.loads((ROOT / 'config' / 'esik_tablosu.json').read_text(encoding='utf-8'))   # cihaz bazlı TASLAK eşikler
+import rapor_index as _ri  # noqa: E402
+ESIK = _ri.esik_yukle()   # cihaz bazlı TASLAK eşikler (varsayılan + Eşikler sayfasında kaydedilenler)
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]
 SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
 LV = ['İzle', 'Öncelikli', 'Acil']

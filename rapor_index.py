@@ -123,12 +123,54 @@ def is2_bilgi(yollar):
     return out
 
 
+# Eşikler (20.12.2026): varsayılan tablo programla gelir (Git'te); kullanıcının "Eşikler" sayfasında kaydettiği değerler ayrı
+# dosyada (Git dışı). Önceden kayıt doğrudan varsayılan dosyaya yazılıyordu: program "yerel değişiklik var" diye güncellenmiyordu.
+ESIK_VARSAYILAN = ROOT / 'config' / 'esik_tablosu.json'
+ESIK_KULLANICI = ROOT / 'config' / 'esik_kullanici.json'
+ESIK_SEVIYE = ('izle', 'oncelikli', 'acil')
+
+
+def esik_yukle():
+    """Varsayılan tablo + kullanıcı değerleri (yalnız sayılar/anahtarlar; açıklamalar ve yeni türler varsayılandan)."""
+    import json
+    E = json.loads(ESIK_VARSAYILAN.read_text(encoding='utf-8'))
+    try:
+        U = json.loads(ESIK_KULLANICI.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return E
+    for g in ('ortam', 'benzer'):
+        for k in ESIK_SEVIYE:
+            if k in (U.get(g) or {}):
+                E[g][k] = U[g][k]
+    if 'fark_dusur' in U:
+        E['fark_dusur'] = U['fark_dusur']
+    for k, v in (U.get('siniflar') or {}).items():
+        if k in E['siniflar']:
+            E['siniflar'][k].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
+    return E
+
+
+def esik_degerleri(E):
+    """Eşik tablosunun yalnız davranışı belirleyen kısmı (karşılaştırma ve kullanıcı dosyası için)."""
+    return {'siniflar': {k: {'mutlak': list(v['mutlak']), 'ortam': bool(v.get('ortam'))} for k, v in E['siniflar'].items()},
+            **{g: {k: E[g][k] for k in ESIK_SEVIYE} for g in ('ortam', 'benzer')}, 'fark_dusur': E.get('fark_dusur') is not False}
+
+
+def esik_baytlari():
+    """Rapor imzasına giren eşik baytları. Kullanıcı dosyası yoksa eskisiyle aynı (mevcut raporlar güncel kalır)."""
+    b = ESIK_VARSAYILAN.read_bytes()
+    try:
+        return b + ESIK_KULLANICI.read_bytes()
+    except OSError:
+        return b
+
+
 def imza(yollar, model_anahtari, kok=None):
     """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
     Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
     import hashlib
     h = hashlib.sha256(model_anahtari.encode())
-    h.update((ROOT / 'config' / 'esik_tablosu.json').read_bytes()); h.update(SURUM_IMZASI)
+    h.update(esik_baytlari()); h.update(SURUM_IMZASI)
     bilgi = is2_bilgi(yollar)
     for f in sorted(bilgi):
         b, m = bilgi[f]   # kok verilirse yol arşive göre göreli: ağdaki arşivden ya da yerel kopyasından üretilen rapor aynı imzayı taşır

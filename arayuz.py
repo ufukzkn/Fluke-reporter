@@ -37,6 +37,7 @@ import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
 import toplu_rapor as tr  # noqa: E402
 from rapor_index import AYAR, Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
+import rapor_index  # noqa: E402
 from urllib.parse import quote  # noqa: E402
 
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
@@ -339,8 +340,57 @@ def guncelleme_durum(getir):
     return r
 
 
+def esik_dogrula(body):
+    """Eşikler sayfasından gelen tabloyu denetler: (değerler, hata). Boş/geçersiz kutu 0 olarak kaydediliyordu (20.12.2026)."""
+    import math
+    try:
+        V = rapor_index.esik_degerleri(body)
+    except (KeyError, TypeError, AttributeError):
+        return None, 'Eşik tablosu eksik geldi; sayfayı yenileyip yeniden deneyin.'
+    tr = _fr().TR
+
+    def kontrol(ad, ucl):
+        if len(ucl) != 3 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and 0 < x < 1000 for x in ucl):
+            return f'{ad}: üç sınırın hepsi 0 ile 1000 °C arasında bir sayı olmalı (boş bırakılamaz).'
+        if not ucl[0] < ucl[1] < ucl[2]:
+            return f'{ad}: sınırlar İzle < Öncelikli < Acil sırasında artmalı.'
+    for k, v in V['siniflar'].items():
+        h = kontrol('Genel' if k == '_genel' else tr.get(k, k), v['mutlak'])
+        if h:
+            return None, h
+    for g, ad in (('ortam', 'Ortam farkı'), ('benzer', 'Benzer/faz farkı')):
+        h = kontrol(ad, [V[g][k] for k in rapor_index.ESIK_SEVIYE])
+        if h:
+            return None, h
+    if set(V['siniflar']) != set(rapor_index.esik_degerleri(rapor_index.esik_yukle())['siniflar']):
+        return None, 'Eleman türleri değişmiş; sayfayı yenileyip yeniden deneyin.'
+    return V, None
+
+
+def esik_tasi():
+    """Eski sürümde Eşikler kaydı varsayılan dosyaya (Git'te izlenen) yazılıyordu; o değişiklik güncellemeyi engeller.
+    Değerler farklıysa kullanıcı dosyasına taşınır, varsayılan dosya Git'teki hâline döner. Sonuç: taşındı mı."""
+    k, _, _ = _git('diff', '--quiet', '--', 'config/esik_tablosu.json')
+    if not k:
+        return False
+    try:
+        yerel = json.loads(rapor_index.ESIK_VARSAYILAN.read_text(encoding='utf-8'))
+        k2, bas, _ = _git('show', 'HEAD:config/esik_tablosu.json')
+        if k2:
+            return False
+        fark = rapor_index.esik_degerleri(yerel) != rapor_index.esik_degerleri(json.loads(bas))
+        if fark and not rapor_index.ESIK_KULLANICI.exists():
+            rapor_index.ESIK_KULLANICI.write_text(json.dumps(rapor_index.esik_degerleri(yerel), ensure_ascii=False, indent=1), encoding='utf-8')
+    except (OSError, ValueError, KeyError):
+        return False
+    k3, _, _ = _git('checkout', '--', 'config/esik_tablosu.json')
+    return not k3
+
+
 def guncelle():
     """Bulunduğu dalı (eski deneme dalındaysa main'e geçerek) yalnız ileri sarar (--ff-only); yerel değişiklik varsa dokunmaz."""
+    if esik_tasi():   # eski sürümün eşik kaydı güncellemeyi engellemesin
+        yavas_kaydet('GUNCELLEME eski eşik kaydı config/esik_kullanici.json dosyasına taşındı')
     d = guncelleme_durum(True)
     if d.get('hata'):
         return d
@@ -1826,7 +1876,7 @@ PENCERE_HAZIR = threading.Event()   # ana pencere ekrana geldi (ön yükleme bun
 def _fr():
     """fluke_rapor modülü (ilk çağrıda yüklenir); eşik tablosu her çağrıda diskten tazelenir."""
     import fluke_rapor as fr
-    fr.ESIK = json.loads(ESIK_F.read_text(encoding='utf-8'))
+    fr.ESIK = rapor_index.esik_yukle()
     return fr
 
 
@@ -1933,7 +1983,7 @@ def make_handler(st):
             if p == '/api/sistem':
                 return self.js(st.sistem)
             if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
-                return self.js({**json.loads(ESIK_F.read_text(encoding='utf-8')), '_tr': _fr().TR})
+                return self.js({**rapor_index.esik_yukle(), '_tr': _fr().TR})
             if p.startswith('/zip/'):
                 b = st.zip(p[5:])
                 return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.send(404, '{}')
@@ -2147,7 +2197,18 @@ def make_handler(st):
                 yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}\n" + is_parcaciklari())
                 return self.js({'ok': True})
             if self.path == '/api/esik':
-                ESIK_F.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding='utf-8')
+                yeni, hata = esik_dogrula(body)
+                if hata:
+                    return self.js({'hata': hata})
+                eski = rapor_index.esik_degerleri(rapor_index.esik_yukle())
+                if yeni == eski:   # değer değişmediyse dosyaya yazılmaz, raporlar yeniden üretilmez
+                    return self.js({'mesaj': 'Değişiklik yok; raporlar yeniden üretilmedi.'})
+                varsay = rapor_index.esik_degerleri(json.loads(rapor_index.ESIK_VARSAYILAN.read_text(encoding='utf-8')))
+                if yeni == varsay:
+                    rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
+                else:
+                    tmp = rapor_index.ESIK_KULLANICI.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(yeni, ensure_ascii=False, indent=1), encoding='utf-8'); os.replace(tmp, rapor_index.ESIK_KULLANICI)
                 n = 0
                 for r in st.idx.q('SELECT ad FROM rapor'):
                     if (OUT / r['ad'] / 'rapor.json').exists():
