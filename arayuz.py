@@ -1158,7 +1158,7 @@ class State:
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
     def toplu_eksik(self, mod, bekle=3):
         """Hesap arka planda, tür başına tek iş parçacığında: istek en çok `bekle` sn bekler, sonra son bilinen sonucu
@@ -1845,6 +1845,8 @@ def make_handler(st):
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
                 if 'calisma_sakla' in body:   # toplu üretimin yerel çalışma kopyaları iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
+                if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)
+                    ayar_yaz(oto_onay=bool(body['oto_onay'])); st._temiz = False; return self.js({'ok': True})
                 if 'kopya_sakla' in body:   # ağdaki arşivin yerel kopyası iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(kopya_sakla=bool(body['kopya_sakla'])); st._temiz = False; return self.js({'ok': True})
                 if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
