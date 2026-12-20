@@ -776,6 +776,10 @@ async function isIzle(){clearTimeout(window._ji);let JS=[],TT=null;try{JS=await 
 function isRozet(){[['raporlar',window._akt,'iş çalışıyor'],['toplu',window._tpAkt,'toplu üretim çalışıyor']].forEach(([k,n,t])=>{const b=document.querySelector(`#nav button[data-k="${k}"]`);if(!b)return;b.querySelector('.isr')?.remove();
  if(n)b.insertAdjacentHTML('beforeend',`<span class="isr" title="${n} ${t}"><i></i>${n}</span>`)})}
 /* sağ alttaki bitti bildirimi: sağ üstteki × ile hemen kapanır, yoksa süresi dolunca */
+/* Hızlı ve tam kartlarındaki açıklama metni farklı uzunlukta: istatistik kutuları aynı hizada başlasın (yan yanayken) */
+function tpHizala(){const e=[...document.querySelectorAll('.tp-g>.tp-c>.ust+.sub')];e.forEach(x=>x.style.minHeight='');
+ if(e.length<2||new Set(e.map(x=>Math.round(x.getBoundingClientRect().top))).size>1)return;const h=Math.max(...e.map(x=>x.getBoundingClientRect().height));e.forEach(x=>x.style.minHeight=h+'px')}
+addEventListener('resize',()=>{clearTimeout(window._tpHz);window._tpHz=setTimeout(tpHizala,150)});
 function bldEkle(d,ms){const x=document.createElement('button');x.type='button';x.className='bld-x';x.title='Kapat';x.setAttribute('aria-label','Kapat');x.textContent='×';x.onclick=()=>d.remove();d.appendChild(x);document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 function bildirToplu(m){const ok=!m.hata&&!m.durduruldu,d=document.createElement('div');d.className='bld '+(ok?'ok':'err');const ad=TPA[m.mod][0];
  d.innerHTML=`<b>${m.durduruldu?ad+' duraklatıldı':ok?'✓ '+ad+' bitti':ad+' bitti, '+m.hata+' hata'}</b><span>${m.rapor!=null?m.rapor+' rapor':''}${m.sure_dk!=null?' · '+(m.sure_dk<1?'1 dakikadan kısa':sure(m.sure_dk*60)):''}</span><div><button class="btn sm pr" onclick="location.hash='toplu';this.closest('.bld').remove()">Toplu rapora git</button>${m.rapor!=null?`<button class="btn sm rl" onclick="topluAc(event,'${esc(m.ad)}',1)">${IC.liste}Rapor listesi</button>`:''}</div>`;
@@ -865,7 +869,7 @@ async function toplu(T0){clearTimeout(window._tpT);const T=T0||await J('api/topl
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam tarama; tüm arşiv. Tam taramada kartındaki yöntem ve cihaz kullanılır.">${IC.oynat}Hızlı tarama + tam tarama, sırayla</button><label class="sub" title="Güncel sayılan raporlar da baştan üretilir"><input type="checkbox" id="tz_ikisi" ${window._tzIkisi?'checked':''} onchange="window._tzIkisi=this.checked"> güncel olsa da yeniden üret</label></div>${siraKart(T)}
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>
  <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> ${window._isyOzet||'<span class="sub">çalışan, takılan ya da yarım kalan işler</span>'}</summary><div id="isyg">${window._isy?isyCiz(window._isy,true):'<p class="sub">Yükleniyor…</p>'}</div></details>`;
- if(document.querySelector('#main>h1')?.textContent==='Klasör başına raporlar')yamala($('#main'),_tpHtml);else $('#main').innerHTML=_tpHtml;
+ if(document.querySelector('#main>h1')?.textContent==='Klasör başına raporlar')yamala($('#main'),_tpHtml);else $('#main').innerHTML=_tpHtml;tpHizala();
  tpEksik(T);if(isyAcik()&&!window._isyT)isyYukle();
  if(mesgul||T.kuyruk.length||T.guncelleniyor||T.hesaplaniyor)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus,.tp-km[open]'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
 /* İş yönetimi: hiçbir şey silinmez; başka bilgisayarda gerçekten çalışan işe dokunulmaz (sunucu da yeniden denetler) */
