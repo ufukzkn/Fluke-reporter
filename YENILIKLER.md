@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.28 — 20.12.2026
+- "Hızlı + tam" tuşu başlatmadan önce arşivi artık bir kez tarıyor; iki taramanın üreteceği klasörler ve tek ortak kopya tek hesapta bulunuyor.
+- Hazırlık 20 saniyeden uzun sürdüyse başlatma onayı artık kendiliğinden verilmiyor; pencere siz "Başlat" ya da "Vazgeç" diyene kadar açık kalıyor.
+
 ## 1.2.27 — 20.12.2026
 - "Hızlı + tam" tuşu: başlatma kontrolü (ne kadar kopyalanacak, ne kadar yer) yapılamazsa artık pencere hiç çıkmadan sessizce başlamıyor; "Başlatma kontrolü yapılamadı" penceresi nedenini gösterip "Yine de başlat / Vazgeç" diye soruyor (kendiliğinden onaylanmaz). Tek tarama tuşlarında da aynı.
 - İki taramanın kontrolü artık aynı anda değil sırayla yapılıyor (ağdaki arşiv aynı anda iki kez taranmıyor).

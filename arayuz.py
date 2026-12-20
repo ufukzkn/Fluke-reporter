@@ -1446,6 +1446,27 @@ class State:
                     pass
         return True
 
+    def kopya_kontrol_ikisi(self, zorla=False, ensemble=False):
+        """Hızlı + tam tuşu için tek kontrol: arşiv bir kez taranır, iki taramanın üreteceği klasörlerin birleşimi bir kez
+        hesaplanır; iki tarama da aynı yerel kopyayı kullandığı için kopyalanacak miktar da tek."""
+        if not self.yerel_kopya_acik():
+            return {'kopya': False}
+        try:
+            b = self.bicim_ayar(); bic = [x for x, ac in (('.pdf', b['pdf']), ('.xlsx', b['excel'])) if ac]
+            hedefler = {m: self.cikti_kok() / self.TOPLU[m] for m in ('hizli', 'tam')}
+            bl = tr.birimler(self.root, [''], haric=[h for x in hedefler.values() for h in (x.parent, x)])
+            gerek = {m: tr.uretilecekler(self.root, bl, hedefler[m], m + ('+ens' if m == 'tam' and ensemble else ''), bic, b['max_mb'], zorla)
+                     for m in ('hizli', 'tam')}
+            birlesik = list({str(x[0]): x for m in gerek for x in gerek[m]}.values())
+            if not birlesik:
+                return {'kopya': False, 'guncel': True, 'birim': len(bl)}
+            k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, [], birlesik), 'tam')
+            k['birim_hizli'], k['birim_tam'], k['birim_top'] = len(gerek['hizli']), len(gerek['tam']), len(bl)
+        except Exception as e:  # noqa: BLE001
+            import traceback; yavas_kaydet('BAŞLATMA kontrolü HATA ' + traceback.format_exc()[-1500:])   # teşhis
+            return {'kopya': False, 'uyari': f'{type(e).__name__}: {e}'}
+        return {**k, 'kopya': True, 'yetmez': k['bos'] < k['gerekli'], 'sure_dk': round(k['kopyalanacak'] / 10e6 / 60)}
+
     def kopya_kontrol(self, mod, kapsam, zorla=False, ensemble=False):
         """Başlatmadan önce: kopyalanacak yalnız üretilecek klasörler (ortak klasörde güncel olanlar kopyalanmaz)."""
         if not self.yerel_kopya_acik():
@@ -1827,6 +1848,11 @@ def make_handler(st):
                     return self.js({'hata': str(ex)})
             if self.path.startswith('/api/toplu/') and self.path != '/api/toplu/kopya-kontrol':
                 st._toplu_son_t = 0   # başlat / duraklat / iptal / sıra: kart bir sonraki yoklamada yeni durumu göstersin
+            if self.path == '/api/toplu/kopya-kontrol' and body.get('mod') == 'ikisi':   # hızlı + tam: tek tarama, tek kopya
+                t0 = time.time(); k = st.kopya_kontrol_ikisi(bool(body.get('zorla')), bool(body.get('ensemble')))
+                yavas_kaydet(f"BAŞLATMA kontrolü hızlı+tam yeniden_uret={bool(body.get('zorla'))} → kopya={k.get('kopya')} güncel={k.get('guncel')} "
+                             f"birim hızlı/tam={k.get('birim_hizli')}/{k.get('birim_tam')} uyarı={k.get('uyari', '')} · {time.time() - t0:.0f} sn")   # teşhis
+                return self.js(k)
             if self.path == '/api/toplu/kopya-kontrol':   # başlatmadan önce: yerel kopya gerekli mi, ne kadar yer
                 k = st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                      bool(body.get('zorla')), bool(body.get('ensemble')))
