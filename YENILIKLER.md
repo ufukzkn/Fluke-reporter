@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.9 — 20.12.2026
+- Raporlar: silinmiş bir raporun Excel ya da zip bağlantısı artık boş bir sayfada bırakmıyor; "Dosya bulunamadı" ve "Raporlara dön" gösteriliyor.
+- Raporlar sayfasındaki toplu kartlar iş bitince kendiliğinden güncelleniyor.
+- Koyu temada Acil/Öncelikli/İzle sayıları ve sarı/gri etiketler okunur oldu.
+- Aynı tarama hızlı ikinci tıkla iki kez başlatılmaya çalışılmıyor.
+- Güvenlik: tarayıcıda açılan başka bir web sitesi programa komut gönderemiyor (yalnız program penceresi).
+
 ## 1.3.8 — 20.12.2026
 - Eşikler: boş ya da geçersiz kutu artık 0 olarak kaydedilmez; uyarı verir. Sınırlar İzle < Öncelikli < Acil sırasında olmalı.
 - Eşikler: hiçbir değer değişmediyse "Kaydet" raporları yeniden üretmez.
