@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.23 — 20.12.2026
+- Sağ altta çıkan "bitti" bildirimlerinin sağ üst köşesinde kapatma (×) düğmesi var; beklemeden kapatılabiliyor (toplu üretimde kendiliğinden 30 sn, tek raporda 12 sn sonra kapanır).
+
 ## 1.2.22 — 20.12.2026
 - Başlatma onayı 10 saniyede kendiliğinden onaylandığında bu artık 20 saniyelik bir bildirimle söyleniyor (ne kadar kopyalanacağı ve ne kadar yer kullanılacağıyla); pencere başka işle uğraşırken açılıp kapandıysa gözden kaçmıyor.
 
