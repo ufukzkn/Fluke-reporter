@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.12 — 20.12.2026
+- Toplu üretimde ara sıra çıkan "Access is denied" hatası düzeltildi: rapor dizini o an okunuyorsa program artık bekleyip yeniden yazıyor. Bu hata bazı klasörlerin raporunu üretip sayıya katmıyordu (hızlıda eksik rapor).
+- Böyle bir hata yine olursa hangi klasörde olduğu gösterilir ve "yeniden dene" ile o klasör tekrar üretilebilir.
+
 ## 1.2.11 — 20.12.2026
 - "Günlükleri geliştiriciye gönder" düğmesi geri geldi (Ayarlar › Program ve hatalı klasörler kutusu). Gönderilen pakette klasör yolları, sunucu adı, bilgisayar ve kullanıcı adları gizlenir.
 
