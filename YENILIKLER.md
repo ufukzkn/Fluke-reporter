@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.10 — 20.12.2026
+- Ayarlar güvenle kaydediliyor: iki ayar aynı anda değişince arşiv/çıktı klasörü gibi ayarlar silinebiliyordu. Ayar dosyası bozulursa yedeklenir.
+- Toplu rapor sekmesi uzun süre açık kalınca arka plandaki istekler birikmiyor.
+- Excel: hızlı taramada Hizalama "yapılmadı (hızlı tarama)" yazıyor (iç kod değil); bulgusuz raporda özet satırı düzgün.
+- Önbellek temizliği: yalnız hızlı sonucu ortak arşivde olan bir çekimin yereldeki tam analizi artık silinmiyor.
+
 ## 1.3.9 — 20.12.2026
 - Raporlar: silinmiş bir raporun Excel ya da zip bağlantısı artık boş bir sayfada bırakmıyor; "Dosya bulunamadı" ve "Raporlara dön" gösteriliyor.
 - Raporlar sayfasındaki toplu kartlar iş bitince kendiliğinden güncelleniyor.

@@ -972,7 +972,7 @@ async function isyEylem(tur,mod,pc,pid){const j=(window._isy?.isler||[]).find(x=
 const NDN={yeni:['hiç üretilmemiş','var(--st-yazi)'],degisti:['yeni / değişen çekim','#2e9d4f'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
 let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var||_tpEU)return;const E={};let hs=false;
  _tpEU=true;try{for(const m of T.modlar){const x=await J('api/toplu/eksik?mod='+m.mod).catch(()=>null);if(x&&x.hesaplaniyor)hs=true;E[m.mod]=x&&!(x.hesaplaniyor&&!x.birimler.length)?x:null}}finally{_tpEU=false}
- if(hs)setTimeout(()=>{if(tab==='toplu'&&window._T)tpEksik(window._T)},15000);   /* hesap arka planda sürüyor: sonra yeniden sorulur */
+ if(hs)(clearTimeout(window._tpEkT),window._tpEkT=setTimeout(()=>{if(tab==='toplu'&&window._T)tpEksik(window._T)},15000));   /* hesap arka planda sürüyor: sonra yeniden sorulur */
  if(!$('#tpeksik'))return;window._tpE=E;T.modlar.forEach(m=>{if(m.rapor!=null)tpPlan(m.mod)});T.modlar.forEach(m=>{tpTahmin(m.mod);const el=$('#tes_'+m.mod),B=E[m.mod]?.birimler||[],n=B.filter(b=>b.neden==='surum').length;
   const h=m.rapor!=null&&n?`<span class="dot" style="background:${NDN.surum[1]};margin-right:6px"></span>${n} klasörün raporu eski sürümle ya da eski eşiklerle üretildi; <b>Güncelle</b> yeniden üretir.`:'';
   (window._tesHTML=window._tesHTML||{})[m.mod]=h;if(el&&el.innerHTML!==h)yamala(el,h)});const ks=T.modlar.filter(m=>m.rapor!=null&&E[m.mod]).map(m=>m.mod);if(!ks.length){window._tpEkHTML='';el.innerHTML='';return}
