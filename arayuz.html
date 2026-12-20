@@ -792,8 +792,13 @@ function isRozet(){[['raporlar',window._akt,'iş çalışıyor'],['toplu',window
  if(n)b.insertAdjacentHTML('beforeend',`<span class="isr" title="${n} ${t}"><i></i>${n}</span>`)})}
 /* sağ alttaki bitti bildirimi: sağ üstteki × ile hemen kapanır, yoksa süresi dolunca */
 /* Hızlı ve tam kartlarındaki açıklama metni farklı uzunlukta: istatistik kutuları aynı hizada başlasın (yan yanayken) */
-function tpHizala(){const e=[...document.querySelectorAll('.tp-g>.tp-c>.ust+.sub')];e.forEach(x=>x.style.minHeight='');
- if(e.length<2||new Set(e.map(x=>Math.round(x.getBoundingClientRect().top))).size>1)return;const h=Math.max(...e.map(x=>x.getBoundingClientRect().height));e.forEach(x=>x.style.minHeight=h+'px')}
+function tpHizala(){const C=[...document.querySelectorAll('.tp-g>.tp-c')];if(C.length<2)return;
+ const S=C.map(c=>[...c.children]);S.flat().forEach(x=>x.style.minHeight='');
+ if(new Set(C.map(c=>Math.round(c.getBoundingClientRect().top))).size>1)return;   // alt alta düştüyse hizalama yok
+ const imza=k=>k.map(x=>x.tagName+'.'+x.className).join('|');if(new Set(S.map(imza)).size>1)return;   // yapı farklıysa dokunma
+ /* her satırı (açıklama, sayılar, notlar, filtreler, günlük…) iki kartta aynı yükseklikte tut: bölümler yan yana aynı hizadan başlasın.
+    Açılır kapanır (details) bölümlere dokunulmaz; açılınca doğal boyunu alır. */
+ S[0].forEach((_,i)=>{const E=S.map(k=>k[i]);if(E[0].tagName==='DETAILS')return;const h=Math.max(...E.map(x=>x.getBoundingClientRect().height));E.forEach(x=>x.style.minHeight=h+'px')})}
 addEventListener('resize',()=>{clearTimeout(window._tpHz);window._tpHz=setTimeout(tpHizala,150)});
 function bldEkle(d,ms){const x=document.createElement('button');x.type='button';x.className='bld-x';x.title='Kapat';x.setAttribute('aria-label','Kapat');x.textContent='×';x.onclick=()=>d.remove();d.appendChild(x);document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 function bildirToplu(m){const ok=!m.hata&&!m.durduruldu,d=document.createElement('div');d.className='bld '+(ok?'ok':'err');const ad=TPA[m.mod][0];
@@ -972,7 +977,7 @@ async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._t
  const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),x};tpPlanCiz(mod)}
 function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
  const h=n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'';
- (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h)yamala(el,h)}
+ (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h){yamala(el,h);tpHizala()}}
 async function toparla(mod){await tpPlan(mod,true);const x=window._tpP[mod].x,say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
  const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
   x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak']:null,x.kayit.length?[x.kayit.length,'sahipsiz kayıt kapatılacak']:null].filter(Boolean);
