@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.21 — 20.12.2026
+- Sessiz hatalar görünür oldu: sunucuda bir hata olursa "Bağlantı kesildi" yerine hatanın kendisi bildirim olarak çıkıyor ve günlüğe yazılıyor; arayüzde beklenmeyen bir hata olursa "İşlem tamamlanamadı" bildirimi çıkıyor (önceden düğme hiçbir şey yapmıyormuş gibi görünüyordu).
+
 ## 1.2.20 — 20.12.2026
 - Toplu üretimi başlatırken yapılan hazırlık (ağdaki arşivde neyin üretileceğinin hesaplanması) artık ekranda geçen süreyle birlikte sürekli görünüyor; bildirim kaybolup "hiçbir şey başlamadı" gibi görünmüyor.
 
