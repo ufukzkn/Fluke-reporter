@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.27 — 20.12.2026
+- "Hızlı + tam" tuşu: başlatma kontrolü (ne kadar kopyalanacak, ne kadar yer) yapılamazsa artık pencere hiç çıkmadan sessizce başlamıyor; "Başlatma kontrolü yapılamadı" penceresi nedenini gösterip "Yine de başlat / Vazgeç" diye soruyor (kendiliğinden onaylanmaz). Tek tarama tuşlarında da aynı.
+- İki taramanın kontrolü artık aynı anda değil sırayla yapılıyor (ağdaki arşiv aynı anda iki kez taranmıyor).
+- Teşhis: kontrol hatası ayrıntısıyla günlüğe yazılıyor.
+
 ## 1.2.26 — 20.12.2026
 - Teşhis: başlatma onayının elle mi yoksa 10 sn sonra kendiliğinden mi verildiği (ya da vazgeçildiği) günlüğe yazılıyor.
 

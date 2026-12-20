@@ -1461,7 +1461,8 @@ class State:
             k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, kapsam, gerek), mod)
             k['birim'], k['birim_top'] = len(gerek), len(bl)
         except Exception as e:  # noqa: BLE001
-            return {'kopya': False, 'uyari': str(e)}
+            import traceback; yavas_kaydet('BAŞLATMA kontrolü HATA ' + traceback.format_exc()[-1500:])   # teşhis
+            return {'kopya': False, 'uyari': f'{type(e).__name__}: {e}'}
         return {**k, 'kopya': True, 'sakla': bool(ayar_oku().get('kopya_sakla')), 'yetmez': k['bos'] < k['gerekli'], 'sure_dk': round(k['kopyalanacak'] / 10e6 / 60)}
 
     @staticmethod
