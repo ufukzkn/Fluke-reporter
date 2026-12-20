@@ -976,13 +976,13 @@ const tpGovde=mod=>({mod,kapsam:[...TPS[mod].ks],zorla:!!TPS[mod].z,cihaz:TPS.ta
 /* Başlatma kontrolü (ne kopyalanacak, ne kadar yer) yapılamadıysa sessizce başlatma: kullanıcıya sor (kendiliğinden onay yok) */
 async function kontrolHatasi(L){const u=L.filter(k=>!k||k.uyari).map(k=>k&&k.uyari||'yanıt yok');if(!u.length)return true;
  return await dlg({baslik:'Başlatma kontrolü yapılamadı',metin:'Ne kadar kopyalanacağı ve ne kadar yer gerektiği hesaplanamadı: '+u.join(' · ')+'. Yine de başlatılsın mı? Yer yetmezse üretim yarıda kalabilir.',tamam:'Yine de başlat',iptalYazi:'Vazgeç'})}
-async function topluBaslat(g){const bit=hazirlik('Hazırlanıyor: ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
+async function topluBaslat(g){const t0=Date.now();const bit=hazirlik('Hazırlanıyor: ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
  const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ensemble:!!g.ensemble}).catch(e=>({uyari:String(e&&e.message||e)}));bit();
  if(!await kontrolHatasi([k]))return{hata:'Vazgeçildi'};
  if(k&&k.kopya){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x);
   const oz=[[MB(k.kopyalanacak),k.kopyalanacak?'kopyalanacak (yeni ya da değişen çekimler)':'kopyalanacak: yok, yerel kopya güncel'],[GB(k.gerekli),'gereken boş alan (raporlar dahil)'],[GB(k.bos),'bu bilgisayarda boş'],[k.sure_dk<1?'1 dakikadan az':'≈'+k.sure_dk+' dk','kopyalama süresi (tahmini)']];
   if(k.yetmez){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:`Çekimler önce bu bilgisayara kopyalanır (${k.cekim} çekim). Diskte yer açıp yeniden deneyin.`,ozet:oz,iptal:false});return{hata:'Yer yetmediği için başlatılmadı'}}
-  if(!await dlg({baslik:'Çekimler önce bu bilgisayara kopyalanacak',metin:`Ağdaki arşivden tek tek okumak çok yavaş olduğu için ${k.birim<k.birim_top?`üretilecek ${k.birim} klasördeki (güncel olan ${k.birim_top-k.birim} klasör kopyalanmaz) `:''}${k.cekim} çekim önce bu bilgisayara kopyalanır, raporlar kopyadan üretilir ve yine ortak klasöre yazılır. ${k.sakla?'Kopya saklanır; sonraki üretimde yalnız yeni çekimler kopyalanır.':'Kopya iş bitince silinir (Ayarlar’dan saklanmasını seçebilirsiniz).'}`,ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç',oto:otoOnay()}))return{hata:'Vazgeçildi'}}
+  if(!await dlg({baslik:'Çekimler önce bu bilgisayara kopyalanacak',metin:`Ağdaki arşivden tek tek okumak çok yavaş olduğu için ${k.birim<k.birim_top?`üretilecek ${k.birim} klasördeki (güncel olan ${k.birim_top-k.birim} klasör kopyalanmaz) `:''}${k.cekim} çekim önce bu bilgisayara kopyalanır, raporlar kopyadan üretilir ve yine ortak klasöre yazılır. ${k.sakla?'Kopya saklanır; sonraki üretimde yalnız yeni çekimler kopyalanır.':'Kopya iş bitince silinir (Ayarlar’dan saklanmasını seçebilirsiniz).'}`,ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç',oto:Date.now()-t0>20000?0:otoOnay()}))return{hata:'Vazgeçildi'}}
  const oto=k&&k.kopya&&window._dlgOto&&Date.now()-window._dlgOto<3000;
  const r=await J('api/toplu/baslat',g);if(r&&!r.hata)r.not=(oto?` Onay penceresi dokunulmadığı için 10 sn sonra kendiliğinden onaylandı (${Math.round(k.kopyalanacak/1e6)} MB kopyalanacak).`:'')+baslaNot(k);return r}
 /* başlatıldı bildirimine eklenen not: iş listesi gecikmeli görünür; ilk yerel kopya ağ hızına göre sürer
@@ -997,15 +997,16 @@ async function topluSira(mod){const x=await J('api/toplu/sira',tpGovde(mod));
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' sıraya eklendi ('+x.sira+'.)');toplu()}}
 async function ikisiSira(){const z=!!$('#tz_ikisi')?.checked;
  const bit=hazirlik('Hazırlanıyor (hızlı + tam): ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
- const kk=m=>J('api/toplu/kopya-kontrol',{mod:m,kapsam:[],zorla:z,ensemble:m==='tam'&&TPS.tam.e==='1'}).catch(e=>({uyari:String(e&&e.message||e)}));
- const kh=await kk('hizli'),kt=await kk('tam');bit();   /* sırayla: ikisi aynı anda ağ klasörünü tararken biri hata verip pencere hiç çıkmadan başlıyordu */
- if(!await kontrolHatasi([kh,kt]))return toast('Vazgeçildi');
- const K=[kh,kt].filter(k=>k&&k.kopya);
+ const t0=Date.now();   /* tek kontrol: arşiv bir kez taranır, iki tarama aynı kopyayı kullanır */
+ const k1=await J('api/toplu/kopya-kontrol',{mod:'ikisi',kapsam:[],zorla:z,ensemble:TPS.tam.e==='1'}).catch(e=>({uyari:String(e&&e.message||e)}));bit();
+ if(!await kontrolHatasi([k1]))return toast('Vazgeçildi');
+ const kh=k1.kopya?{...k1,birim:k1.birim_hizli}:k1,kt=k1.kopya?{...k1,birim:k1.birim_tam}:k1;
+ const K=k1.kopya?[k1]:[];
  if(K.length){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x),mx=f=>Math.max(...K.map(f));
   const kop=mx(k=>k.kopyalanacak),ger=mx(k=>k.gerekli),bos=K[0].bos,sd=mx(k=>k.sure_dk),bh=kh&&kh.kopya?kh.birim:0,bt=kt&&kt.kopya?kt.birim:0;
   const oz=[[MB(kop),kop?'kopyalanacak (yeni ya da değişen çekimler; iki tarama aynı kopyayı kullanır)':'kopyalanacak: yok, yerel kopya güncel'],[GB(ger),'gereken boş alan (raporlar dahil)'],[GB(bos),'bu bilgisayarda boş'],[sd<1?'1 dakikadan az':'≈'+sd+' dk','kopyalama süresi (tahmini)'],[`${bh} / ${bt}`,'üretilecek klasör (hızlı / tam)']];
   if(K.some(k=>k.yetmez)){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:'Çekimler önce bu bilgisayara kopyalanır. Diskte yer açıp yeniden deneyin.',ozet:oz,iptal:false});return toast('Yer yetmediği için başlatılmadı',8000)}
-  window._dlgOto=0;if(!await dlg({baslik:'Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak',metin:'Önce hızlı tarama, bitince tam tarama çalışır. Ağdaki arşivden tek tek okumak çok yavaş olduğu için çekimler bir kez bu bilgisayara kopyalanır; iki tarama da bu kopyadan üretilir ve raporlar ortak klasöre yazılır.',ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç',oto:otoOnay()}))return toast('Vazgeçildi');
+  window._dlgOto=0;if(!await dlg({baslik:'Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak',metin:'Önce hızlı tarama, bitince tam tarama çalışır. Ağdaki arşivden tek tek okumak çok yavaş olduğu için çekimler bir kez bu bilgisayara kopyalanır; iki tarama da bu kopyadan üretilir ve raporlar ortak klasöre yazılır.',ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç',oto:Date.now()-t0>20000?0:otoOnay()}))return toast('Vazgeçildi');   /* hazırlık uzun sürdüyse kullanıcı başka işe dönmüştür: kendiliğinden onaylama */
   if(window._dlgOto)window._otoNot=`Onay penceresi dokunulmadığı için 10 sn sonra kendiliğinden onaylandı: ${MB(kop)} kopyalanacak, ${GB(ger)} yer kullanılacak. `}
  else if(kh&&kh.guncel&&kt&&kt.guncel&&!z)return toast('İki tarama da güncel; üretilecek klasör yok',6000);
  const x=await J('api/toplu/sira',{mod:'hizli',kapsam:[],zorla:z});
