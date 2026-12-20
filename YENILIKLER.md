@@ -6,6 +6,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 ## 1.3.5 — 20.12.2026
 - Analiz sonuçları artık rapor klasöründe (_sistem/analiz_ortak) bilgisayarlar arasında paylaşılıyor: bir çekimi bir bilgisayar analiz ettiyse diğerleri modeli yeniden çalıştırmaz ve aynı sonucu kullanır.
 - Günlükte her klasör için analizin yapılıp yapılmadığı görünür: "N yeni analiz (X s)" ya da "analiz zaten vardı, atlandı".
+- Başlatma onayı, hazırlık ne kadar uzun sürerse sürsün, dokunulmazsa 10 sn sonra kendiliğinden onaylanır (ayarlardan kapatılabilir).
 - Yerel önbellek günde bir kez kendini temizler: arşivde artık olmayan ve 30 gündür dokunulmamış çekimler silinir (yıl değişince eski yılın görüntüleri); önbellek 4 GB'ı aşarsa en eski görüntüler silinir. Silinen görüntüler gerektiğinde fotoğraftan yeniden çıkarılır.
 
 ## 1.3.4 — 20.12.2026
