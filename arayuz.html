@@ -302,7 +302,14 @@ const _BK=new Map();let _bkId=0,_mesT=0,_mesY=0;
 const J=async(u,b)=>{const btn=_tik&&Date.now()-_tikT<1500?_tik:null;if(btn){_tik=null;btn.classList.add('yukl');if(!_bekl++){_mesT=Date.now();_mesY=0}document.body.classList.add('mesgul')}
  const id=++_bkId;_BK.set(id,[u,Date.now(),!!btn]);
  let r;try{r=await fetch(u,b?{method:'POST',body:JSON.stringify(b)}:undefined)}catch(e){baglanti(false);throw e}
- finally{_BK.delete(id);if(btn){btn.classList.remove('yukl');if(--_bekl<=0){_bekl=0;document.body.classList.remove('mesgul')}}}baglanti(true);return r.json()};
+ finally{_BK.delete(id);if(btn){btn.classList.remove('yukl');if(--_bekl<=0){_bekl=0;document.body.classList.remove('mesgul')}}}baglanti(true);
+ if(r.status===500){const x=await r.json().catch(()=>({}));throw new Error(x.hata||'Sunucu hatası')}   // sunucuda istisna: işlem yapılmadı, başarı bildirimi gösterilmesin
+ return r.json()};
+/* Yakalanmamış hata sessiz kalmasın: basılan düğme hiçbir şey yapmıyormuş gibi görünüyordu (1.2.18'deki İptal et hatası gibi).
+   Bağlantı kopukluğu zaten kırmızı şeritle gösterilir; aynı hata 5 sn içinde bir kez gösterilir. */
+let _hM='',_hT=0;function hataGoster(e){const m=String(e&&e.message||e||'');if(!m||/Failed to fetch|NetworkError|ResizeObserver/i.test(m))return;
+ console.error(e);if(m===_hM&&Date.now()-_hT<5000)return;_hM=m;_hT=Date.now();toast('İşlem tamamlanamadı: '+m,9000)}
+addEventListener('unhandledrejection',e=>hataGoster(e.reason));addEventListener('error',e=>{if(e.error)hataGoster(e.error)});
 // teşhis: meşgul çizgisi 20 sn'yi geçerse bekleyen istekler sunucu günlüğüne (_yavas_istekler.log) yazılır
 setInterval(()=>{if(!_bekl||_mesY||Date.now()-_mesT<20000)return;_mesY=1;const n=Date.now();
  fetch('api/yavas',{method:'POST',body:JSON.stringify({sn:Math.round((n-_mesT)/1000),bekleyen:[..._BK.values()].map(([u,t,d])=>`${u} ${Math.round((n-t)/1000)} sn${d?' (düğme)':''}`).join(', ')})}).catch(()=>{})},5000);

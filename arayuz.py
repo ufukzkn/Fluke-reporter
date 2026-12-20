@@ -1694,6 +1694,7 @@ def make_handler(st):
 
         def send(self, code, body, ctype='application/json; charset=utf-8', extra=None):
             b = body if isinstance(body, bytes) else body.encode('utf-8')
+            self._yanitlandi = True
             self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(b)))
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
@@ -1709,9 +1710,17 @@ def make_handler(st):
             self._zamanla(self._do_POST)
 
         def _zamanla(self, f):
-            t = time.time()
+            t = time.time(); self._yanitlandi = False
             try:
                 f()
+            except Exception as ex:  # noqa: BLE001
+                # Yanıtsız kapanan bağlantı arayüzde "Bağlantı kesildi" gibi görünüyor, basılan düğme hiçbir şey yapmıyordu:
+                # hata günlüğe yazılır ve arayüze {hata} döner (J bunu bildirim olarak gösterir).
+                import traceback
+                yavas_kaydet(f"HATA {self.command} {self.path[:120]}: {ex!r}\n{traceback.format_exc()}")
+                if self._yanitlandi:
+                    raise
+                self.send(500, json.dumps({'hata': f'Beklenmeyen hata ({type(ex).__name__}: {ex})'}, ensure_ascii=False))
             finally:
                 sn = time.time() - t
                 if sn > 3 and not self.path.startswith('/api/yavas'):
