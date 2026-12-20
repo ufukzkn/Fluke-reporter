@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.17 — 20.12.2026
+- Teşhis: toplu başlatma kontrolleri ve "yeniden üret" seçimi günlüğe yazılıyor (hızlı + tam düğmesinin onay sormaması ve güncel saymasını incelemek için).
+
 ## 1.2.16 — 20.12.2026
 - "Hızlı tarama + tam tarama, sırayla" düğmesi de başlamadan önce kopyalanacak boyutu, gereken boş alanı ve süreyi gösterip onay istiyor.
 - Başlatma onay penceresi, dokunulmazsa 10 saniye sonra kendiliğinden başlatıyor (düğmede geri sayım var; pencereye tıklamak durdurur). Ayarlar › Üretim › "Başlatma onayında otomatik başlat" ile kapatılabilir; varsayılan açık.
