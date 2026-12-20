@@ -49,7 +49,25 @@ nav button:hover{background:var(--surf2);color:var(--ink)}nav button.on{backgrou
 .ib:hover{color:var(--ink);border-color:var(--line2)}#ayr{display:inline-grid;place-items:center;padding:0}#ayr .ic{width:17px;height:17px;margin:0}#ayr.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 8%,var(--surf))}
 main{max-width:1320px;margin:0 auto;padding:18px max(3vw,16px) 48px}
 h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:22px 0 8px}h3{font-size:14px;margin:18px 0 6px}
-.sub{color:var(--mut);font-size:12.5px}.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
+.sub{color:var(--mut);font-size:12.5px}
+.kv{max-width:1100px}.kv h2{font-size:19px;margin:30px 0 10px;scroll-margin-top:70px}.kv p{max-width:72ch;line-height:1.55}
+.kv-ic{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 4px;font-size:13px}.kv-ic a{color:var(--acc);text-decoration:none}.kv-ic a:hover{text-decoration:underline}
+.kv-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:22px;align-items:start}@media(max-width:860px){.kv-g{grid-template-columns:minmax(0,1fr)}}
+.kv-ad{list-style:none;padding:0;margin:0;display:grid;gap:14px}.kv-ad li{display:flex;gap:10px;line-height:1.5}.kv-ad li>div{min-width:0}
+.kv-n{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-size:12px;font-weight:700}
+.kv-f{margin:0 0 14px}.kv-f figcaption{font-size:12.5px;color:var(--mut);margin-top:6px}
+.kv-ekran{border:1px solid var(--line2);border-radius:10px;background:var(--bg);padding:12px;display:grid;gap:8px;pointer-events:none;overflow:hidden}
+.kv-bar{display:flex;gap:12px;align-items:center;font-size:13px;padding:0 2px 4px;border-bottom:1px solid var(--line)}.kv-tab{color:var(--mut)}.kv-tab.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--acc)}
+.kv-sat{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;font-size:13px}.kv-yol{overflow-wrap:anywhere}.kv-sat .sp{flex:1}
+.kv-vurgu{outline:3px solid var(--note-b);outline-offset:2px}
+.kv-dlg{position:static;display:block;margin:0;width:auto;padding:14px 16px}.kv-dlg h3{margin:0 0 6px;font-size:15px}.kv-dlg p{font-size:13px;margin:0 0 8px}
+.kv-dlg .dlg-oz div{display:grid}.kv-dlg .dlg-oz span{font-size:12px;color:var(--mut)}.kv-dlg .dlg-b{display:flex;gap:8px;margin-top:8px}
+.kv-iki{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}.kv-kart{padding:10px 12px;display:grid;gap:8px;font-size:13px}
+.kv-say{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}.kv-say b{font-size:18px;display:block}.kv-say span{font-size:11.5px;color:var(--mut)}
+.kv-agac{margin:0;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace}
+.kv-not{margin-top:14px;padding:10px 14px;border-radius:8px;background:var(--note);border:1px solid var(--note-b);color:var(--note-ink);line-height:1.5;max-width:90ch}
+.kv-sev{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}.kv-sev .card{padding:10px 12px;display:flex;gap:10px;align-items:center}
+.lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
 .tp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
 .tp-c{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}.tp-c h2{margin:0;font-size:18px}.tp-c .ust{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .tp-say{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:12px;background:var(--surf2);padding:12px 0;margin:8px 0 4px}
@@ -365,8 +383,8 @@ function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o
  o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>25?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
 function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
 /* ---------------- yönlendirme */
-const TABS={durum:'Özet',toplu:'Toplu rapor',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler',ayarlar:'Ayarlar'};
-const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik',ayarlar:'ayarlar'};   // sayfa → menüde vurgulanan
+const TABS={durum:'Özet',toplu:'Toplu rapor',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler',kilavuz:'Nasıl kullanılır',ayarlar:'Ayarlar'};
+const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',inceleme:'inceleme',uret:'raporlar',raporlar:'raporlar',esik:'esik',kilavuz:'kilavuz',ayarlar:'ayarlar'};   // sayfa → menüde vurgulanan
 const ALT={inceleme:[['inceleme','Çekimler','satır başına bir fotoğraf'],['arama','Bulgu listesi','satır başına bir bulgu']],raporlar:[['uret','Rapor üret / İşler','seç, başlat, ilerlemeyi izle'],['raporlar','Üretilmiş raporlar','PDF, Excel, paket']]};
 isIzle();
 function ozetSay(d){const m={};(d?.durum||[]).forEach(p=>m[p.anahtar||p.grup+'|'+p.kod]=p);return m}   // anahtar: pano ölçülünce değişmeyen kimlik
@@ -396,7 +414,7 @@ function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComp
  $('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='ayarlar').map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k}')">${v}</button>`).join('');{const a=$('#ayr');a.classList.toggle('on',ust==='ayarlar');a.setAttribute('aria-current',ust==='ayarlar'?'page':'false')}isRozet();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}</button>`).join('')}</div>`:'';
  if(t=='incele'&&parts[1])return incele(parts[1]);if(t=='pano'&&parts[2])return pano(parts[1],parts.slice(2).join('/'));
- clearTimeout(window._tpT);const f=tab==='toplu'&&window._T?()=>{toplu(window._T);toplu()}:({durum,toplu,arama,inceleme,uret,raporlar,esik,ayarlar})[tab];window.scrollTo(0,0);
+ clearTimeout(window._tpT);const f=tab==='toplu'&&window._T?()=>{toplu(window._T);toplu()}:({durum,toplu,arama,inceleme,uret,raporlar,esik,kilavuz,ayarlar})[tab];window.scrollTo(0,0);
  // sekme değişince eski sayfa hemen kalkar; işlemci doluyken / sunucu geç yanıt verirken eski görüntü ekranda kalıyordu (19.12.2026)
  if(tab!==window._sonTab){window._sonTab=tab;$('#main').innerHTML='<p class="empty">Yükleniyor…</p>';const rid=window._rid=(window._rid||0)+1;
   setTimeout(()=>{if(rid===window._rid)f()},20)}else f()}
@@ -1150,6 +1168,88 @@ async function raporlar(){const R=await J('api/raporlar');if(tab!=='raporlar')re
  $('#main').innerHTML=`<h1>Üretilmiş raporlar</h1><p class="lead">Üretilmiş raporlar. Paylaşım paketi: PDF + Excel + HTML tek zip.</p>`+(tv.length?`<div class="kb-h">Klasör başına raporlar</div><div class="kb2">`+tv.map(t=>`<div class="card"><div class="ust"><b>${esc(t.ad)}</b><span class="sub">${t.calisiyor?`${t.kopya?'çekimler kopyalanıyor':t.birim?`üretiliyor (${t.biten||0}/${t.birim} klasör)`:'hazırlanıyor'} · <a href="#toplu">izle</a>`:t.tarih?esc(t.tarih):''}</span></div>${t.rapor!=null?`<div class="tp-say">${tpSay(t.rapor,'rapor')}${tpSay(t.pano,'pano')}${tpSay(t.cekim,'çekim')}${tpSay(t.acil,'acil',SC.Acil)}${tpSay(t.oncelikli,'öncelikli',SC['Öncelikli'])}${tpSay(t.izle,'izle',SC['İzle'])}</div>`:'<span class="sub">rapor listesi henüz yok</span>'}<div class="dug"><button class="btn sm ghost" onclick="topluAc(event,'${esc(t.ad)}',0)">${IC.klasor}Klasörü aç</button>${t.rapor!=null?`<button class="btn sm rl" onclick="topluAc(event,'${esc(t.ad)}',1)">${IC.liste}Rapor listesi</button>`:''}</div></div>`).join('')+`</div><div class="kb-h">Tek tek üretilen raporlar</div>`:'')+`<div id="rl"></div>`;
  paged('rap',$('#rl'),R,'<tr><th>Rapor</th><th>Kapsam</th><th>Tarih</th><th class="n">Çekim</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th>Dosyalar</th></tr>',
  r=>`<tr${r.ad===window._yeniRapor?' class="yenir"':''}><td class="k"><div class="kis" title="${esc(r.ad)}">${r.ad===window._yeniRapor?'<span class="pill yeni">yeni</span> ':''}${esc(r.ad)}</div></td><td><div class="kis" style="max-width:190px" title="${esc(kodOku(r.kapsam))}">${esc(kodOku(r.kapsam))}</div></td><td class="sub" style="white-space:nowrap">${esc(r.olusma)}</td><td class="n">${r.cekim}</td><td class="n">${r.acil||'·'}</td><td class="n">${r.oncelikli||'·'}</td><td class="n">${r.izle||'·'}</td><td>${links(r.ad,r)}</td></tr>`,'Henüz rapor yok. <a href="#uret">Rapor üret</a> sayfasından ilk raporu oluşturun.',[r=>r.ad,r=>r.kapsam,r=>r.olusma,r=>r.cekim,r=>r.acil||0,r=>r.oncelikli||0,r=>r.izle||0,null])}
+/* ---------------- Nasıl kullanılır (kılavuz; 20.12.2026). Şekiller programın kendi bileşenleriyle çizilir, ekran görüntüsü değil. */
+function kilavuz(){
+ const num=n=>`<span class="kv-n">${n}</span>`;
+ const sekil=(baslik,ic)=>`<figure class="kv-f"><div class="kv-ekran">${ic}</div><figcaption>${baslik}</figcaption></figure>`;
+ const adim=(n,b,m)=>`<li><span class="kv-n">${n}</span><div><b>${b}</b><div>${m}</div></div></li>`;
+ const s1=sekil('Şekil 1 · Toplu rapor sekmesinin üst kısmı: görüntü klasörü ve rapor klasörü',
+  `<div class="kv-bar"><b style="color:var(--acc)">Fluke</b> Reporter <span class="kv-tab">Özet</span><span class="kv-tab on">Toplu rapor</span><span class="kv-tab">Bulgular</span><span class="kv-tab">Raporlar</span></div>
+   <div class="card kv-sat"><span class="sub">Termal görüntüler</span><b>2026 KAYITLARI</b><span class="sub kv-yol">\\\\sunucu\\…\\TERMAL KAMERA KONTROLLERİ\\</span><span class="sp"></span><span class="btn kv-vurgu">Değiştir…</span>${num(1)}<span class="btn">Yolu yaz…</span>${num(2)}</div>
+   <div class="card kv-sat"><span class="sub">Çıktı</span><b>RAPORLAR</b><span class="sub kv-yol">…\\2026 KAYITLARI\\</span><span class="sp"></span><span class="btn">Değiştir…</span>${num(3)}</div>`);
+ const s2=sekil('Şekil 2 · Tek tuşla bütün raporlar',
+  `<div class="kv-sat" style="gap:14px"><span class="btn pr kv-vurgu">▷ Hızlı tarama + tam tarama, sırayla</span>${num(1)}<label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" disabled> güncel olsa da yeniden üret</label>${num(2)}</div>`);
+ const s3=sekil('Şekil 3 · Başlatma onayı (dokunulmazsa 10 sn sonra kendiliğinden başlar)',
+  `<div class="dlg kv-dlg"><h3>Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak</h3><p>Önce hızlı tarama, bitince tam tarama çalışır. Çekimler bir kez bu bilgisayara kopyalanır; raporlar ortak klasöre yazılır.</p>
+   <div class="dlg-oz"><div><b>32</b><span>klasör</span></div><div><b>2.948</b><span>çekim</span></div><div><b>1,4 GB</b><span>kopyalanacak</span></div><div><b>≈1,5 sa</b><span>süre</span></div></div>
+   <div class="dlg-b"><span class="btn pr">Başlat (10)</span><span class="btn">Vazgeç</span></div></div>`);
+ const kart=(ad,r,a,o,i)=>`<div class="card kv-kart"><b>${ad}</b><div class="kv-say"><div><b>${r}</b><span>rapor</span></div><div><b style="color:${SC['Acil']}">${a}</b><span>acil</span></div><div><b style="color:${SC['Öncelikli']}">${o}</b><span>öncelikli</span></div><div><b style="color:${SC['İzle']}">${i}</b><span>izle</span></div></div><div class="kv-sat" style="padding:0;gap:8px"><span class="btn">Güncelle</span><span class="btn kv-vurgu">Klasörü aç</span><span class="btn">Rapor listesi</span></div></div>`;
+ const s4=sekil('Şekil 4 · İki tarama kartı: sayılar, "Klasörü aç" ve "Rapor listesi"',`<div class="kv-iki">${kart('Hızlı tarama',50,163,226,'1.166')}${kart('Tam tarama (modelli)',51,166,689,'1.244')}</div>`);
+ const s5=sekil('Şekil 5 · Rapor klasörünün yapısı',
+  `<pre class="kv-agac">RAPORLAR
+├─ Hızlı tarama
+│  ├─ Üretim 2
+│  │  ├─ Üretim 2 - Fırınlar Bölgesi - 14 pano - Termal hızlı tarama 2026-11-19.pdf
+│  │  └─ … (her alan için bir PDF, istenirse Excel)
+│  └─ ADP-Kompanzasyon … (büyük alanlar "Part 1, Part 2…" diye bölünür)
+└─ Tam tarama
+   └─ (aynı düzen, modelli raporlar)</pre>`);
+ $('#main').innerHTML=`<div class="kv">
+ <h1>Nasıl kullanılır</h1>
+ <p class="lead">Fluke Reporter, termal kamera çekimlerinden (IS2) her alan için PDF ve Excel raporu üretir. Günlük kullanımda tek sekme yeter: <b>Toplu rapor</b>.</p>
+ <nav class="kv-ic">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-4','4 · Raporu okuyun'],['kv-5','5 · Yeni çekimler gelince'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
+
+ <section id="kv-1"><h2>1 · Görüntü klasörünü seçin (bir kez)</h2>
+ <div class="kv-g"><ol class="kv-ad">
+ ${adim(1,'Toplu rapor sekmesini açın.','Üstteki menüde ikinci sekme.')}
+ ${adim(2,'"Termal görüntüler" satırında Değiştir… düğmesine basın','ve kamera kayıtlarının bulunduğu klasörü seçin (ör. <i>2026 KAYITLARI</i>). Ağdaki ortak klasör için <b>Yolu yaz…</b> ile yolu yapıştırmak daha kolaydır.')}
+ ${adim(3,'Rapor klasörüne dokunmanız gerekmez.','Raporlar varsayılan olarak görüntü klasörünün içindeki <b>RAPORLAR</b> klasörüne yazılır; herkes aynı yeri görür.')}
+ </ol>${s1}</div>
+ <p class="sub">Program kaynak dosyalara hiçbir zaman yazmaz, yalnız okur. Seçim kaydedilir; sonraki açılışlarda yeniden seçmek gerekmez.</p></section>
+
+ <section id="kv-2"><h2>2 · Raporları üretin</h2>
+ <div class="kv-g"><ol class="kv-ad">
+ ${adim(1,'"Hızlı tarama + tam tarama, sırayla" düğmesine basın.','İki rapor türü de tek seferde, arka arkaya üretilir.')}
+ ${adim(2,'Onay penceresine bakın.','Kaç klasör ve çekim işleneceği, ne kadar yer gerektiği ve yaklaşık süre yazar. <b>Başlat</b>’a basın; basmazsanız 10 saniye sonra kendiliğinden başlar.')}
+ ${adim(3,'Bekleyin; programı kullanmaya devam edebilirsiniz.','Kartlarda ilerleme görünür. Bitince sağ altta "… rapor bitti" bildirimi çıkar. Küçük düzeltme gerekirse program bunu kendisi yapar ("toparla").')}
+ </ol><div>${s2}${s3}</div></div>
+ <div class="kv-not"><b>Ne kadar sürer?</b> İlk kez ve bütün arşiv için şirket bilgisayarında hızlı tarama ≈ 25 dk, tam tarama ≈ 1 saat. Sonraki çalıştırmalarda yalnız yeni ya da değişen klasörler işlenir; çoğu zaman birkaç dakikadır. "güncel olsa da yeniden üret" yalnız her şeyi baştan üretmek istediğinizde işaretlenir.</div>
+ <div class="tbl" style="margin-top:12px"><table><tr><th></th><th>Hızlı tarama</th><th>Tam tarama (modelli)</th></tr>
+ <tr><td>Ne bulur</td><td>Sıcak noktalar ve sıcaklıkları, ortama göre fark</td><td>Ek olarak sıcak noktanın hangi elemanda olduğunu (kontaktör, sigorta, klemens…)</td></tr>
+ <tr><td>Seviye nasıl belirlenir</td><td>Genel sıcaklık sınırları</td><td>Eleman türüne özel sınırlar, benzer eleman ve faz karşılaştırması</td></tr>
+ <tr><td>Süre</td><td>Kısa</td><td>Uzun (yapay zekâ modeli çalışır)</td></tr>
+ <tr><td>Ne zaman</td><td>Hızlı genel bakış</td><td>Bakım planı ve resmî rapor</td></tr></table></div></section>
+
+ <section id="kv-3"><h2>3 · Raporları bulun</h2>
+ <div class="kv-g"><div><p>Her tarama kartında <b>Klasörü aç</b> rapor klasörünü Windows Gezgini’nde açar; <b>Rapor listesi</b> bütün raporları tek sayfada, acil/öncelikli sayılarıyla gösterir.</p>
+ <p>Her alan klasörü için ayrı bir PDF (ve istenirse Excel) vardır. Çok büyük alanlar e-postaya sığsın diye parçalara bölünür (ayar: "PDF parça sınırı", varsayılan 15 MB).</p>
+ <p>Raporlar ortak klasörde olduğu için aynı programı kullanan herkes aynı raporları görür; bir bilgisayarda üretilen rapor diğerinde yeniden üretilmez.</p></div><div>${s4}${s5}</div></div></section>
+
+ <section id="kv-4"><h2>4 · Raporu okuyun</h2>
+ <p>PDF’in ilk sayfası özettir: hangi panolarda kaç bulgu var. Sonra her pano için termal görüntü, fotoğraf ve bulgular gelir.</p>
+ <div class="kv-sev">${[['Acil','hemen müdahale'],['Öncelikli','ilk planlı duruşta'],['İzle','sonraki bakımda kontrol']].map(([s,t])=>`<div class="card"><span class="pill" style="background:${SC[s]}">${s}</span><span>${t}</span></div>`).join('')}</div>
+ <p class="sub">Sınırlar <b>Eşikler</b> sekmesindedir. Ölçümü güvenilir olmayan çekimlerde (ör. kamera kalibrasyon anında kaydetmişse) raporda "doğrulanmadı" yazar ve o çekime seviye verilmez; böyle çekimlere fotoğraftan bakılmalıdır.</p></section>
+
+ <section id="kv-5"><h2>5 · Yeni çekimler gelince</h2>
+ <ol class="kv-ad">
+ ${adim(1,'Kameradaki IS2 dosyalarını her zamanki gibi arşivdeki pano klasörlerine kopyalayın.','Klasör düzeni: fabrika › alan › pano kodu.')}
+ ${adim(2,'Programda Toplu rapor sekmesine girin.','Hangi klasörlerin güncel olmadığı ve neden (yeni çekim, eşik değişikliği…) yazar.')}
+ ${adim(3,'Aynı düğmeye basın: "Hızlı tarama + tam tarama, sırayla".','Yalnız değişen klasörlerin raporları yenilenir; diğerlerine dokunulmaz.')}
+ </ol></section>
+
+ <section id="kv-6"><h2>6 · Bir sorun olursa</h2>
+ <div class="tbl"><table><tr><th>Ne görüyorsunuz</th><th>Ne yapmalı</th></tr>
+ <tr><td>"N klasörde hata"</td><td>Kartta çıkan <b>Toparla</b>’ya basın; çoğu zaman kendiliğinden de yapılır. Sürerse günlükleri gönderin (aşağıda).</td></tr>
+ <tr><td>İşi durdurmak gerekiyor</td><td>Kartta <b>Duraklat</b> ya da <b>Durdur</b>. Yapılan analizler kaybolmaz; yeniden başlatınca kaldığı yerden hızla devam eder.</td></tr>
+ <tr><td>"Başka bilgisayarda çalışıyor"</td><td>Aynı klasörlerde başka biri üretim yapıyor; bitmesini bekleyin. Raporlar karışmaz.</td></tr>
+ <tr><td>"Program güncellendi ama eski sürüm çalışıyor"</td><td>Çıkan düğmeyle programı yeniden başlatın.</td></tr>
+ <tr><td>Görüntü klasörüne ulaşılamıyor</td><td>Ağ bağlantısını (VPN) kontrol edin; gerekirse Toplu rapor sekmesinden klasörü yeniden seçin.</td></tr>
+ <tr><td>Başka bir tuhaflık</td><td><b>Ayarlar › Bakım ve teşhis › Günlükleri geliştiriciye gönder</b>. Kişisel bilgi maskelenir.</td></tr></table></div></section>
+
+ <section id="kv-7"><h2>Diğer sekmeler</h2>
+ <div class="kv-sev" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${[['Özet','Bütün arşivde acil, öncelikli, izle sayıları; en sıcak noktalar; fabrikalara göre dağılım.'],['Bulgular','Çekim çekim ya da bulgu bulgu liste; filtreleyip tek çekimi inceleyebilirsiniz.'],['Raporlar','Tek pano ya da seçili klasörler için ayrı rapor üretmek; üretilmiş raporların listesi.'],['Eşikler','Eleman türlerine göre sıcaklık sınırları (değiştirmek için Düzenle).'],['Ayarlar','Güncelleme, klasörler, PDF/Excel seçenekleri, kendiliğinden onay ve toparla, bakım.']].map(([a,b])=>`<div class="card" style="display:block"><b>${a}</b><div class="sub" style="margin-top:4px">${b}</div></div>`).join('')}</div></section>
+ </div>`}
+
 /* ---------------- Eşikler */
 async function esik(){const E=await J('api/esik');if(tab!=='esik')return;const TRA=E._tr||{};delete E._tr;const S=E.siniflar;window._E=E;const ed=!!window._esikDuz;
  $('#main').innerHTML=`<div style="display:flex;gap:12px;align-items:flex-start"><div><h1>Eşikler</h1><p class="lead">Her eleman türü için sıcaklık sınırları (°C). Acil yalnız mutlak sınırdan çıkar; farklar en çok Öncelikli yapar. <span class="sub" title="${esc(E._aciklama)}" style="cursor:help">ⓘ ayrıntı</span></p></div><span class="sp"></span>${ed?`<button class="btn" onclick="window._esikDuz=0;esik()">Vazgeç</button>`:`<button class="btn" onclick="window._esikDuz=1;esik()" title="Değerler yanlışlıkla değişmesin diye düzenleme kapalı gelir">${IC.kaydet}Düzenle</button>`}</div><div class="tbl"><table><tr><th>Tür</th><th>İzle ≥</th><th>Öncelikli ≥</th><th>Acil ≥</th><th>Ortam farkı</th><th>Benzer farkı</th><th>Faz farkı</th><th>Not</th></tr>`+

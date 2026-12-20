@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.6 — 20.12.2026
+- Yeni "Nasıl kullanılır" sekmesi: görüntü klasörünü seçmekten toplu rapor üretmeye, raporları bulup okumaya kadar şekilli kısa kılavuz.
+
 ## 1.3.5 — 20.12.2026
 - Analiz sonuçları artık rapor klasöründe (_sistem/analiz_ortak) bilgisayarlar arasında paylaşılıyor: bir çekimi bir bilgisayar analiz ettiyse diğerleri modeli yeniden çalıştırmaz ve aynı sonucu kullanır.
 - Günlükte her klasör için analizin yapılıp yapılmadığı görünür: "N yeni analiz (X s)" ya da "analiz zaten vardı, atlandı".
