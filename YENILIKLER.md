@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.14 — 20.12.2026
+- Büyük klasörlerin kaç PDF'e bölüneceği artık sabit kurala bağlı: aynı arşiv her çalıştırmada aynı sayıda rapor verir (önceden işin sırasına göre 43/45 gibi oynayabiliyordu). Bir sonraki yeniden üretimden itibaren geçerli.
+- Raporlar sayfasındaki toplu tarama kartlarında Öncelikli ve İzle sayıları da gösteriliyor.
+
 ## 1.2.13 — 20.12.2026
 - Toplu üretimde hata veren klasörler iş sonunda kendiliğinden bir kez daha deneniyor; geçici aksaklıklar (dosya o an açık, ağ kısa kopması, motor çökmesi) için Toparla'ya basmak gerekmiyor. Düzelen klasör hata sayısına girmez.
 

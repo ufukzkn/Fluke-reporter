@@ -34,7 +34,9 @@ from rapor_index import AYAR, OUT, SURUM_IMZASI, is2_bilgi, rapor_dosya  # noqa:
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
 ALT_SURECLER = []   # bu çalıştırmanın başlattığı süreçler: İptal'de ağaçlarıyla kapatılır
-BPS0 = {'hizli': 100_000, 'tam': 110_000}
+# Çekim başına PDF boyutu varsayımı (bölme sınırı bundan). Sabit: aynı arşiv her çalıştırmada aynı bölümlere ayrılsın (20.12.2026'ya dek
+# iş sürerken güncelleniyordu; paralel işte klasörlerin bitiş sırasına göre rapor sayısı 43/45 oynuyordu). Ölçülen en kötü ≈125 KB/çekim.
+BPS0 = {'hizli': 120_000, 'tam': 130_000}
 
 
 def is2_say(d):
@@ -929,9 +931,6 @@ def main():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
             kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
-            if 'güncel' not in son[0] and n >= 20 and bicim[0] == '.pdf':
-                with kilit:
-                    durum['bps'] = max(BPS0[mod] * 0.5, 0.7 * durum['bps'] + 0.3 * pdf.stat().st_size / n)
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')
                 + f' · {n} çekim · {mb:.1f} MB · {time.time() - ts:.0f} s' + (' · güncel, yeniden üretilmedi' if 'güncel' in son[0] else '')
                 + (f' · {ya.group(1)} yeni analiz' if (ya := __import__('re').search(r'\((\d+) yeni analiz', son[0])) else ''))
