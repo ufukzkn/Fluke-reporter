@@ -6,6 +6,9 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 ## 1.3.7 — 20.12.2026
 - Ağdaki arşivde başlatma kontrolü ve "güncel olmayan klasörler" hesabı çok daha az tarama yapıyor: arşiv her kontrolde 3-4 kez değil bir kez geziliyor.
 - Toplu üretim sürerken arşiv arka planda sürekli yeniden taranmıyor; sayılar üretim bitince bir kez yenileniyor.
+- Bir ayar kaydedilemezse düğme eski konumuna döner (önceden yeni konumda kalıp yanıltıyordu).
+- Güncelleme sırasında hata ya da bağlantı kopması olursa "Güncelleniyor…" yazısında takılmaz; hata ve "Geri" gösterilir.
+- Toparla, güncel planı alamazsa eski bir listeyle onay sormaz; birazdan yeniden denemenizi söyler.
 
 ## 1.3.6 — 20.12.2026
 - Yeni "Nasıl kullanılır" sekmesi: görüntü klasörünü seçmek, hızlı/tam ya da ikisini birden üretmek, yeni çekimler gelince Güncelle, raporları bulup okumak ve eşiklerin anlamı; şekilli kısa kılavuz.
