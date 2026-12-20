@@ -311,6 +311,8 @@ function baglanti(ok){let e=$('#kopuk');if(ok){if(e){e.remove();if(window._kop){
 const qs=o=>new URLSearchParams(Object.entries(o).filter(([k,v])=>v!==''&&v!=null)).toString();
 const pdfu=r=>'rapor/'+encodeURIComponent(r)+'/rapor.pdf';
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;const x=document.createElement('button');x.className='toast-x';x.type='button';x.title='Kapat';x.setAttribute('aria-label','Kapat');x.textContent='×';x.onclick=toastKapat;t.appendChild(x);t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms)}
+/* uzun hazırlık: bildirim kaybolmaz, geçen süreyi gösterir (ağdaki arşivde dakikalar sürebiliyor; ekran boş kalıp "başlamadı" sanılıyordu) */
+function hazirlik(m){const t0=Date.now();const yaz=()=>toast(m+' · '+sure((Date.now()-t0)/1000)+' geçti',3600e3);yaz();const h=setInterval(yaz,1000);return()=>{clearInterval(h);toastKapat()}}
 function toastKapat(){const t=$('#toast');clearTimeout(t._h);t.classList.remove('on')}
 /* ---------------- tema: otomatik → açık → koyu */
 /* ikonlar: tek tip çizgi ikon (24 ızgara, 1,8 çizgi), metnin yanında; emoji ya da yazı karakteri değil */
@@ -957,8 +959,8 @@ async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>
 const tpGovde=mod=>({mod,kapsam:[...TPS[mod].ks],zorla:!!TPS[mod].z,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
 /* Ağdaki arşivde çekimler önce bu bilgisayara kopyalanır: başlatmadan önce gereken boş alan gösterilir ve onay istenir;
    yer yetmiyorsa başlatılmaz. Ağda değilse ya da Ayarlar'dan kapatıldıysa doğrudan başlar. */
-async function topluBaslat(g){toast('Hazırlanıyor: hangi klasörlerin üretileceği ve gereken yer hesaplanıyor…',60000);
- const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ensemble:!!g.ensemble}).catch(()=>null);toastKapat();
+async function topluBaslat(g){const bit=hazirlik('Hazırlanıyor: ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
+ const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ensemble:!!g.ensemble}).catch(()=>null);bit();
  if(k&&k.kopya){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x);
   const oz=[[MB(k.kopyalanacak),k.kopyalanacak?'kopyalanacak (yeni ya da değişen çekimler)':'kopyalanacak: yok, yerel kopya güncel'],[GB(k.gerekli),'gereken boş alan (raporlar dahil)'],[GB(k.bos),'bu bilgisayarda boş'],[k.sure_dk<1?'1 dakikadan az':'≈'+k.sure_dk+' dk','kopyalama süresi (tahmini)']];
   if(k.yetmez){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:`Çekimler önce bu bilgisayara kopyalanır (${k.cekim} çekim). Diskte yer açıp yeniden deneyin.`,ozet:oz,iptal:false});return{hata:'Yer yetmediği için başlatılmadı'}}
@@ -975,8 +977,8 @@ async function topluBas(mod){const x=await topluBaslat(tpGovde(mod));
 async function topluSira(mod){const x=await J('api/toplu/sira',tpGovde(mod));
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' sıraya eklendi ('+x.sira+'.)');toplu()}}
 async function ikisiSira(){const z=!!$('#tz_ikisi')?.checked;
- toast('Hazırlanıyor: hangi klasörlerin üretileceği ve gereken yer hesaplanıyor…',60000);
- const [kh,kt]=await Promise.all(['hizli','tam'].map(m=>J('api/toplu/kopya-kontrol',{mod:m,kapsam:[],zorla:z,ensemble:m==='tam'&&TPS.tam.e==='1'}).catch(()=>null)));toastKapat();
+ const bit=hazirlik('Hazırlanıyor (hızlı + tam): ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
+ const [kh,kt]=await Promise.all(['hizli','tam'].map(m=>J('api/toplu/kopya-kontrol',{mod:m,kapsam:[],zorla:z,ensemble:m==='tam'&&TPS.tam.e==='1'}).catch(()=>null)));bit();
  const K=[kh,kt].filter(k=>k&&k.kopya);
  if(K.length){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x),mx=f=>Math.max(...K.map(f));
   const kop=mx(k=>k.kopyalanacak),ger=mx(k=>k.gerekli),bos=K[0].bos,sd=mx(k=>k.sure_dk),bh=kh&&kh.kopya?kh.birim:0,bt=kt&&kt.kopya?kt.birim:0;
