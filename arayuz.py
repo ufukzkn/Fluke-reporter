@@ -1284,6 +1284,62 @@ class State:
         is_yonetimi._gunluk(self.cikti_kok(), {'eylem': 'toparla', 'mod': mod, 'ayrinti': yap})
         return {'ok': True, 'yapilan': yap}
 
+    def gunluk_paketi(self):
+        """Teşhis için tek metin dosyası: toplu üretim günlükleri, hata veren klasörlerin günlükleri, yavaş istekler.
+        Rapor ya da IS2 içeriği girmez; yalnız günlük satırları (klasör adları, süreler, hata mesajları)."""
+        def kuyruk(f, n):
+            try:
+                return '\n'.join(pathlib.Path(f).read_text(encoding='utf-8', errors='replace').splitlines()[-n:])
+            except OSError as e:
+                return f'(okunamadı: {e})'
+        bol = [f'Fluke Reporter günlük paketi · {time.strftime("%d.%m.%Y %H:%M:%S")} · sürüm {surum_no()}',
+               f'arşiv ağda: {_ag_yolu_(self.root)} · çıktı ayrı klasör: {self.cikti_kok() != self.root / "RAPORLAR"}']
+        T = self._toplu_son or {}
+        for mod, ad in self.TOPLU.items():
+            m = next((x for x in T.get('modlar') or [] if x.get('mod') == mod), {})
+            bol.append(f'\n===== {ad}: rapor {m.get("rapor")} · hata {m.get("hata")} · çalışıyor {m.get("calisiyor")} =====')
+            for h in m.get('hatalar') or []:
+                bol.append(f'--- HATA {h["birim"]}: {h["mesaj"]}')
+                g = self.toplu_gunluk(mod, h['birim'])
+                for x in g.get('gunlukler') or []:
+                    bol.append(f'[bölüm {x["bolum"]} · {x["zaman"]}]\n{x["metin"]}')
+                if g.get('hata'):
+                    bol.append(g['hata'])
+            bol.append(f'--- üretim günlüğü (ortak, son 300 satır)\n' + kuyruk(tr.sis(self.cikti_kok() / ad) / '_uretim_gunlugu.txt', 300))
+            bol.append(f'--- bu bilgisayardaki çalıştırma çıktısı (son 200 satır)\n' + kuyruk(OUT / f'_toplu_{mod}.log', 200))
+        bol.append('\n===== yavaş istekler (son 400 satır) =====\n' + kuyruk(YAVAS_LOG, 400))
+        bol.append('\n===== şu anki iş parçacıkları =====\n' + is_parcaciklari())
+        d = OUT / '_teshis'; d.mkdir(parents=True, exist_ok=True)
+        f = d / f'gunluk_{time.strftime("%Y%m%d_%H%M%S")}.txt'
+        f.write_text(self.maskele('\n'.join(bol)), encoding='utf-8')
+        return f
+
+    def maskele(self, metin):
+        """Paket herkese açık depoya gider: arşiv/çıktı yolları, sunucu adı/IP, bilgisayar ve kullanıcı adları gizlenir.
+        Klasör (alan/pano) adları, süreler ve hata mesajları kalır."""
+        import re
+        for yol, ad in ((self.cikti_kok(), '<ÇIKTI>'), (self.root, '<ARŞİV>'), (OUT, '<YEREL>'), (ROOT, '<PROGRAM>'), (pathlib.Path.home(), '<EV>')):
+            for v in {str(yol), str(yol).replace('\\', '/'), pathlib.Path(yol).as_posix()}:
+                if len(v) > 3:
+                    metin = re.sub(re.escape(v), lambda _m, a=ad: a, metin, flags=re.I)
+        for k in {platform.node(), os.environ.get('USERNAME', ''), os.environ.get('COMPUTERNAME', ''), pathlib.Path.home().name}:
+            if len(k) > 2:
+                metin = re.sub(re.escape(k), '<GİZLİ>', metin, flags=re.I)
+        metin = re.sub(r'(\\\\|//)[^\\/\s]+', r'\1<SUNUCU>', metin)   # UNC sunucu adı
+        metin = re.sub(r'\b\d{1,3}(\.\d{1,3}){3}\b', '<IP>', metin)
+        metin = re.sub(r'([A-Za-z]:[\\/]Users[\\/])[^\\/\s]+', r'\1<KULLANICI>', metin, flags=re.I)
+        metin = re.sub(r'\S+ \([^)]*\) bilgisayarında', '<PC> (<KULLANICI>) bilgisayarında', metin)
+        return metin
+
+    def gunluk_gonder(self):
+        import teshis_gonder
+        try:
+            f = self.gunluk_paketi()
+        except Exception as e:  # noqa: BLE001
+            return {'hata': f'Günlük toplanamadı: {e}'}
+        ok, msg = teshis_gonder.gonder(f, 'gunluk')
+        return {'ok': True, 'yer': msg, 'dosya': str(f)} if ok else {'hata': f'Gönderilemedi: {msg}', 'dosya': str(f)}
+
     def toplu_gunluk(self, mod, birim):   # toplu_rapor'un ara klasöründeki (bölüm başına) uretim.log'lar, son 150 satır
         import hashlib
         if mod not in self.TOPLU:
@@ -1900,6 +1956,11 @@ def make_handler(st):
                 if th:
                     th.join()
                 return self.js({'ok': True, 't': st.t})
+            if self.path == '/api/gunluk_gonder':   # teşhis: günlükleri GitHub'daki ayrı 'teshis' dalına gönder
+                o = self.headers.get('Origin', '')
+                if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):   # başka siteden tetiklenemesin
+                    return self.send(403, '{"hata":"yalnız program penceresinden"}')
+                return self.js(st.gunluk_gonder())
             if self.path == '/api/yavas':   # arayüz: meşgul çizgisi uzun sürdü, bekleyen istekler
                 yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}\n" + is_parcaciklari())
                 return self.js({'ok': True})
