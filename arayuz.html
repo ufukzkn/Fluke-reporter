@@ -973,8 +973,12 @@ async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>
 const tpGovde=mod=>({mod,kapsam:[...TPS[mod].ks],zorla:!!TPS[mod].z,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
 /* Ağdaki arşivde çekimler önce bu bilgisayara kopyalanır: başlatmadan önce gereken boş alan gösterilir ve onay istenir;
    yer yetmiyorsa başlatılmaz. Ağda değilse ya da Ayarlar'dan kapatıldıysa doğrudan başlar. */
+/* Başlatma kontrolü (ne kopyalanacak, ne kadar yer) yapılamadıysa sessizce başlatma: kullanıcıya sor (kendiliğinden onay yok) */
+async function kontrolHatasi(L){const u=L.filter(k=>!k||k.uyari).map(k=>k&&k.uyari||'yanıt yok');if(!u.length)return true;
+ return await dlg({baslik:'Başlatma kontrolü yapılamadı',metin:'Ne kadar kopyalanacağı ve ne kadar yer gerektiği hesaplanamadı: '+u.join(' · ')+'. Yine de başlatılsın mı? Yer yetmezse üretim yarıda kalabilir.',tamam:'Yine de başlat',iptalYazi:'Vazgeç'})}
 async function topluBaslat(g){const bit=hazirlik('Hazırlanıyor: ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
- const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ensemble:!!g.ensemble}).catch(()=>null);bit();
+ const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ensemble:!!g.ensemble}).catch(e=>({uyari:String(e&&e.message||e)}));bit();
+ if(!await kontrolHatasi([k]))return{hata:'Vazgeçildi'};
  if(k&&k.kopya){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x);
   const oz=[[MB(k.kopyalanacak),k.kopyalanacak?'kopyalanacak (yeni ya da değişen çekimler)':'kopyalanacak: yok, yerel kopya güncel'],[GB(k.gerekli),'gereken boş alan (raporlar dahil)'],[GB(k.bos),'bu bilgisayarda boş'],[k.sure_dk<1?'1 dakikadan az':'≈'+k.sure_dk+' dk','kopyalama süresi (tahmini)']];
   if(k.yetmez){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:`Çekimler önce bu bilgisayara kopyalanır (${k.cekim} çekim). Diskte yer açıp yeniden deneyin.`,ozet:oz,iptal:false});return{hata:'Yer yetmediği için başlatılmadı'}}
@@ -993,7 +997,9 @@ async function topluSira(mod){const x=await J('api/toplu/sira',tpGovde(mod));
  if(x.hata)toast(x.hata);else{toast(TPA[mod][0]+' sıraya eklendi ('+x.sira+'.)');toplu()}}
 async function ikisiSira(){const z=!!$('#tz_ikisi')?.checked;
  const bit=hazirlik('Hazırlanıyor (hızlı + tam): ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
- const [kh,kt]=await Promise.all(['hizli','tam'].map(m=>J('api/toplu/kopya-kontrol',{mod:m,kapsam:[],zorla:z,ensemble:m==='tam'&&TPS.tam.e==='1'}).catch(()=>null)));bit();
+ const kk=m=>J('api/toplu/kopya-kontrol',{mod:m,kapsam:[],zorla:z,ensemble:m==='tam'&&TPS.tam.e==='1'}).catch(e=>({uyari:String(e&&e.message||e)}));
+ const kh=await kk('hizli'),kt=await kk('tam');bit();   /* sırayla: ikisi aynı anda ağ klasörünü tararken biri hata verip pencere hiç çıkmadan başlıyordu */
+ if(!await kontrolHatasi([kh,kt]))return toast('Vazgeçildi');
  const K=[kh,kt].filter(k=>k&&k.kopya);
  if(K.length){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x),mx=f=>Math.max(...K.map(f));
   const kop=mx(k=>k.kopyalanacak),ger=mx(k=>k.gerekli),bos=K[0].bos,sd=mx(k=>k.sure_dk),bh=kh&&kh.kopya?kh.birim:0,bt=kt&&kt.kopya?kt.birim:0;
