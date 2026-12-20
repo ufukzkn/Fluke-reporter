@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.26 — 20.12.2026
+- Teşhis: başlatma onayının elle mi yoksa 10 sn sonra kendiliğinden mi verildiği (ya da vazgeçildiği) günlüğe yazılıyor.
+
 ## 1.2.25 — 20.12.2026
 - Başlatma sırasındaki "Hazırlanıyor · … geçti" yazısında kapatma çarpısı kaldırıldı (her saniye yenilendiği için basınca geri geliyordu; hazırlık bitince kendiliğinden kapanır).
 

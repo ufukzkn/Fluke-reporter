@@ -458,7 +458,8 @@ function dlg(o){return new Promise(res=>{const d=document.createElement('dialog'
  ${o.not?`<p class="sub">${esc(o.not)}</p>`:''}
  <div class="dlg-b"><button class="btn ${o.tehlike?'tehlike':'pr'}" value="tamam">${esc(o.tamam||'Tamam')}</button>${o.iptal===false?'':`<button class="btn" value="iptal" formnovalidate>${esc(o.iptalYazi||'Vazgeç')}</button>`}</div></form>`;
  document.body.appendChild(d);const inp=d.querySelector('input');
- d.addEventListener('close',()=>{const ok=d.returnValue==='tamam';res(ok?(inp?inp.value.trim():true):(o.iptal===false?true:null));setTimeout(()=>d.remove(),200)});
+ d.addEventListener('close',()=>{const ok=d.returnValue==='tamam';if(o.oto>0)fetch('api/olay',{method:'POST',body:JSON.stringify({olay:`ONAY ${window._dlgOto&&Date.now()-window._dlgOto<1500?'kendiliğinden (10 sn dokunulmadı)':'elle'} ${ok?'onaylandı':'vazgeçildi'}: ${o.baslik||''}`})}).catch(()=>{});   /* teşhis: başlatma onayı günlüğe */
+res(ok?(inp?inp.value.trim():true):(o.iptal===false?true:null));setTimeout(()=>d.remove(),200)});
  d.addEventListener('click',e=>{if(e.target===d)d.close('iptal')});
  d.showModal();if(inp){inp.focus();inp.select()}else d.querySelector('.dlg-b .btn')?.focus();   /* ilk düğme: Tamam ya da kırmızı (tehlike) düğme; .btn.pr aranınca tehlikeli pencerelerde hata verip tıklamayı bozuyordu */
  /* o.oto sn: dokunulmazsa kendiliğinden onaylanır (Ayarlar › Üretim › Otomatik onay); dialoga dokunmak sayacı durdurur */
