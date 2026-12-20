@@ -30,7 +30,9 @@ def gonder(dosya, klasor='teshis'):
     if shutil.which('git') is None:
         return False, 'git bulunamadı'
     ref = 'refs/fluke_teshis/teshis'
-    _git('fetch', '-q', GITHUB, f'+refs/heads/teshis:{ref}')
+    if _git('fetch', '-q', GITHUB, f'+refs/heads/teshis:{ref}')[0] != 0 and \
+            _git('ls-remote', '--exit-code', GITHUB, 'refs/heads/teshis')[0] == 2:
+        _git('update-ref', '-d', ref)   # dal GitHub'da silinmiş (eski günlükler temizlendi): yerel kopyasından geri getirme
     var = _git('rev-parse', '-q', '--verify', ref)[0] == 0
     env = dict(os.environ)
     env['GIT_INDEX_FILE'] = os.path.join(tempfile.gettempdir(), f'fluke_teshis_{os.getpid()}.index')
