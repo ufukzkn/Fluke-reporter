@@ -831,6 +831,7 @@ def main():
         return subprocess.CompletedProcess(argv, -1)
 
     ertelenen = []
+    hatali = set()   # bu çalıştırmada hata veren klasörler: iş sonunda kendiliğinden bir kez daha denenir
 
     def birim_kilidi(b):
         import hashlib
@@ -925,7 +926,7 @@ def main():
             if r.returncode == 3:
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
-                yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; continue
+                yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
             kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             if 'güncel' not in son[0] and n >= 20 and bicim[0] == '.pdf':
@@ -953,7 +954,7 @@ def main():
                 if kopyala_atomik(f, hd / f.name):
                     uretilen.append(f.name)
                 else:
-                    yaz(f"HATA {rel}: {f.name} {getattr(KOPYA_NEDEN, 'metin', 'yazılamadı')}"); eksik = True
+                    yaz(f"HATA {rel}: {f.name} {getattr(KOPYA_NEDEN, 'metin', 'yazılamadı')}"); eksik = True; hatali.add(rel)
         yeni_k = [{k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
                   if all(n in uretilen for n in x['bolum_dosyalari'])]
         degisim_isle(yeni_k, [x for x in eski_dizin if birim_of(x) == rel.as_posix()], a.zorla)
@@ -990,7 +991,7 @@ def main():
             try:
                 fu.result()
             except Exception as e:  # noqa: BLE001  (klasör adıyla: arayüz hatalı klasörü gösterip yeniden deneyebilsin)
-                yaz(f'HATA {bk.relative_to(root)}: {e!r}'[:300])
+                yaz(f'HATA {bk.relative_to(root)}: {e!r}'[:300]); hatali.add(bk.relative_to(root))
         while ertelenen and not durdur.exists():   # başka bilgisayarın üretmekte olduğu klasörler: bitince ortak sonuç kullanılır
             sira, ertelenen[:] = list(ertelenen), []
             bos = [x for x in sira if kilit_oku(birim_kilidi(x[1])) is None]
@@ -1001,6 +1002,24 @@ def main():
                 birim_isle(*x)
             if ertelenen and len(ertelenen) == len(sira):
                 time.sleep(15)
+        # Kendiliğinden toparlama: hata veren klasörler (çoğu geçici: dosya o an açık, ağ kısa koptu, motor çöktü)
+        # sırayla bir kez daha denenir; kullanıcının ayrıca Toparla'ya basması gerekmesin. Düzelen "DUZELDI" ile yazılır.
+        if hatali and not durdur.exists() and not iptal_oldu.is_set():
+            tekrar = [(bi, b, uy) for bi, (b, uy) in enumerate(bl, 1) if b.relative_to(root) in hatali]
+            hatali.clear()
+            yaz(f'YENIDEN {len(tekrar)} hatalı klasör kendiliğinden bir kez daha deneniyor')
+            time.sleep(5)
+            for bi, b, uy in tekrar:
+                if durdur.exists():
+                    break
+                with kilit:   # ilk denemeden kalan (ortak dizine yazılamamış) kayıtlar çift sayılmasın
+                    dizin[:] = [x for x in dizin if birim_of(x) != b.relative_to(root).as_posix()]
+                try:
+                    birim_isle(bi, b, uy)
+                except Exception as e:  # noqa: BLE001
+                    yaz(f'HATA {b.relative_to(root)}: {e!r}'[:300]); hatali.add(b.relative_to(root))
+                if b.relative_to(root) not in hatali:
+                    yaz(f'DUZELDI {b.relative_to(root)}')
     biten.set()
     for p in isciler:   # kalıcı motorlar: stdin kapanınca kendiliğinden biter
         try:

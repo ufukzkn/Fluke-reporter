@@ -1091,7 +1091,9 @@ class State:
                     import re as _re
                     mm = next((m for m in (_re.search(r'birim=(\d+)', x) for x in son if ' BASLA ' in x) if m), None); r['birim'] = int(mm.group(1)) if mm else None
                     r['biten'] = len({x.split('[', 1)[1].split('/', 1)[0] for x in son if ' TAMAM [' in x})
-                    r['hata'] = sum(1 for x in son if ' HATA ' in x and 'yerel kopya' not in x)
+                    duz = {x.split(' DUZELDI ', 1)[1].strip().replace('\\', '/') for x in son if ' DUZELDI ' in x}   # kendiliğinden yeniden denemede düzelenler
+                    r['hata'] = sum(1 for x in son if ' HATA ' in x and 'yerel kopya' not in x
+                                    and not ((mm := _re.search(r' HATA (.+?)(?: bölüm \d+)?: ', x)) and mm.group(1).replace('\\', '/') in duz))
                     kt = next((x for x in son if ' KOPYA tamam' in x), None)   # bu çalıştırmada yerel kopya yapıldı mı, kaç sn
                     mm = _re.search(r'· (\d+) sn', kt or ''); r['kopya_sn'] = int(mm.group(1)) if mm else None
                     hat = {}
@@ -1099,7 +1101,7 @@ class State:
                         mm = _re.search(r' HATA (.+?)(?: bölüm \d+)?: (.*)$', x)
                         if mm and (self.root / mm.group(1)).is_dir():
                             hat[mm.group(1).replace('\\', '/')] = mm.group(2)[:220]
-                    r['hatalar'] = [{'birim': k, 'mesaj': v} for k, v in hat.items()]
+                    r['hatalar'] = [{'birim': k, 'mesaj': v} for k, v in hat.items() if k not in duz]
                     r['durduruldu'] = ' DURDURULDU ' in son[-1] and not r['calisiyor'] and son[-1] != self.iptal_isareti(mod)
                     t0 = time.mktime(time.strptime(son[0][:19], '%d.%m.%Y %H:%M:%S'))
                     r['basla'] = son[0][:16]

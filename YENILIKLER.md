@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.13 — 20.12.2026
+- Toplu üretimde hata veren klasörler iş sonunda kendiliğinden bir kez daha deneniyor; geçici aksaklıklar (dosya o an açık, ağ kısa kopması, motor çökmesi) için Toparla'ya basmak gerekmiyor. Düzelen klasör hata sayısına girmez.
+
 ## 1.2.12 — 20.12.2026
 - Toplu üretimde ara sıra çıkan "Access is denied" hatası düzeltildi: rapor dizini o an okunuyorsa program artık bekleyip yeniden yazıyor. Bu hata bazı klasörlerin raporunu üretip sayıya katmıyordu (hızlıda eksik rapor).
 - Böyle bir hata yine olursa hangi klasörde olduğu gösterilir ve "yeniden dene" ile o klasör tekrar üretilebilir.
