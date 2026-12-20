@@ -540,6 +540,8 @@ class State:
         return {'ag': ag, 'kopya': kopya, 'son_sn': d.get(f"{self.root}|{'kopya' if kopya else 'ag' if ag else 'yerel'}")}
 
     def refresh(self):
+        import rapor_index
+        rapor_index.LISTE_OMUR = 120; rapor_index.liste_temizle()   # arşiv yeniden taranıyor: ağ klasör listeleri tazelenir
         if not self.root.is_dir():   # arşiv bulunamadı (başka bir PC'de farklı yol): uygulama açılır, "Toplu rapor" sekmesinden seçilir
             self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
             return
@@ -1251,6 +1253,10 @@ class State:
             return {'birimler': []}
         self._eks_th = getattr(self, '_eks_th', {}); self._eks_son = getattr(self, '_eks_son', {})
         th = self._eks_th.get(mod)
+        if mod in self._eks_son and th is not None and not th.is_alive() and self._mod_calisiyor(mod):
+            # o tür üretilirken her klasör bitince dizin değişir ve hesap baştan başlardı: üretim boyunca ağ sürekli taranıyordu
+            # (20.12.2026 günlüğü: her istek 3 sn bekliyordu). Üretim sürerken son sonuç; bitince bir kez yeniden hesaplanır.
+            return {**self._eks_son[mod], 'hesaplaniyor': False}
         if th is None or not th.is_alive():
             def is_():
                 try:
@@ -1263,6 +1269,10 @@ class State:
         if son is None:
             return {'birimler': [], 'hesaplaniyor': True}
         return {**son, 'hesaplaniyor': th.is_alive()}
+
+    def _mod_calisiyor(self, mod):
+        T = self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else None
+        return bool(T and any(x.get('mod') == mod and x.get('calisiyor') for x in T['modlar']))
 
     def _toplu_eksik_hesap(self, mod):
         """Toplu raporu güncel olmayan klasörler ve nedeni: yeni (hiç üretilmemiş), degisti (yeni / değişen çekim),
@@ -1558,6 +1568,8 @@ class State:
         hesaplanır; iki tarama da aynı yerel kopyayı kullandığı için kopyalanacak miktar da tek."""
         if not self.yerel_kopya_acik():
             return {'kopya': False}
+        import rapor_index
+        rapor_index.liste_temizle()   # karar taze listeyle verilir (yeni çekim atlanmasın); kontrol içinde arşiv yine bir kez gezilir
         try:
             b = self.bicim_ayar(); bic = [x for x, ac in (('.pdf', b['pdf']), ('.xlsx', b['excel'])) if ac]
             hedefler = {m: self.cikti_kok() / self.TOPLU[m] for m in ('hizli', 'tam')}
@@ -1578,6 +1590,8 @@ class State:
         """Başlatmadan önce: kopyalanacak yalnız üretilecek klasörler (ortak klasörde güncel olanlar kopyalanmaz)."""
         if not self.yerel_kopya_acik():
             return {'kopya': False}
+        import rapor_index
+        rapor_index.liste_temizle()   # karar taze listeyle verilir (yeni çekim atlanmasın); kontrol içinde arşiv yine bir kez gezilir
         mod = mod if mod in ('hizli', 'tam') else 'hizli'
         try:
             hedef = self.cikti_kok() / self.TOPLU[mod]; b = self.bicim_ayar()

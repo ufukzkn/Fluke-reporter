@@ -54,26 +54,65 @@ CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
 
 
+# Ağdaki arşivin klasör listeleri için kısa ömürlü bellek (20.12.2026). Arayüz bir hesapta aynı klasörleri 3-4 kez
+# listeliyordu (birimler + kaynak imzası + hızlı/tam imzaları); şirket ağında klasör başına ~50-100 ms → başlatma kontrolü
+# 9 dk. Yalnız arayüz açar (LISTE_OMUR > 0) ve yalnız ağ yollarında kullanılır; arşiv yeniden taranınca liste_temizle().
+# Toplu üretim süreci açmaz: orada liste her zaman tazedir (kopyalama sonrası yanlış boş liste riski yok).
+LISTE_OMUR = 0
+_LISTE = {}
+
+
+def liste_temizle():
+    _LISTE.clear()
+
+
+def _ag_mi(p, _bilinen={}):
+    s = str(p); k = s[:2] if s.startswith('\\\\') else s[:3].lower()
+    if k not in _bilinen:
+        _bilinen[k] = _ag_yolu(s)
+    return _bilinen[k]
+
+
+def klasor_listesi(d):
+    """Tek klasörün doğrudan içeriği: ([(IS2 yolu, boyut, zaman)], [alt klasör yolları]). Okunamazsa ([], [])."""
+    import os
+    d = str(d)
+    if LISTE_OMUR > 0 and _ag_mi(d):
+        k = os.path.normcase(d); v = _LISTE.get(k)
+        if v and time.time() - v[0] < LISTE_OMUR:
+            return v[1]
+    else:
+        k = None
+    dosya, alt = [], []
+    try:
+        with os.scandir(d) as it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        alt.append(e.path)
+                    elif pathlib.PurePath(e.name).suffix.lower() == '.is2':
+                        st = e.stat(); dosya.append((e.path, st.st_size, st.st_mtime))
+                except OSError:
+                    pass
+    except OSError:
+        return [], []
+    if k is not None:
+        _LISTE[k] = (time.time(), (dosya, alt))
+    return dosya, alt
+
+
 def is2_bilgi(yollar):
     """{yol: (boyut, değişme zamanı)}: verilen klasörlerin altındaki (ya da verilen) IS2 dosyaları.
     Boyut/zaman klasör listesinin kendisinden gelir (os.scandir; Windows'ta dosya başına ayrı istek yok). Ağdaki arşivde
     dosya başına stat() 2.948 çekimde dakikalar sürüyordu (16.12.2026: ortak klasörde ~55 ms/dosya)."""
-    import os
     out = {}
 
     def gez(d):
-        try:
-            with os.scandir(d) as it:
-                for e in it:
-                    try:
-                        if e.is_dir(follow_symlinks=False):
-                            gez(e.path)
-                        elif pathlib.PurePath(e.name).suffix.lower() == '.is2':
-                            st = e.stat(); out[pathlib.Path(e.path)] = (st.st_size, st.st_mtime)
-                    except OSError:
-                        pass
-        except OSError:
-            pass
+        dosya, alt = klasor_listesi(d)
+        for y, b, m in dosya:
+            out[pathlib.Path(y)] = (b, m)
+        for a in alt:
+            gez(a)
     for y in yollar:
         p = pathlib.Path(y)
         if p.is_file():
