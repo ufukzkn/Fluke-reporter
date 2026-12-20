@@ -1815,13 +1815,17 @@ def make_handler(st):
             if self.path.startswith('/api/toplu/') and self.path != '/api/toplu/kopya-kontrol':
                 st._toplu_son_t = 0   # başlat / duraklat / iptal / sıra: kart bir sonraki yoklamada yeni durumu göstersin
             if self.path == '/api/toplu/kopya-kontrol':   # başlatmadan önce: yerel kopya gerekli mi, ne kadar yer
-                return self.js(st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
-                                                bool(body.get('zorla')), bool(body.get('ensemble'))))
+                k = st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
+                                     bool(body.get('zorla')), bool(body.get('ensemble')))
+                yavas_kaydet(f"BAŞLATMA kontrolü {body.get('mod')} yeniden_uret={bool(body.get('zorla'))} kapsam={len(body.get('kapsam') or [])} → "
+                             f"kopya={k.get('kopya')} güncel={k.get('guncel')} birim={k.get('birim')} uyarı={k.get('uyari', '')}")   # teşhis
+                return self.js(k)
             if self.path == '/api/toplu/baslat':
                 return self.js(st.toplu_baslat(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                                bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
                                                bool(body.get('ensemble'))))
             if self.path == '/api/toplu/sira':   # sıraya ekle; {sil: i} sıradan çıkarır
+                yavas_kaydet(f"SIRA isteği {json.dumps(body, ensure_ascii=False)[:300]}")   # teşhis
                 if body.get('sil') or body.get('tasi'):
                     return self.js(st.sira_duzenle(body.get('sil'), body.get('tasi'), int(body.get('yon') or 0)))
                 return self.js(st.toplu_sira(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],

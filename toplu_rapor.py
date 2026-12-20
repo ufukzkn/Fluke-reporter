@@ -804,7 +804,7 @@ def main():
                 'yine de çalışır ama yavaşlayabilir.')
     except Exception:  # noqa: BLE001
         pass
-    yaz(f'BASLA mod={mod} birim={len(bl)} çekim={sum(is2_say(x) for _, uy in bl for x in uy)} paralel={par} hedef={hedef}')
+    yaz(f'BASLA mod={mod} birim={len(bl)} çekim={sum(is2_say(x) for _, uy in bl for x in uy)} paralel={par} yeniden_uret={"evet" if a.zorla else "hayır"} hedef={hedef}')
     dizin, t0 = [], time.time()
     calisan = set()
 
@@ -857,6 +857,8 @@ def main():
                     except Exception:  # noqa: BLE001
                         pass
             hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken, a.max_mb)
+            if hazir and a.zorla:   # teşhis: yeniden üretimde "hazır" sayıldıysa neden (hangi çalıştırmanın başlangıcı)
+                yaz(f'NOT {rel}: yeniden üretimde hazır sayıldı (en_erken {time.strftime("%H:%M:%S", time.localtime(en_erken))}, bu iş {time.strftime("%H:%M:%S", time.localtime(t0))})')
             if hazir:   # başka bilgisayarda (ya da önceki çalıştırmada) üretilmiş, kaynaklar değişmemiş
                 with kilit:
                     dizin.extend(hazir)
