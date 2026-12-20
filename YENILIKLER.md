@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.0 — 20.12.2026
+- 1.2.11–1.2.31 arasındaki düzeltmelerin toplandığı sürüm: başlatma onayı ve hazırlık göstergesi, hızlı + tam için tek kontrol, hata veren klasörlerin kendiliğinden yeniden denenmesi, üretim bitince otomatik Toparla, kopyalama dahil süre, sabit bölme, günlük gönderme ve teşhis kayıtları, hizalı kartlar.
+
 ## 1.2.31 — 20.12.2026
 - Toplu rapor sekmesinde hızlı ve tam kartlarının bütün bölümleri (notlar, günlük, kapsam, son üretilenler, düğmeler) yan yana aynı hizada.
 
