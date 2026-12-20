@@ -455,7 +455,7 @@ function dlg(o){return new Promise(res=>{const d=document.createElement('dialog'
  d.innerHTML=`<form method="dialog"><h3>${esc(o.baslik||'')}</h3>${o.metin?`<p>${esc(o.metin)}</p>`:''}
  ${o.ozet?`<div class="dlg-oz">${o.ozet.filter(x=>x&&x[0]!=null).map(([v,t])=>`<div><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('')}</div>`:''}
  ${o.girdi!=null?`<label class="dlg-in">${esc(o.etiket||'')}<input name="g" value="${esc(o.girdi)}" autocomplete="off"></label>`:''}
- ${o.not?`<p class="sub">${esc(o.not)}</p>`:''}
+ ${o.not?`<p class="sub">${esc(o.not)}</p>`:''}${o.notHtml||''}
  <div class="dlg-b"><button class="btn ${o.tehlike?'tehlike':'pr'}" value="tamam">${esc(o.tamam||'Tamam')}</button>${o.iptal===false?'':`<button class="btn" value="iptal" formnovalidate>${esc(o.iptalYazi||'Vazgeç')}</button>`}</div></form>`;
  document.body.appendChild(d);const inp=d.querySelector('input');
  d.addEventListener('close',()=>{const ok=d.returnValue==='tamam';if(o.oto>0)fetch('api/olay',{method:'POST',body:JSON.stringify({olay:`ONAY ${window._dlgOto&&Date.now()-window._dlgOto<1500?'kendiliğinden (10 sn dokunulmadı)':'elle'} ${ok?'onaylandı':'vazgeçildi'}: ${o.baslik||''}`})}).catch(()=>{});   /* teşhis: başlatma onayı günlüğe */
@@ -765,11 +765,25 @@ function isGit(r){window._vurgu={id:r.is,son:Date.now()+5000,kay:true};toast(`�
  if(location.hash==='#uret')jobs();else go('uret')}
 /* arka planda iş izleme: menüde çalışan iş rozeti, bitince köşede bildirim */
 const IS_SON={};
-const TP_SON={};
+const TP_SON={},OTO_TP=new Set();
+/* Üretim bitince (sırada iş kalmadıysa) Toparla'nın düzelteceği bir şey varsa sorar; dokunulmazsa 10 sn sonra kendiliğinden toparlar.
+   Ayarlar › Üretim'den kapatılabilir (varsayılan açık). Tek basışta doğru sonuç: kullanıcı ayrıca Toparla'ya basmak zorunda kalmasın. */
+async function otoToparla(modlar){OTO_TP.clear();if(window._T&&window._T.oto_toparla===false||window._otoTpCalisiyor)return;window._otoTpCalisiyor=true;
+ try{for(const mod of modlar){let x;try{x=await J('api/toplu/toparla',{mod,plan:true})}catch(e){continue}
+  const say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
+  const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
+   x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak (silinmez, _eski klasörüne)']:null,x.kayit.length?[x.kayit.length,'yarıda kalmış iş kaydı kapatılacak']:null].filter(Boolean);
+  if(!L.length)continue;
+  if(!await dlg({baslik:TPA[mod][0]+' bitti · düzeltilecekler var',metin:'Üretim sırasında aşağıdakiler oluştu. Toparla bunları düzeltecek; yeni çekim gelen klasörlere dokunmaz, hiçbir dosya silinmez.',
+    ozet:L,notHtml:tpPlanAyrinti(mod,x),tamam:'Toparla',iptalYazi:'Şimdi değil',oto:otoOnay()}))continue;
+  const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
+  toast(r.hata||('Toparlandı · '+TPA[mod][0]+': '+(r.yapilan.length?r.yapilan.join(' · '):'rapor listesi yenilendi')),9000);delete (window._tpP||{})[mod]}
+ }finally{window._otoTpCalisiyor=false}if(tab==='toplu')setTimeout(()=>toplu(),1200)}
 async function isIzle(){clearTimeout(window._ji);let JS=[],TT=null;try{JS=await J('api/isler')}catch(e){}
  try{TT=await J('api/toplu')}catch(e){}
  const tpAkt=TT?TT.modlar.filter(m=>m.calisiyor).length:0;
- if(TT)TT.modlar.forEach(m=>{if(TP_SON[m.mod]&&!m.calisiyor)bildirToplu(m);TP_SON[m.mod]=!!m.calisiyor});
+ if(TT)TT.modlar.forEach(m=>{if(TP_SON[m.mod]&&!m.calisiyor){bildirToplu(m);if(!m.durduruldu)OTO_TP.add(m.mod)}TP_SON[m.mod]=!!m.calisiyor});
+ if(TT&&OTO_TP.size&&!tpAkt&&!(TT.kuyruk||[]).length)otoToparla([...OTO_TP]);
  const akt=JS.filter(j=>j.durum==='calisiyor'||j.durum==='duraklatiliyor');window._akt=akt.length;window._tpAkt=tpAkt;isRozet();
  JS.forEach(j=>{const o=IS_SON[j.id];if(o==='calisiyor'&&!['calisiyor','duraklatiliyor'].includes(j.durum))bildir(j);IS_SON[j.id]=j.durum});
  if(JS.some(j=>IS_SON[j.id]&&j.durum==='bitti'))window._OZ=null;
@@ -1061,6 +1075,8 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
  const uretim=gr('Üretim',
   aySatir('Başlatma onayında otomatik başlat','Toplu üretim başlarken gösterilen kopyalama/yer onayı, dokunulmazsa 10 saniye sonra kendiliğinden onaylanır. Kapalıysa onay için Başlat’a basmak gerekir.',
    `<label class="anahtar" title="Onay penceresi 10 sn sonra kendiliğinden başlatsın"><input type="checkbox" role="switch" ${T.oto_onay!==false?'checked':''} onchange="J('api/cikti',{oto_onay:this.checked}).then(()=>{if(window._T)window._T.oto_onay=this.checked;toast(this.checked?'Onay penceresi 10 sn sonra kendiliğinden başlatacak':'Başlatmak için onay gerekecek');route()})"></label>`)
+  +aySatir('Üretim bitince otomatik toparla','Toplu üretim bittiğinde düzeltilecek bir şey kaldıysa (hata veren ya da bölüm sınırını aşan klasör, artık dosya, yarıda kalmış kayıt) ne yapılacağını gösteren bir pencere açılır ve dokunulmazsa 10 saniye sonra Toparla kendiliğinden çalışır.',
+   `<label class="anahtar" title="Üretim bitince Toparla'yı kendiliğinden çalıştırsın"><input type="checkbox" role="switch" ${T.oto_toparla!==false?'checked':''} onchange="J('api/cikti',{oto_toparla:this.checked}).then(()=>{if(window._T)window._T.oto_toparla=this.checked;toast(this.checked?'Üretim bitince Toparla önerilecek ve 10 sn sonra kendiliğinden çalışacak':'Toparla yalnız elle çalışacak');route()})"></label>`)
   +aySatir('Hizalama (tam tarama)','Hızlı: çekim başına ≈2 sn kazandırır. Hassas: biraz daha kesin, daha yavaş.',
    `<select onchange="J('api/cikti',{hizalama:this.value}).then(()=>{toast('Hizalama: '+this.selectedOptions[0].text+'; sonraki üretimde geçerli');route()})">${[['hizli','Hızlı (önerilen)'],['hassas','Hassas (yavaş)']].map(([v,t])=>`<option value="${v}" ${v===T.hizalama?'selected':''}>${t}</option>`).join('')}</select>`)
   +aySatir('Raporların yerel kopyası','Raporlar bu bilgisayarda üretilir ve ortak klasöre taşınır. Bu ayar açıksa üretilen raporların bir kopyası yerel diskte de saklanır. Bu ayar kapalıysa iş bitince yerel kopyalar silinir.',
