@@ -418,7 +418,14 @@ def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bi
 
 def yaz_atomik(yol, metin):   # önce geçici ad, sonra tek hamlede asıl ad: okuyan yarım dosya görmez
     tmp = yol.with_name(yol.name + '.yaziliyor')
-    tmp.write_text(metin, encoding='utf-8'); os.replace(tmp, yol)
+    tmp.write_text(metin, encoding='utf-8')
+    for i in range(40):   # o an başka süreç (arayüz, öteki işçi, başka bilgisayar) okuyorsa Windows reddeder: kısa aralıkla yeniden
+        try:
+            os.replace(tmp, yol); return
+        except PermissionError:
+            if i == 39:
+                raise
+            time.sleep(0.25 + 0.05 * i)
 
 
 def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin klasör ağaçları)
@@ -979,11 +986,11 @@ def main():
     biten = threading.Event()
     threading.Thread(target=gozcu, daemon=True).start()
     with cf.ThreadPoolExecutor(par) as ex:
-        for fu in [ex.submit(birim_isle, bi, b, uy) for bi, (b, uy) in enumerate(bl, 1)]:
+        for bk, fu in [(b, ex.submit(birim_isle, bi, b, uy)) for bi, (b, uy) in enumerate(bl, 1)]:
             try:
                 fu.result()
-            except Exception as e:  # noqa: BLE001
-                yaz(f'HATA {e!r}'[:300])
+            except Exception as e:  # noqa: BLE001  (klasör adıyla: arayüz hatalı klasörü gösterip yeniden deneyebilsin)
+                yaz(f'HATA {bk.relative_to(root)}: {e!r}'[:300])
         while ertelenen and not durdur.exists():   # başka bilgisayarın üretmekte olduğu klasörler: bitince ortak sonuç kullanılır
             sira, ertelenen[:] = list(ertelenen), []
             bos = [x for x in sira if kilit_oku(birim_kilidi(x[1])) is None]
