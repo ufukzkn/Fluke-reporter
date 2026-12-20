@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.3 — 20.12.2026
+- Ayarlarda varsayılan olarak açık gelen anahtarların (otomatik başlatma onayı, otomatik toparla) yanında "önerilen: açık" etiketi var.
+
 ## 1.3.2 — 20.12.2026
 - "Günlükleri geliştiriciye gönder" düğmesi Ayarlar › Program › "Bakım ve teşhis" bölümüne taşındı (önbellek temizlemenin yanına).
 
