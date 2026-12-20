@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.31 — 20.12.2026
+- Toplu rapor sekmesinde hızlı ve tam kartlarının bütün bölümleri (notlar, günlük, kapsam, son üretilenler, düğmeler) yan yana aynı hizada.
+
 ## 1.2.30 — 20.12.2026
 - Toplu üretim bitince düzeltilecek bir şey kaldıysa (hata veren klasör, artık dosya, yarıda kalmış iş kaydı) "… bitti · düzeltilecekler var" penceresi açılıyor: ne düzeltileceği listeleniyor, dokunulmazsa 10 sn sonra Toparla kendiliğinden çalışıyor. Ayarlar › Üretim › "Üretim bitince otomatik toparla" ile kapatılabilir (varsayılan açık).
 - Teşhis: uygulanan Toparla'nın ne yaptığı günlüğe yazılıyor.
