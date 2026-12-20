@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.24 — 20.12.2026
+- Toplu rapor sekmesinde hızlı ve tam kartlarının sayı kutuları aynı hizada (açıklama metinleri farklı uzunlukta olduğu için kayıyordu).
+
 ## 1.2.23 — 20.12.2026
 - Sağ altta çıkan "bitti" bildirimlerinin sağ üst köşesinde kapatma (×) düğmesi var; beklemeden kapatılabiliyor (toplu üretimde kendiliğinden 30 sn, tek raporda 12 sn sonra kapanır).
 
