@@ -1981,6 +1981,8 @@ def make_handler(st):
                 if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):   # başka siteden tetiklenemesin
                     return self.send(403, '{"hata":"yalnız program penceresinden"}')
                 return self.js(st.gunluk_gonder())
+            if self.path == '/api/olay':   # teşhis: arayüzdeki önemli kullanıcı olayları (başlatma onayı elle / kendiliğinden)
+                yavas_kaydet('ARAYÜZ ' + str(body.get('olay', ''))[:300]); return self.js({'ok': True})
             if self.path == '/api/yavas':   # arayüz: meşgul çizgisi uzun sürdü, bekleyen istekler
                 yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}\n" + is_parcaciklari())
                 return self.js({'ok': True})
