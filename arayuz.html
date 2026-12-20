@@ -325,7 +325,12 @@ const J=async(u,b)=>{const btn=_tik&&Date.now()-_tikT<1500?_tik:null;if(btn){_ti
  return r.json()};
 /* Yakalanmamış hata sessiz kalmasın: basılan düğme hiçbir şey yapmıyormuş gibi görünüyordu (1.2.18'deki İptal et hatası gibi).
    Bağlantı kopukluğu zaten kırmızı şeritle gösterilir; aynı hata 5 sn içinde bir kez gösterilir. */
-let _hM='',_hT=0;function hataGoster(e){const m=String(e&&e.message||e||'');if(!m||/Failed to fetch|NetworkError|ResizeObserver/i.test(m))return;
+let _hM='',_hT=0;function takiliKurtar(m){   // bekleme yazısında kalan ekran: hata + Yeniden dene (20.12.2026; önce sonsuza kadar "yükleniyor" kalıyordu)
+ const msg=esc(/Failed to fetch|NetworkError/i.test(m)?'Programın sunucusuna ulaşılamadı.':m);
+ const M=$('#main');if(M&&M.children.length===1&&M.firstElementChild.matches('p.empty')&&/yükleniyor…$/i.test(M.textContent.trim()))
+  M.innerHTML=`<p class="empty">Sayfa yüklenemedi: ${msg} <button class="btn" onclick="location.reload()">Yeniden dene</button></p>`;
+ const S=$('#sys');if(S&&/denetleniyor…$/.test(S.textContent.trim()))S.innerHTML=`<span class="sub">Ekran kartı denetlenemedi: ${msg}</span> <button class="btn" onclick="sistemYenile()">Yeniden dene</button>`}
+function hataGoster(e){const m=String(e&&e.message||e||'');if(m)takiliKurtar(m);if(!m||/Failed to fetch|NetworkError|ResizeObserver/i.test(m))return;
  console.error(e);if(m===_hM&&Date.now()-_hT<5000)return;_hM=m;_hT=Date.now();toast('İşlem tamamlanamadı: '+m,9000)}
 addEventListener('unhandledrejection',e=>hataGoster(e.reason));addEventListener('error',e=>{if(e.error)hataGoster(e.error)});
 // teşhis: meşgul çizgisi 20 sn'yi geçerse bekleyen istekler sunucu günlüğüne (_yavas_istekler.log) yazılır
@@ -443,7 +448,7 @@ function dl(){const q=F.q.toLocaleLowerCase('tr');
  'Bu filtreye uyan pano yok.',[null,p=>p.kod,p=>p.grup+' '+p.alan,p=>p.cekim,p=>STR[p.durum],null,null]);sepBar()}
 function openP(i){const p=DL[i];go('pano/'+encodeURIComponent(p.grup)+'/'+encodeURIComponent(p.kod))}
 async function analizEt(btn,i){const s=window._PC[i];btn.disabled=true;btn.innerHTML=IC.yukle+'Analiz ediliyor…';
- const r=await J('api/analiz',{yol:s.yol});if(r.hata){btn.disabled=false;btn.innerHTML=IC.oynat+'Analiz et ve incele';return toast(r.hata)}go('incele/'+r.sha)}
+ let r;try{r=await J('api/analiz',{yol:s.yol})}catch(e){r={hata:'Analiz yapılamadı: '+(e instanceof TypeError?'programın sunucusuna ulaşılamadı':e.message)}}if(r.hata){btn.disabled=false;btn.innerHTML=IC.oynat+'Analiz et ve incele';return toast(r.hata)}go('incele/'+r.sha)}
 async function uretTek(i){const p=DL[i];const r=await istek({yollar:p.yollar,kapsam:p.kod+' '+p.ad,ensemble:false});if(r&&!r.hazir&&!r.hata)isGit(r)}
 /* seçim sepeti: Durum'da panolar, İnceleme'de çekimler; Rapor üret'te ağaca ve isteğe eklenir */
 const SEP=(()=>{try{return JSON.parse(sessionStorage.getItem('sep'))||{p:{},c:{}}}catch(e){return{p:{},c:{}}}})();
@@ -512,7 +517,7 @@ async function secAnaliz(){const L=DL.filter(p=>p.cekim>(p.analizli||0)),Y=L.fla
 async function secUret(){const Y=DL.flatMap(p=>p.yollar);if(!Y.length)return toast('Listede ölçülmüş pano yok');const k=await dlg({baslik:'Listelenenlerden tek rapor',metin:'Listede görünen, çekimi olan panolar tek PDF + Excel raporunda birleşir.',ozet:[[DL.filter(p=>p.yollar.length).length,'pano'],[DL.reduce((t,p)=>t+p.cekim,0),'çekim']],girdi:'Seçili panolar',etiket:'Rapor adı',tamam:'Rapor üret'});if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ensemble:false});if(r&&!r.hazir&&!r.hata)isGit(r)}
 /* ---------------- Pano görünümü (rapor üretmeden) */
 async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükleniyor…</p>';
- const r=await fetch('api/pano?'+qs({grup,kod}));if(!r.ok){$('#main').innerHTML='<p class="empty">Pano bulunamadı.</p>';return}
+ const r=await fetch('api/pano?'+qs({grup,kod})).catch(e=>{baglanti(false);throw e});if(!r.ok){$('#main').innerHTML='<p class="empty">Pano bulunamadı.</p>';return}
  const X=await r.json(),p=X.pano,C=X.cekimler,cnt={};C.forEach(s=>(s.findings||[]).forEach(f=>cnt[f.sev]=(cnt[f.sev]||0)+1));
  const an=C.filter(s=>s.analiz).length;window._P=p;window._PC=C;
  $('#main').innerHTML=`<div class="crumbs"><a href="javascript:history.back()">← Geri</a> · ${esc(p.grup)} › ${esc(p.alan)}</div>
@@ -571,7 +576,7 @@ const FLUKE_HEX='0000000700070e000e1500151c001c2300232a002a3100313800383f003f460
 let IX=null;const GOR=Object.assign({tepe:false,no:true,kut:true,sn:true,fmod:'tum',pal:'rapor'},(()=>{try{return JSON.parse(localStorage.getItem('gor'))||{}}catch(e){return{}}})());
 function gorK(){try{localStorage.setItem('gor',JSON.stringify(GOR))}catch(e){}}
 const vsrc=()=>`api/cimg?sha=${IX.sha}&t=v${IX.ayd?'&ayd=1':''}`;
-async function incele(sha){$('#main').innerHTML='<p class="empty">Çekim yükleniyor…</p>';const r=await fetch('api/incele?sha='+sha);if(!r.ok){$('#main').innerHTML='<p class="empty">Çekim bulunamadı.</p>';return}const X=await r.json(),a=X.an,d=X.dosya[0];
+async function incele(sha){$('#main').innerHTML='<p class="empty">Çekim yükleniyor…</p>';const r=await fetch('api/incele?sha='+sha).catch(e=>{baglanti(false);throw e});if(!r.ok){$('#main').innerHTML='<p class="empty">Çekim bulunamadı.</p>';return}const X=await r.json(),a=X.an,d=X.dosya[0];
  const f2=v=>v==null?'—':(+v).toFixed(3);const hz=a.align==='kabul'&&a.affine,FA=hz||a.aday_affine||null;IX={sha,X,a,hz,FA,ayd:a.bright<45||(a.bright_merkez??99)<45,T:null};
  const fpos=FA?`left:${-FA[1]/FA[0]/a.W*100}%;top:${-FA[3]/FA[2]/a.H*100}%;width:${768/FA[0]/a.W*100}%;height:${576/FA[2]/a.H*100}%`:'';
  const L=(()=>{try{return JSON.parse(sessionStorage.getItem('incl'))||[]}catch(e){return[]}})(),i=L.indexOf(sha);IX.onc=i>0?L[i-1]:null;IX.son=i>=0&&i<L.length-1?L[i+1]:null;
@@ -719,7 +724,7 @@ async function sistem(){const el=$('#sys');if(!el)return;const S=await J('api/si
  else{baslik='İşlemci (CPU) ile çalışıyor';acik='Bu bilgisayarda NVIDIA ekran kartı bulunamadı. Rapor yine üretilir, yalnız daha yavaştır. NVIDIA GeForce GTX 16xx / RTX kartlı bir bilgisayarda model aşaması belirgin hızlanır.'}
  if(S.kurulum==='hata')acik+=' Son kurulum denemesi başarısız oldu (ayrıntı: ciktilar/_gpu_kurulum.log).';
  el.innerHTML=`<div class="sp"><b>${baslik}</b><p>${acik}</p></div>${btn}<button class="btn sm" onclick="sistemYenile()" title="Yeniden denetle">${IC.denetle}Denetle</button>`}
-async function sistemYenile(){$('#sys').innerHTML='<span class="sub">Ekran kartı denetleniyor…</span>';await J('api/sistem/denetle',{});sistem()}
+async function sistemYenile(){$('#sys').innerHTML='<span class="sub">Ekran kartı denetleniyor…</span>';try{await J('api/sistem/denetle',{})}finally{sistem()}}
 async function gpuKur(){if(!await dlg({baslik:'GPU desteğini kur',metin:'Torch\'un CUDA (GPU) sürümü indirilip kurulacak.',ozet:[['≈ 3 GB','indirme'],['5–20 dk','süre']],not:'Kurulum sürerken rapor üretmeyin.',tamam:'Kur'}))return;await J('api/sistem/kur',{});sistem()}
 function tik(el){   // fabrika/alan kutusu: altındakilerin hepsi; pano kutusu: yalnız kendisi. Üst kutular kısmi seçimi (—) gösterir
  if(el.closest('summary'))el.closest('details').querySelectorAll('input[type=checkbox]').forEach(c=>{if(c!==el){c.checked=el.checked;c.indeterminate=false}});
@@ -1270,9 +1275,15 @@ async function esik(){const E=await J('api/esik');if(tab!=='esik')return;const T
  Object.entries(S).map(([k,v])=>`<tr><td class="k" title="${esc(k)}">${esc(k=='_genel'?'Genel (eleman tanınmadı)':TRA[k]||k)}</td>${[0,1,2].map(i=>ed?`<td><input type="number" style="width:72px" data-k="${esc(k)}" data-i="${i}" value="${v.mutlak[i]}"></td>`:`<td class="n"><b>${v.mutlak[i]}</b></td>`).join('')}<td>${ed?`<input type="checkbox" data-k="${esc(k)}" data-o ${v.ortam?'checked':''}>`:v.ortam?'evet':'<span class="sub">hayır</span>'}</td><td title="aynı türden diğer elemanlarla karşılaştırma">${v.benzer!==false?'evet':'<span class="sub">hayır</span>'}</td><td title="aynı hizadaki komşu sıcak noktalarla (fazlar) karşılaştırma">${v.faz!==false?'evet':'<span class="sub">hayır</span>'}</td><td class="sub">${esc(v.not||'')}</td></tr>`).join('')+
  `</table></div>${ed?'':`<p class="sub" style="margin-top:12px">Ortam farkı ${E.ortam.izle}/${E.ortam.oncelikli}/${E.ortam.acil} °C · benzer/faz farkı ${E.benzer.izle}/${E.benzer.oncelikli}/${E.benzer.acil} °C (İzle/Öncelikli/Acil)${E.fark_dusur!==false?' · sınırın altındaki sıcaklıklarda farklar bir seviye düşürülür':''}</p>`}<div class="filters" style="margin-top:12px;${ed?'':'display:none'}">${['ortam','benzer'].map(g=>`<b style="align-self:center">${g=='ortam'?'Ortam farkı':'Benzer/faz farkı'}</b>`+['izle','oncelikli','acil'].map(l=>`<label>${l}<input type="number" style="width:72px" data-g="${g}" data-l="${l}" value="${E[g][l]}"></label>`).join('')).join('')}
  <label class="chk" title="ör. 41 °C kontaktör ortamın +15 °C üstünde diye uyarı almaz"><input type="checkbox" id="fdus" ${E.fark_dusur!==false?'checked':''}> sınırın altındaki sıcaklıklarda fark ölçütlerini bir seviye düşür</label><span class="sp"></span><button class="btn pr" onclick="esikKaydet()">${IC.kaydet}Kaydet ve tüm raporları yeniden sınıfla</button></div><p class="sub" id="es"></p>`}
-async function esikKaydet(){const E=window._E;document.querySelectorAll('[data-i]').forEach(i=>E.siniflar[i.dataset.k].mutlak[+i.dataset.i]=+i.value);
+async function esikKaydet(){const E=window._E;
+ const bos=[...document.querySelectorAll('[data-i],[data-g]')].find(i=>i.value.trim()===''||!isFinite(+i.value)||+i.value<=0);
+ if(bos){bos.focus();bos.style.outline='2px solid #c62828';return toast('Boş ya da geçersiz eşik kutusu var; her kutuya 0\'dan büyük bir sayı yazın',7000)}
+ document.querySelectorAll('[data-i]').forEach(i=>E.siniflar[i.dataset.k].mutlak[+i.dataset.i]=+i.value);
  document.querySelectorAll('[data-o]').forEach(i=>E.siniflar[i.dataset.k].ortam=i.checked);document.querySelectorAll('[data-g]').forEach(i=>E[i.dataset.g][i.dataset.l]=+i.value);E.fark_dusur=$('#fdus').checked;
- $('#es').textContent='Kaydediliyor ve raporlar yeniden üretiliyor…';const r=await J('api/esik',E);$('#es').textContent=r.mesaj;window._esikDuz=0;load()}
+ $('#es').textContent='Kaydediliyor ve raporlar yeniden üretiliyor…';let r;
+ try{r=await J('api/esik',E)}catch(e){r={hata:e instanceof TypeError?'programın sunucusuna ulaşılamadı':e.message}}
+ if(r.hata){$('#es').textContent='Kaydedilmedi: '+r.hata;return toast('Eşikler kaydedilmedi: '+r.hata,9000)}
+ $('#es').textContent=r.mesaj;toast(r.mesaj,7000);window._esikDuz=0;load()}
 temaGoster();load();
 /* pywebview penceresinde: yeni sekmede açılan yerel PDF/HTML bağlantıları uygulama içinde ayrı pencerede (Excel/zip indirilir) */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[target=_blank]');if(!a||!window.pywebview||!window.pywebview.api)return;
