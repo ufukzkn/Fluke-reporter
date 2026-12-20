@@ -317,9 +317,9 @@ function baglanti(ok){let e=$('#kopuk');if(ok){if(e){e.remove();if(window._kop){
  window._kop=1;if(e)return;document.body.insertAdjacentHTML('afterbegin',`<div id="kopuk" role="alert"><span><b>Bağlantı kesildi.</b> Uygulamanın arka plan sunucusu yanıt vermiyor; çalışan işler sürüyor olabilir. Birkaç saniye içinde düzelmezse uygulamayı kapatıp yeniden açın.</span><button class="btn sm" onclick="location.reload()">Yeniden dene</button></div>`)}
 const qs=o=>new URLSearchParams(Object.entries(o).filter(([k,v])=>v!==''&&v!=null)).toString();
 const pdfu=r=>'rapor/'+encodeURIComponent(r)+'/rapor.pdf';
-function toast(m,ms=3200){const t=$('#toast');t.textContent=m;const x=document.createElement('button');x.className='toast-x';x.type='button';x.title='Kapat';x.setAttribute('aria-label','Kapat');x.textContent='×';x.onclick=toastKapat;t.appendChild(x);t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms)}
+function toast(m,ms=3200,xsiz){const t=$('#toast');t.textContent=m;if(!xsiz){const x=document.createElement('button');x.className='toast-x';x.type='button';x.title='Kapat';x.setAttribute('aria-label','Kapat');x.textContent='×';x.onclick=toastKapat;t.appendChild(x)}t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms)}
 /* uzun hazırlık: bildirim kaybolmaz, geçen süreyi gösterir (ağdaki arşivde dakikalar sürebiliyor; ekran boş kalıp "başlamadı" sanılıyordu) */
-function hazirlik(m){const t0=Date.now();const yaz=()=>toast(m+' · '+sure((Date.now()-t0)/1000)+' geçti',3600e3);yaz();const h=setInterval(yaz,1000);return()=>{clearInterval(h);toastKapat()}}
+function hazirlik(m){const t0=Date.now();const yaz=()=>toast(m+' · '+sure((Date.now()-t0)/1000)+' geçti',3600e3,true);   /* × yok: her saniye yeniden yazıldığı için kapatılamıyordu */yaz();const h=setInterval(yaz,1000);return()=>{clearInterval(h);toastKapat()}}
 function toastKapat(){const t=$('#toast');clearTimeout(t._h);t.classList.remove('on')}
 /* ---------------- tema: otomatik → açık → koyu */
 /* ikonlar: tek tip çizgi ikon (24 ızgara, 1,8 çizgi), metnin yanında; emoji ya da yazı karakteri değil */

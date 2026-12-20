@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.25 — 20.12.2026
+- Başlatma sırasındaki "Hazırlanıyor · … geçti" yazısında kapatma çarpısı kaldırıldı (her saniye yenilendiği için basınca geri geliyordu; hazırlık bitince kendiliğinden kapanır).
+
 ## 1.2.24 — 20.12.2026
 - Toplu rapor sekmesinde hızlı ve tam kartlarının sayı kutuları aynı hizada (açıklama metinleri farklı uzunlukta olduğu için kayıyordu).
 
