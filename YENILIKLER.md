@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.2 — 20.12.2026
+- "Günlükleri geliştiriciye gönder" düğmesi Ayarlar › Program › "Bakım ve teşhis" bölümüne taşındı (önbellek temizlemenin yanına).
+
 ## 1.3.1 — 20.12.2026
 - Ayarlar › Program › "Bakım (gerekmedikçe dokunmayın)" altında "Analiz önbelleğini temizle": iki ayrı onay ister (ikincisinde SİL yazılır), çalışan ya da sıradaki iş varken yapılmaz. Raporlara, arşive ve ayarlara dokunmaz; sonraki tam tarama her çekimi modelle baştan işler. Normalde gerekmez.
 
