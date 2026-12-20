@@ -1911,7 +1911,12 @@ def make_handler(st):
             if self.path == '/api/toplu/toparla':   # {mod, plan:true} → yapılacaklar; {mod} → uygula (arayüz onay aldıktan sonra)
                 m = str(body.get('mod', ''))
                 if body.get('plan'):
-                    return self.js(st.toparla_plan(m))
+                    P = st.toparla_plan(m)
+                    oz = (f"yeniden={[(x['birim'], x['neden']) for x in P.get('yeniden', [])]} artik={P.get('artik', [])} "
+                          f"kayit={P.get('kayit', [])} dizin={P.get('dizin')}")
+                    if getattr(st, '_tp_son', {}).get(m) != oz:   # teşhis: Toparla neyi sayıyor (yalnız değişince yazılır)
+                        st._tp_son = {**getattr(st, '_tp_son', {}), m: oz}; yavas_kaydet(f'TOPARLA planı {m}: {oz}'[:1500])
+                    return self.js(P)
                 return self.js(st.toparla(m, body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', bool(body.get('ensemble'))))
             if self.path == '/api/toplu/uyari-gizle':   # bir uyarıyı kalıcı kapat (aynı durum için bir daha gösterilmez)
                 g = ayar_oku().get('gizli_uyari', []); k = str(body.get('anahtar', ''))[:400]

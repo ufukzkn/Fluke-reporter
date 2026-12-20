@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.29 — 20.12.2026
+- Teşhis: Toparla'nın neleri saydığı (yeniden üretilecek klasörler, artık dosyalar, kapanmamış iş kayıtları, eski Dizin) günlüğe yazılıyor.
+
 ## 1.2.28 — 20.12.2026
 - "Hızlı + tam" tuşu başlatmadan önce arşivi artık bir kez tarıyor; iki taramanın üreteceği klasörler ve tek ortak kopya tek hesapta bulunuyor.
 - Hazırlık 20 saniyeden uzun sürdüyse başlatma onayı artık kendiliğinden verilmiyor; pencere siz "Başlat" ya da "Vazgeç" diyene kadar açık kalıyor.
