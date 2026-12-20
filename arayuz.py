@@ -1161,7 +1161,7 @@ class State:
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
     def toplu_eksik(self, mod, bekle=3):
         """Hesap arka planda, tür başına tek iş parçacığında: istek en çok `bekle` sn bekler, sonra son bilinen sonucu
@@ -1287,6 +1287,8 @@ class State:
                 x = self.toplu_baslat(mod, [b['birim'] for b in P['yeniden']], False, cihaz, ensemble)
                 yap.append(x['hata'] if x.get('hata') else f"{len(P['yeniden'])} klasör yeniden üretiliyor")
         is_yonetimi._gunluk(self.cikti_kok(), {'eylem': 'toparla', 'mod': mod, 'ayrinti': yap})
+        yavas_kaydet(f"TOPARLA uygulandı {mod}: yeniden={[(x['birim'], x['neden']) for x in P['yeniden']]} artik={P['artik']} "
+                     f"kayit={P['kayit']} → {' · '.join(yap) or 'yalnız rapor listesi yenilendi'}"[:2000])   # teşhis
         return {'ok': True, 'yapilan': yap}
 
     def gunluk_paketi(self):
@@ -1888,6 +1890,8 @@ def make_handler(st):
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
                 if 'calisma_sakla' in body:   # toplu üretimin yerel çalışma kopyaları iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
+                if 'oto_toparla' in body:   # üretim bitince Toparla'yı önersin (10 sn sonra kendiliğinden) mi (varsayılan: evet)
+                    ayar_yaz(oto_toparla=bool(body['oto_toparla'])); st._temiz = False; return self.js({'ok': True})
                 if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)
                     ayar_yaz(oto_onay=bool(body['oto_onay'])); st._temiz = False; return self.js({'ok': True})
                 if 'kopya_sakla' in body:   # ağdaki arşivin yerel kopyası iş bitince saklansın mı (varsayılan: silinir)

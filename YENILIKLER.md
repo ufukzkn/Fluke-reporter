@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.2.30 — 20.12.2026
+- Toplu üretim bitince düzeltilecek bir şey kaldıysa (hata veren klasör, artık dosya, yarıda kalmış iş kaydı) "… bitti · düzeltilecekler var" penceresi açılıyor: ne düzeltileceği listeleniyor, dokunulmazsa 10 sn sonra Toparla kendiliğinden çalışıyor. Ayarlar › Üretim › "Üretim bitince otomatik toparla" ile kapatılabilir (varsayılan açık).
+- Teşhis: uygulanan Toparla'nın ne yaptığı günlüğe yazılıyor.
+
 ## 1.2.29 — 20.12.2026
 - Teşhis: Toparla'nın neleri saydığı (yeniden üretilecek klasörler, artık dosyalar, kapanmamış iş kayıtları, eski Dizin) günlüğe yazılıyor.
 
