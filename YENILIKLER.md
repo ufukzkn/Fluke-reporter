@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.11 — 21.12.2026
+- İki bilgisayarın saati farklıysa aynı klasörü aynı anda üretebiliyordu; kilitler artık ortak klasörün saatiyle ölçülüyor.
+- Program kapatılıp açılınca bu bilgisayardaki üretim "İptal et" ile durdurulabiliyor.
+- İptalden sonra sonraki üretim 15 dk yavaşlamıyor; yarım kalan kopyalama artıkları temizleniyor.
+- Sıradaki iş başlatılamazsa kaybolmuyor; sırada kalıp yeniden deneniyor.
+- İş yönetimi listesi hata olunca donmuyor; "yeniden deneniyor" gösteriyor.
+- "Eski işi durdur" yalnız gerçekten o işe ait süreci durduruyor.
+
 ## 1.3.10 — 20.12.2026
 - Ayarlar güvenle kaydediliyor: iki ayar aynı anda değişince arşiv/çıktı klasörü gibi ayarlar silinebiliyordu. Ayar dosyası bozulursa yedeklenir.
 - Toplu rapor sekmesi uzun süre açık kalınca arka plandaki istekler birikmiyor.

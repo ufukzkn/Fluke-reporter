@@ -322,7 +322,7 @@ def kurulumlar(st):
     d = tr.sis(st.cikti_kok()) / '_kurulumlar' if st.secili else None
     for f in sorted(d.glob('*.json')) if d and d.is_dir() else []:
         try:
-            x = json.loads(f.read_text(encoding='utf-8')); yas = time.time() - f.stat().st_mtime
+            x = json.loads(f.read_text(encoding='utf-8')); yas = tr.simdi(d) - f.stat().st_mtime
             x['acik'] = yas < 180; x['bu'] = x.get('pc') == platform.node() and x.get('kullanici') == os.environ.get('USERNAME', '')
             x['_yas'] = yas; out.append(x)
         except Exception:  # noqa: BLE001
@@ -513,7 +513,7 @@ def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgi
     out = []
     for f in (tr.sis(d) / '_calisanlar').glob('*.json') if (tr.sis(d) / '_calisanlar').is_dir() else []:
         try:
-            if time.time() - f.stat().st_mtime < 900:
+            if tr.simdi(f.parent) - f.stat().st_mtime < 900:   # sunucu saatiyle (bilgisayarın saati yanlış olabilir)
                 x = json.loads(f.read_text(encoding='utf-8'))
                 if x.get('pc') == platform.node() and x.get('pid') and not pid_canli(x['pid']):
                     continue   # bu bilgisayarda süreci bitmiş ama kaydı silinememiş (o an okunuyordu): çalışmıyor
@@ -1737,7 +1737,7 @@ class State:
             try:
                 x = json.loads(f.read_text(encoding='utf-8'))
                 if x.get('pc') != platform.node() and x.get('sira'):
-                    x['bayat'] = time.time() - x.get('zaman', 0) > 900   # 15 dk yenilenmemiş: o bilgisayarda uygulama kapalı, sıra bekliyor
+                    x['bayat'] = tr.simdi(d) - f.stat().st_mtime > 900   # 15 dk yenilenmemiş: o bilgisayarda uygulama kapalı, sıra bekliyor
                     out.append(x)
             except Exception:  # noqa: BLE001
                 pass
@@ -1751,8 +1751,16 @@ class State:
                 if self.kuyruk and time.time() - son_nabiz > 300:   # ortak sıra dosyası canlı kalsın
                     self.sira_yaz(); son_nabiz = time.time()
                 if self.kuyruk and not any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
-                    k = self.kuyruk.pop(0); self.sira_yaz()
-                    x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'], k.get('ensemble', False), k.get('bicim'))
+                    k = self.kuyruk[0]
+                    try:
+                        x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'], k.get('ensemble', False), k.get('bicim'))
+                    except Exception as e:  # noqa: BLE001  — iş sessizce kaybolmasın: sırada kalır, hata gösterilir, sonra yeniden denenir
+                        self.kuyruk_hata = f"{self.TOPLU[k['mod']]}: başlatılamadı ({e}); sırada bekliyor, yeniden denenecek"
+                        yavas_kaydet(f'SIRA başlatılamadı: {e}'); time.sleep(26)
+                        continue
+                    if self.kuyruk and self.kuyruk[0] is k:
+                        self.kuyruk.pop(0)
+                    self.sira_yaz()
                     self.kuyruk_hata = f"{self.TOPLU[k['mod']]}: {x['hata']}" if x.get('hata') else ''
                 # iş bitince (ve açılışta bir kez) yerel kopyalar temizlenir; üretim sürerken bayrak sıfırlanır
                 if any(p and p.poll() is None for p in self.toplu_p.values()):
@@ -1806,6 +1814,11 @@ class State:
             f = OUT / '_toplu' / mod / '_iptal'; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
             return {'ok': True, 'calisiyor': True}
         m = next((x for x in self.toplu_durum()['modlar'] if x['mod'] == mod), {})
+        if m.get('calisiyor') and any(x.get('pc') == platform.node() and x.get('mod') == mod and x.get('pid') and pid_canli(x['pid'])
+                                      for x in calisanlar(self.cikti_kok() / self.TOPLU[mod])):
+            # program kapatılıp açılınca süreç bu pencereye ait değil ama bu bilgisayarda: iptal dosyasını o süreç izliyor
+            f = OUT / '_toplu' / mod / '_iptal'; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
+            return {'ok': True, 'calisiyor': True}
         if m.get('calisiyor'):
             return {'hata': 'Bu üretim başka bir pencereden ya da bilgisayardan başlatılmış; buradan iptal edilemez, Duraklat\'ı kullanın.'}
         d = tr.sis(self.cikti_kok() / self.TOPLU[mod]) / '_uretim_gunlugu.txt'

@@ -921,7 +921,9 @@ const isyAcik=()=>{try{return localStorage.getItem('isy')==='1'}catch(e){return 
 const ISD={calisiyor:['Çalışıyor','#2e9d4f'],gecikiyor:['Sinyal gecikiyor','#d9a400'],yanit_yok:['Yanıt vermiyor','#e8590c'],sahipsiz:['Sahipsiz','#8a919c'],terk:['Terk edildi','#5b6270']};
 const dkYaz=sn=>sn<90?Math.round(sn)+' sn önce':sn<5400?Math.round(sn/60)+' dk önce':(sn/3600).toFixed(1).replace('.',',')+' sa önce';
 window._isyBekle={};
-async function isyYukle(){clearTimeout(window._isyT);window._isyT=null;const el=$('#isyg');if(!el)return;let X;try{X=await J('api/isyon')}catch(e){return}window._isy=X;
+async function isyYukle(){clearTimeout(window._isyT);window._isyT=null;const el=$('#isyg');if(!el)return;let X;try{X=await J('api/isyon')}catch(e){   // hata/ağ kopması: liste uyarısız donmasın, 15 sn sonra yeniden denenir
+  const u=el.querySelector('.isy-uyari')||el.insertAdjacentElement('afterbegin',Object.assign(document.createElement('p'),{className:'sub isy-uyari'}));
+  u.textContent='Güncellenemedi · yeniden deneniyor';if(tab==='toplu'&&isyAcik())window._isyT=setTimeout(isyYukle,15000);return}window._isy=X;
  isyCiz(X);if(tab==='toplu'&&isyAcik())window._isyT=setTimeout(isyYukle,5000)}
 /* İş yönetimi içeriği: açık "Ayrıntı" kutuları (_isyAc) her çizimde o anki hâliyle yazılır. sadeceHTML: Toplu sekmesi
    yeniden çizilirken bayat HTML yerine bununla (16.12.2026'ya dek eski kopya 3 sn'de bir açık Ayrıntı'yı kapatıyordu). */

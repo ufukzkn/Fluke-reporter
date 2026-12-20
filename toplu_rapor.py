@@ -20,6 +20,7 @@ import json
 import math
 import os
 import pathlib
+import platform
 import shutil
 import subprocess
 import sys
@@ -237,12 +238,28 @@ def birimler(root, kapsamlar, haric=()):
 
 
 KILIT_OMUR = 900   # sn: bu süredir yenilenmeyen kilit sahipsiz sayılır (çöken/kapanan bilgisayar)
+_SAAT = {}   # klasör → (yerel ölçüm zamanı, sunucu−yerel saat farkı)
+
+
+def simdi(d):
+    """Klasörün bulunduğu sunucunun saatiyle "şimdi" (20.12.2026). Dosya zamanlarını sunucu yazar; bilgisayarın saati 15 dk
+    ileri olunca başkasının taze kilidi bayat sayılıp aynı klasör iki bilgisayarda üretiliyordu. Fark 5 dk bellekte tutulur."""
+    k = os.path.normcase(str(d)); v = _SAAT.get(k); t = time.time()
+    if v and t - v[0] < 300:
+        return t + v[1]
+    f = pathlib.Path(d) / f'_saat_{platform.node()}_{os.getpid()}.tmp'
+    try:
+        f.write_text('1', encoding='utf-8'); fark = f.stat().st_mtime - time.time(); f.unlink(missing_ok=True)
+    except OSError:
+        return t + (v[1] if v else 0)
+    _SAAT[k] = (t, fark)
+    return t + fark
 
 
 def kilit_oku(kf):
     """Toplu üretim kilidi: {pc, kullanici, pid, basla}; yoksa ya da bayatsa None."""
     try:
-        if time.time() - kf.stat().st_mtime > KILIT_OMUR:
+        if simdi(kf.parent) - kf.stat().st_mtime > KILIT_OMUR:
             return None
         return json.loads(kf.read_text(encoding='utf-8'))
     except Exception:  # noqa: BLE001
@@ -299,7 +316,7 @@ def sistem_tasi(d):
     if not eski:
         return []
     for c in [d / '_calisanlar', sis(d) / '_calisanlar']:
-        if c.is_dir() and any(time.time() - f.stat().st_mtime < 900 for f in c.glob('*.json')):
+        if c.is_dir() and any(simdi(c) - f.stat().st_mtime < 900 for f in c.glob('*.json')):
             return []   # üretim sürüyor
     hedef = sis(d); hedef.mkdir(exist_ok=True); tasinan = []
 
@@ -383,15 +400,17 @@ def eski_kilit(kf):
     if not k:
         return None
     k['bende'] = k.get('pc') == platform.node()
-    if k['bende'] and eski_surec(k.get('pid')) is None:
+    if k['bende'] and eski_surec(k.get('pid'), k.get('basla_ts')) is None:
         sil(kf); return None
     return k
 
 
-def eski_surec(pid):   # bu bilgisayarda çalışan, verilen numaralı toplu üretim süreci (psutil.Process) ya da None
+def eski_surec(pid, basla_ts=None):   # bu bilgisayarda çalışan, verilen numaralı toplu üretim süreci (psutil.Process) ya da None
     try:
         import psutil
         p = psutil.Process(int(pid))
+        if basla_ts and abs(p.create_time() - float(basla_ts)) > 120:
+            return None   # numara başka (yeni) bir sürece geçmiş: o süreç durdurulmasın
         return p if p.is_running() and 'toplu_rapor.py' in ' '.join(p.cmdline()) else None
     except Exception:  # noqa: BLE001   süreç yok, erişilemiyor ya da psutil yok
         return None if not pid_canli(pid or 0) else _Sahte(int(pid))
@@ -408,7 +427,7 @@ def eski_durdur(kf):
     import platform
     if not k or k.get('pc') != platform.node():
         return {'hata': 'Durdurulacak eski iş bu bilgisayarda değil.'}
-    p = eski_surec(k.get('pid'))
+    p = eski_surec(k.get('pid'), k.get('basla_ts'))
     if p is not None:
         import psutil
         try:
@@ -555,6 +574,9 @@ def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=Non
     return es
 
 
+KISA_KILITLER = set()   # şu an tutulan kısa kilitler (dizin yazımı): İptal'de bunlar da silinir, sonraki üretim 15 dk beklemesin
+
+
 def dizin_birlestir(hedef, kayitlar):
     """Ortak _dizin.json'a bu kayıtların birimlerini işler (başka bilgisayar da yazıyor olabilir: kısa kilit, tazeden oku).
     Diğer birimlerin kayıtları korunur; dosyası gerçekten silinmiş kayıtlar atılır. Birleşmiş dizini döndürür; ortak dizin
@@ -562,7 +584,7 @@ def dizin_birlestir(hedef, kayitlar):
     dk = sis(hedef) / '_dizin.kilit'; aldim = False
     for _ in range(120):
         if kilit_al(dk) is None:
-            aldim = True; break
+            aldim = True; KISA_KILITLER.add(dk); break
         time.sleep(0.5)
     try:
         try:
@@ -575,7 +597,7 @@ def dizin_birlestir(hedef, kayitlar):
         return yeni
     finally:
         if aldim:   # yalnız kendi aldığı kilidi siler (60 sn bekleyip alamadıysa başkasınınkine dokunmaz)
-            sil(dk)
+            sil(dk); KISA_KILITLER.discard(dk)
 
 
 def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
@@ -788,7 +810,7 @@ def main():
                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             except OSError:
                 pass
-        for f in [kf, *tutulan, durdur, iptal_f]:
+        for f in [kf, *tutulan, *list(KISA_KILITLER), durdur, iptal_f]:
             sil(f)
         try:
             gun.close()
@@ -874,7 +896,7 @@ def main():
                 en_erken = t0
                 for f in (sis(hedef) / '_calisanlar').glob('*.json'):
                     try:
-                        x = json.loads(f.read_text(encoding='utf-8')) if time.time() - f.stat().st_mtime < KILIT_OMUR else {}
+                        x = json.loads(f.read_text(encoding='utf-8')) if simdi(f.parent) - f.stat().st_mtime < KILIT_OMUR else {}
                         if x and not (x.get('pc') == platform.node() and not pid_canli(x.get('pid', 0))):   # bitmiş süreç kaydı sayılmaz
                             en_erken = min(en_erken, x.get('basla_ts', t0))
                     except Exception:  # noqa: BLE001
@@ -1059,6 +1081,13 @@ def main():
         yaz('UYARI ortak rapor dizini okunamadı; Dizin.html bu kez güncellenmedi (raporlar yerinde, sonraki çalıştırmada düzelir)')
     else:
         dizin = tum; dizin_html(hedef, dizin, mod, (time.time() - t_bas) / 60, len(bl), par)
+    try:   # yarıda kesilen kopyalamaların artıkları (<ad>.yaziliyor): 1 saatten eskiyse silinir (yalnız çöp, rapor sayılmaz)
+        esik_t = simdi(hedef) - 3600
+        for f in hedef.rglob('*.yaziliyor'):
+            if f.stat().st_mtime < esik_t:
+                f.unlink(missing_ok=True)
+    except OSError:
+        pass
     yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t_bas) / 60:.0f} dk'
         + (f' (kopyalama dahil; üretim {(time.time() - t0) / 60:.0f} dk)' if t0 - t_bas > 60 else ''))
 
