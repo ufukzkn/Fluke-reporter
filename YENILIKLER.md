@@ -4,7 +4,7 @@ Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncellem
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
 ## 1.3.6 — 20.12.2026
-- Yeni "Nasıl kullanılır" sekmesi: görüntü klasörünü seçmekten toplu rapor üretmeye, raporları bulup okumaya kadar şekilli kısa kılavuz.
+- Yeni "Nasıl kullanılır" sekmesi: görüntü klasörünü seçmek, hızlı/tam ya da ikisini birden üretmek, yeni çekimler gelince Güncelle, raporları bulup okumak ve eşiklerin anlamı; şekilli kısa kılavuz.
 
 ## 1.3.5 — 20.12.2026
 - Analiz sonuçları artık rapor klasöründe (_sistem/analiz_ortak) bilgisayarlar arasında paylaşılıyor: bir çekimi bir bilgisayar analiz ettiyse diğerleri modeli yeniden çalıştırmaz ve aynı sonucu kullanır.

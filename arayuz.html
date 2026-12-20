@@ -65,7 +65,7 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .kv-iki{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}.kv-kart{padding:10px 12px;display:grid;gap:8px;font-size:13px}
 .kv-say{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}.kv-say b{font-size:18px;display:block}.kv-say span{font-size:11.5px;color:var(--mut)}
 .kv-agac{margin:0;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace}
-.kv-not{margin-top:14px;padding:10px 14px;border-radius:8px;background:var(--note);border:1px solid var(--note-b);color:var(--note-ink);line-height:1.5;max-width:90ch}
+.kv-h3{font-size:15px;margin:18px 0 4px}.kv-not{margin-top:14px;padding:10px 14px;border-radius:8px;background:var(--note);border:1px solid var(--note-b);color:var(--note-ink);line-height:1.5;max-width:90ch}
 .kv-sev{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}.kv-sev .card{padding:10px 12px;display:flex;gap:10px;align-items:center}
 .lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
 .tp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
@@ -1197,7 +1197,7 @@ function kilavuz(){
  $('#main').innerHTML=`<div class="kv">
  <h1>Nasıl kullanılır</h1>
  <p class="lead">Fluke Reporter, termal kamera çekimlerinden (IS2) her alan için PDF ve Excel raporu üretir. Günlük kullanımda tek sekme yeter: <b>Toplu rapor</b>.</p>
- <nav class="kv-ic">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-4','4 · Raporu okuyun'],['kv-5','5 · Yeni çekimler gelince'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
+ <nav class="kv-ic">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-4','4 · Raporu okuyun'],['kv-5','5 · Yeni çekimler gelince: Güncelle'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler'],['kv-8','Eşikler: seviye nasıl belirlenir']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
 
  <section id="kv-1"><h2>1 · Görüntü klasörünü seçin (bir kez)</h2>
  <div class="kv-g"><ol class="kv-ad">
@@ -1213,6 +1213,8 @@ function kilavuz(){
  ${adim(2,'Onay penceresine bakın.','Kaç klasör ve çekim işleneceği, ne kadar yer gerektiği ve yaklaşık süre yazar. <b>Başlat</b>’a basın; basmazsanız 10 saniye sonra kendiliğinden başlar.')}
  ${adim(3,'Bekleyin; programı kullanmaya devam edebilirsiniz.','Kartlarda ilerleme görünür. Bitince sağ altta "… rapor bitti" bildirimi çıkar. Küçük düzeltme gerekirse program bunu kendisi yapar ("toparla").')}
  </ol><div>${s2}${s3}</div></div>
+ <h3 class="kv-h3">Yalnız hızlı ya da yalnız tam tarama</h3>
+ <p>İkisini birden üretmek zorunda değilsiniz. Her tarama kartının kendi düğmesi vardır: <b>Üret</b> (o tür hiç üretilmediyse) ya da <b>Güncelle</b>. Örneğin yalnız hızlı bir genel bakış için <i>Hızlı tarama</i> kartındaki düğmeye basmanız yeter. Kartın altındaki <b>Kapsam</b> ile yalnız bir fabrikayı ya da alanı da seçebilirsiniz.</p>
  <div class="kv-not"><b>Ne kadar sürer?</b> İlk kez ve bütün arşiv için şirket bilgisayarında hızlı tarama ≈ 25 dk, tam tarama ≈ 1 saat. Sonraki çalıştırmalarda yalnız yeni ya da değişen klasörler işlenir; çoğu zaman birkaç dakikadır. "güncel olsa da yeniden üret" yalnız her şeyi baştan üretmek istediğinizde işaretlenir.</div>
  <div class="tbl" style="margin-top:12px"><table><tr><th></th><th>Hızlı tarama</th><th>Tam tarama (modelli)</th></tr>
  <tr><td>Ne bulur</td><td>Sıcak noktalar ve sıcaklıkları, ortama göre fark</td><td>Ek olarak sıcak noktanın hangi elemanda olduğunu (kontaktör, sigorta, klemens…)</td></tr>
@@ -1230,12 +1232,14 @@ function kilavuz(){
  <div class="kv-sev">${[['Acil','hemen müdahale'],['Öncelikli','ilk planlı duruşta'],['İzle','sonraki bakımda kontrol']].map(([s,t])=>`<div class="card"><span class="pill" style="background:${SC[s]}">${s}</span><span>${t}</span></div>`).join('')}</div>
  <p class="sub">Sınırlar <b>Eşikler</b> sekmesindedir. Ölçümü güvenilir olmayan çekimlerde (ör. kamera kalibrasyon anında kaydetmişse) raporda "doğrulanmadı" yazar ve o çekime seviye verilmez; böyle çekimlere fotoğraftan bakılmalıdır.</p></section>
 
- <section id="kv-5"><h2>5 · Yeni çekimler gelince</h2>
+ <section id="kv-5"><h2>5 · Yeni çekimler gelince: Güncelle</h2>
+ <p>Aynı arşive yeni fotoğraflar eklendiğinde raporları baştan üretmeniz gerekmez; <b>Güncelle</b> yalnız değişen klasörlerin raporlarını yeniler.</p>
  <ol class="kv-ad">
  ${adim(1,'Kameradaki IS2 dosyalarını her zamanki gibi arşivdeki pano klasörlerine kopyalayın.','Klasör düzeni: fabrika › alan › pano kodu.')}
- ${adim(2,'Programda Toplu rapor sekmesine girin.','Hangi klasörlerin güncel olmadığı ve neden (yeni çekim, eşik değişikliği…) yazar.')}
- ${adim(3,'Aynı düğmeye basın: "Hızlı tarama + tam tarama, sırayla".','Yalnız değişen klasörlerin raporları yenilenir; diğerlerine dokunulmaz.')}
- </ol></section>
+ ${adim(2,'Programda Toplu rapor sekmesine girin.','Kartların üstünde kaç klasörün güncel olmadığı ve nedeni yazar (ör. "3 klasör güncel değil · yeni çekim"). Gerekirse sağ üstteki ↻ ile arşivi yeniden taratın.')}
+ ${adim(3,'Kartlardaki Güncelle’ye ya da "Hızlı tarama + tam tarama, sırayla"ya basın.','Yalnız yeni ya da değişen klasörlerin raporları yenilenir, diğerlerine dokunulmaz; çoğu zaman birkaç dakika sürer. Önceki analizler saklandığı için eski çekimler yeniden analiz edilmez.')}
+ </ol>
+ <p class="sub">Eşikler değişirse ya da program yeni bir rapor sürümüyle güncellenirse ilgili klasörler de "güncel değil" görünür; Güncelle bunları da yeniler.</p></section>
 
  <section id="kv-6"><h2>6 · Bir sorun olursa</h2>
  <div class="tbl"><table><tr><th>Ne görüyorsunuz</th><th>Ne yapmalı</th></tr>
@@ -1247,7 +1251,15 @@ function kilavuz(){
  <tr><td>Başka bir tuhaflık</td><td><b>Ayarlar › Bakım ve teşhis › Günlükleri geliştiriciye gönder</b>. Kişisel bilgi maskelenir.</td></tr></table></div></section>
 
  <section id="kv-7"><h2>Diğer sekmeler</h2>
- <div class="kv-sev" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${[['Özet','Bütün arşivde acil, öncelikli, izle sayıları; en sıcak noktalar; fabrikalara göre dağılım.'],['Bulgular','Çekim çekim ya da bulgu bulgu liste; filtreleyip tek çekimi inceleyebilirsiniz.'],['Raporlar','Tek pano ya da seçili klasörler için ayrı rapor üretmek; üretilmiş raporların listesi.'],['Eşikler','Eleman türlerine göre sıcaklık sınırları (değiştirmek için Düzenle).'],['Ayarlar','Güncelleme, klasörler, PDF/Excel seçenekleri, kendiliğinden onay ve toparla, bakım.']].map(([a,b])=>`<div class="card" style="display:block"><b>${a}</b><div class="sub" style="margin-top:4px">${b}</div></div>`).join('')}</div></section>
+ <div class="kv-sev" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['Özet','Bütün arşivde acil, öncelikli, izle sayıları; en sıcak noktalar; fabrikalara göre dağılım.'],['Bulgular','Çekim çekim ya da bulgu bulgu liste; filtreleyip tek çekimi inceleyebilirsiniz.'],['Raporlar','Tek pano ya da seçili klasörler için ayrı rapor üretmek; üretilmiş raporların listesi.'],['Eşikler','Eleman türlerine göre sıcaklık sınırları (değiştirmek için Düzenle).'],['Ayarlar','Güncelleme, klasörler, PDF/Excel seçenekleri, kendiliğinden onay ve toparla, bakım.']].map(([a,b])=>`<div class="card" style="display:block"><b>${a}</b><div class="sub" style="margin-top:4px">${b}</div></div>`).join('')}</div></section>
+
+ <section id="kv-8"><h2>Eşikler: seviye nasıl belirlenir</h2>
+ <p>Her bulgunun seviyesi üç ölçütün <b>en kötüsüdür</b>. Sayılar <b>Eşikler</b> sekmesindeki tablodan gelir; tablo değişirse raporlar Güncelle ile yeniden üretilir.</p>
+ <div class="tbl"><table><tr><th>Ölçüt</th><th>Ne ölçer</th><th>En çok hangi seviyeyi verir</th></tr>
+ <tr><td><b>Mutlak sıcaklık</b><div class="sub">İzle ≥ · Öncelikli ≥ · Acil ≥</div></td><td>Elemanın kendi sıcaklığı; her eleman türünün ayrı sınırı vardır (ör. kontaktör, sigorta, bara). Eleman tanınamazsa genel sınır kullanılır.</td><td>Acil (Acil yalnız buradan çıkar)</td></tr>
+ <tr><td><b>Benzer / faz farkı</b></td><td>Aynı karedeki aynı türden elemanlara ya da aynı elemanın fazlarına (L1/L2/L3) göre fark. Aynı yükü taşıyanlardan biri belirgin sıcaksa gevşek bağlantı ya da dengesiz yük işaretidir.</td><td>Öncelikli</td></tr>
+ <tr><td><b>Ortam farkı</b></td><td>Pano içinin tahmini sıcaklığına göre fark (kamera ortam havasını ölçmediği için karenin serin kısmından tahmin edilir).</td><td>Öncelikli</td></tr></table></div>
+ <p class="sub">Mutlak sıcaklık türün İzle sınırının bile altındaysa farklardan gelen seviye bir kademe düşürülür; serin bir panodaki küçük farklar alarm üretmez. Hızlı taramada eleman tanınmadığı için genel sınırlar kullanılır. Tablo bakım ekibinin onayına kadar taslaktır; değiştirmek için Eşikler sekmesinde <b>Düzenle</b>’ye basın.</p></section>
  </div>`}
 
 /* ---------------- Eşikler */
