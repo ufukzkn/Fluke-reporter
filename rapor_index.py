@@ -223,6 +223,178 @@ def cache_dir(sha):
     return CACHE / sha[:2] / sha
 
 
+def _kayit(satir):   # teşhis: arayüzün takılma günlüğüne (Ayarlar › Bakım ve teşhis › günlük paketi)
+    try:
+        with open(OUT / '_yavas_istekler.log', 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ' + satir + '\n')
+    except OSError:
+        pass
+
+
+class OrtakAnaliz:
+    """Bilgisayarlar arasında paylaşılan analiz sonuçları (20.12.2026). Ortak rapor klasöründe yalnız JSON tutulur
+    (çekim başına ~6 KB; görüntüler her bilgisayarda IS2'den yeniden çıkarılır). Yol: <kök>/<anahtar özeti>/<çekim sha>.json.
+    Ad içerikten (çekimin sha'sı + analiz anahtarı: model, analiz sürümü, mod) türediği için aynı ad hep aynı girdiyi gösterir;
+    ilk yazılan kalır (üzerine yazılmaz): iki bilgisayar aynı çekim için farklı sonuç (ör. GPU/CPU küçük farkı) kullanmaz.
+    Ağa her çekimde sorulmaz: anahtar klasörü süreç başına bir kez listelenir. Ağ yoksa ya da bir yazma başarısız olursa
+    o süreç için kapanır (yerel önbellek aynen çalışır)."""
+    ORNEK = 20   # her listelemede yerel ve ortak kopyası olan bu kadar çekim karşılaştırılır
+
+    def __init__(self, kok):
+        self.kok = pathlib.Path(kok); self.liste = {}; self.kapali = False
+        self._onden = {}; self._hav = None; self._isler = []; self._klasor_var = set()
+        import threading
+        self._kilit = threading.Lock()
+
+    def _havuz(self):   # ağda dosya başına ~50-100 ms: okuma/yazma 8 iş parçacığıyla paralel
+        if self._hav is None:
+            import atexit
+            import concurrent.futures as cf
+            self._hav = cf.ThreadPoolExecutor(8); atexit.register(self.bekle)
+        return self._hav
+
+    def bekle(self):
+        """Kuyruktaki ortak yazmaların bitmesini bekler (rapor üretiminden önce ve süreç çıkarken)."""
+        isler, self._isler = self._isler, []
+        for f in isler:
+            try:
+                f.result()
+            except Exception:  # noqa: BLE001
+                pass
+
+    @staticmethod
+    def gecerli(an, key):
+        return isinstance(an, dict) and an.get('surum') == key.split('|')[0] and 'align' in an and 'dets' in an
+
+    def onden_oku(self, shas, key, idx=None):
+        """Yerelde olmayan ama ortakta bulunan çekimleri paralel okur (sonra oku() bellekten verir)."""
+        if self.kapali:
+            return
+        var = self._listele(key, idx); iste = [s for s in shas if s in var and (s, key) not in self._onden]
+        if not iste:
+            return
+
+        def oku1(sha):
+            try:
+                return sha, json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                return sha, None
+        for sha, an in self._havuz().map(oku1, iste):
+            self._onden[(sha, key)] = an
+
+    def klasor(self, key):
+        import hashlib
+        return self.kok / hashlib.sha1(key.encode()).hexdigest()[:16]
+
+    def _listele(self, key, idx):
+        if key in self.liste:
+            return self.liste[key]
+        d = self.klasor(key); ad = set()
+        try:
+            if d.is_dir():
+                ad = {e.name[:-5] for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}
+        except OSError as ex:
+            self.kapali = True; _kayit(f'ORTAK ANALİZ okunamadı, bu süreçte kapalı: {ex}')
+        self.liste[key] = ad
+        if ad and idx is not None:
+            self._karsilastir(key, ad, idx)
+        return ad
+
+    def _karsilastir(self, key, ad, idx):
+        """Güvence: yerelde de bulunan rastgele ORNEK çekimin yerel ve ortak sonucu aynı mı. Farklıysa ortak olan geçerli."""
+        hizli = key.endswith('|hizli'); dosya = 'analiz_hizli.json' if hizli else 'analiz.json'
+        aday = [s for s in random.sample(sorted(ad), min(len(ad), 400)) if (cache_dir(s) / dosya).exists()][:self.ORNEK]
+        fark = 0
+        for sha in aday:
+            try:
+                yerel = json.loads((cache_dir(sha) / dosya).read_text(encoding='utf-8'))
+                ortak = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            if yerel != ortak and self.gecerli(ortak, key):
+                fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False)
+        if aday:
+            _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(aday)} çekim, {fark} farklı'
+                   + (' → yerel kopyalar ortakla değiştirildi' if fark else ''))
+
+    def hazirla(self, key, idx):
+        if not self.kapali:
+            self._listele(key, idx)
+
+    def oku(self, sha, key):
+        if self.kapali or sha not in self._listele(key, None):
+            return None
+        if (sha, key) in self._onden:
+            an = self._onden.pop((sha, key))
+        else:
+            try:
+                an = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                an = None
+        if not self.gecerli(an, key):   # bozuk/yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
+            if an is not None or (self.klasor(key) / f'{sha}.json').exists():
+                _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı: {sha[:12]}')
+            return None
+        return an
+
+    def yaz(self, sha, key, an):
+        """Kuyruğa alır (arka planda paralel yazılır; bekle() ile tamamlanır)."""
+        if self.kapali or not self.gecerli(an, key):
+            return
+        with self._kilit:
+            liste = self.liste.setdefault(key, set()) if key in self.liste else self._listele(key, None)
+            if sha in liste:
+                return
+            liste.add(sha)   # aynı süreçte ikinci kez kuyruğa girmesin
+        veri = json.dumps(an, ensure_ascii=False, default=str)
+        self._isler.append(self._havuz().submit(self._yaz, sha, key, veri))
+
+    def _yaz(self, sha, key, veri):
+        """Tek dosya. Başka bilgisayarla anlık çakışma (aynı dosyayı aynı anda yazma/okuma) tek dosyayı atlatır, arşivi
+        kapatmaz: o çekim sonraki üretimde yeniden yüklenir. Arka arkaya 5 hata (ağ yok, yazma izni yok) → bu süreçte kapalı."""
+        if self.kapali:
+            return
+        d = self.klasor(key); tmp = d / f'.{sha}.{os.getpid()}.tmp'
+        try:
+            if key not in self._klasor_var:
+                d.mkdir(parents=True, exist_ok=True)
+                try:   # yalnız bilgi amaçlı (hangi anahtar); başkası aynı anda yazıyorsa önemli değil
+                    if not (d / '_anahtar.txt').exists():
+                        (d / '_anahtar.txt').write_text(key, encoding='utf-8')
+                except OSError:
+                    pass
+                self._klasor_var.add(key)
+            tmp.write_text(veri, encoding='utf-8')
+            try:
+                os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)
+            except (FileExistsError, PermissionError):
+                tmp.unlink(missing_ok=True)
+            self._hata = 0
+        except OSError as ex:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            with self._kilit:
+                self._hata = getattr(self, '_hata', 0) + 1
+                if self._hata >= 5 and not self.kapali:
+                    self.kapali = True; _kayit(f'ORTAK ANALİZ yazılamadı, bu süreçte kapalı: {ex}')
+
+
+_ORTAK = None
+
+
+def ortak_analiz():
+    """FLUKE_ORTAK_ANALIZ ortam değişkeni (toplu üretim verir) varsa paylaşılan analiz arşivi, yoksa None."""
+    global _ORTAK
+    k = os.environ.get('FLUKE_ORTAK_ANALIZ')
+    if not k:
+        return None
+    if _ORTAK is None or str(_ORTAK.kok) != str(pathlib.Path(k)):
+        _ORTAK = OrtakAnaliz(k)
+    return _ORTAK
+
+
 class Index:
     def __init__(self, path=DB):
         OUT.mkdir(parents=True, exist_ok=True)
@@ -253,7 +425,36 @@ class Index:
         self.db.commit()
 
     # -- analizler
+    ortaktan = 0   # bu süreçte ortak analiz arşivinden alınan çekim sayısı (rapor satırında gösterilir)
+
     def analysis(self, sha, key):
+        o = ortak_analiz()
+        if o is not None:
+            o.hazirla(key, self)   # süreç başına bir kez: listeleme + yerel/ortak karşılaştırması (yerel kopyayı düzeltebilir)
+        an = self._yerel_analiz(sha, key)
+        if o is not None:
+            if an is None:   # yerelde yoksa ortak arşivde (başka bilgisayar hesapladı)
+                an = o.oku(sha, key)
+                if an is not None:
+                    self.put_analysis(sha, key, an, ortaga=False); self.ortaktan += 1
+            else:   # yerelde var, ortakta yok (bu özellikten önce hesaplanmış): ortağa yükle (ilk yazan kalır)
+                o.yaz(sha, key, an)
+        return an
+
+    def ortak_onden(self, shas, key):
+        """Toplu okumadan önce: yerelde sonucu olmayan çekimleri ortak arşivden paralel okur."""
+        o = ortak_analiz()
+        if o is None:
+            return
+        o.hazirla(key, self)
+        ad = 'analiz_hizli.json' if key.endswith('|hizli') else 'analiz.json'
+        o.onden_oku([s for s in shas if not (cache_dir(s) / ad).exists()], key)
+
+    def ortak_bekle(self):
+        if (o := ortak_analiz()) is not None:
+            o.bekle()
+
+    def _yerel_analiz(self, sha, key):
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz
             f = cache_dir(sha) / 'analiz_hizli.json'
             an = json.loads(f.read_text(encoding='utf-8')) if f.exists() else None
@@ -268,8 +469,10 @@ class Index:
         f = cache_dir(sha) / 'analiz.json'
         return json.loads(f.read_text(encoding='utf-8')) if f.exists() else None
 
-    def put_analysis(self, sha, key, an):
+    def put_analysis(self, sha, key, an, ortaga=True):
         d = cache_dir(sha); d.mkdir(parents=True, exist_ok=True)
+        if ortaga and (o := ortak_analiz()) is not None:   # yeni hesaplanan sonuç ortak arşive (varsa üzerine yazılmaz)
+            o.yaz(sha, key, an)
         if key.endswith('|hizli'):
             (d / 'analiz_hizli.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
             return
