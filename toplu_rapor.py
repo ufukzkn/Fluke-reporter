@@ -641,6 +641,7 @@ def parcala(uyeler, sinir):
 
 
 def main():
+    t_bas = time.time()   # işin başı (yerel kopya ve hazırlık dahil): bitiş süresi bundan
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('kapsam', nargs='*', help='arşive göre grup ya da alan klasörü (boş: tüm arşiv)')
     try:   # arayüzde seçilen görüntü klasörü (ciktilar/_ayarlar.json); tahmin edilmez
@@ -1030,13 +1031,14 @@ def main():
     durduruldu = durdur.exists()
     durdur.unlink(missing_ok=True)
     if terk.is_set() or terk_f.exists():
-        yaz(f'DURDURULDU (başka bilgisayar devraldı) {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk'); return
+        yaz(f'DURDURULDU (başka bilgisayar devraldı) {len(dizin)} rapor · {(time.time() - t_bas) / 60:.0f} dk'); return
     tum = dizin_birlestir(hedef, dizin)
     if tum is None:   # ağ: ortak dizin okunamadı; eksik bir dizinle eskisinin üstüne yazılmaz
         yaz('UYARI ortak rapor dizini okunamadı; Dizin.html bu kez güncellenmedi (raporlar yerinde, sonraki çalıştırmada düzelir)')
     else:
-        dizin = tum; dizin_html(hedef, dizin, mod, (time.time() - t0) / 60, len(bl), par)
-    yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t0) / 60:.0f} dk')
+        dizin = tum; dizin_html(hedef, dizin, mod, (time.time() - t_bas) / 60, len(bl), par)
+    yaz(('DURDURULDU' if durduruldu else 'BITTI') + f' {len(dizin)} rapor · {(time.time() - t_bas) / 60:.0f} dk'
+        + (f' (kopyalama dahil; üretim {(time.time() - t0) / 60:.0f} dk)' if t0 - t_bas > 60 else ''))
 
 
 # Dizin.html: başlığa tıklayınca sıralar (ilk tık: metin artan, sayı azalan; ikinci tık ters). Görünüm aynı kalır.
