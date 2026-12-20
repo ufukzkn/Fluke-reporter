@@ -1539,7 +1539,18 @@ class State:
         return (f'Eksik Python paketi: {eksik}. ' if eksik else 'Paket denetimi yapılamadı. ') + \
             'Uygulamayı kapatıp program klasöründeki Kur.cmd\'yi çalıştırın (eksikleri kurar), sonra Temiz_Baslat.cmd.'
 
-    def toplu_baslat(self, mod, kapsam, zorla, cihaz, ensemble=False, bicim=None):
+    _baslat_kilit = threading.Lock()
+
+    def toplu_baslat(self, *a, **k):
+        """Aynı anda gelen iki başlatma isteği (iki pencere, hızlı ikinci tık) denetimi birlikte geçemesin."""
+        if not self._baslat_kilit.acquire(timeout=30):
+            return {'hata': 'Başka bir başlatma isteği sürüyor; birkaç saniye sonra yeniden deneyin.'}
+        try:
+            return self._toplu_baslat(*a, **k)
+        finally:
+            self._baslat_kilit.release()
+
+    def _toplu_baslat(self, mod, kapsam, zorla, cihaz, ensemble=False, bicim=None):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
         e = self.paket_eksik()
@@ -1986,7 +1997,7 @@ def make_handler(st):
                 return self.js({**rapor_index.esik_yukle(), '_tr': _fr().TR})
             if p.startswith('/zip/'):
                 b = st.zip(p[5:])
-                return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.send(404, '{}')
+                return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.dosya_yok()
             if p.startswith('/rapor/'):
                 f = (OUT / p[len('/rapor/'):]).resolve()
                 if f.name in ('rapor.pdf', 'rapor.xlsx', 'rapor.html'):   # kalıcı bağlantı → raporun konum adlı dosyası
@@ -1996,11 +2007,22 @@ def make_handler(st):
                           '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}[f.suffix]
                     disp = 'attachment' if f.suffix == '.xlsx' else 'inline'
                     return self.send(200, f.read_bytes(), ct, {'Content-Disposition': f"{disp}; filename*=UTF-8''{quote(f.name)}"})
+                return self.dosya_yok()
             self.send(404, '{"hata":"yok"}')
+
+        def dosya_yok(self):
+            # Raporlar'daki Excel/zip bağlantısı silinmiş rapora gidince pencere "{}" sayfasında kalıyordu (geri düğmesi yok)
+            return self.send(404, '<!doctype html><meta charset="utf-8"><body style="font:15px system-ui;padding:40px">'
+                             '<h2>Dosya bulunamadı</h2><p>Rapor silinmiş, taşınmış ya da başka bir programda açık olabilir.</p>'
+                             '<p><a href="/#raporlar">← Raporlara dön</a></p>', 'text/html; charset=utf-8')
 
         def _do_POST(self):
             if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):
                 return self.send(403, '{"hata":"yalnız yerel"}')
+            o = self.headers.get('Origin', '')
+            if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):
+                # başka bir web sitesi tarayıcı üzerinden bu yerel sunucuya istek atamasın (üretim, arşiv, eşik, güncelleme)
+                return self.send(403, '{"hata":"yalnız program penceresinden"}')
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
             if self.path == '/api/uret':
                 try:
