@@ -1093,13 +1093,12 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
  const gorunum=gr('Görünüm',
   aySatir('Renk paleti','Açık ve koyu temanın zemin, kart ve vurgu renkleri. Açık/koyu geçişi sağ üstteki tema düğmesinden yapılır.',
    `<div class="pal-sec" role="group" aria-label="Renk paleti">${PALETLER.map(([id,ad,ip,l,d])=>`<button type="button" class="pal-b${curP===id?' on':''}" data-p="${id}" aria-pressed="${curP===id}" title="${esc(ip)}" style="--sw-l-bg:${l[0]};--sw-l-sf:${l[1]};--sw-l-ac:${l[2]};--sw-d-bg:${d[0]};--sw-d-sf:${d[1]};--sw-d-ac:${d[2]}" onclick="paletUygula('${id}')"><span class="pal-sw" aria-hidden="true"><i></i><b></b></span>${ad}</button>`).join('')}</div>`));
- const program=gr('Program',`<div class="ay-s" id="gun"><span class="sub">Denetleniyor…</span></div>
-  <details class="ay-s" style="display:block"><summary class="sub" style="cursor:pointer">Bakım ve teşhis</summary>
+ const program=gr('Program',`<div class="ay-s" id="gun"><span class="sub">Denetleniyor…</span></div>`);
+ $('#main').innerHTML=`<div class="ay"><h1>Ayarlar</h1><p class="lead">Program sürümü ve güncelleme, klasörler, rapor çıktısı, üretim ve görünüm seçenekleri. <span class="sub" style="cursor:help" title="Seçilen klasörün altındaki bütün IS2 dosyaları taranır, başka dosyalar yok sayılır; klasörün dışı okunmaz. İçinde 01-PANO LİSTELERİ varsa pano adları oradan alınır.">ⓘ</span></p>
+ ${program+klasor+cikti+uretim+gorunum+`<div class="ay-g" style="margin-top:28px"><details class="ay-s" style="display:block"><summary class="sub" style="cursor:pointer">Bakım ve teşhis</summary>
    <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="gunlukGonder(this)" title="Üretim günlükleri, hata veren klasörlerin günlükleri ve takılma kayıtları GitHub'daki ayrı 'teshis' dalına gönderilir. Rapor ve görüntü gönderilmez; program değişmez.">Günlükleri geliştiriciye gönder</button><span class="sub" id="gg"></span></div>
    <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn tehlike" onclick="onbellekTemizle()">Analiz önbelleğini temizle</button>
-   <span class="sub">Modelin bütün çekimleri baştan işlemesi için. Normalde gerekmez.</span></div></details>`);
- $('#main').innerHTML=`<div class="ay"><h1>Ayarlar</h1><p class="lead">Program sürümü ve güncelleme, klasörler, rapor çıktısı, üretim ve görünüm seçenekleri. <span class="sub" style="cursor:help" title="Seçilen klasörün altındaki bütün IS2 dosyaları taranır, başka dosyalar yok sayılır; klasörün dışı okunmaz. İçinde 01-PANO LİSTELERİ varsa pano adları oradan alınır.">ⓘ</span></p>
- ${program+klasor+cikti+uretim+gorunum}</div>`;gunDurum(true)}
+   <span class="sub">Modelin bütün çekimleri baştan işlemesi için. Normalde gerekmez.</span></div></details></div>`}</div>`;gunDurum(true)}
 async function gunDurum(getir){const G=await J('api/guncelleme'+(getir?'?getir=1':''));const b=$('#gun');if(!b)return;
  if(G.hata){b.innerHTML=`<b style="color:#c62828">${esc(G.hata)}</b><button class="btn" onclick="gunDurum(true)">Yeniden dene</button>`;return}
  const gec=G.dal!==G.ana;
