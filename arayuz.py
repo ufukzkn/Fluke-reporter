@@ -1338,6 +1338,25 @@ class State:
         metin = re.sub(r'\S+ \([^)]*\) bilgisayarında', '<PC> (<KULLANICI>) bilgisayarında', metin)
         return metin
 
+    def onbellek_temizle(self):
+        """Analiz önbelleğini (OUT/onbellek: model sonuçları, görüntü kesitleri) kaldırır; sonraki üretim/analiz her çekimi
+        modelle baştan işler. Çalışan iş varken yapılmaz. Önce yeniden adlandırılır (anında), silme arka planda sürer."""
+        from rapor_index import CACHE
+        if any(m.get('calisiyor') for m in self.toplu_durum()['modlar']) or self.kuyruk:
+            return {'hata': 'Toplu üretim çalışıyor ya da sırada iş var; bitince yeniden deneyin.'}
+        if any(self.job(k).get('durum') in ('calisiyor', 'duraklatiliyor') for k in list(self.jobs)):
+            return {'hata': 'Çalışan bir rapor işi var; bitince yeniden deneyin.'}
+        if not CACHE.exists():
+            return {'ok': True, 'mesaj': 'Önbellek zaten boş.'}
+        hedef = OUT / f'_silinen_onbellek_{time.strftime("%Y%m%d-%H%M%S")}'
+        try:
+            os.replace(CACHE, hedef)
+        except OSError as e:
+            return {'hata': f'Önbellek taşınamadı (bir dosya açık olabilir): {e}'}
+        threading.Thread(target=shutil.rmtree, args=(hedef,), kwargs={'ignore_errors': True}, daemon=True).start()
+        yavas_kaydet('BAKIM analiz önbelleği temizlendi (kullanıcı iki kez onayladı)')
+        return {'ok': True, 'mesaj': 'Analiz önbelleği temizlendi. Sonraki üretim her çekimi modelle baştan işleyecek.'}
+
     def gunluk_gonder(self):
         import teshis_gonder
         try:
@@ -2012,6 +2031,11 @@ def make_handler(st):
                 if th:
                     th.join()
                 return self.js({'ok': True, 't': st.t})
+            if self.path == '/api/onbellek-temizle':   # Ayarlar › Program › Bakım: iki onaydan sonra
+                o = self.headers.get('Origin', '')
+                if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost') or body.get('onay') != 'SİL':
+                    return self.send(403, '{"hata":"onaylanmadı"}')
+                return self.js(st.onbellek_temizle())
             if self.path == '/api/gunluk_gonder':   # teşhis: günlükleri GitHub'daki ayrı 'teshis' dalına gönder
                 o = self.headers.get('Origin', '')
                 if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):   # başka siteden tetiklenemesin
