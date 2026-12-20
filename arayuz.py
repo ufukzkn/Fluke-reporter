@@ -600,7 +600,7 @@ class State:
         self.status, self.kaynak = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])), kaynak; self.t = time.strftime('%d.%m.%Y %H:%M:%S')
         self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
         guncel = {sha_of[k] for (g, k_), v in kaynak.items() for k in (v if isinstance(v, (list, tuple, set)) else []) if k in sha_of}
-        if guncel and not getattr(self, '_bakim_basladi', False):   # günde bir kez, arka planda: yerel önbellek temizliği
+        if guncel and not getattr(self, '_bakim_basladi', False) and not self._is_suruyor():   # günde bir kez, arka planda; iş varken değil
             self._bakim_basladi = True
             threading.Thread(target=onbellek_bakim, args=(guncel, self.cikti_kok() / '_sistem' / 'analiz_ortak'), daemon=True).start()
         try:   # sonraki açılış bunu hemen gösterir
@@ -700,7 +700,7 @@ class State:
 
     def incele(self, sha):
         fr = _fr()
-        an = self.idx.load_analysis(sha)
+        an = self.idx.load_analysis(sha); self._gorsel_hazir(sha)
         if not an:
             return None
         fr.classify(an); fr.foto_notu(an, sha)
@@ -733,6 +733,7 @@ class State:
             an = self.idx.load_analysis(sha) if sha else None
             rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an)}
             if an:
+                self._gorsel_hazir(sha)
                 fr.classify(an); fr.foto_notu(an, sha)
                 rec.update(align=an['align'], amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
                            notes=an['notes'], ekran=fr.ekran_mi(an, sha))
@@ -782,19 +783,24 @@ class State:
         self._tg[sha] = r
         return r
 
+    def _gorsel_hazir(self, sha):
+        """Önbellek bakımı görüntüleri silmiş olabilir (yalnız JSON kalır): eksikse IS2'den (modelsiz, ~0,5 s) yeniden çıkarır."""
+        if not sha or all((cache_dir(sha) / f'{t}.jpg').exists() for t in 'vkt'):
+            return
+        try:
+            yol = next((self.root / x['yol'] for x in self.idx.q('SELECT yol FROM dosya WHERE sha=?', (sha,))
+                        if (self.root / x['yol']).exists()), None)
+            if yol:
+                _fr().gorsel_tamamla(sha, yol)
+        except Exception:  # noqa: BLE001
+            pass
+
     def cimg(self, sha, t, ayd=False):
         """Önbellekteki temel görseller (v: fotoğraf, t: termal, k: kamera ekranı); ayd=True: karanlık fotoğraf yalnız gösterim
         için aydınlatılır (CLAHE + gamma). Model tespiti her zaman ham fotoğrafta yapılır."""
         f = cache_dir(sha) / f'{t}.jpg'
-        if t in ('v', 't', 'k') and not f.exists():   # önbellek temizliğinde görüntüler silinmiş olabilir: IS2'den yeniden
-            try:
-                yol = next((self.root / x['yol'] for x in self.idx.q('SELECT yol FROM dosya WHERE sha=?', (sha,))
-                            if (self.root / x['yol']).exists()), None)
-                if yol:
-                    import fluke_rapor as fr
-                    fr.gorsel_tamamla(sha, yol)
-            except Exception:  # noqa: BLE001
-                pass
+        if t in ('v', 't', 'k'):
+            self._gorsel_hazir(sha)
         if t not in ('v', 't', 'k') or not f.exists():
             return None
         if not ayd or t != 'v':
@@ -809,7 +815,7 @@ class State:
         return cv2.imencode('.jpg', im, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
 
     def dimg(self, sha, t):
-        fr = _fr()
+        fr = _fr(); self._gorsel_hazir(sha)
         an = self.idx.load_analysis(sha); d = self.idx.q('SELECT yol FROM dosya WHERE sha=? LIMIT 1', (sha,))
         if not an:
             return None
@@ -1410,6 +1416,13 @@ class State:
         metin = re.sub(r'([A-Za-z]:[\\/]Users[\\/])[^\\/\s]+', r'\1<KULLANICI>', metin, flags=re.I)
         metin = re.sub(r'\S+ \([^)]*\) bilgisayarında', '<PC> (<KULLANICI>) bilgisayarında', metin)
         return metin
+
+    def _is_suruyor(self):   # toplu üretim, sırada iş ya da çalışan tek rapor işi var mı (önbelleğe dokunan bakım için)
+        try:
+            return (any(m.get('calisiyor') for m in self.toplu_durum()['modlar']) or bool(self.kuyruk)
+                    or any(self.job(k).get('durum') in ('calisiyor', 'duraklatiliyor') for k in list(self.jobs)))
+        except Exception:  # noqa: BLE001
+            return True
 
     def onbellek_temizle(self):
         """Analiz önbelleğini (OUT/onbellek: model sonuçları, görüntü kesitleri) kaldırır; sonraki üretim/analiz her çekimi

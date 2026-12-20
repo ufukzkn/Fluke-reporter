@@ -242,6 +242,45 @@ class OrtakAnaliz:
 
     def __init__(self, kok):
         self.kok = pathlib.Path(kok); self.liste = {}; self.kapali = False
+        self._onden = {}; self._hav = None; self._isler = []; self._klasor_var = set()
+        import threading
+        self._kilit = threading.Lock()
+
+    def _havuz(self):   # ağda dosya başına ~50-100 ms: okuma/yazma 8 iş parçacığıyla paralel
+        if self._hav is None:
+            import atexit
+            import concurrent.futures as cf
+            self._hav = cf.ThreadPoolExecutor(8); atexit.register(self.bekle)
+        return self._hav
+
+    def bekle(self):
+        """Kuyruktaki ortak yazmaların bitmesini bekler (rapor üretiminden önce ve süreç çıkarken)."""
+        isler, self._isler = self._isler, []
+        for f in isler:
+            try:
+                f.result()
+            except Exception:  # noqa: BLE001
+                pass
+
+    @staticmethod
+    def gecerli(an, key):
+        return isinstance(an, dict) and an.get('surum') == key.split('|')[0] and 'align' in an and 'dets' in an
+
+    def onden_oku(self, shas, key, idx=None):
+        """Yerelde olmayan ama ortakta bulunan çekimleri paralel okur (sonra oku() bellekten verir)."""
+        if self.kapali:
+            return
+        var = self._listele(key, idx); iste = [s for s in shas if s in var and (s, key) not in self._onden]
+        if not iste:
+            return
+
+        def oku1(sha):
+            try:
+                return sha, json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                return sha, None
+        for sha, an in self._havuz().map(oku1, iste):
+            self._onden[(sha, key)] = an
 
     def klasor(self, key):
         import hashlib
@@ -272,7 +311,7 @@ class OrtakAnaliz:
                 ortak = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
             except (OSError, ValueError):
                 continue
-            if yerel != ortak:
+            if yerel != ortak and self.gecerli(ortak, key):
                 fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False)
         if aday:
             _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(aday)} çekim, {fark} farklı'
@@ -285,31 +324,61 @@ class OrtakAnaliz:
     def oku(self, sha, key):
         if self.kapali or sha not in self._listele(key, None):
             return None
-        try:
-            return json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-        except (OSError, ValueError):
+        if (sha, key) in self._onden:
+            an = self._onden.pop((sha, key))
+        else:
+            try:
+                an = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                an = None
+        if not self.gecerli(an, key):   # bozuk/yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
+            if an is not None or (self.klasor(key) / f'{sha}.json').exists():
+                _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı: {sha[:12]}')
             return None
+        return an
 
     def yaz(self, sha, key, an):
-        if self.kapali or sha in self._listele(key, None):
+        """Kuyruğa alır (arka planda paralel yazılır; bekle() ile tamamlanır)."""
+        if self.kapali or not self.gecerli(an, key):
+            return
+        with self._kilit:
+            liste = self.liste.setdefault(key, set()) if key in self.liste else self._listele(key, None)
+            if sha in liste:
+                return
+            liste.add(sha)   # aynı süreçte ikinci kez kuyruğa girmesin
+        veri = json.dumps(an, ensure_ascii=False, default=str)
+        self._isler.append(self._havuz().submit(self._yaz, sha, key, veri))
+
+    def _yaz(self, sha, key, veri):
+        """Tek dosya. Başka bilgisayarla anlık çakışma (aynı dosyayı aynı anda yazma/okuma) tek dosyayı atlatır, arşivi
+        kapatmaz: o çekim sonraki üretimde yeniden yüklenir. Arka arkaya 5 hata (ağ yok, yazma izni yok) → bu süreçte kapalı."""
+        if self.kapali:
             return
         d = self.klasor(key); tmp = d / f'.{sha}.{os.getpid()}.tmp'
         try:
-            d.mkdir(parents=True, exist_ok=True)
-            if not (d / '_anahtar.txt').exists():
-                (d / '_anahtar.txt').write_text(key, encoding='utf-8')
-            tmp.write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
+            if key not in self._klasor_var:
+                d.mkdir(parents=True, exist_ok=True)
+                try:   # yalnız bilgi amaçlı (hangi anahtar); başkası aynı anda yazıyorsa önemli değil
+                    if not (d / '_anahtar.txt').exists():
+                        (d / '_anahtar.txt').write_text(key, encoding='utf-8')
+                except OSError:
+                    pass
+                self._klasor_var.add(key)
+            tmp.write_text(veri, encoding='utf-8')
             try:
-                os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır
-            except FileExistsError:
+                os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)
+            except (FileExistsError, PermissionError):
                 tmp.unlink(missing_ok=True)
-            self.liste.setdefault(key, set()).add(sha)
+            self._hata = 0
         except OSError as ex:
-            self.kapali = True; _kayit(f'ORTAK ANALİZ yazılamadı, bu süreçte kapalı: {ex}')
             try:
                 tmp.unlink(missing_ok=True)
             except OSError:
                 pass
+            with self._kilit:
+                self._hata = getattr(self, '_hata', 0) + 1
+                if self._hata >= 5 and not self.kapali:
+                    self.kapali = True; _kayit(f'ORTAK ANALİZ yazılamadı, bu süreçte kapalı: {ex}')
 
 
 _ORTAK = None
@@ -371,6 +440,19 @@ class Index:
             else:   # yerelde var, ortakta yok (bu özellikten önce hesaplanmış): ortağa yükle (ilk yazan kalır)
                 o.yaz(sha, key, an)
         return an
+
+    def ortak_onden(self, shas, key):
+        """Toplu okumadan önce: yerelde sonucu olmayan çekimleri ortak arşivden paralel okur."""
+        o = ortak_analiz()
+        if o is None:
+            return
+        o.hazirla(key, self)
+        ad = 'analiz_hizli.json' if key.endswith('|hizli') else 'analiz.json'
+        o.onden_oku([s for s in shas if not (cache_dir(s) / ad).exists()], key)
+
+    def ortak_bekle(self):
+        if (o := ortak_analiz()) is not None:
+            o.bekle()
 
     def _yerel_analiz(self, sha, key):
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz

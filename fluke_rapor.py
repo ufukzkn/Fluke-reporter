@@ -1285,6 +1285,7 @@ def main(argv=None):
     # Hizalama işlemcide ~4 s/çekim: önbellekte olmayan çekimlerin hazırlığı işçi süreçlerde önden yürür, GPU tespiti
     # ana süreçte sırayla yapılır (10.12.2026). Bellek için en çok 3×işçi çekim önde bekler.
     t_an = time.time()   # analiz aşamasının süresi (önbellek/ortak okuma + yeni analiz + eksik görsel)
+    idx.ortak_onden([row['sha'] for _, row in rows], key)   # paylaşılan analiz arşivi (toplu üretimde): paralel okuma
     onb = {i: idx.analysis(row['sha'], key) for i, (cap, row) in enumerate(rows, 1)}
     bekle = [i for i, v in onb.items() if v is None]
     isci = max(1, min(a.isci, len(bekle)))
@@ -1304,6 +1305,7 @@ def main(argv=None):
             dur.unlink(missing_ok=True)
             if havuz:
                 havuz.shutdown(wait=False, cancel_futures=True)
+            idx.ortak_bekle()
             print(f'DURAKLATILDI {i - 1}/{len(rows)} (analizler önbellekte; devam edince kaldığı yerden sürer)', flush=True)
             sys.exit(3)
         an = onb.pop(i); kay = 'önbellek'
@@ -1331,6 +1333,7 @@ def main(argv=None):
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
     if havuz:
         havuz.shutdown()
+    idx.ortak_bekle()   # ortak arşive kuyruktaki yazmalar (paralel) biter
     t_an = time.time() - t_an; ortaktan = min(idx.ortaktan, len(items) - yeni)
     if a.yalniz_analiz:
         print('ANALIZ ' + ' '.join(row['sha'] for row, _ in items), flush=True)
