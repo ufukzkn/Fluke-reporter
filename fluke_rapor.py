@@ -318,6 +318,35 @@ def hazirla(path, hizli=False, hassas=None):
     return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T, hassas=HASSAS if hassas is None else hassas))
 
 
+def gorsel_uret(path):
+    """Önbellekteki temel görselleri ({'v','k','t'}) modelsiz, yalnız IS2'den üretir; analyze() ile aynı yöntem (ortak analiz
+    arşivinden gelen ya da görüntüleri temizlenmiş çekimler için). ~0,5 s/çekim (sıcaklık çözümü)."""
+    z = zipfile.ZipFile(path); names = z.namelist()
+    main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
+    vis = Image.open(io.BytesIO(z.read(main))).convert('RGB'); W, H = vis.size
+    thumb = Image.open(io.BytesIO(z.read(next(n for n in names if n.startswith('Thumbnails/'))))).convert('RGB')
+    T, _ = is2_temp.temperature(str(path))
+    if ekran_doymus(thumb):   # hazirla() ile aynı: kamera ekranı tek renkse ölçümden çizilen termal
+        thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
+                                                               .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
+    lo, hi = float(np.percentile(T, 1)), float(max(np.percentile(T, 99.8), np.percentile(T, 1) + 5))
+    th = cv2.applyColorMap(np.clip((T - lo) / (hi - lo) * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
+    return {'v': vis.resize((880, round(880 * H / W))), 'k': thumb, 't': Image.fromarray(cv2.cvtColor(th, cv2.COLOR_BGR2RGB))}
+
+
+def gorsel_kaydet(cd, imgs):
+    cd = pathlib.Path(cd); cd.mkdir(parents=True, exist_ok=True)
+    imgs['v'].save(cd / 'v.jpg', quality=82); imgs['k'].save(cd / 'k.jpg', quality=85); imgs['t'].save(cd / 't.jpg', quality=88)
+
+
+def gorsel_tamamla(sha, path):
+    """Önbellekte görselleri eksikse IS2'den yeniden üretir. Döner: üretildiyse True."""
+    cd = cache_dir(sha)
+    if all((cd / f'{t}.jpg').exists() for t in 'vkt'):
+        return False
+    gorsel_kaydet(cd, gorsel_uret(path)); return True
+
+
 def analyze(path, det, hazir=None):
     """Tek IS2 çekiminin eşikten bağımsız analizi. Döner: (analiz sözlüğü, temel görseller {'v','k','t'}).
     hazir: hazirla(path) sonucu (işçi süreçte önceden hesaplanmış); yoksa burada hesaplanır."""
@@ -1255,6 +1284,7 @@ def main(argv=None):
     print(f'TOPLAM {len(rows)}', flush=True)
     # Hizalama işlemcide ~4 s/çekim: önbellekte olmayan çekimlerin hazırlığı işçi süreçlerde önden yürür, GPU tespiti
     # ana süreçte sırayla yapılır (10.12.2026). Bellek için en çok 3×işçi çekim önde bekler.
+    t_an = time.time()   # analiz aşamasının süresi (önbellek/ortak okuma + yeni analiz + eksik görsel)
     onb = {i: idx.analysis(row['sha'], key) for i, (cap, row) in enumerate(rows, 1)}
     bekle = [i for i, v in onb.items() if v is None]
     isci = max(1, min(a.isci, len(bekle)))
@@ -1290,13 +1320,18 @@ def main(argv=None):
                 an, imgs = analyze(cap.path, det, hz or (hazirla(cap.path, True) if a.hizli else None))
             except Exception as ex:  # noqa: BLE001
                 diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
-            cd = cache_dir(row['sha']); cd.mkdir(parents=True, exist_ok=True)
-            imgs['v'].save(cd / 'v.jpg', quality=82); imgs['k'].save(cd / 'k.jpg', quality=85); imgs['t'].save(cd / 't.jpg', quality=88)
+            gorsel_kaydet(cache_dir(row['sha']), imgs)
             idx.put_analysis(row['sha'], key, an); yeni += 1
+        else:
+            try:   # analiz ortak arşivden geldiyse ya da görüntüler temizlendiyse: görselleri IS2'den (modelsiz) üret
+                gorsel_tamamla(row['sha'], cap.path)
+            except Exception as ex:  # noqa: BLE001
+                diag.append({'durum': 'Görsel üretilemedi', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
         items.append((row, an))
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
     if havuz:
         havuz.shutdown()
+    t_an = time.time() - t_an; ortaktan = min(idx.ortaktan, len(items) - yeni)
     if a.yalniz_analiz:
         print('ANALIZ ' + ' '.join(row['sha'] for row, _ in items), flush=True)
         print(f'{len(items)} çekim analiz edildi ({yeni} yeni), rapor üretilmedi', flush=True)
@@ -1314,7 +1349,8 @@ def main(argv=None):
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
     son_rapor(out)
-    print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni} önbellekten), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
+    print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni - ortaktan} önbellekten, {ortaktan} ortak arşivden; '
+          f'analiz {t_an:.0f} s), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
 def son_rapor(out):

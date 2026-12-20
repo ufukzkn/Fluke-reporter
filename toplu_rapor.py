@@ -271,6 +271,21 @@ def sis(d):
     return pathlib.Path(d) / SISTEM
 
 
+def analiz_ozeti(satir):
+    """fluke_rapor son satırından birim satırına analiz bilgisi: yapıldıysa sayısı ve süresi, yapılmadıysa neden atlandığı."""
+    import re
+    m = re.search(r'\((\d+) yeni analiz(?:, (\d+) önbellekten, (\d+) ortak arşivden; analiz (\d+) s)?', satir)
+    if not m:
+        return ''
+    yeni, onb, ortak, sn = m.group(1), m.group(2), m.group(3), m.group(4)
+    if sn is None:
+        return f' · {yeni} yeni analiz'
+    kaynak = ', '.join(x for x in ((f'{onb} önbellekten' if onb != '0' else ''), (f'{ortak} ortak arşivden' if ortak != '0' else '')) if x)
+    if yeni == '0':
+        return f' · analiz zaten vardı, atlandı ({kaynak})' if kaynak else ''
+    return f' · {yeni} yeni analiz ({sn} s)' + (f', kalanı {kaynak}' if kaynak else '')
+
+
 def sistem_tasi(d):
     """16.12.2026 öncesi düzen: sistem dosyaları rapor klasörlerinin içinde dağınıktı. Varsa _sistem altına taşır.
     O klasörde şu an üretim yapan biri varsa (kilitler kullanımda) dokunulmaz; sonraki açılışta yeniden denenir.
@@ -677,6 +692,8 @@ def main():
         except OSError:
             pass
     is_kok = OUT / '_toplu' / (a.is_adi or mod)
+    # ortak analiz arşivi (bilgisayarlar arası; yalnız JSON): işçi süreçler ortam değişkeniyle alır (rapor_index.ortak_analiz)
+    os.environ['FLUKE_ORTAK_ANALIZ'] = str(sis(kok_r) / 'analiz_ortak')
     hedef.mkdir(parents=True, exist_ok=True)
     for d_ in (hedef, hedef.parent):   # eski düzendeki dağınık sistem dosyaları _sistem altına
         try:
@@ -936,7 +953,7 @@ def main():
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')
                 + f' · {n} çekim · {mb:.1f} MB · {time.time() - ts:.0f} s' + (' · güncel, yeniden üretilmedi' if 'güncel' in son[0] else '')
-                + (f' · {ya.group(1)} yeni analiz' if (ya := __import__('re').search(r'\((\d+) yeni analiz', son[0])) else ''))
+                + analiz_ozeti(son[0]))
             try:
                 m = json.loads((wd / 'rapor.json').read_text(encoding='utf-8'))
                 c = {'Acil': 0, 'Öncelikli': 0, 'İzle': 0}

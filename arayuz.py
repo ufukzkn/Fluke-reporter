@@ -62,6 +62,66 @@ def is_parcaciklari():
     return '\n'.join(out)
 
 
+def onbellek_bakim(guncel, ortak=None, gun=30, sinir=4e9, zorla=False):
+    """Yerel analiz önbelleği temizliği (20.12.2026; günde en çok bir kez). guncel: şu anki arşivdeki çekimlerin sha'ları.
+    1) Arşivde olmayan ve `gun` gündür yazılmamış çekimler (ör. yıl değişince geçen yılınkiler): analiz sonucu ortak analiz
+       arşivinde (`ortak`) varsa klasörü bütünüyle, yoksa yalnız görüntüleri silinir (JSON küçük; tek kopyası kaybolmasın).
+       Görüntüler gerekirse IS2'den yeniden çıkarılır.
+    2) Önbellek yine `sinir` baytı aşıyorsa en eski çekimlerin görüntüleri (JSON değil) silinir."""
+    from rapor_index import CACHE
+    isaret = OUT / '_onbellek_bakim.json'
+    try:
+        if not zorla and time.time() - json.loads(isaret.read_text(encoding='utf-8')).get('t', 0) < 86400:
+            return None
+    except (OSError, ValueError):
+        pass
+    if not CACHE.is_dir() or not guncel:
+        return None
+    ortakta = set()   # ortak analiz arşivinde sonucu olan çekimler (bütün analiz anahtarları)
+    try:
+        for k in (os.scandir(ortak) if ortak and pathlib.Path(ortak).is_dir() else []):
+            if k.is_dir():
+                ortakta |= {e.name[:-5] for e in os.scandir(k.path) if e.name.endswith('.json')}
+    except OSError:
+        ortakta = set()
+    esik = time.time() - gun * 86400; silinen = 0; gorsel = 0; kalan = []
+    for ust in list(CACHE.iterdir()):
+        if not ust.is_dir():
+            continue
+        for d in list(ust.iterdir()):
+            if not d.is_dir():
+                continue
+            try:
+                m = d.stat().st_mtime
+                if d.name not in guncel and m < esik:
+                    if d.name in ortakta:
+                        shutil.rmtree(d, ignore_errors=True); silinen += 1; continue
+                    for f in d.glob('*.jpg'):
+                        f.unlink(missing_ok=True); gorsel += 1
+                kalan.append((m, d, [(f, f.stat().st_size) for f in d.iterdir() if f.is_file()]))
+            except OSError:
+                continue
+    toplam = sum(b for _, _, fs in kalan for _, b in fs)
+    if toplam > sinir:
+        for m, d, fs in sorted(kalan, key=lambda x: (x[1].name in guncel, x[0])):   # önce arşivde olmayanlar, sonra en eski
+            for f, b in fs:
+                if f.suffix == '.jpg':
+                    try:
+                        f.unlink(); toplam -= b; gorsel += 1
+                    except OSError:
+                        pass
+            if toplam <= sinir:
+                break
+    try:
+        isaret.write_text(json.dumps({'t': time.time(), 'silinen_klasor': silinen, 'silinen_gorsel': gorsel,
+                                      'boyut_mb': round(toplam / 1e6)}), encoding='utf-8')
+    except OSError:
+        pass
+    if silinen or gorsel:
+        yavas_kaydet(f'BAKIM önbellek: {silinen} eski çekim klasörü, {gorsel} görüntü silindi; kalan {toplam / 1e6:.0f} MB')
+    return {'silinen_klasor': silinen, 'silinen_gorsel': gorsel, 'boyut': toplam}
+
+
 def yavas_kaydet(satir):
     try:
         if YAVAS_LOG.exists() and YAVAS_LOG.stat().st_size > 2_000_000:
@@ -539,6 +599,10 @@ class State:
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
         self.status, self.kaynak = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])), kaynak; self.t = time.strftime('%d.%m.%Y %H:%M:%S')
         self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
+        guncel = {sha_of[k] for (g, k_), v in kaynak.items() for k in (v if isinstance(v, (list, tuple, set)) else []) if k in sha_of}
+        if guncel and not getattr(self, '_bakim_basladi', False):   # günde bir kez, arka planda: yerel önbellek temizliği
+            self._bakim_basladi = True
+            threading.Thread(target=onbellek_bakim, args=(guncel, self.cikti_kok() / '_sistem' / 'analiz_ortak'), daemon=True).start()
         try:   # sonraki açılış bunu hemen gösterir
             tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
             tmp.write_text(json.dumps({'surum': 3, 'root': str(self.root), 't': self.t, 'status': self.status,
@@ -722,6 +786,15 @@ class State:
         """Önbellekteki temel görseller (v: fotoğraf, t: termal, k: kamera ekranı); ayd=True: karanlık fotoğraf yalnız gösterim
         için aydınlatılır (CLAHE + gamma). Model tespiti her zaman ham fotoğrafta yapılır."""
         f = cache_dir(sha) / f'{t}.jpg'
+        if t in ('v', 't', 'k') and not f.exists():   # önbellek temizliğinde görüntüler silinmiş olabilir: IS2'den yeniden
+            try:
+                yol = next((self.root / x['yol'] for x in self.idx.q('SELECT yol FROM dosya WHERE sha=?', (sha,))
+                            if (self.root / x['yol']).exists()), None)
+                if yol:
+                    import fluke_rapor as fr
+                    fr.gorsel_tamamla(sha, yol)
+            except Exception:  # noqa: BLE001
+                pass
         if t not in ('v', 't', 'k') or not f.exists():
             return None
         if not ayd or t != 'v':
