@@ -29,7 +29,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, SURUM_IMZASI, is2_bilgi, rapor_dosya  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, is2_bilgi, klasor_listesi, rapor_dosya  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -218,12 +218,17 @@ def birimler(root, kapsamlar, haric=()):
     nc = lambda x: os.path.normcase(os.path.abspath(x))   # dosya sistemine sormaz: ağda klasör başına resolve() çok yavaştı
     haric = {nc(pathlib.Path(h).resolve()) for h in haric}
     panolar = []
+
+    def gez(cur):   # os.walk yerine: klasör listesi arayüzde ağ yollarında kısa süre bellekte tutulur (rapor_index.klasor_listesi)
+        dosya, alt = klasor_listesi(cur)
+        if dosya:
+            panolar.append(pathlib.Path(cur))
+        for d in sorted(alt, key=lambda x: os.path.basename(x)):
+            ad = os.path.basename(d)
+            if nc(d) not in haric and not ad.startswith(('.', '_')):
+                gez(d)
     for k in kapsamlar:
-        for cur, dirs, files in os.walk((root / k).resolve()):
-            c = pathlib.Path(cur)
-            dirs[:] = sorted(d for d in dirs if nc(os.path.join(cur, d)) not in haric and not d.startswith(('.', '_')))
-            if any(f.lower().endswith('.is2') for f in files):
-                panolar.append(c)
+        gez(str((root / k).resolve()))
     out = {}
     for p in dict.fromkeys(panolar):
         b = p.parent if p != root and p.parent != root else p

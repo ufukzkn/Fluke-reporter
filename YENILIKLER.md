@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.7 — 20.12.2026
+- Ağdaki arşivde başlatma kontrolü ve "güncel olmayan klasörler" hesabı çok daha az tarama yapıyor: arşiv her kontrolde 3-4 kez değil bir kez geziliyor.
+- Toplu üretim sürerken arşiv arka planda sürekli yeniden taranmıyor; sayılar üretim bitince bir kez yenileniyor.
+
 ## 1.3.6 — 20.12.2026
 - Yeni "Nasıl kullanılır" sekmesi: görüntü klasörünü seçmek, hızlı/tam ya da ikisini birden üretmek, yeni çekimler gelince Güncelle, raporları bulup okumak ve eşiklerin anlamı; şekilli kısa kılavuz.
 
