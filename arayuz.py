@@ -1116,6 +1116,56 @@ class State:
             (pathlib.Path(j['log']).parent / '_duraklat').write_text('1', encoding='utf-8')
             j['durum'] = 'duraklatiliyor'; self._isler_yaz()
 
+    def uret_tahmin(self, yollar, hizli=False, analiz=False):
+        """Rapor üret başlamadan (21.12.2026): kaç çekim, kaçının analizi hazır (bu bilgisayarda ya da ortak depoda), tahmini
+        süre aralığı ve gereken disk yeri. Yer yetmezse 'yetmez' döner ve iş başlatılmaz. Süreler yaklaşık: hazır çekimde rapor
+        yazımı ~0,5-1 sn; yeni analiz ekran kartıyla ~1 sn, işlemciyle ~4-8 sn (hızlı taramada model yok, ~0,3-1 sn)."""
+        from rapor_index import cache_dir
+        on = [str(y).replace('\\', '/').strip('/') for y in yollar]
+        sat = [r for r in self.idx.q('SELECT yol, sha FROM dosya') if r['sha'] and any(r['yol'] == p or r['yol'].startswith(p + '/') for p in on)]
+        shas = {r['sha'] for r in sat}; n = len(sat)
+        hizli = hizli and not analiz; ad = 'analiz_hizli.json' if hizli else 'analiz.json'
+        hazir = {s for s in shas if (cache_dir(s) / ad).exists()}
+        kok = self.cikti_kok() / '_sistem' / 'analiz_ortak'
+        try:
+            for d in (kok.iterdir() if kok.is_dir() else []):
+                try:
+                    if (d / '_anahtar.txt').read_text(encoding='utf-8').strip().endswith('|hizli') == hizli:
+                        hazir |= shas & {e.name[:-5] for e in os.scandir(d) if e.name.endswith('.json')}
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        yeni = len(shas - hazir); gpu = bool(getattr(self, 'sistem', {}).get('cuda'))
+        a_alt, a_ust = (0.3, 1.0) if hizli else (0.8, 1.5) if gpu else (4.0, 8.0)
+        r_alt, r_ust = (0, 0) if analiz else (0.5, 1.0)
+        kopya = 0; bos_kopya = None
+        if self.yerel_kopya_acik():
+            try:
+                k = tr.kopya_ihtiyaci(self.root, on); kopya = k['kopyalanacak']; bos_kopya = k['bos']
+            except Exception:  # noqa: BLE001
+                pass
+        sn = (n * r_alt + yeni * a_alt + kopya / 20e6, n * r_ust + yeni * a_ust + kopya / 5e6)
+        cikti = 0 if analiz else n * 0.4e6   # PDF + HTML + Excel + ara görüntüler (ölçülen ~0,35 MB/çekim)
+        onbellek = yeni * 0.3e6
+        bos = shutil.disk_usage(OUT).free
+        hedef_bos = bos
+        try:
+            hedef_bos = shutil.disk_usage(self.tek_kok()).free
+        except OSError:
+            pass
+        pay = 2e8
+        yetmez = []
+        if bos < onbellek + (cikti if hedef_bos == bos else 0) + pay:
+            yetmez.append(f'bu bilgisayarda {(onbellek + cikti + pay) / 1e9:.1f} GB gerekli, {bos / 1e9:.1f} GB boş')
+        elif hedef_bos != bos and hedef_bos < cikti + pay:
+            yetmez.append(f'rapor klasöründe {(cikti + pay) / 1e9:.1f} GB gerekli, {hedef_bos / 1e9:.1f} GB boş')
+        if bos_kopya is not None and bos_kopya < kopya + pay:
+            yetmez.append(f'çekimlerin yerel kopyası için {(kopya + pay) / 1e9:.1f} GB gerekli, {bos_kopya / 1e9:.1f} GB boş')
+        return {'cekim': n, 'hazir': n - sum(1 for r in sat if r['sha'] not in hazir), 'yeni': yeni, 'gpu': gpu,
+                'sn_alt': round(sn[0]), 'sn_ust': round(sn[1]), 'mb': round((cikti + onbellek + kopya) / 1e6),
+                'kopya_mb': round(kopya / 1e6), 'bos_gb': round(bos / 1e9, 1), 'yetmez': '; '.join(yetmez)}
+
     def iptal(self, jid):
         """Rapor üret › İptal et (21.12.2026): hemen durdurur (Duraklat çekim sınırında durur, kopyalama sırasında yoktu).
         Klasörlere bölünmüş iş toplu üretimin kendi iptaliyle (yarım klasör yazılmaz, kilitler temizlenir); tek rapor süreç
@@ -2244,8 +2294,16 @@ def make_handler(st):
                 # başka bir web sitesi tarayıcı üzerinden bu yerel sunucuya istek atamasın (üretim, arşiv, eşik, güncelleme)
                 return self.send(403, '{"hata":"yalnız program penceresinden"}')
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
+            if self.path == '/api/uret/tahmin':
+                try:
+                    return self.js(st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')), bool(body.get('analiz'))))
+                except Exception as ex:  # noqa: BLE001
+                    return self.js({'hata': str(ex)})
             if self.path == '/api/uret':
                 try:
+                    if not body.get('yer_tamam') and (t := st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')),
+                                                                           bool(body.get('analiz'))))['yetmez']:
+                        return self.js({'hata': 'Diskte yer yetmiyor: ' + t['yetmez'] + '. Yer açıp yeniden deneyin ya da seçimi küçültün.'})
                     if not body.get('cakisma_tamam') and (c := st.cakisan(body.get('yollar', []))):
                         return self.js({'cakisma': c})
                     if body.get('bol') and not body.get('analiz'):

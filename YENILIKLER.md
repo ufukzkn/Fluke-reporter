@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.19 — 21.12.2026
+- Rapor üret: seçim yapınca kaç çekimin yeni analiz edileceği, tahmini süre ve gereken disk yeri yazar. Yer yetmiyorsa iş başlatılmaz.
+- Nasıl kullanılır'a "Tek rapor: Rapor üret" bölümü (Toplu raporla farkı dahil).
+
 ## 1.3.18 — 21.12.2026
 - İşlemci kullanım sınırı artık Toplu rapor ve Rapor üret'te, başlatma düğmelerinin yanında da seçilebiliyor.
 - Rapor üret'e "İptal et": iş hemen durur (kopyalama sırasında da); biten analizler kaybolmaz, Devam et ile sürer.
