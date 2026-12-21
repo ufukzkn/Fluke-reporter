@@ -123,7 +123,7 @@ $git = (-not $GitYok) -and (-not $paket) -and (GitBul)   # -GitYok: git olmayan 
 if (-not $git -and -not $GitYok -and -not $paket -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     Bilgi "git yok: yalnız bu kullanıcı için kuruluyor (yönetici izni gerekmez; programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa program zip olarak kurulur."
     if ($true) {
-        winget install -e --id Git.Git --scope user --silent --accept-source-agreements --accept-package-agreements
+        winget install --id Git.Git -e --source winget --scope user --silent --accept-source-agreements --accept-package-agreements
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
         $git = GitBul
         if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); program zip olarak kurulacak." }
