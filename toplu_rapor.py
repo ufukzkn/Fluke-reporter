@@ -720,7 +720,7 @@ def main():
             pass
     is_kok = OUT / '_toplu' / (a.is_adi or mod)
     # ortak analiz arşivi (bilgisayarlar arası; yalnız JSON): işçi süreçler ortam değişkeniyle alır (rapor_index.ortak_analiz)
-    os.environ['FLUKE_ORTAK_ANALIZ'] = str(sis(kok_r) / 'analiz_ortak')
+    os.environ.setdefault('FLUKE_ORTAK_ANALIZ', str(sis(kok_r) / 'analiz_ortak'))   # arayüz verdiyse o (Rapor üret › klasörlere böl: çıktı yerel, depo ortak)
     hedef.mkdir(parents=True, exist_ok=True)
     for d_ in (hedef, hedef.parent):   # eski düzendeki dağınık sistem dosyaları _sistem altına
         try:
