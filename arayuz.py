@@ -1537,39 +1537,10 @@ class State:
             bol.append(f'--- bu bilgisayardaki çalıştırma çıktısı (son 200 satır)\n' + kuyruk(OUT / f'_toplu_{mod}.log', 200))
         bol.append('\n===== yavaş istekler (son 400 satır) =====\n' + kuyruk(YAVAS_LOG, 400))
         bol.append('\n===== şu anki iş parçacıkları =====\n' + is_parcaciklari())
-        try:
-            bol.append(self.sayi_teshisi())
-        except Exception as e:  # noqa: BLE001
-            bol.append(f'\n===== SAYI TEŞHİSİ yapılamadı: {e} =====')
         d = OUT / '_teshis'; d.mkdir(parents=True, exist_ok=True)
         f = d / f'gunluk_{time.strftime("%Y%m%d_%H%M%S")}.txt'
         f.write_text(self.maskele('\n'.join(bol)), encoding='utf-8')
         return f
-
-    def sayi_teshisi(self):
-        """İki bilgisayarın Acil/Öncelikli/İzle sayıları neden farklı (21.12.2026): analiz sürümleri, eşik imzası, fabrika
-        dağılımı, Acil bulgulu her çekim ve arşivdeki her IS2 (göreli yol · boyut · sha başı). Başka bilgisayarın aynı
-        bölümüyle satır satır karşılaştırılır. Görüntü ya da sıcaklık haritası girmez."""
-        import collections
-        import hashlib
-        q = self.idx.q
-        bol = ['\n===== SAYI TEŞHİSİ =====',
-               f'analiz sürümleri: {dict(collections.Counter(r["anahtar"] for r in q("SELECT anahtar FROM analiz")))}',
-               f'eşik imzası: {hashlib.sha256(rapor_index.esik_baytlari()).hexdigest()[:12]} · kullanıcı eşiği: {rapor_index.ESIK_KULLANICI.exists()}',
-               f'sayım imzası dosyası: {(OUT / "_olcum_imza.txt").read_text(encoding="utf-8").strip() if (OUT / "_olcum_imza.txt").exists() else "yok"}']
-        o = self.ozet()
-        bol.append('özet: ' + json.dumps({k: v.get('bulgu') for k, v in (o.get('say') or {}).items()}, ensure_ascii=False))
-        bol.append('fabrika: ' + json.dumps(o.get('fabrika'), ensure_ascii=False))
-        d = q('SELECT COUNT(*) n, COUNT(DISTINCT sha) s FROM dosya')[0]
-        bol.append(f'dosya {d["n"]} · benzersiz çekim {d["s"]} · ölçümlü çekim {q("SELECT COUNT(DISTINCT sha) n FROM olcum")[0]["n"]}')
-        bol.append('--- Acil bulgulu çekimler: yol | sha | hizalama | Acil sayısı | en sıcak')
-        for r in q("""SELECT d.yol, o.sha, a.hiza, COUNT(*) n, MAX(o.tmax) t FROM olcum o JOIN analiz a ON a.sha=o.sha
-                      JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE o.sev='Acil' GROUP BY o.sha ORDER BY d.yol"""):
-            bol.append(f'A | {r["yol"]} | {r["sha"][:12]} | {r["hiza"]} | {r["n"]} | {r["t"]}')
-        bol.append('--- arşivdeki IS2: yol | boyut | sha')
-        for r in q('SELECT yol, boyut, sha FROM dosya ORDER BY yol'):
-            bol.append(f'D | {r["yol"]} | {r["boyut"]} | {(r["sha"] or "")[:12]}')
-        return '\n'.join(bol)
 
     def maskele(self, metin):
         """Paket herkese açık depoya gider: arşiv/çıktı yolları, sunucu adı/IP, bilgisayar ve kullanıcı adları gizlenir.
