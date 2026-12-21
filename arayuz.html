@@ -79,7 +79,9 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .tp-ar{padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tp-ar code{overflow-wrap:anywhere;flex:1 1 260px}
 .tp-c .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.tp-c .eylem{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .card{background:var(--surf);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh)}
-.oz{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin:0 0 22px}
+.oz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;margin:0 0 12px}
+.agac{margin:0 0 4px}.agac td.k{white-space:nowrap}.agac tr.ag0 td{font-weight:600}.agac tr.ag2 td{font-size:12.5px}.agok{display:inline-block;width:16px;color:var(--mut)}
+.agn{font:inherit;font-variant-numeric:tabular-nums;background:none;border:0;padding:1px 6px;border-radius:5px;cursor:pointer;color:inherit}.agn[style*="--c"]{color:var(--c);font-weight:600}.agn:hover{background:color-mix(in srgb,currentColor 14%,transparent);text-decoration:underline}
 .ozs{display:grid;gap:8px}.ozk{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surf);border-radius:10px}
 .ozk b{grid-row:span 2;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}.ozk small{color:var(--mut,#8a919c)}.ozk:hover{border-color:var(--c)}
 .ozc{border:1px solid var(--line);background:var(--surf);border-radius:10px;padding:10px 14px;min-width:0}.ozh{font-weight:600;margin-bottom:6px}
@@ -358,7 +360,8 @@ $('#ren').onclick=async()=>{const b=$('#ren');if(b.classList.contains('calis'))r
 const PG={};
 /* sorts: başlık sütunlarıyla aynı sırada, sütunun sıralama değeri (r=>…) ya da null. Sıralama dizinin kendisinde yapılır,
    böylece satırların i indeksiyle çağrılan işlevler (openP(i) vb.) doğru kayda gider. Tık: artan → azalan → varsayılan. */
-function paged(key,el,rows,head,rowFn,empty,sorts){const o=PG[key]=Object.assign(PG[key]||{p:0,n:50,sk:null,sd:1},{el,rows,head,rowFn,empty,sorts:sorts||[]});
+function pgN(key){try{const v=+localStorage.getItem('pg_n_'+key);if(v)return v}catch(e){}return key==='durum'?10:50}
+function paged(key,el,rows,head,rowFn,empty,sorts){const o=PG[key]=Object.assign(PG[key]||{p:0,n:pgN(key),sk:null,sd:1},{el,rows,head,rowFn,empty,sorts:sorts||[]});
  o.orig=rows.slice();sirala(o);o.p=Math.min(o.p,Math.max(0,Math.ceil(rows.length/o.n)-1));drawPg(key)}
 const TRC=new Intl.Collator('tr',{numeric:true,sensitivity:'base'});
 function sirala(o){const f=o.sk!=null&&o.sorts[o.sk];const R=o.rows;
@@ -373,7 +376,7 @@ function suzVar(D){return Object.entries(D).some(([id,v])=>{const e=$(id);return
 function suzKaydet(k,D){try{sessionStorage.setItem('suz_'+k,JSON.stringify(Object.fromEntries(Object.keys(D).map(id=>{const e=$(id);return[id,e?(e.type==='checkbox'?e.checked:e.value):D[id]]}))))}catch(e){}}
 function suzYukle(k,D){try{const v=JSON.parse(sessionStorage.getItem('suz_'+k)||'null');if(v)Object.entries(v).forEach(([id,x])=>{const e=$(id);if(e)e.type==='checkbox'?e.checked=x:e.value=x})}catch(e){}}
 function suzSifirla(D,fn){Object.entries(D).forEach(([id,v])=>{const e=$(id);if(e)e.type==='checkbox'?e.checked=v:e.value=v});fn()}
-const AD={'#ag':'','#aa':'','#at':'','#ay':'','#as':'b','#am':'','#ad':'','#aq':'','#agr':false},ID={'#ih':'','#iu':'','#it':'','#iv':'','#iq':'','#is':false,'#in':false};
+const AD={'#ag':'','#aa':'','#aalt':'','#at':'','#ay':'','#as':'b','#am':'','#ad':'','#aq':'','#agr':false},ID={'#ih':'','#iu':'','#it':'','#iv':'','#iq':'','#is':false,'#in':false};
 function thSus(key){const o=PG[key],ths=o.el.querySelectorAll('table tr:first-child th');
  ths.forEach((th,k)=>{if(!o.sorts[k])return;const on=o.sk===k,ar=document.createElement('span');ar.className='ar';ar.setAttribute('aria-hidden','true');
   ar.textContent=on&&o.sd===-1?'▼':'▲';th.classList.add('srt');th.tabIndex=0;th.title='Sırala';
@@ -385,8 +388,8 @@ function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o
  const nums=[...new Set([0,1,o.p-1,o.p,o.p+1,pc-2,pc-1])].filter(i=>i>=0&&i<pc).sort((x,y)=>x-y);let pb='',prev=-1;
  nums.forEach(i=>{if(i-prev>1)pb+='<span>…</span>';pb+=`<button class="${i==o.p?'on':''}" onclick="pgGo('${key}',${i})">${i+1}</button>`;prev=i});
  const bar=`<div class="pg"><span>${a+1}–${b} / ${N}</span><span class="sp"></span><button onclick="pgGo('${key}',${o.p-1})" ${o.p==0?'disabled':''} aria-label="önceki">${IC.sol}</button>${pb}<button onclick="pgGo('${key}',${o.p+1})" ${o.p>=pc-1?'disabled':''} aria-label="sonraki">${IC.sag}</button>
- <select onchange="PG['${key}'].n=+this.value;PG['${key}'].p=0;drawPg('${key}')">${[25,50,100,250].map(n=>`<option value="${n}" ${n==o.n?'selected':''}>${n} / sayfa</option>`).join('')}</select></div>`;
- o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>25?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
+ <select onchange="PG['${key}'].n=+this.value;PG['${key}'].p=0;try{localStorage.setItem('pg_n_${key}',this.value)}catch(e){};drawPg('${key}')">${[10,25,50,100,250].map(n=>`<option value="${n}" ${n==o.n?'selected':''}>${n} / sayfa</option>`).join('')}</select></div>`;
+ o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>10?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
 function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
 /* ---------------- yönlendirme */
 const TABS={durum:'Özet',toplu:'Toplu rapor',inceleme:'Bulgular',raporlar:'Raporlar',esik:'Eşikler',kilavuz:'Nasıl kullanılır',ayarlar:'Ayarlar'};
@@ -504,14 +507,28 @@ document.addEventListener('click',e=>{const c=e.target;if(!(c instanceof HTMLInp
   for(let k=i;k<=j;k++){const x=L[k];if(x!==c&&x.checked!==c.checked){x.checked=c.checked;x.dispatchEvent(new Event('change',{bubbles:true}))}}
   getSelection()?.removeAllRanges();if(j-i>0)toast(`${j-i+1} satır ${c.checked?'seçildi':'bırakıldı'}`)}
  sonTik={kap,el:c}},true);
-function araGit(f){window._araOn=f;go('arama')}
+function araGit(f){window._araOn=f;if(location.hash==='#arama')arama();else go('arama')}   // zaten Bulgular'daysa hash değişmez: elle yenile
 async function ozetCiz(){const el=$('#ozet');if(!el)return;const O=window._OZ||(window._OZ=await J('api/ozet'));if(!$('#ozet'))return;
  const S=O.say,lv=[['Acil','Acil','hemen müdahale'],['Öncelikli','Öncelikli','planlı duruşta'],['İzle','b','sonraki bakımda']];
  const mx=Math.max(1,...O.fabrika.map(f=>f.acil+f.oncelikli+f.izle));
  el.innerHTML=`<h1 style="margin-bottom:10px">Bulgu özeti</h1><div class="oz"><div class="ozs">${lv.map(([k,f,a])=>{const v=S[k]||{bulgu:0,pano:0,cekim:0};return `<button class="ozk" style="--c:${SC[k]}" onclick="araGit({'#as':'${f}'})" title="${k==='İzle'?'Bütün bulgular listelenir':k==='Öncelikli'?'Öncelikli ve Acil bulgular listelenir':'Acil bulgular listelenir'}"><b>${v.bulgu}</b><span><i class="dot" style="background:${SC[k]}"></i>${k} bulgu</span><small>${v.pano} panoda · ${a}</small></button>`}).join('')}</div>
  <div class="ozc"><div class="ozh">En sıcak Acil noktalar</div>${O.en_sicak.map(r=>`<a class="ozr" href="#incele/${r.sha}" title="${esc(r.aciklama||'')}"><img src="api/rimg?sha=${r.sha}&t=t" loading="lazy" alt=""><span class="ozt"><b>${esc(r.pano)}</b> <span class="sub">${esc(r.ad||'')}</span><br><span class="sub">${esc(r.eleman||'')}${r.n>1?` · +${r.n-1} Acil daha`:''}</span></span><b class="ozd">${Math.round(r.tmax)} °C</b></a>`).join('')||'<p class="sub">Acil bulgu yok</p>'}</div>
- <div class="ozc"><div class="ozh">Fabrikalara göre</div>${O.fabrika.map(f=>{const t=f.acil+f.oncelikli+f.izle;return `<button class="ozf" onclick="araGit({'#ag':'${esc(f.grup)}','#as':'b'})"><span class="ozg">${esc(f.grup)}</span><span class="ozb" style="width:${100*t/mx}%">${[['acil','Acil'],['oncelikli','Öncelikli'],['izle','İzle']].map(([a,k])=>f[a]?`<i style="flex:${f[a]};background:${SC[k]}" title="${k}: ${f[a]}"></i>`:'').join('')}</span><span class="n">${f.acil?`<b style="color:var(--acil-yazi)">${f.acil}</b> / `:''}${t}</span></button>`}).join('')}
- <p class="sub" style="margin:8px 0 0">Analiz edilmiş ${O.cekim_analiz.toLocaleString('tr')} çekimden; kalanlar analiz edilince sayılar artabilir.</p></div></div>`}
+ </div>${agacHTML(O)}
+ <p class="sub" style="margin:6px 0 0">Analiz edilmiş ${O.cekim_analiz.toLocaleString('tr')} çekimden; kalanlar analiz edilince sayılar artabilir.</p>`}
+/* Özet ağacı: grup › alan (ADP: fabrika › trafo). Sayıya tıklayınca o kapsam ve seviyeyle Bulgular açılır (21.12.2026) */
+const AGAC_ACIK=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('agac')||'[]')}catch(e){return[]}})());
+function agacAc(k){AGAC_ACIK.has(k)?AGAC_ACIK.delete(k):AGAC_ACIK.add(k);try{sessionStorage.setItem('agac',JSON.stringify([...AGAC_ACIK]))}catch(e){}const el=$('#agac');if(el&&window._OZ)el.outerHTML=agacHTML(window._OZ)}
+function agacGit(g,a,t,s){araGit({'#ag':g,'#aa':a,'#aalt':t,'#as':s})}
+function agacHTML(O){const T={},top=n=>({acil:0,oncelikli:0,izle:0,pano:0,c:{},...n});
+ (O.agac||[]).forEach(r=>{const g=T[r.grup]=T[r.grup]||top({}),a=g.c[r.alan]=g.c[r.alan]||top({});const yap=x=>{x.acil+=r.acil;x.oncelikli+=r.oncelikli;x.izle+=r.izle;x.pano+=r.pano};yap(g);yap(a);if(r.alt){const t=a.c[r.alt]=a.c[r.alt]||top({});yap(t)}});
+ const mx=Math.max(1,...Object.values(T).map(v=>v.acil+v.oncelikli+v.izle)),q=s=>esc(s).replace(/'/g,'&#39;');
+ const sat=(ad,v,lv,yol,anahtar)=>{const alt=Object.keys(v.c).length,ac=AGAC_ACIK.has(anahtar),t=v.acil+v.oncelikli+v.izle,[g,a,tr]=yol.map(q),git=s=>`onclick="event.stopPropagation();agacGit('${g}','${a||''}','${tr||''}','${s}')"`;
+  return `<tr class="${alt?'click':''} ag${lv}" ${alt?`onclick="agacAc('${q(anahtar)}')"`:''}><td class="k" style="padding-left:${8+lv*22}px">${alt?`<span class="agok">${ac?'▾':'▸'}</span>`:'<span class="agok"></span>'}${esc(ad)}</td><td class="n sub">${v.pano}</td>
+  ${[['acil','Acil','Acil'],['oncelikli','=Öncelikli','Öncelikli'],['izle','=İzle','İzle']].map(([k,s,n])=>v[k]?`<td class="n"><button class="agn" style="--c:${SC[n]}" ${git(s)} title="${n} bulguları listele">${v[k]}</button></td>`:'<td class="n z">·</td>').join('')}
+  <td class="n"><button class="agn" ${git('b')} title="Bütün bulguları listele">${t}</button></td><td><div class="ozb" style="width:${Math.max(2,100*t/mx)}%">${[['acil','Acil'],['oncelikli','Öncelikli'],['izle','İzle']].map(([k,n])=>v[k]?`<i style="flex:${v[k]};background:${SC[n]}" title="${n}: ${v[k]}"></i>`:'').join('')}</div></td></tr>`+
+  (ac?Object.keys(v.c).sort(TRC.compare).map(c=>sat(c,v.c[c],lv+1,[...yol,c],anahtar+'|'+c)).join(''):'')};
+ return `<div id="agac" class="tbl agac"><table><tr><th>Grup › alan <span class="sub" style="font-weight:400">(satıra tıklayınca açılır; sayıya tıklayınca bulgular listelenir)</span></th><th class="n">Pano</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th class="n">Toplam</th><th style="width:26%"></th></tr>
+ ${Object.keys(T).sort(TRC.compare).map(g=>sat(g,T[g],0,[g],g)).join('')}</table></div>`}
 async function secAnaliz(){const L=DL.filter(p=>p.cekim>(p.analizli||0)),Y=L.flatMap(p=>p.yollar);if(!Y.length)return toast('Listedeki panoların hepsi zaten analiz edilmiş');
  const n=L.reduce((t,p)=>t+p.cekim-(p.analizli||0),0);if(!await dlg({baslik:'Listelenenleri analiz et',metin:'Listedeki panoların henüz analiz edilmemiş çekimleri analiz edilir; rapor üretilmez.',ozet:[[L.length,'pano'],[n,'yeni analiz'],[sureTah(n),'süre']],not:'Bu sürede bilgisayar yavaşlayabilir. İş Raporlar › Rapor üret / İşler sayfasında izlenir; duraklatılabilir.',tamam:'Analizi başlat'}))return;
  const r=await uretPost({yollar:Y,kapsam:`Analiz: ${L.length} pano`,ensemble:false,analiz:true});if(r.iptal)return;if(r.hata)return toast(r.hata);isGit(r)}
@@ -535,14 +552,21 @@ async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükle
 /* ---------------- Arama */
 let AR=[];
 function arama(){$('#main').innerHTML=`<h1>Bulgu listesi</h1><p class="lead">Satır başına bir bulgu; bir çekimde birden çok olabilir. <span class="sub" style="cursor:help" title="Çekim bazında filtrelemek için Çekimler sekmesi. Örnek: Grup = Üretim 1, Eleman türü = PLC / modül, Seviye = Öncelikli veya Acil. Satıra tıklayınca çekim açılır.">ⓘ</span></p>
- <div class="filters"><label>Grup<select id="ag">${opts(OPT.grup,'Tümü')}</select></label><label>Alan<select id="aa">${opts(OPT.alan,'Tümü')}</select></label>
+ <div class="filters"><label>Grup<select id="ag">${opts(OPT.grup,'Tümü')}</select></label><label>Alan<select id="aa"></select></label><label id="aaltl" hidden title="ADP–Kompanzasyon panolarının trafosu (pano kodundan)">Trafo<select id="aalt"></select></label>
  <label>Eleman türü<select id="at">${opts(OPT.eleman,'Tümü')}</select></label>
- <label title="Acil > Öncelikli > İzle; Normal sınırın altındaki ölçümlerdir, bulgu sayılmaz">Seviye<select id="as"><option value="b" selected>Bulgular (İzle, Öncelikli, Acil)</option><option value="Öncelikli">Öncelikli veya Acil</option><option value="Acil">Yalnız Acil</option><option value="Normal">Yalnız Normal (bulgu değil)</option><option value="">Tüm ölçümler</option></select></label>
+ <label title="Acil > Öncelikli > İzle; Normal sınırın altındaki ölçümlerdir, bulgu sayılmaz">Seviye<select id="as"><option value="b" selected>Bulgular (İzle, Öncelikli, Acil)</option><option value="Öncelikli">Öncelikli veya Acil</option><option value="Acil">Yalnız Acil</option><option value="=Öncelikli">Yalnız Öncelikli</option><option value="=İzle">Yalnız İzle</option><option value="Normal">Yalnız Normal (bulgu değil)</option><option value="">Tüm ölçümler</option></select></label>
  <label title="Bulgu elemanın kendisinde mi, elemana bağlanan bir sıcak noktada mı, yoksa hiçbir elemana bağlanamayan bir noktada mı">Sıcak noktanın yeri<select id="ay"><option value="">Tümü</option><option value="eleman">Elemanın kendisi</option><option value="bagli">Elemana bağlı nokta (sıra içi, yanı, altı/üstü)</option><option value="taninmadi">Elemana bağlanamayan nokta</option><option value="disari">Eleman alanı dışında (pano dışı olabilir)</option><option value="hizasiz">Hizalama yok (eleman okunamadı)</option><option value="hizli">Hızlı tarama noktası</option></select></label>
  <label>Tmax ≥ °C<input id="am" type="number" style="width:80px"></label><label title="Pano içi ortama göre fark">ΔT ortam ≥<input id="ad" type="number" style="width:70px"></label><label style="flex:1 1 200px;max-width:320px">Pano / metin<input id="aq" type="search" placeholder="kod, ad, gerekçe"></label><label class="chk" title="Aynı fotoğraftaki bulgular tek satırda: en kritik olanı gösterilir, diğerleri sayılır"><input type="checkbox" id="agr"> çekime göre grupla</label>
- <button class="btn ghost" id="atm" hidden onclick="suzSifirla(AD,al)">${IC.kapat}Filtreleri temizle</button><span class="sp"></span><button class="btn" onclick="aramaUret()">${IC.rapor}Sonuçlardan rapor</button></div><div id="al"></div>`;
- ['#ag','#aa','#at','#ay','#as','#am','#ad','#agr'].forEach(s=>$(s).onchange=al);suzYukle('arama',AD);$('#aq').oninput=al;if(window._araOn){for(const[k,v] of Object.entries(window._araOn))if($(k))$(k).value=v;window._araOn=null}al()}
-async function al(){$('#atm').hidden=!suzVar(AD);const p={grup:$('#ag').value,alan:$('#aa').value,eleman:$('#at').value,yer:$('#ay').value,dtmin:$('#ad').value,sev:$('#as').value,tmin:$('#am').value,q:$('#aq').value};
+ <button class="btn ghost" id="atm" hidden onclick="suzSifirla(AD,()=>{alanDoldur();al()})">${IC.kapat}Filtreleri temizle</button><span class="sp"></span><button class="btn" onclick="aramaUret()">${IC.rapor}Sonuçlardan rapor</button></div><div id="al"></div>`;
+ ['#at','#ay','#as','#am','#ad','#agr','#aalt'].forEach(s=>$(s).onchange=al);$('#ag').onchange=()=>{alanDoldur();al()};$('#aa').onchange=()=>{trafoDoldur();al()};
+ alanDoldur();suzYukle('arama',AD);alanDoldur(1);$('#aq').oninput=al;
+ if(window._araOn){const f=window._araOn;window._araOn=null;for(const[k,v] of Object.entries(f)){if(k==='#aa')alanDoldur(1);if(k==='#aalt')trafoDoldur(1);if($(k))$(k).value=v}alanDoldur(1)}al()}
+/* Alan seçenekleri seçili gruba göre (ADP'de fabrika ÖÇT/Ü1/…; altında trafo). keep: mevcut seçimi koru */
+function alanDoldur(keep){const g=$('#ag').value,e=$('#aa'),v=keep?e.value:'',L=uniq((OPT.alanlar||[]).filter(r=>!g||r[0]===g).map(r=>r[1])).sort(TRC.compare);
+ e.innerHTML=opts(L,'Tümü');e.value=L.includes(v)?v:'';trafoDoldur(keep)}
+function trafoDoldur(keep){const g=$('#ag').value,a=$('#aa').value,e=$('#aalt'),v=keep?e.value:'',L=uniq((OPT.alanlar||[]).filter(r=>r[2]&&(!g||r[0]===g)&&(!a||r[1]===a)).map(r=>r[2])).sort(TRC.compare);
+ e.innerHTML=opts(L,'Tümü');e.value=L.includes(v)?v:'';$('#aaltl').hidden=!L.length}
+async function al(){$('#atm').hidden=!suzVar(AD);const p={grup:$('#ag').value,alan:$('#aa').value,alt:$('#aalt').value,eleman:$('#at').value,yer:$('#ay').value,dtmin:$('#ad').value,sev:$('#as').value,tmin:$('#am').value,q:$('#aq').value};
  suzKaydet('arama',AD);AR=await J('api/ara?'+qs(p));if(PG.arama)PG.arama.p=0;
  if($('#agr').checked){const g=new Map();AR.forEach(r=>{const x=g.get(r.sha);if(!x)g.set(r.sha,Object.assign({},r,{_n:0}));else{x._n++;if(SEVR[r.sev]>SEVR[x.sev]||(r.sev===x.sev&&r.tmax>x.tmax))g.set(r.sha,Object.assign({},r,{_n:x._n}))}});AR=[...g.values()]}
  paged('arama',$('#al'),AR,'<tr><th>Seviye</th><th>Pano</th><th>Grup › alan</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Tarih</th><th>Gerekçe</th></tr>',

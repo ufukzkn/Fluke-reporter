@@ -66,6 +66,12 @@ PY = sys.executable
 BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman alanı dışında' OR o.eleman LIKE '%hizalama yok' "
                "OR o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')")
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
+# ADP–Kompanzasyon'da alan klasörü yok (panolar doğrudan grubun altında); alt yapı pano kodunda: OCT-TR23ADP1, U1-TR11ADP3 →
+# fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafo (TR23, TR11). Özet ağacı ve Bulgular filtresi bunları alan / alt alan gibi kullanır (21.12.2026).
+ALANQ = ("(CASE WHEN d.grup LIKE 'ADP%' THEN (CASE upper(substr(d.pano,1,instr(d.pano,'-')-1)) WHEN 'OCT' THEN 'ÖÇT' WHEN 'U1' THEN 'Ü1' "
+         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE d.alan END)")
+ALTQ = ("(CASE WHEN d.grup LIKE 'ADP%' AND instr(upper(d.pano),'ADP')>instr(d.pano,'-')+1 "
+        "THEN upper(substr(d.pano,instr(d.pano,'-')+1,instr(upper(d.pano),'ADP')-instr(d.pano,'-')-1)) ELSE '' END)")
 ISLER_F = OUT / '_isler.json'
 DURUM_ONB = OUT / '_durum_onbellek.json'   # son arşiv taramasının sonucu: açılışta hemen gösterilir
 TOPLU_ONB = OUT / '_toplu_onbellek.json'   # son toplu durum (aynı amaçla)
@@ -785,7 +791,7 @@ class State:
     # -- sorgular
     def ara(self, a):
         w, v = ['1=1'], []
-        for k, col in (('grup', 'd.grup'), ('alan', 'd.alan'), ('eleman', 'o.eleman')):
+        for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ), ('eleman', 'o.eleman')):
             if a.get(k):
                 w.append(f'{col}=?'); v.append(a[k])
         if a.get('nokta') == '1':
@@ -807,11 +813,13 @@ class State:
             w.append(f"({SEVQ.replace('sev', 'o.sev')}) <= ?"); v.append(0 if s == 'Acil' else 1)
         elif s == 'Normal':
             w.append("o.sev='Normal'")
+        elif s in ('=Öncelikli', '=İzle'):   # Özet ağacındaki sayılar tam bu seviyeyi sayar
+            w.append('o.sev=?'); v.append(s[1:])
         if a.get('tmin'):
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
         if a.get('q'):
             w.append("(d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)"); v += [f"%{a['q']}%"] * 4
-        sql = (f"SELECT o.*, d.yol, d.grup, d.alan, d.pano, d.ad, substr(d.tarih,1,10) tarih FROM olcum o "
+        sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 3000")
         return self.idx.q(sql, v)
@@ -866,7 +874,10 @@ class State:
         top = self.idx.q(f"SELECT o.sha, MAX(o.tmax) tmax, o.eleman, o.aciklama, d.grup, d.pano, d.ad, d.yol, "
                          f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil') n FROM olcum o {J} "
                          "WHERE o.sev='Acil' GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")
-        return {'say': say, 'fabrika': fab, 'en_sicak': top,
+        # grup → alan (ADP: fabrika) → trafo ağacı: her düğümde Acil / Öncelikli / İzle bulgu sayısı ve pano sayısı
+        agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
+                          f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
+        return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac,
                 'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n']}
 
     def incele(self, sha):
@@ -2347,7 +2358,8 @@ def make_handler(st):
             if p == '/api/secenek':
                 q = st.idx.q
                 return self.js({'grup': [r['grup'] for r in q('SELECT DISTINCT grup FROM dosya ORDER BY 1')],
-                                'alan': [r['alan'] for r in q('SELECT DISTINCT alan FROM dosya ORDER BY 1')],
+                                'alan': [r['alan'] for r in q(f'SELECT DISTINCT {ALANQ} alan FROM dosya d ORDER BY 1')],
+                                'alanlar': [[r['grup'], r['alan'], r['alt']] for r in q(f'SELECT DISTINCT d.grup, {ALANQ} alan, {ALTQ} alt FROM dosya d')],
                                 'eleman': [r['eleman'] for r in q("SELECT DISTINCT eleman FROM olcum WHERE tur!='_nokta' ORDER BY 1")],
                                 'etiketler': ETIKETLER})
             if p == '/api/ozet':
