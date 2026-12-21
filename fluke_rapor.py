@@ -499,12 +499,17 @@ def classify(an):
 
 
 def measurement_rows(an):
-    """Arama indeksine giden satırlar: (no, tür, eleman, tmax, dt, kritiklik, açıklama)."""
+    """Arama indeksine giden satırlar: (no, tür, eleman, tmax, dt, kritiklik, açıklama).
+    Sıcaklık çözümü şüpheliyse (an['suspect']) raporda olduğu gibi kritiklik yok: elemanların kendi 'sev'i (classify ham
+    sonucu) Özet/Bulgular'a Acil diye girmesin (21.12.2026: 3 çekimde 9 doğrulanmamış Acil, rapor 147 · Özet 156)."""
     fmap = {f['no']: f for f in an['findings'] if f['no']}
     rows = []
     for k, d in enumerate(an['dets'], 1):
         if 'tmax' in d:
             f = fmap.get(k)
+            if an.get('suspect'):
+                rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), 'Normal', 'sıcaklık doğrulanmadı (çözüm şüpheli)'))
+                continue
             rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else ''))
     for f in an['findings']:
         if not f['no']:
