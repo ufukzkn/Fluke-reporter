@@ -80,7 +80,7 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .tp-c .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.tp-c .eylem{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .card{background:var(--surf);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh)}
 .oz{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px;margin:0 0 12px}
-.agac{margin:0 0 4px}.agac td.k{white-space:nowrap}.agac tr.ag0 td{font-weight:600}.agac tr.ag2 td{font-size:12.5px}.agok{display:inline-block;width:16px;color:var(--mut)}
+.agac{margin:0 0 4px;overflow-anchor:none}.agac .ozb i{cursor:pointer}.agac .ozb i:hover{filter:brightness(1.25)}#agip{position:fixed;z-index:50;pointer-events:none;background:var(--surf);border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}.agac td.k{white-space:nowrap}.agac tr.ag0 td{font-weight:600}.agac tr.ag2 td{font-size:12.5px}.agok{display:inline-block;width:16px;color:var(--mut)}
 .agn{font:inherit;font-variant-numeric:tabular-nums;background:none;border:0;padding:1px 6px;border-radius:5px;cursor:pointer;color:inherit}.agn[style*="--c"]{color:var(--c);font-weight:600}.agn:hover{background:color-mix(in srgb,currentColor 14%,transparent);text-decoration:underline}
 .ozs{display:grid;gap:8px}.ozk{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:10px 14px;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--surf);border-radius:10px}
 .ozk b{grid-row:span 2;font-size:30px;line-height:1;font-variant-numeric:tabular-nums}.ozk small{color:var(--mut,#8a919c)}.ozk:hover{border-color:var(--c)}
@@ -517,15 +517,19 @@ async function ozetCiz(){const el=$('#ozet');if(!el)return;const O=window._OZ||(
  <p class="sub" style="margin:6px 0 0">Analiz edilmiş ${O.cekim_analiz.toLocaleString('tr')} çekimden; kalanlar analiz edilince sayılar artabilir.</p>`}
 /* Özet ağacı: grup › alan (ADP: fabrika › trafo). Sayıya tıklayınca o kapsam ve seviyeyle Bulgular açılır (21.12.2026) */
 const AGAC_ACIK=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('agac')||'[]')}catch(e){return[]}})());
-function agacAc(k){AGAC_ACIK.has(k)?AGAC_ACIK.delete(k):AGAC_ACIK.add(k);try{sessionStorage.setItem('agac',JSON.stringify([...AGAC_ACIK]))}catch(e){}const el=$('#agac');if(el&&window._OZ)el.outerHTML=agacHTML(window._OZ)}
+function agacAc(k){AGAC_ACIK.has(k)?AGAC_ACIK.delete(k):AGAC_ACIK.add(k);try{sessionStorage.setItem('agac',JSON.stringify([...AGAC_ACIK]))}catch(e){}const el=$('#agac');if(!el||!window._AGO)return;const y=scrollY;el.outerHTML=agacHTML(window._AGO);scrollTo(0,y)}   // tarayıcının kaydırma sabitlemesi sayfayı kaydırıp ikinci tıklamayı başka satıra düşürüyordu
+/* çubuk parçasının üstüne gelince renkli ipucu: "Acil 102 · %13" */
+document.addEventListener('mouseover',e=>{const i=e.target.closest&&e.target.closest('[data-ip]');let t=$('#agip');if(!i){if(t)t.hidden=true;return}
+ if(!t){t=document.createElement('div');t.id='agip';document.body.appendChild(t)}const[n,v,y]=i.dataset.ip.split('|');t.innerHTML=`<b style="color:${SC[n]}">${esc(n)} ${v}</b><span class="sub"> · %${y}</span>`;t.hidden=false;
+ const r=i.getBoundingClientRect();t.style.left=Math.min(innerWidth-t.offsetWidth-8,r.left+r.width/2-t.offsetWidth/2)+'px';t.style.top=(r.top-t.offsetHeight-6)+'px'});
 function agacGit(g,a,t,s){araGit({'#ag':g,'#aa':a,'#aalt':t,'#as':s})}
-function agacHTML(O){const T={},top=n=>({acil:0,oncelikli:0,izle:0,pano:0,c:{},...n});
+function agacHTML(O){window._AGO=O;const T={},top=n=>({acil:0,oncelikli:0,izle:0,pano:0,c:{},...n});
  (O.agac||[]).forEach(r=>{const g=T[r.grup]=T[r.grup]||top({}),a=g.c[r.alan]=g.c[r.alan]||top({});const yap=x=>{x.acil+=r.acil;x.oncelikli+=r.oncelikli;x.izle+=r.izle;x.pano+=r.pano};yap(g);yap(a);if(r.alt){const t=a.c[r.alt]=a.c[r.alt]||top({});yap(t)}});
  const mx=Math.max(1,...Object.values(T).map(v=>v.acil+v.oncelikli+v.izle)),q=s=>esc(s).replace(/'/g,'&#39;');
  const sat=(ad,v,lv,yol,anahtar)=>{const alt=Object.keys(v.c).length,ac=AGAC_ACIK.has(anahtar),t=v.acil+v.oncelikli+v.izle,[g,a,tr]=yol.map(q),git=s=>`onclick="event.stopPropagation();agacGit('${g}','${a||''}','${tr||''}','${s}')"`;
   return `<tr class="${alt?'click':''} ag${lv}" ${alt?`onclick="agacAc('${q(anahtar)}')"`:''}><td class="k" style="padding-left:${8+lv*22}px">${alt?`<span class="agok">${ac?'▾':'▸'}</span>`:'<span class="agok"></span>'}${esc(ad)}</td><td class="n sub">${v.pano}</td>
   ${[['acil','Acil','Acil'],['oncelikli','=Öncelikli','Öncelikli'],['izle','=İzle','İzle']].map(([k,s,n])=>v[k]?`<td class="n"><button class="agn" style="--c:${SC[n]}" ${git(s)} title="${n} bulguları listele">${v[k]}</button></td>`:'<td class="n z">·</td>').join('')}
-  <td class="n"><button class="agn" ${git('b')} title="Bütün bulguları listele">${t}</button></td><td><div class="ozb" style="width:${Math.max(2,100*t/mx)}%">${[['acil','Acil'],['oncelikli','Öncelikli'],['izle','İzle']].map(([k,n])=>v[k]?`<i style="flex:${v[k]};background:${SC[n]}" title="${n}: ${v[k]}"></i>`:'').join('')}</div></td></tr>`+
+  <td class="n"><button class="agn" ${git('b')} title="Bütün bulguları listele">${t}</button></td><td><div class="ozb" style="width:${Math.max(2,100*t/mx)}%">${[['acil','Acil','Acil'],['oncelikli','Öncelikli','=Öncelikli'],['izle','İzle','=İzle']].map(([k,n,s])=>v[k]?`<i style="flex:${v[k]};background:${SC[n]}" data-ip="${n}|${v[k]}|${Math.round(100*v[k]/t)}" ${git(s)}></i>`:'').join('')}</div></td></tr>`+
   (ac?Object.keys(v.c).sort(TRC.compare).map(c=>sat(c,v.c[c],lv+1,[...yol,c],anahtar+'|'+c)).join(''):'')};
  return `<div id="agac" class="tbl agac"><table><tr><th>Grup › alan <span class="sub" style="font-weight:400">(satıra tıklayınca açılır; sayıya tıklayınca bulgular listelenir)</span></th><th class="n">Pano</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th class="n">Toplam</th><th style="width:26%"></th></tr>
  ${Object.keys(T).sort(TRC.compare).map(g=>sat(g,T[g],0,[g],g)).join('')}</table></div>`}
@@ -851,8 +855,8 @@ async function isIzle(){clearTimeout(window._ji);let JS=[],TT=null;try{JS=await 
  if(TT)TT.modlar.forEach(m=>{if(TP_SON[m.mod]&&!m.calisiyor){bildirToplu(m);if(!m.durduruldu)OTO_TP.add(m.mod)}TP_SON[m.mod]=!!m.calisiyor});
  if(TT&&OTO_TP.size&&!tpAkt&&!(TT.kuyruk||[]).length)otoToparla([...OTO_TP]);
  const jd=j=>j.teslim_suruyor?'teslimde':j.durum;const akt=JS.filter(j=>['calisiyor','duraklatiliyor','kopyalaniyor','teslimde'].includes(jd(j)));window._akt=akt.length;window._tpAkt=tpAkt;isRozet();
- JS.forEach(j=>{const o=IS_SON[j.id],d=jd(j);if(['calisiyor','kopyalaniyor','teslimde'].includes(o)&&!['calisiyor','duraklatiliyor','kopyalaniyor','teslimde','iptal'].includes(d))bildir(j);IS_SON[j.id]=d});
- if(JS.some(j=>IS_SON[j.id]&&j.durum==='bitti'))window._OZ=null;
+ let yeniBitti=false;JS.forEach(j=>{const o=IS_SON[j.id],d=jd(j);if(o&&o!==d&&d==='bitti')yeniBitti=true;if(['calisiyor','kopyalaniyor','teslimde'].includes(o)&&!['calisiyor','duraklatiliyor','kopyalaniyor','teslimde','iptal'].includes(d))bildir(j);IS_SON[j.id]=d});
+ if(yeniBitti)window._OZ=null;   // eskiden listede bitmiş iş oldukça her yoklamada siliniyordu: Özet ağacı tıklamaya yanıt vermiyordu
  window._ji=setTimeout(isIzle,akt.length||tpAkt?3000:20000)}
 function isRozet(){[['raporlar',window._akt,'iş çalışıyor'],['toplu',window._tpAkt,'toplu üretim çalışıyor']].forEach(([k,n,t])=>{const b=document.querySelector(`#nav button[data-k="${k}"]`);if(!b)return;b.querySelector('.isr')?.remove();
  if(n)b.insertAdjacentHTML('beforeend',`<span class="isr" title="${n} ${t}"><i></i>${n}</span>`)})}
