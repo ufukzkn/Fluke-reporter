@@ -702,16 +702,17 @@ function uret(){const P=D.durum.filter(p=>p.yollar.length);const T={};
  <div class="card sys" id="sys"><span class="sub">Ekran kartı denetleniyor…</span></div>
  <div class="filters"><label style="flex:1 1 240px;max-width:380px">Rapor adı<input id="uk" placeholder="ör. Üretim 4 pres + fırın"></label>
  <label title="Yalnız analiz: çekimler analiz edilir, bulgular Bulgular sayfasına düşer; PDF/Excel yazılmaz">İşlem<select id="ui" onchange="islemDeg()"><option value="r">Rapor üret</option><option value="a">Yalnız analiz et (rapor yok)</option></select></label>
- <label>Analiz yöntemi<select id="ue"><option value="">Tek model (önerilen, hızlı)</option><option value="1">3 model birleşik (≈3 kat yavaş)</option><option value="h">Hızlı genel tarama (eleman tanımadan, en hızlı)</option></select></label>
+ <label>Analiz yöntemi<select id="ue" onchange="utahPlan()"><option value="">Tek model (önerilen, hızlı)</option><option value="1">3 model birleşik (≈3 kat yavaş)</option><option value="h">Hızlı genel tarama (eleman tanımadan, en hızlı)</option></select></label>
  <label>Cihaz<select id="uc"><option value="oto">Otomatik</option><option value="gpu">Ekran kartı (GPU)</option><option value="cpu">İşlemci (CPU)</option></select></label>${cpuSec(0,1)}
- <label class="chk" id="ubl" title="Seçim, arşivdeki alan klasörlerine göre ayrı raporlara bölünür; klasör yapısı korunur ve bir rapor listesi yazılır (Toplu rapor gibi)"><input type="checkbox" id="ubol" ${localStorage.getItem('uret_bol')==='0'?'':'checked'} onchange="try{localStorage.setItem('uret_bol',this.checked?'1':'0')}catch(e){}"> klasörlere göre ayrı raporlar</label>
+ <label class="chk" id="ubl" title="Seçim, arşivdeki alan klasörlerine göre ayrı raporlara bölünür; klasör yapısı korunur ve bir rapor listesi yazılır (Toplu rapor gibi)"><input type="checkbox" id="ubol" ${localStorage.getItem('uret_bol')==='0'?'':'checked'} onchange="try{localStorage.setItem('uret_bol',this.checked?'1':'0')}catch(e){};$('#uprl').hidden=this.checked"> klasörlere göre ayrı raporlar</label>
+ <label class="chk" id="uprl" ${localStorage.getItem('uret_bol')==='0'?'':'hidden'} title="Tek PDF, Ayarlar’daki PDF parça sınırını (varsayılan 15 MB) aşarsa e-postaya sığsın diye ayrıca pano sınırından Part 1, Part 2… parçalarına bölünür. Tam PDF de kalır."><input type="checkbox" id="upr"> PDF’i parçalara böl</label>
  <label class="chk" id="uzl" title="Kaynak dosyalar, eşikler ve kod değişmediyse rapor yeniden üretilmez, mevcut PDF açılır"><input type="checkbox" id="uz"> güncel olsa da yeniden üret</label>
  <span id="ucik" style="display:contents"><span class="sub" style="align-self:center">Çıktılar</span>${[['pdf','PDF'],['excel','Excel']].map(([k,t])=>`<label class="chk"><input type="checkbox" data-bc="${k}" ${bicimTercih()[k]?'checked':''} onchange="bicimDeg(this)"> ${t}</label>`).join('')}</span></div>
  <div class="card ucard"><div class="utool"><label class="uara"><span class="sr">Ağaçta ara</span>${IC.ara||''}<input id="uara" placeholder="Ağaçta ara: pano kodu, adı ya da alan" oninput="agacAra(this.value)"></label>
  <div class="uhz"><span class="sub">Hızlı seç:</span>${[['Raporlanmadı','Raporlanmamışları seç','Çekimi olup ortak klasördeki toplu raporların hiçbirinde olmayan panolar'],['Hızlı taramada','Tam tarama raporu olmayanları seç','Yalnız hızlı tarama raporunda olan panolar']].map(([d,t,a])=>{const n=P.filter(p=>p.durum===d).length;return n?`<button class="btn sm ghost" onclick="hizliSec('${d}')" title="${a}">${t} <span class="sub">${n}</span></button>`:''}).join('')}<button class="btn sm ghost" onclick="hizliSec()">${IC.kapat}Temizle</button></div></div>
  <div class="sepbar satir" ${sepNP()||sepNC()?'':'hidden'}><span class="sept"></span><span class="sub">Durum ve İnceleme'de seçilenler: panolar ağaçta işaretli${sepNC()?', çekimler de rapora eklenir':''}.</span><span class="sp"></span><button class="btn sm ghost" onclick="sepTemizle();uret()">${IC.kapat}Seçimi temizle</button></div>
  <div class="tree">${Object.entries(T).map(([g,A])=>`<details><summary><label><input type="checkbox" data-y="${esc(g)}" onchange="tik(this)"> <b>${esc(g)}</b></label> <span class="sub">${Object.values(A).flat().length} pano</span></summary>${Object.entries(A).map(([a,ps])=>`<details><summary><label><input type="checkbox" data-y="${esc(a)}" onchange="tik(this)"> ${esc(a.split('/').pop())}</label> <span class="sub">${ps.length} pano</span></summary>${ps.map(p=>`<div class="pn" style="margin-left:18px" data-d="${esc(p.durum)}" data-c="${p.cekim}" data-q="${esc((p.kod+' '+p.ad+' '+a).toLocaleLowerCase('tr'))}"><label><input type="checkbox" data-y="${esc(p.yollar.join('|'))}" onchange="tik(this)"> ${esc(p.kod)} <span class="sub">${esc(p.ad)} · ${p.cekim} çekim · ${esc(p.durum)}</span></label></div>`).join('')}</details>`).join('')}</details>`).join('')}</div>
- <div class="uact"><span class="sub" id="usay">Henüz seçim yok</span><span class="sub" style="margin-left:12px">Bu sekmedeki raporlar ortak klasöre değil, Ayarlar’daki “Tek raporlar klasörü”ne yazılır (varsayılan: bu bilgisayar).</span><span class="sp"></span><button class="btn pr" id="ub" onclick="uretSecili()">${IC.rapor}Seçilenlerden rapor üret</button></div></div>
+ <div class="uact"><span class="sub" id="usay">Henüz seçim yok</span><span class="sub" id="utah" style="margin-left:10px"></span><span class="sub" style="margin-left:12px">Bu sekmedeki raporlar ortak klasöre değil, Ayarlar’daki “Tek raporlar klasörü”ne yazılır (varsayılan: bu bilgisayar).</span><span class="sp"></span><button class="btn pr" id="ub" onclick="uretSecili()">${IC.rapor}Seçilenlerden rapor üret</button></div></div>
  <h2>İşler</h2><div id="jobs"></div>`;cpuYukle();
  const sp=new Set(Object.values(SEP.p).flatMap(x=>x.y));document.querySelectorAll('.tree .pn input').forEach(c=>{if(c.dataset.y&&c.dataset.y.split('|').every(y=>sp.has(y))&&sp.size){c.checked=true;let x=c.closest('details');while(x){x.open=true;x=x.parentElement.closest('details')}}});agacUst();sayac();sepBar();jobs();sistem()}
 /* ekran kartı denetimi: CUDA'lı torch var mı, NVIDIA kart var mı */
@@ -731,7 +732,15 @@ function tik(el){   // fabrika/alan kutusu: altındakilerin hepsi; pano kutusu: 
  agacUst();sayac()}
 function agacUst(){[...document.querySelectorAll('.tree details')].reverse().forEach(d=>{const u=d.querySelector(':scope>summary input');if(!u)return;
  const P=[...d.querySelectorAll('.pn input')],n=P.filter(c=>c.checked).length;u.checked=!!P.length&&n===P.length;u.indeterminate=n>0&&n<P.length})}
-function sayac(){let n=0,c=0;document.querySelectorAll('.tree .pn input:checked').forEach(i=>{n++;c+=+i.closest('.pn').dataset.c||0});const k=sepNC();$('#usay').textContent=n||k?`${n} pano · ${c} çekim seçili${k?` + İnceleme'den ${k} çekim`:''}`:'Henüz seçim yok';$('#ub')&&($('#ub').disabled=!(n||k))}
+function sayac(){let n=0,c=0;document.querySelectorAll('.tree .pn input:checked').forEach(i=>{n++;c+=+i.closest('.pn').dataset.c||0});const k=sepNC();$('#usay').textContent=n||k?`${n} pano · ${c} çekim seçili${k?` + İnceleme'den ${k} çekim`:''}`:'Henüz seçim yok';$('#ub')&&($('#ub').disabled=!(n||k));utahPlan()}
+/* Rapor üret tahmini: seçim değişince (0,6 sn bekleyip) kaç çekimin analizi hazır, tahmini süre ve disk yeri */
+function utahPlan(){clearTimeout(window._utT);window._utT=setTimeout(utahGuncelle,600)}
+async function utahGuncelle(){const el=$('#utah');if(!el)return;const Y=uniq([...secili(),...Object.values(SEP.c).map(x=>x.y)]);if(!Y.length){el.innerHTML='';return}
+ const an=$('#ui')&&$('#ui').value==='a',hz=!an&&$('#ue')&&$('#ue').value==='h';el.textContent='· hesaplanıyor…';const no=(window._utN=(window._utN||0)+1);
+ const t=await J('api/uret/tahmin',{yollar:Y,hizli:hz,analiz:an}).catch(()=>null);if(no!==window._utN||!t||t.hata){if(no===window._utN)el.textContent='';return}
+ const s=t.sn_ust<90?sure(Math.max(10,t.sn_ust)):sure(t.sn_alt)+' – '+sure(t.sn_ust);
+ el.innerHTML=t.yetmez?`<b style="color:var(--acil-yazi,#c62828)">Diskte yer yetmiyor: ${esc(t.yetmez)}</b>`:
+  `· ${t.yeni?`<b>${t.yeni.toLocaleString('tr')}</b> çekim yeni analiz edilecek${t.gpu||hz?'':' (ekran kartı yok, işlemciyle)'}`:'analizlerin hepsi hazır'} · tahmini süre <b>≈ ${s}</b> · ≈ ${t.mb<1000?t.mb+' MB':(t.mb/1000).toFixed(1).replace('.',',')+' GB'} yer${t.kopya_mb?` (${t.kopya_mb} MB çekim kopyası dahil)`:''} <span title="Yaklaşık: hazır çekimde rapor yazımı ~0,5–1 sn; yeni analiz ekran kartıyla ~1 sn, işlemciyle ~4–8 sn. Boş yer: ${t.bos_gb} GB">ⓘ</span>`}
 /* hızlı seçim: duruma göre panoları işaretle; boş çağrı seçimi temizler */
 async function topluPdf(ad,yol){const r=await J('api/toplu/ac',{ad,yol});if(r&&r.hata)toast(r.hata,6000)}
 function hizliSec(d){const T=$('.tree');T.querySelectorAll('input').forEach(i=>i.checked=false);T.querySelectorAll('details').forEach(x=>x.open=false);
@@ -744,8 +753,8 @@ function secili(){const out=[];document.querySelectorAll('.tree input:checked').
  while(d){const u=d.querySelector(':scope>summary input');if(u&&u.checked)return;d=d.parentElement?.closest('details')}out.push(...c.dataset.y.split('|'))});return uniq(out)}
 function islemDeg(){const an=$('#ui').value==='a',h=$('#ue').querySelector('option[value="h"]');const e3=$('#ue').querySelector('option[value="1"]');e3.disabled=!ENS;if(!ENS){e3.textContent='3 model birleşik (bu kurulumda ek modeller yok)';if($('#ue').value==='1')$('#ue').value=''}
  h.disabled=an;if(an&&$('#ue').value==='h')$('#ue').value=ENS?'1':'';h.textContent=an?'Hızlı genel tarama (yalnız raporda)':'Hızlı genel tarama (eleman tanımadan, en hızlı)';
- $('#uzl').hidden=an;$('#ubl').hidden=an;$('#ucik').hidden=an;$('#ub').innerHTML=an?IC.oynat+'Seçilenleri analiz et':IC.rapor+'Seçilenlerden rapor üret'}
-async function uretSecili(){let r;const Y=uniq([...secili(),...Object.values(SEP.c).map(x=>x.y)]);if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');const an=$('#ui').value==='a';r=await istek({yollar:Y,kapsam:$('#uk').value||(an?'Analiz: seçim':''),ensemble:$('#ue').value==='1',hizli:!an&&$('#ue').value==='h',analiz:an,cihaz:$('#uc').value,zorla:!an&&$('#uz').checked,bol:!an&&$('#ubol').checked});if(r&&!r.hazir&&!r.hata)isGit(r);else jobs()}
+ $('#uzl').hidden=an;$('#ubl').hidden=an;$('#ucik').hidden=an;$('#ub').innerHTML=an?IC.oynat+'Seçilenleri analiz et':IC.rapor+'Seçilenlerden rapor üret';utahPlan()}
+async function uretSecili(){let r;const Y=uniq([...secili(),...Object.values(SEP.c).map(x=>x.y)]);if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');const an=$('#ui').value==='a';r=await istek({yollar:Y,kapsam:$('#uk').value||(an?'Analiz: seçim':''),ensemble:$('#ue').value==='1',hizli:!an&&$('#ue').value==='h',analiz:an,cihaz:$('#uc').value,zorla:!an&&$('#uz').checked,bol:!an&&$('#ubol').checked,parca:!an&&!$('#ubol').checked&&$('#upr').checked});if(r&&!r.hazir&&!r.hata)isGit(r);else jobs()}
 /* Rapor üret çıktıları (PDF / Excel): tercih bu bilgisayarda hatırlanır, her rapor isteğine eklenir; en az biri seçili kalır */
 function bicimTercih(){try{const v=JSON.parse(localStorage.getItem('uret_bicim')||'null');if(v&&(v.pdf||v.excel))return v}catch(e){}return{pdf:true,excel:false}}
 function bicimDeg(el){const v=bicimTercih();v[el.dataset.bc]=el.checked;if(!v.pdf&&!v.excel){el.checked=true;return toast('En az bir çıktı (PDF ya da Excel) seçili kalmalı')}
@@ -1223,7 +1232,7 @@ function kilavuz(){
  $('#main').innerHTML=`<div class="kv">
  <h1>Nasıl kullanılır</h1>
  <p class="lead">Fluke Reporter, termal kamera çekimlerinden (IS2) her alan için PDF ve Excel raporu üretir. Günlük kullanımda tek sekme yeter: <b>Toplu rapor</b>.</p>
- <nav class="kv-ic">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-4','4 · Raporu okuyun'],['kv-5','5 · Yeni çekimler gelince: Güncelle'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler'],['kv-8','Eşikler: seviye nasıl belirlenir']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
+ <nav class="kv-ic">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-r','Tek rapor: Rapor üret'],['kv-4','4 · Raporu okuyun'],['kv-5','5 · Yeni çekimler gelince: Güncelle'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler'],['kv-8','Eşikler: seviye nasıl belirlenir']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
 
  <section id="kv-1"><h2>1 · Görüntü klasörünü seçin (bir kez)</h2>
  <div class="kv-g"><ol class="kv-ad">
@@ -1253,6 +1262,21 @@ function kilavuz(){
  <p>Her alan klasörü için ayrı bir PDF (ve istenirse Excel) vardır. Çok büyük alanlar e-postaya sığsın diye parçalara bölünür (ayar: "PDF parça sınırı", varsayılan 15 MB).</p>
  <p>Raporlar ortak klasörde olduğu için aynı programı kullanan herkes aynı raporları görür; bir bilgisayarda üretilen rapor diğerinde yeniden üretilmez.</p></div><div>${s4}${s5}</div></div></section>
 
+ <section id="kv-r"><h2>Tek rapor: Rapor üret</h2>
+ <p>Yalnız birkaç pano, bir alan ya da kendi seçtiğiniz bir karışım için ayrı rapor isterseniz: <b>Raporlar › Rapor üret / İşler</b>.</p>
+ <ol class="kv-ad">
+ ${adim(1,'Ağaçtan fabrika, alan ya da pano seçin.','Üstteki arama kutusu pano kodu ya da adıyla bulur. Seçim altta "N pano · N çekim seçili" diye sayılır; yanında kaç çekimin yeni analiz edileceği, <b>tahmini süre</b> ve <b>gereken disk yeri</b> yazar. Yer yetmiyorsa kırmızı uyarı çıkar ve iş başlatılmaz.')}
+ ${adim(2,'İsterseniz bir Rapor adı yazın, seçenekleri belirleyin.','<b>Analiz yöntemi</b> (tek model önerilir; "Hızlı genel tarama" eleman tanımaz ama çok hızlıdır), <b>Cihaz</b>, <b>İşlemci</b> sınırı (bilgisayarı yavaşlatmasın diye) ve çıktılar (varsayılan yalnız PDF).')}
+ ${adim(3,'"klasörlere göre ayrı raporlar" kutusuna karar verin.','İşaretliyse seçim, arşivdeki alan klasörlerine göre ayrı PDF’lere bölünür ve bir rapor listesi yazılır (Toplu rapor gibi). İşaretsizse hepsi tek PDF olur; büyük bir seçimi e-postayla göndermek için <b>PDF’i parçalara böl</b> kutusunu işaretleyin (varsayılan kapalı): tek PDF, PDF parça sınırını (15 MB) aşarsa ayrıca pano sınırından "… - Part 1, Part 2…" dosyalarına bölünür, tam PDF de kalır.')}
+ ${adim(4,'"Seçilenlerden rapor üret"e basın.','İlerleme aynı sayfadaki <b>İşler</b> kartında görünür. Bitince sağ altta bildirim çıkar; <b>Konumu aç</b> raporun klasörünü açar.')}
+ </ol>
+ <div class="tbl" style="margin-top:10px"><table><tr><th></th><th>Rapor üret</th><th>Toplu rapor</th></tr>
+ <tr><td>Ne üretir</td><td>Seçtiğiniz kadarını</td><td>Bütün arşivi (ya da Kapsam’daki fabrika/alanı)</td></tr>
+ <tr><td>Nereye yazar</td><td>Bu bilgisayara (Ayarlar › “Tek raporlar klasörü”); ortak klasöre yazmaz</td><td>Ortak RAPORLAR klasörüne; herkes görür</td></tr>
+ <tr><td>Toplu rapor kartlarındaki sayılar</td><td>Değiştirmez</td><td>Bu raporlardan sayılır</td></tr>
+ <tr><td>Analizler</td><td colspan="2">Ortak: biri analiz ettiyse öbürü yeniden analiz etmez</td></tr></table></div>
+ <p class="sub">İşi durdurmak için kartta <b>Duraklat</b> (çekim sınırında durur) ya da <b>İptal et</b> (hemen durur). İkisinde de biten analizler kaybolmaz; <b>Devam et</b> kaldığı yerden sürdürür. <b>Kaldır</b> yalnız kartı listeden kaldırır, rapor silinmez.</p></section>
+
  <section id="kv-4"><h2>4 · Raporu okuyun</h2>
  <p>PDF’in ilk sayfası özettir: hangi panolarda kaç bulgu var. Sonra her pano için termal görüntü, fotoğraf ve bulgular gelir.</p>
  <div class="kv-sev">${[['Acil','hemen müdahale'],['Öncelikli','ilk planlı duruşta'],['İzle','sonraki bakımda kontrol']].map(([s,t])=>`<div class="card"><span class="pill" style="background:${SC[s]}">${s}</span><span>${t}</span></div>`).join('')}</div>
@@ -1270,7 +1294,7 @@ function kilavuz(){
  <section id="kv-6"><h2>6 · Bir sorun olursa</h2>
  <div class="tbl"><table><tr><th>Ne görüyorsunuz</th><th>Ne yapmalı</th></tr>
  <tr><td>"N klasörde hata"</td><td>Kartta çıkan <b>Toparla</b>’ya basın; çoğu zaman kendiliğinden de yapılır. Sürerse günlükleri gönderin (aşağıda).</td></tr>
- <tr><td>İşi durdurmak gerekiyor</td><td>Kartta <b>Duraklat</b> ya da <b>Durdur</b>. Yapılan analizler kaybolmaz; yeniden başlatınca kaldığı yerden hızla devam eder.</td></tr>
+ <tr><td>İşi durdurmak gerekiyor</td><td>Kartta <b>Duraklat</b> ya da <b>İptal et</b>. Yapılan analizler kaybolmaz; yeniden başlatınca kaldığı yerden hızla devam eder.</td></tr>
  <tr><td>"Başka bilgisayarda çalışıyor"</td><td>Aynı klasörlerde başka biri üretim yapıyor; bitmesini bekleyin. Raporlar karışmaz.</td></tr>
  <tr><td>"Program güncellendi ama eski sürüm çalışıyor"</td><td>Çıkan düğmeyle programı yeniden başlatın.</td></tr>
  <tr><td>Görüntü klasörüne ulaşılamıyor</td><td>Ağ bağlantısını (VPN) kontrol edin; gerekirse Toplu rapor sekmesinden klasörü yeniden seçin.</td></tr>
