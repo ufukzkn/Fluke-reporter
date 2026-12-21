@@ -1,7 +1,16 @@
-# Fluke Reporter — Yenilikler
+# ThermalReporter — Yenilikler
 
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
+
+## 1.5.0 — 21.12.2026
+- Programın adı ThermalReporter. Ana sayfa bulgu özetidir: üstteki ThermalReporter yazısına tıklayınca açılır (ayrı Özet sekmesi kalktı).
+- Toplu rapor sekmesinin yeni adı Arşiv raporu; menüde ilk sırada. Bulgular sekmesi Raporlar'ın sağına geçti.
+- Arşive yeni çekim gelip raporu güncel olmayan klasör varsa üstte uyarı çıkar ve Arşiv raporu'na yönlendirir: bir tur Hızlı + Tam tarama çalıştırın.
+- Notlar ortak rapor klasörüne de yazılır; aynı arşivi kullanan bütün bilgisayarlarda görünür (ağ yoksa ulaşınca gönderilir).
+- Çekim incelemede bulgu satırlarına (S1, S2…) hızlı işaret: yanlış alarm, pano dışı, yansıma, sıcaklık şüpheli. Yeni not kategorileri: Pano dışı, Yansıma, Görüntü sorunu, Yanlış pano.
+- Bulgular › Çekimler'de Görüntü sorunu filtresine yeni seçenekler (fotoğraf başka anda, hizalanamadı, bulanık fotoğraf…) ve elle işaretlenen not kategorileri.
+- Sadeleştirme: Raporlar › Üretilmiş raporlar ile ana sayfadaki pano listesi kalktı (işlevleri Arşiv raporu, Raporlar ve Bulgular'da).
 
 ## 1.4.0 — 21.12.2026
 - Özet: sayfanın başında grup › alan ağacı. Her satırda Acil / Öncelikli / İzle sayıları; satıra tıklayınca açılır, sayıya tıklayınca o kapsam ve seviyedeki bulgular listelenir (ör. Üretim 2 › 07- Pres ve Kurutmalar › Acil). ADP–Kompanzasyon pano kodlarından fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafoya (TR11…) ayrılır.

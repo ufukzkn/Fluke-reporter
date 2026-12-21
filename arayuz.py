@@ -22,6 +22,7 @@ import pathlib
 import platform
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -243,7 +244,111 @@ def yavas_kaydet(satir):
         pass
 SIRA_F = OUT / '_toplu_sira.json'   # toplu iş sırası (kalıcı); ortak klasördeki _sira/<bilgisayar>.json kopyası başkalarına bilgi içindir
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
-ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
+ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Yansıma (parlak yüzey)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
+             'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Hizalama yanlış', 'Görüntü sorunu (bulanık / karanlık / açı)',
+             'Yanlış pano / klasör', 'Diğer']
+
+
+# ---- Notlar ortak klasörde de tutulur (1.5.0): <rapor kökü>/_sistem/notlar/<bilgisayar>.jsonl
+# Her bilgisayar yalnız kendi dosyasına ekler (iki bilgisayar aynı dosyaya yazmaz); okurken hepsi birleştirilir.
+# Satır: {"tip":"not","uid",...} ya da {"tip":"durum","uid","durum"}. Yerel veritabanı önbellektir; ağ yoksa not yerelde
+# kalır (paylasildi=0) ve ortak klasöre ulaşılınca gönderilir.
+class NotOrtak:
+    def __init__(self, st):
+        self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.son = 0.0
+        db = st.idx.db
+        for kol in ('uid TEXT', 'pc TEXT', 'paylasildi INTEGER DEFAULT 0'):
+            try:
+                db.execute(f'ALTER TABLE notlar ADD COLUMN {kol}')
+            except sqlite3.OperationalError:
+                pass
+        import uuid
+        for (i,) in db.execute('SELECT id FROM notlar WHERE uid IS NULL').fetchall():
+            db.execute('UPDATE notlar SET uid=?, pc=? WHERE id=?', (uuid.uuid4().hex[:16], self.pc(), i))
+        db.commit()
+
+    @staticmethod
+    def pc():
+        return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
+
+    def dizin(self):
+        return self.st.cikti_kok() / '_sistem' / 'notlar'
+
+    def _ekle_satir(self, satirlar):
+        if not self.st.cikti_kok().parent.is_dir():   # arşiv / rapor kökü yok (seçilmemiş ya da ağ kopuk): yerelde kalsın
+            raise OSError('rapor klasörüne ulaşılamıyor')
+        d = self.dizin(); d.mkdir(parents=True, exist_ok=True)
+        with open(d / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl'), 'a', encoding='utf-8') as f:
+            for x in satirlar:
+                f.write(json.dumps(x, ensure_ascii=False) + '\n')
+
+    def ekle(self, sha, etiket, metin):
+        import uuid
+        uid = uuid.uuid4().hex[:16]; zaman = time.strftime('%Y-%m-%d %H:%M')
+        db = self.st.idx.db
+        db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)', (sha, etiket, metin, zaman, uid, self.pc()))
+        db.commit(); self.esitle(zorla=True)
+        return uid
+
+    def durum(self, nid, durum):
+        db = self.st.idx.db
+        r = db.execute('SELECT uid FROM notlar WHERE id=?', (nid,)).fetchone()
+        db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid)); db.commit()
+        if r and r[0]:
+            try:
+                self._ekle_satir([{'tip': 'durum', 'uid': r[0], 'durum': durum, 'zaman': time.strftime('%Y-%m-%d %H:%M'), 'pc': self.pc()}])
+            except OSError:
+                pass
+
+    def esitle(self, zorla=False):
+        """Gönderilmemiş yerel notları ortak dosyaya yazar, diğer bilgisayarların notlarını yerel veritabanına alır.
+        En çok 20 sn'de bir ağa bakar (zorla: hemen). Ağ yoksa sessizce yerelle devam eder."""
+        if not zorla and time.time() - self.son < 20:
+            return
+        if not self.kilit.acquire(blocking=False):
+            return
+        try:
+            self.son = time.time(); db = self.st.idx.db
+            gon = db.execute('SELECT id, uid, sha, etiket, metin, olusma, pc, durum FROM notlar WHERE paylasildi=0 AND uid IS NOT NULL').fetchall()
+            if gon:
+                try:
+                    self._ekle_satir([{'tip': 'not', 'uid': u, 'sha': sh, 'etiket': e, 'metin': m, 'olusma': o, 'pc': p} for _, u, sh, e, m, o, p, _d in gon]
+                                     + [{'tip': 'durum', 'uid': u, 'durum': dd, 'zaman': o, 'pc': p} for _, u, sh, e, m, o, p, dd in gon if dd and dd != 'açık'])
+                    db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(g[0],) for g in gon]); db.commit()
+                except OSError:
+                    return
+            d = self.dizin()
+            if not d.is_dir():
+                return
+            bilinen = {u for (u,) in db.execute('SELECT uid FROM notlar WHERE uid IS NOT NULL')}
+            durumlar = []
+            for f in sorted(d.glob('*.jsonl')):
+                try:
+                    st_ = f.stat(); imza = (st_.st_size, st_.st_mtime)
+                    if self.okunan.get(f.name) == imza:
+                        continue
+                    satirlar = f.read_text(encoding='utf-8', errors='replace').splitlines()
+                except OSError:
+                    continue
+                for sat in satirlar:
+                    try:
+                        x = json.loads(sat)
+                    except ValueError:
+                        continue
+                    if x.get('tip') == 'not' and x.get('uid') and x['uid'] not in bilinen and x.get('sha'):
+                        db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,1)',
+                                   (x['sha'], x.get('etiket', 'Diğer'), x.get('metin', ''), x.get('olusma', ''), x['uid'], x.get('pc', '')))
+                        bilinen.add(x['uid'])
+                    elif x.get('tip') == 'durum' and x.get('uid'):
+                        durumlar.append((x.get('zaman', ''), x['uid'], x.get('durum', 'çözüldü')))
+                self.okunan[f.name] = imza
+            for _, u, dd in sorted(durumlar):
+                db.execute('UPDATE notlar SET durum=? WHERE uid=?', (dd, u))
+            db.commit()
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'NOT eşitleme hatası: {ex}')
+        finally:
+            self.kilit.release()
 
 
 AYAR_F = AYAR   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
@@ -658,7 +763,7 @@ def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşım
 class State:
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
-        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self.idx.db.create_function('alan_kanon', 1, ALAN_KANON, deterministic=True); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle()
+        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self.idx.db.create_function('alan_kanon', 1, ALAN_KANON, deterministic=True); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.notort = NotOrtak(self); self.lock = threading.Lock(); self._isler_yukle()
         self.toplu_p = {}; self.toplu_t0 = {}; self.kuyruk_hata = ''
         # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
         self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
@@ -872,7 +977,9 @@ class State:
             w.append('a.supheli=1')
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
-        if a.get('uyari'):
+        if a.get('uyari', '').startswith('not:'):
+            w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık' AND n.etiket=?)"); v.append(a['uyari'][4:])
+        elif a.get('uyari'):
             w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
         tani = {   # çekim bazında eleman tanıma: bulguların elemana bağlanıp bağlanamadığı (olcum: tur='_nokta' ve eleman metni)
             'yok': "(a.eleman=0 OR a.hiza!='kabul')",
@@ -937,6 +1044,7 @@ class State:
         except Exception:  # noqa: BLE001
             pass
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
+        self.notort.esitle()   # başka bilgisayarlarda alınan notlar da görünsün
         return {'an': an, 'dosya': d, 'turler': {k: v for k, v in fr.TR.items() if not k.endswith('_row') and k != 'unknown'}, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
                 'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(an, sha)}
@@ -1737,7 +1845,7 @@ class State:
                 return '\n'.join(pathlib.Path(f).read_text(encoding='utf-8', errors='replace').splitlines()[-n:])
             except OSError as e:
                 return f'(okunamadı: {e})'
-        bol = [f'Fluke Reporter günlük paketi · {time.strftime("%d.%m.%Y %H:%M:%S")} · sürüm {surum_no()}',
+        bol = [f'ThermalReporter günlük paketi · {time.strftime("%d.%m.%Y %H:%M:%S")} · sürüm {surum_no()}',
                f'arşiv ağda: {_ag_yolu_(self.root)} · çıktı ayrı klasör: {self.cikti_kok() != self.root / "RAPORLAR"}']
         T = self._toplu_son or {}
         for mod, ad in self.TOPLU.items():
@@ -1842,8 +1950,8 @@ class State:
         yavas_kaydet(f'BAKIM yeniden analiz ({mod}) kapsam={kapsam or "tüm arşiv"}: {len(shas)} çekim · yerel {yerel} · ortak {ortak} silindi')
         x = self.toplu_baslat(mod, kapsam, True, cihaz)
         if x.get('hata'):
-            return {'hata': f'Analizler silindi ({len(shas)} çekim) ama üretim başlatılamadı: {x["hata"]} Toplu rapor sekmesinden başlatın.'}
-        return {'ok': True, 'mesaj': f'{len(shas)} çekim yeniden analiz edilecek; {self.TOPLU[mod]} başladı (Toplu rapor sekmesinde izleyebilirsiniz).'}
+            return {'hata': f'Analizler silindi ({len(shas)} çekim) ama üretim başlatılamadı: {x["hata"]} Arşiv raporu sekmesinden başlatın.'}
+        return {'ok': True, 'mesaj': f'{len(shas)} çekim yeniden analiz edilecek; {self.TOPLU[mod]} başladı (Arşiv raporu sekmesinde izleyebilirsiniz).'}
 
     def gunluk_gonder(self):
         import teshis_gonder
@@ -2226,7 +2334,7 @@ class State:
                  'h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 4px}.s{color:#626a77;margin:0 0 10px}'
                  'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8;text-align:left}'
                  '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}a:hover{text-decoration:underline}'
-                 '</style></head><body><h1>Termal raporlar — ana liste</h1><p class="s">Fluke Reporter › Raporlar sekmesinde üretilen raporlar. '
+                 '</style></head><body><h1>Termal raporlar — ana liste</h1><p class="s">ThermalReporter › Raporlar sekmesinde üretilen raporlar. '
                  'Bu sayfa her rapor üretilince kendiliğinden güncellenir; klasörle birlikte taşınırsa bağlantılar çalışmaya devam eder.</p>'
                  + govde + '</body></html>')
         f = kok / self.ANA_LISTE
@@ -2427,6 +2535,7 @@ def make_handler(st):
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
+                st.notort.esitle(zorla=True)
                 return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
@@ -2672,9 +2781,9 @@ def make_handler(st):
                 st.sistem_denetle(); return self.js(st.sistem)
             if self.path == '/api/not':
                 if body.get('id'):
-                    st.idx.set_note(int(body['id']), body.get('durum', 'çözüldü'))
+                    st.notort.durum(int(body['id']), body.get('durum', 'çözüldü'))
                 else:
-                    st.idx.add_note(body['sha'], body.get('etiket', 'Diğer'), body.get('metin', ''))
+                    st.notort.ekle(body['sha'], body.get('etiket', 'Diğer'), body.get('metin', ''))
                 return self.js({'ok': True})
             if self.path == '/api/yenile':   # arka planda tarama sürüyorsa ikincisi başlatılmaz, o beklenir (ağda iki tarama üst üste biniyordu)
                 st.refresh_arka(); th = st._rth
@@ -2765,7 +2874,7 @@ def webview_pencere(url, ikon=None, st=None):
             if not str(adres).startswith(kok):   # dış bağlantı: varsayılan tarayıcı
                 import webbrowser
                 webbrowser.open(adres); return
-            webview.create_window(baslik or 'Fluke Reporter', adres, width=1200, height=900, text_select=True, zoomable=True)
+            webview.create_window(baslik or 'ThermalReporter', adres, width=1200, height=900, text_select=True, zoomable=True)
     # açılış: pencere sayfa çizilene dek gizli kalır (WebView2'nin ilk boş/siyah karesi görünmesin); 8 sn içinde
     # yüklenmezse yine de gösterilir. Arka plan Windows uygulama temasına göre (açık/koyu).
     acik = True
@@ -2777,7 +2886,7 @@ def webview_pencere(url, ikon=None, st=None):
         except OSError:
             pass
     pbg = PALET_BG.get(ayar_oku().get('palet'), PALET_BG['mevcut'])
-    w = webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
+    w = webview.create_window('ThermalReporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
                               js_api=Api(), background_color=pbg[0] if acik else pbg[1], hidden=True)
     global ANA_PENCERE
     ANA_PENCERE = w   # klasör seçme penceresi bunu kullanır (tkinter'den hızlı)
@@ -2795,7 +2904,7 @@ def webview_pencere(url, ikon=None, st=None):
             return int(w.native.Handle.ToInt64())
         except Exception:  # noqa: BLE001
             import ctypes
-            return ctypes.windll.user32.FindWindowW(None, 'Fluke Reporter')
+            return ctypes.windll.user32.FindWindowW(None, 'ThermalReporter')
 
     def kapaniyor():   # iş sürerken kapatma: sor (iş arka planda sürer ama bitişi görülmez)
         if st is None or os.name != 'nt':
@@ -2807,7 +2916,7 @@ def webview_pencere(url, ikon=None, st=None):
         ad = '\n'.join('• ' + kod_okunur(str(j.get('kapsam', ''))) for j in c[:5])
         m = (f'{len(c)} iş çalışıyor:\n{ad}\n\nPencereyi kapatırsanız iş arka planda sürer, ama bittiğinde bildirim gelmez. '
              'Bilgisayar kapanırsa iş yarım kalır (sonra "Devam et" ile sürdürülür).\n\nYine de kapatılsın mı?')
-        return ctypes.windll.user32.MessageBoxW(hwnd(), m, 'Fluke Reporter', 0x4 | 0x30 | 0x100) == 6   # Evet/Hayır, uyarı, varsayılan Hayır
+        return ctypes.windll.user32.MessageBoxW(hwnd(), m, 'ThermalReporter', 0x4 | 0x30 | 0x100) == 6   # Evet/Hayır, uyarı, varsayılan Hayır
     w.events.closing += kapaniyor
 
     def izle():   # iş bitince pencere önde değilse görev çubuğu simgesi yanıp söner
@@ -2865,7 +2974,7 @@ def main():
     threading.Thread(target=_on_yukle, daemon=True).start()
     threading.Thread(target=kurulum_kaydi, args=(st,), daemon=True).start()
     threading.Thread(target=kisayol_duzelt, daemon=True).start()
-    print('Fluke Reporter arayüzü:', url, flush=True)
+    print('ThermalReporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return
     if a.tarayici:
