@@ -747,7 +747,7 @@ function islemDeg(){const an=$('#ui').value==='a',h=$('#ue').querySelector('opti
  $('#uzl').hidden=an;$('#ubl').hidden=an;$('#ucik').hidden=an;$('#ub').innerHTML=an?IC.oynat+'Seçilenleri analiz et':IC.rapor+'Seçilenlerden rapor üret'}
 async function uretSecili(){let r;const Y=uniq([...secili(),...Object.values(SEP.c).map(x=>x.y)]);if(!Y.length)return toast('Önce fabrika, alan ya da pano seçin');const an=$('#ui').value==='a';r=await istek({yollar:Y,kapsam:$('#uk').value||(an?'Analiz: seçim':''),ensemble:$('#ue').value==='1',hizli:!an&&$('#ue').value==='h',analiz:an,cihaz:$('#uc').value,zorla:!an&&$('#uz').checked,bol:!an&&$('#ubol').checked});if(r&&!r.hazir&&!r.hata)isGit(r);else jobs()}
 /* Rapor üret çıktıları (PDF / Excel): tercih bu bilgisayarda hatırlanır, her rapor isteğine eklenir; en az biri seçili kalır */
-function bicimTercih(){try{const v=JSON.parse(localStorage.getItem('uret_bicim')||'null');if(v&&(v.pdf||v.excel))return v}catch(e){}return{pdf:true,excel:true}}
+function bicimTercih(){try{const v=JSON.parse(localStorage.getItem('uret_bicim')||'null');if(v&&(v.pdf||v.excel))return v}catch(e){}return{pdf:true,excel:false}}
 function bicimDeg(el){const v=bicimTercih();v[el.dataset.bc]=el.checked;if(!v.pdf&&!v.excel){el.checked=true;return toast('En az bir çıktı (PDF ya da Excel) seçili kalmalı')}
  try{localStorage.setItem('uret_bicim',JSON.stringify(v))}catch(e){}}
 /* rapor güncelse süreç başlamaz, PDF hemen açılır */

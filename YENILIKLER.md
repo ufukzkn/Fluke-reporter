@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.17 — 21.12.2026
+- Rapor üret'te Excel artık varsayılan olarak seçili değil (yalnız PDF). Daha önce kendiniz seçtiyseniz tercihiniz korunur.
+
 ## 1.3.16 — 21.12.2026
 - Rapor üret artık ortak analiz deposunu da kullanıyor: başka bilgisayarın analiz ettiği çekimler baştan analiz edilmiyor (örnek: 20 çekim 15 saniyede).
 - Ayarlar › Üretim: "İşlemci kullanımı" (Sınırsız / en çok %70 / en çok %50). Rapor üretimi bilgisayarı yormasın diye; çalışan işe de hemen uygulanır.
