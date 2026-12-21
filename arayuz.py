@@ -261,9 +261,20 @@ def ayar_yaz(**kw):
 
 
 def _git(*a, zaman=90):
+    e = dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never')   # depo kapalıysa şifre penceresi açılıp beklemesin
     r = subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True, text=True, encoding='utf-8', errors='replace',
-                       timeout=zaman, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                       timeout=zaman, env=e, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     return r.returncode, (r.stdout or '').strip(), (r.stderr or '').strip()
+
+
+DEPO_KAPALI = ('Açık depo bulunamadı: uygulama final sürümünde. Yeni sürümler ortak klasördeki sürüm paketiyle gelir '
+               '(paketin içindeki Fluke_Reporter_Kurulum.cmd; ayarlar ve önbellek korunur).')
+
+
+def _depo_kapali(e):   # GitHub deposu private yapıldı / kaldırıldı: oturumsuz erişim bu hatalardan birini verir
+    e = e.lower()
+    return any(k in e for k in ('repository not found', 'could not read username', 'authentication failed',
+                                'terminal prompts disabled', 'error: 403', 'returned error: 401', 'returned error: 403'))
 
 
 def _git_hata(e):
@@ -397,6 +408,10 @@ ESKI_DALLAR = {'claude/devir-notu', 'old-main', 'antigravity'}   # eski kurulum/
 def guncelleme_durum(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
     import shutil
+    if (ROOT / 'PAKET.txt').exists() and not (ROOT / '.git').exists():   # sürüm paketinden kurulum (GitHub'sız)
+        p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
+        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca ortak klasördeki yeni paketin içindeki '
+                         '"Fluke_Reporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:
             k = json.loads((ROOT / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('kaynak', '')
@@ -409,7 +424,7 @@ def guncelleme_durum(getir):
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
         if k:
-            return {'hata': _git_hata(e)}
+            return {'bilgi': DEPO_KAPALI, 'numara': surum_no()} if _depo_kapali(e) else {'hata': _git_hata(e)}
     k, dal, e = _git('rev-parse', '--abbrev-ref', 'HEAD')
     if k:
         return {'hata': _git_hata(e)}
@@ -488,8 +503,8 @@ def guncelle():
     if esik_tasi():   # eski sürümün eşik kaydı güncellemeyi engellemesin
         yavas_kaydet('GUNCELLEME eski eşik kaydı config/esik_kullanici.json dosyasına taşındı')
     d = guncelleme_durum(True)
-    if d.get('hata'):
-        return d
+    if d.get('hata') or d.get('bilgi'):   # paket kurulumu / depo kapalı: güncellenecek bir şey yok
+        return {'hata': d.get('hata') or d['bilgi']}
     if d['yerel_degisiklik']:
         return {'hata': 'Program dosyalarında yerel değişiklik var; güvenlik için otomatik güncellenmedi.'}
     _, once, _ = _git('rev-parse', 'HEAD')

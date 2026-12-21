@@ -6,7 +6,7 @@ rem  tek zip yapar: FlukeReporter-<surum>.zip
 rem  Kullanim:  Surum_Paketi_Olustur.cmd [hedef klasor]
 rem  Hedef verilmezse programin "dist" klasorune yazilir.
 rem  Zipin icinde FlukeReporter-<surum>\Fluke_Reporter_Kurulum.cmd
-rem  kurulumu baslatir. Saha verisi, ayarlar, ciktilar ve islenmemis
+rem  kurulumu baslatir; GitHub kullanmaz (PAKET.txt isareti). Saha verisi, ayarlar, ciktilar ve islenmemis
 rem  degisiklikler pakete girmez.
 rem ================================================================
 setlocal
@@ -28,7 +28,7 @@ git status --porcelain --untracked-files=no | findstr /r "." >nul && echo       
 
 echo [2/3] Zip olusturuluyor (~30 MB, 5-20 sn)
 if not exist "%HEDEF%" mkdir "%HEDEF%" || (echo HATA: hedef klasor acilamadi: %HEDEF% & pause & exit /b 1)
-git archive --format=zip --prefix=FlukeReporter-%SURUM%/ -o "%ZIP%" HEAD || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
+git archive --format=zip --prefix=FlukeReporter-%SURUM%/ "--add-virtual-file=PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
 
 echo [3/3] Denetim (aninda)
 for %%z in ("%ZIP%") do echo        %%~nxz - %%~zz bayt
