@@ -1214,11 +1214,8 @@ def build(out, items, meta, idx):
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
     hizli = bool(shots) and all(s['align'] == 'atlandi' for s in shots)
-    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
+    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta.get('ad') or meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
         f" - Part {meta['parca'].split('/')[0]}" if meta.get('parca') else '')
-    for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
-        if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
-            f.unlink(missing_ok=True)
     t_html = time.time(); sure = {'görseller': t_html - t_gorsel}
     duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta); sure['html'] = time.time() - t_html
     if EXCEL:
@@ -1229,6 +1226,9 @@ def build(out, items, meta, idx):
         t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base); sure['pdf'] = time.time() - t
     else:
         (out / f'{base}.pdf').unlink(missing_ok=True)
+    for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları: yeni rapor yazıldıktan SONRA (yarıda kesilen üretim eskisini götürmesin)
+        if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
+            f.unlink(missing_ok=True)
     print('SURELER ' + ' · '.join(f'{k} {v:.1f} s' for k, v in sure.items()), flush=True)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
@@ -1241,6 +1241,7 @@ def main(argv=None):
     ap.add_argument('kaynak', nargs='*', help='arşivdeki klasör(ler) ya da IS2 dosya(ları)')
     ap.add_argument('--liste', help='kaynak yollarını (arşive göre) satır satır içeren metin dosyası')
     ap.add_argument('--cikti', default=''); ap.add_argument('--kapsam', default='')
+    ap.add_argument('--ad', default='', help='Rapor üret › Rapor adı: dosya adı konum yerine bununla başlar')
     ap.add_argument('--parca', default='', help='toplu üretimde bölüm bilgisi, ör. 1/3 (dosya adına ve başlığa eklenir)')
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
     import os
@@ -1357,7 +1358,7 @@ def main(argv=None):
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
-            'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca}
+            'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad}
     meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root)
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')

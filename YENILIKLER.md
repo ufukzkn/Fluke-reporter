@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.4.0 — 21.12.2026
+Toplu güncelleme: 1.3.18–1.3.24'teki Rapor üret yenilikleri (İptal et, tahmini süre ve disk, PDF'i parçalara bölme, iki adımlı kopyalama, sade seçenekler, rapor listeleri) ve şu düzeltmeler:
+- Rapor üret: yazdığınız Rapor adı artık raporun klasör ve dosya adı olur (boşsa konum adı). Özet ve Bulgular'dan başlatılan raporlarda da.
+- Rapor seçtiğiniz klasöre (ör. OneDrive) kopyalanamazsa iş kartında ve bildirimde uyarı çıkar; "Yeniden kopyala" ile tekrar denenir.
+- Düzeltme: okunabilir çekim olmayan (bozuk ya da yarım kopyalanmış) iş "Rapor hazır" görünüyordu; artık hata olarak nedeniyle gösterilir.
+- Düzeltme: yeniden üretim yarıda iptal edilince önceki raporun PDF'i siliniyordu; eski dosyalar artık yeni rapor yazıldıktan sonra kaldırılır.
+- Düzeltme: kopyalama biterken basılan İptal kaybolabiliyordu.
+- İş listesi en yeni 60 işi tutar, süren ya da duraklatılmış işler hiç düşmez; liste yenilenirken kartlar titremez. Eski sekme adları (Durum, Çekimler) Özet ve Bulgular olarak düzeltildi.
+
 ## 1.3.24 — 21.12.2026
 - Düzeltme: PDF için açılan görünmez Edge'ler, iş iptal edilince ya da program kapanınca açık kalıyordu (zamanla onlarca Edge, GB'larca bellek). Artık her durumda kapanıyor.
 - Rapor üret: Duraklat → sonra Devam et ile sürer; İptal et → iş hemen durur ve kapanır (Devam et yok). "Kaldır" düğmesinin adı "Listeden kaldır".
