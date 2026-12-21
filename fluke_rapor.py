@@ -1194,6 +1194,8 @@ def build(out, items, meta, idx):
     """items: [(indeks satırı, analiz)] → sınıflama, görseller, HTML/Excel/PDF, indeks kaydı."""
     (out / 'img').mkdir(parents=True, exist_ok=True)
     t_gorsel = time.time()
+    if not meta.get('parca'):
+        (out / PARCA_ISARET).unlink(missing_ok=True)
     (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     shots, seen = [], set()
     for row, an in items:
@@ -1212,11 +1214,8 @@ def build(out, items, meta, idx):
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
     hizli = bool(shots) and all(s['align'] == 'atlandi' for s in shots)
-    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
+    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta.get('ad') or meta['konum']}{meta.get('ad_ek', '')} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
         f" - Part {meta['parca'].split('/')[0]}" if meta.get('parca') else '')
-    for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
-        if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
-            f.unlink(missing_ok=True)
     t_html = time.time(); sure = {'görseller': t_html - t_gorsel}
     duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta); sure['html'] = time.time() - t_html
     if EXCEL:
@@ -1227,6 +1226,9 @@ def build(out, items, meta, idx):
         t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base); sure['pdf'] = time.time() - t
     else:
         (out / f'{base}.pdf').unlink(missing_ok=True)
+    for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları: yeni rapor yazıldıktan SONRA (yarıda kesilen üretim eskisini götürmesin)
+        if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
+            f.unlink(missing_ok=True)
     print('SURELER ' + ' · '.join(f'{k} {v:.1f} s' for k, v in sure.items()), flush=True)
     (out / 'rapor.json').write_text(json.dumps({'meta': meta, 'kaynaklar': [r['yol'] for r, _ in items], 'shots': shots},
                                                ensure_ascii=False, default=str), encoding='utf-8')
@@ -1239,6 +1241,8 @@ def main(argv=None):
     ap.add_argument('kaynak', nargs='*', help='arşivdeki klasör(ler) ya da IS2 dosya(ları)')
     ap.add_argument('--liste', help='kaynak yollarını (arşive göre) satır satır içeren metin dosyası')
     ap.add_argument('--cikti', default=''); ap.add_argument('--kapsam', default='')
+    ap.add_argument('--ad', default='', help='Rapor üret › Rapor adı: dosya adı konum yerine bununla başlar')
+    ap.add_argument('--ad-ek', default='', help='aynı adla başka seçimden rapor varsa klasöre eklenen " (abc123)"; dosya adına da eklenir')
     ap.add_argument('--parca', default='', help='toplu üretimde bölüm bilgisi, ör. 1/3 (dosya adına ve başlığa eklenir)')
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
     import os
@@ -1355,7 +1359,7 @@ def main(argv=None):
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
-            'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca}
+            'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
     meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root)
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
@@ -1371,12 +1375,22 @@ def main(argv=None):
           f'analiz {t_an:.0f} s), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
+PARCA_ISARET = '_parcalar.json'   # parçalama bitince: {"max_mb", "dosyalar"}; yarıda kalan ya da sınırı değişen parçalama tanınsın
+
+
 def parca_eksik(out, max_mb):
-    """Parçalama istendi, tam PDF sınırı aşıyor ama parçalar yok: rapor güncel olsa da yeniden yazılır (parçalar üretilsin)."""
+    """Parçalama istendi, tam PDF sınırı aşıyor ama parçalar tamam değil (hiç yok, yarıda kaldı ya da sınır değişti): rapor güncel
+    olsa da yeniden yazılır. Tamamlık işaret dosyasından: aynı sınırla bitmiş ve listedeki bütün parçalar yerinde (22.12.2026)."""
     if not (max_mb and PDF and out):
         return False
     pdf = rapor_dosya(out, '.pdf')
-    return pdf.exists() and pdf.stat().st_size > max_mb * 1e6 and not any(out.glob(f'{pdf.stem} - Part 1.pdf'))
+    if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
+        return False
+    try:
+        x = json.loads((out / PARCA_ISARET).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return True
+    return x.get('max_mb') != max_mb or not x.get('dosyalar') or not all((out / f).exists() for f in x['dosyalar'])
 
 
 class _SessizIndeks:   # parça raporları indekse ayrı rapor olarak yazılmasın (ölçümler tam raporla zaten yazıldı)
@@ -1398,7 +1412,10 @@ def parcalara_bol(out, items, meta, idx, max_mb):
     eşit parçalara ayrılır ve her parça ayrı PDF olur ("<ad> - Part i.pdf", başlıkta "part i/k"); tam PDF yerinde kalır.
     Toplu rapordaki parçalamanın aynısı (orada parçalar baştan ayrı üretilir); sınır %90 payla, boyut tam PDF'ten ölçülür."""
     global EXCEL
+    (out / PARCA_ISARET).unlink(missing_ok=True)
     pdf = rapor_dosya(out, '.pdf')
+    for f in out.glob(f'{pdf.stem} - Part *.pdf'):   # önceki (yarım ya da farklı sınırlı) parçalama
+        f.unlink(missing_ok=True)
     if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
         return
     gruplar = {}
@@ -1416,7 +1433,7 @@ def parcalara_bol(out, items, meta, idx, max_mb):
         cur += g
     if cur:
         parcalar.append(cur)
-    k = len(parcalar); gecici = out / '_parcalar'; ex = EXCEL; EXCEL = False
+    k = len(parcalar); gecici = out / '_parcalar'; ex = EXCEL; EXCEL = False; adlar = []
     try:
         for i, p in enumerate(parcalar, 1):
             print(f'ASAMA PDF parça {i}/{k}', flush=True)
@@ -1424,7 +1441,9 @@ def parcalara_bol(out, items, meta, idx, max_mb):
             build(d, p, {**meta, 'parca': f'{i}/{k}', 'ad_kok': pdf.stem}, _SessizIndeks(idx))
             f = rapor_dosya(d, '.pdf')
             if f.exists():
-                shutil.move(str(f), str(out / f.name))
+                shutil.move(str(f), str(out / f.name)); adlar.append(f.name)
+        if len(adlar) == k:   # yalnız bütün parçalar yazıldıysa "tamam" işareti
+            (out / PARCA_ISARET).write_text(json.dumps({'max_mb': max_mb, 'dosyalar': adlar}, ensure_ascii=False), encoding='utf-8')
     finally:
         EXCEL = ex; shutil.rmtree(gecici, ignore_errors=True)
     print(f'PARCA {k} parça (≤{max_mb:g} MB hedefi)', flush=True)

@@ -242,23 +242,33 @@ def konum_adi(items):
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
 
 
-def klasor_sec(ad, yollar, kok=None):
+def klasor_sec(ad, yollar, kok=None, mesgul=()):
     """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
     import hashlib
+    import hashlib
     d = OUT / ad
+    ozet = OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
+    if ad in mesgul:   # bu adı başka seçimin süren ya da yarım işi kullanıyor (rapor.json henüz/artık yok)
+        return ozet
     try:
         m = json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta']
         eski = set(m.get('kaynak_yollar') or [])
     except Exception:  # noqa: BLE001
-        return d
+        try:   # rapor.json yok (üretim sürüyor, yarıda kaldı ya da iptal edildi): klasörün seçimi kaynaklar.txt'de (arşive göre göreli)
+            ky = [x for x in (d / 'kaynaklar.txt').read_text(encoding='utf-8').splitlines() if x.strip()]
+        except OSError:
+            return d
+        if not kok or {str((pathlib.Path(kok) / x).resolve()) for x in ky} == {str(pathlib.Path(y).resolve()) for y in yollar}:
+            return d
+        return ozet
 
     def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
         k = pathlib.Path(k) if k else None
         return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
     if not eski or eski == set(yollar) or (kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok)):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
         return d
-    return OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
+    return ozet
 
 
 def rapor_dosya(out, ext):

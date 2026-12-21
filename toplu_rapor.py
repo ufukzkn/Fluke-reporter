@@ -703,6 +703,8 @@ def main():
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     ap.add_argument('--yerel-kopya', action='store_true', help='çekimleri önce bu bilgisayara kopyala (ağdaki arşivde çok daha hızlı); '
                     'kopya ciktilar/_arsiv_kopya altında; saklanırsa sonraki üretimde yalnız değişenler kopyalanır (arayüz iş bitince siler)')
+    ap.add_argument('--en-erken', type=float, default=0, help='--zorla ile: bu andan (Unix zamanı) sonra üretilmiş klasörler hazır '
+                    'sayılır (Raporlar sekmesinde duraklatılan yeniden üretim işi Devam et ile sürerken biten klasörler baştan üretilmesin)')
     ap.add_argument('--liste-adi', default='', help='rapor listesinin adı: "Rapor listesi - <ad>.html" (boşsa Dizin.html)')
     ap.add_argument('--is-adi', default='', help='yerel çalışma klasörünün adı (Raporlar sekmesindeki işler ortak toplu üretimle karışmasın)')
     a = ap.parse_args()
@@ -798,7 +800,16 @@ def main():
         except Exception:  # noqa: BLE001
             pass
     iptal_f = is_kok / '_iptal'   # arayüzün "İptal et" isteği: hemen durulur, yarım klasörler ortak klasöre yazılmaz
-    iptal_f.unlink(missing_ok=True)
+    try:   # eski (önceki çalıştırmadan kalan) iptal isteği silinir; bu süreç başladıktan sonra basılan İptal kaybolmasın (22.12.2026)
+        try:   # süreç doğduğu an (Python'un açılışı t_bas'tan 1-2 sn önce; o arada basılan İptal de korunur)
+            import psutil
+            dogum = psutil.Process().create_time()
+        except Exception:  # noqa: BLE001
+            dogum = t_bas - 5
+        if iptal_f.stat().st_mtime < dogum:
+            iptal_f.unlink(missing_ok=True)
+    except OSError:
+        pass
 
     def iptal_izle():
         while not iptal_f.exists():
@@ -898,7 +909,7 @@ def main():
         def hazir_mi():
             en_erken = 0
             if a.zorla:   # yeniden üretimde: yalnız bu (ya da şu an süren ortak) çalıştırmada üretilenler kabul
-                en_erken = t0
+                en_erken = min(t0, a.en_erken) if a.en_erken else t0
                 for f in (sis(hedef) / '_calisanlar').glob('*.json'):
                     try:
                         x = json.loads(f.read_text(encoding='utf-8')) if simdi(f.parent) - f.stat().st_mtime < KILIT_OMUR else {}

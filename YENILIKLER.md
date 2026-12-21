@@ -3,6 +3,34 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.4.0 — 21.12.2026
+- Özet: sayfanın başında grup › alan ağacı. Her satırda Acil / Öncelikli / İzle sayıları; satıra tıklayınca açılır, sayıya tıklayınca o kapsam ve seviyedeki bulgular listelenir (ör. Üretim 2 › 07- Pres ve Kurutmalar › Acil). ADP–Kompanzasyon pano kodlarından fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafoya (TR11…) ayrılır.
+- Özet ağacı: Pano sayısına tıklayınca o kapsamın panoları listelenir (pano başına bir satır); çubuğun üstüne gelince renkli sayı, tıklayınca o seviye.
+- Aynı alanın farklı yazımları tek alan sayılır (ör. "06- PRES ARKASI…" ile "6- PRES ARKASI…", "10- PAKETLEME" ile "10- PAKETLEMELER").
+- Bulgular: "panoya göre grupla" seçeneği; Özet'ten gelince eski filtreler sıfırlanır, sayılar Özet'le aynı çıkar.
+- Bulgular: Alan listesi seçilen gruba göre; ADP'de Trafo seçimi; "Yalnız Öncelikli" ve "Yalnız İzle" seviyeleri.
+- Özet'teki pano listesi sayfada 10 satır gösterir; sayfa boyu (10–250) seçilebilir ve hatırlanır.
+Toplu güncelleme: 1.3.18–1.3.24'teki Rapor üret yenilikleri (İptal et, tahmini süre ve disk, PDF'i parçalara bölme, iki adımlı kopyalama, sade seçenekler, rapor listeleri) ve şu düzeltmeler:
+- Rapor üret: yazdığınız Rapor adı artık raporun klasör ve dosya adı olur (boşsa konum adı). Özet ve Bulgular'dan başlatılan raporlarda da.
+- Rapor seçtiğiniz klasöre (ör. OneDrive) kopyalanamazsa iş kartında ve bildirimde uyarı çıkar; "Yeniden kopyala" ile tekrar denenir.
+- Düzeltme: okunabilir çekim olmayan (bozuk ya da yarım kopyalanmış) iş "Rapor hazır" görünüyordu; artık hata olarak nedeniyle gösterilir.
+- Düzeltme: yeniden üretim yarıda iptal edilince önceki raporun PDF'i siliniyordu; eski dosyalar artık yeni rapor yazıldıktan sonra kaldırılır.
+- Düzeltme: kopyalama biterken basılan İptal kaybolabiliyordu.
+- Aynı Rapor adıyla farklı seçimlerden rapor üretilince ilki sessizce değişiyordu; artık ikincisi ayrı klasöre ve kısa ekli dosya adına yazılır (ör. "Ortak ad (b04600)").
+- Seçtiğiniz klasördeki PDF açıkken kopyalama başarılı görünüyordu; artık uyarı çıkar. Kopyalama arka planda yapılır, kart "kopyalanıyor" gösterir, bitiş bildirimi kopyalama bitince gelir.
+- Uzun, Windows'a uymayan (ör. NUL) ya da sekme içeren Rapor adlarıyla iş başlamıyor ve hiçbir şey görünmüyordu; düzeltildi, başlatılamayan iş artık nedenini gösterir.
+- Duraklatılmış iş de İptal edilebilir. İş listesi dosyası artık yarım yazılamaz.
+- İş listesi en yeni 60 işi tutar, süren ya da duraklatılmış işler hiç düşmez; liste yenilenirken kartlar titremez. Eski sekme adları (Durum, Çekimler) Özet ve Bulgular olarak düzeltildi.
+
+## 1.3.24 — 21.12.2026
+- Düzeltme: PDF için açılan görünmez Edge'ler, iş iptal edilince ya da program kapanınca açık kalıyordu (zamanla onlarca Edge, GB'larca bellek). Artık her durumda kapanıyor.
+- Rapor üret: Duraklat → sonra Devam et ile sürer; İptal et → iş hemen durur ve kapanır (Devam et yok). "Kaldır" düğmesinin adı "Listeden kaldır".
+- Rapor üret: arşiv ağdaysa iş kartı iki adım gösterir (1 · çekimleri kopyalama, 2 · rapor üretimi); kopyalama sırasında kart canlı yenilenir, kopyalama hatası bildirilir.
+- Rapor üret: seçenekler "Tam tarama (modelli)" ve "Hızlı tarama (modelsiz)"; 3 model birleşik yalnız ek modeller kuruluysa görünür (Toplu raporda da). "Klasörlere göre ayrı raporlar" artık varsayılan kapalı.
+- Rapor üret: tahmini süre seçilen cihaza (işlemci / ekran kartı) ve 3 modele göre hesaplanır; diskte yer yetmiyorsa üret düğmesi kapanır.
+- Ekran kartı hazırsa Rapor üret ve Toplu raporda büyük kart yerine küçük bir işaret görünür.
+- Düzeltmeler: yarıda kalan PDF parçalaması Devam et'te tamamlanır, parça sınırı değişince yeniden bölünür; teslim klasöründe eski parçalar kalmaz; Devam et "güncel olsa da yeniden üret"i unutmaz (biten klasörleri baştan üretmeden); çok erken basılan İptal kaybolmaz; program yeniden açılınca başka bir programın süreci "iş çalışıyor" sanılmaz.
+
 ## 1.3.23 — 21.12.2026
 - Rapor üret › klasörlere göre ayrı raporlar: "Rapor adı" boş bırakılır ve tek klasör seçilirse iş (ve rapor listesi) o klasörün adını alır, ör. "Rapor listesi - 02-ADP-KOMPANZASYON.html".
 
