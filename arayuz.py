@@ -1022,7 +1022,8 @@ class State:
                 raise ValueError('geçersiz klasör: ' + y)
         kon = {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
                if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
-        ad = (kapsam or (konum_adi(kon) if kon else 'Seçim')).replace('/', '-').replace('\\', '-').strip() or 'Seçim'
+        tek_k = pathlib.PurePosixPath(str(yollar[0]).replace('\\', '/').strip('/')).name if len(yollar) == 1 else ''   # tek klasör seçildiyse onun adı (ör. 02-ADP-KOMPANZASYON)
+        ad = (kapsam or tek_k or (konum_adi(kon) if kon else 'Seçim')).replace('/', '-').replace('\\', '-').strip() or 'Seçim'
         mod = 'hizli' if hizli else 'tam'
         jid = jid or str(int(time.time() * 1000))
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)

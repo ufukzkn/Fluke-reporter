@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.23 — 21.12.2026
+- Rapor üret › klasörlere göre ayrı raporlar: "Rapor adı" boş bırakılır ve tek klasör seçilirse iş (ve rapor listesi) o klasörün adını alır, ör. "Rapor listesi - 02-ADP-KOMPANZASYON.html".
+
 ## 1.3.22 — 21.12.2026
 - Raporlar sekmesi: rapor klasöründe "Raporlar - ana liste.html" ana sayfası. Tek raporlara ve klasörlere bölünmüş her işin rapor listesine tek yerden ulaşılır; her rapor üretilince kendiliğinden güncellenir, klasörle birlikte taşınırsa bağlantılar çalışır.
 
