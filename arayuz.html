@@ -389,6 +389,7 @@ function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o
  nums.forEach(i=>{if(i-prev>1)pb+='<span>…</span>';pb+=`<button class="${i==o.p?'on':''}" onclick="pgGo('${key}',${i})">${i+1}</button>`;prev=i});
  const bar=`<div class="pg"><span>${a+1}–${b} / ${N}</span><span class="sp"></span><button onclick="pgGo('${key}',${o.p-1})" ${o.p==0?'disabled':''} aria-label="önceki">${IC.sol}</button>${pb}<button onclick="pgGo('${key}',${o.p+1})" ${o.p>=pc-1?'disabled':''} aria-label="sonraki">${IC.sag}</button>
  <select onchange="PG['${key}'].n=+this.value;PG['${key}'].p=0;try{localStorage.setItem('pg_n_${key}',this.value)}catch(e){};drawPg('${key}')">${[10,25,50,100,250].map(n=>`<option value="${n}" ${n==o.n?'selected':''}>${n} / sayfa</option>`).join('')}</select></div>`;
+ if(!o.el||!o.el.isConnected)return;   // yanıt gelmeden sayfadan çıkıldı
  o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>10?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
 function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
 /* ---------------- yönlendirme */
