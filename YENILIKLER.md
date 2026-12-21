@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.14 — 21.12.2026
+- Ayarlar › Bakım ve teşhis: "Analiz önbelleğini temizle" yerine "Yeniden analiz et". Tüm arşivi, bir fabrikayı ya da tek alanı seçip tam veya hızlı taramayı baştan analiz ettirir ve raporunu yeniden üretir; elle önbellek silmek gerekmez.
+- Eski düğme ortak analiz deposunu silmediği için sonuçlar oradan geri geliyor, aslında baştan analiz olmuyordu; yenisi ikisini de siler.
+
 ## 1.3.13 — 21.12.2026
 - "Günlükleri gönder" artık bir sayı teşhisi de ekliyor: analiz sürümleri, fabrika başına sayılar, Acil bulgulu çekimler ve arşivdeki dosya listesi. İki bilgisayarın sayıları neden farklı, karşılaştırmak için.
 

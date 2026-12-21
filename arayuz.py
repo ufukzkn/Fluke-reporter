@@ -1606,24 +1606,56 @@ class State:
         except Exception:  # noqa: BLE001
             return True
 
-    def onbellek_temizle(self):
-        """Analiz önbelleğini (OUT/onbellek: model sonuçları, görüntü kesitleri) kaldırır; sonraki üretim/analiz her çekimi
-        modelle baştan işler. Çalışan iş varken yapılmaz. Önce yeniden adlandırılır (anında), silme arka planda sürer."""
-        from rapor_index import CACHE
+    def yeniden_analiz(self, mod, kapsam, cihaz='oto'):
+        """Ayarlar › Bakım ve teşhis (21.12.2026): seçilen kısmın (tüm arşiv, fabrika ya da alan klasörü) bu türdeki analizlerini
+        bu bilgisayarın önbelleğinden VE ortak analiz deposundan siler, sonra o kısmı "güncel olsa da yeniden üret" ile başlatır.
+        Ortak depodan da silinmezse sonuçlar oradan geri gelirdi (eski "önbelleği temizle" bu yüzden baştan analiz ettirmiyordu).
+        Görüntü kesitleri, raporlar, arşiv ve ayarlar değişmez."""
+        from rapor_index import cache_dir
+        if mod not in self.TOPLU:
+            return {'hata': 'bilinmeyen tür'}
         if any(m.get('calisiyor') for m in self.toplu_durum()['modlar']) or self.kuyruk:
             return {'hata': 'Toplu üretim çalışıyor ya da sırada iş var; bitince yeniden deneyin.'}
         if any(self.job(k).get('durum') in ('calisiyor', 'duraklatiliyor') for k in list(self.jobs)):
             return {'hata': 'Çalışan bir rapor işi var; bitince yeniden deneyin.'}
-        if not CACHE.exists():
-            return {'ok': True, 'mesaj': 'Önbellek zaten boş.'}
-        hedef = OUT / f'_silinen_onbellek_{time.strftime("%Y%m%d-%H%M%S")}'
+        for k in kapsam:
+            if not (self.root / k).resolve().is_relative_to(self.root) or not (self.root / k).is_dir():
+                return {'hata': f'klasör bulunamadı: {k}'}
+        on = [k.replace('\\', '/').strip('/') + '/' for k in kapsam]
+        shas = {r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya') if r['sha'] and (not on or any(r['yol'].startswith(p) for p in on))}
+        if not shas:
+            return {'hata': 'Bu kısımda henüz okunmuş çekim yok; "Arşivi yeniden tara" ile tarayıp yeniden deneyin.'}
+        hizli = mod == 'hizli'; ad = 'analiz_hizli.json' if hizli else 'analiz.json'
+        yerel = ortak = 0
+        for s in shas:
+            try:
+                (cache_dir(s) / ad).unlink(); yerel += 1
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                return {'hata': f'Önbellekteki bir dosya silinemedi (açık olabilir): {e}'}
+        kok = self.cikti_kok() / '_sistem' / 'analiz_ortak'
         try:
-            os.replace(CACHE, hedef)
+            dizinler = [d for d in kok.iterdir() if d.is_dir()] if kok.is_dir() else []
         except OSError as e:
-            return {'hata': f'Önbellek taşınamadı (bir dosya açık olabilir): {e}'}
-        threading.Thread(target=shutil.rmtree, args=(hedef,), kwargs={'ignore_errors': True}, daemon=True).start()
-        yavas_kaydet('BAKIM analiz önbelleği temizlendi (kullanıcı iki kez onayladı)')
-        return {'ok': True, 'mesaj': 'Analiz önbelleği temizlendi. Sonraki üretim her çekimi modelle baştan işleyecek.'}
+            return {'hata': f'Ortak analiz deposuna ulaşılamadı: {e}'}
+        for d in dizinler:   # anahtar klasörleri: yalnız bu türünkiler (tam ↔ hızlı ayrı)
+            try:
+                if (d / '_anahtar.txt').read_text(encoding='utf-8').strip().endswith('|hizli') != hizli:
+                    continue
+                adlar = {e.name[:-5] for e in os.scandir(d) if e.name.endswith('.json')}
+            except OSError:
+                continue
+            for s in shas & adlar:
+                try:
+                    (d / f'{s}.json').unlink(); ortak += 1
+                except OSError:
+                    pass
+        yavas_kaydet(f'BAKIM yeniden analiz ({mod}) kapsam={kapsam or "tüm arşiv"}: {len(shas)} çekim · yerel {yerel} · ortak {ortak} silindi')
+        x = self.toplu_baslat(mod, kapsam, True, cihaz)
+        if x.get('hata'):
+            return {'hata': f'Analizler silindi ({len(shas)} çekim) ama üretim başlatılamadı: {x["hata"]} Toplu rapor sekmesinden başlatın.'}
+        return {'ok': True, 'mesaj': f'{len(shas)} çekim yeniden analiz edilecek; {self.TOPLU[mod]} başladı (Toplu rapor sekmesinde izleyebilirsiniz).'}
 
     def gunluk_gonder(self):
         import teshis_gonder
@@ -2340,11 +2372,10 @@ def make_handler(st):
                 if th:
                     th.join()
                 return self.js({'ok': True, 't': st.t})
-            if self.path == '/api/onbellek-temizle':   # Ayarlar › Program › Bakım: iki onaydan sonra
-                o = self.headers.get('Origin', '')
-                if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost') or body.get('onay') != 'SİL':
+            if self.path == '/api/yeniden-analiz':   # Ayarlar › Bakım ve teşhis: onaydan sonra
+                if body.get('onay') != 'evet':
                     return self.send(403, '{"hata":"onaylanmadı"}')
-                return self.js(st.onbellek_temizle())
+                return self.js(st.yeniden_analiz(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []]))
             if self.path == '/api/gunluk_gonder':   # teşhis: günlükleri GitHub'daki ayrı 'teshis' dalına gönder
                 o = self.headers.get('Origin', '')
                 if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):   # başka siteden tetiklenemesin
