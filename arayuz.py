@@ -1309,6 +1309,8 @@ class State:
                     self.refresh_arka()
                     if not bol and not j.get('analiz'):
                         self.teslim(j)
+                    if not j.get('analiz'):
+                        threading.Thread(target=self.ana_liste_yaz, daemon=True).start()
         bit = j.get('bitis') or time.time(); r['sure'] = int(bit - j['basla'])
         # hız: son ~2 dakikadaki ilerlemeden (önbellekten gelenler hızlı, yeniler yavaş; ikisi birlikte)
         h = self.hiz.setdefault(jid, []); now = time.time()
@@ -2072,6 +2074,75 @@ class State:
         c = ayar_oku().get('tek_cikti')
         return pathlib.Path(c) if c else OUT
 
+    ANA_LISTE = 'Raporlar - ana liste.html'
+
+    def ana_liste_yaz(self):
+        """Raporlar sekmesi çıktılarının ana sayfası (21.12.2026): Tek raporlar klasöründeki tekil raporlar ve "Klasör raporları"
+        altındaki her işin rapor listesi tek sayfada, göreli bağlantılarla. Klasör bütün olarak taşınırsa bağlantılar çalışır;
+        tek başına taşınması gerekmez. Her iş bitince ve Raporlar sekmesi açılınca yazılır (içerik değişmediyse dokunulmaz)."""
+        import html as _h
+        e = _h.escape; kok = self.tek_kok(); q = lambda p: quote(p.as_posix())
+        try:
+            idx = {r['ad']: r for r in self.idx.q('SELECT * FROM rapor')}
+        except Exception:  # noqa: BLE001
+            idx = {}
+        tek, bol = [], []
+        try:
+            dirs = sorted((d for d in kok.iterdir() if d.is_dir() and not d.name.startswith(('_', '.')) and d.name != self.YEREL_TOPLU),
+                          key=lambda d: d.stat().st_mtime, reverse=True)
+        except OSError:
+            dirs = []
+        for d in dirs:
+            pdf = rapor_dosya(OUT / d.name, '.pdf').name; xl = rapor_dosya(OUT / d.name, '.xlsx').name
+            pdf = d / pdf if (d / pdf).is_file() else None; xl = d / xl if (d / xl).is_file() else None
+            if not pdf and not xl:
+                continue
+            r = idx.get(d.name, {}); f = pdf or xl
+            tek.append((d.name, r, time.strftime('%d.%m.%Y %H:%M', time.localtime(f.stat().st_mtime)), pdf, xl))
+        bk = kok / self.YEREL_TOPLU
+        try:
+            isler = sorted((d for d in bk.iterdir() if d.is_dir() and not d.name.startswith('_')), key=lambda d: d.name.lower()) if bk.is_dir() else []
+        except OSError:
+            isler = []
+        for d in isler:
+            for tur in ('Tam tarama', 'Hızlı tarama'):
+                h = d / tur; lf = tr.dizin_dosyasi(h)
+                if not lf.is_file():
+                    continue
+                try:
+                    dz = tr.dizin_oku(h)
+                except OSError:
+                    dz = []
+                s = {k: sum(x.get(k, 0) or 0 for x in dz) for k in ('pano', 'cekim', *tr.SEV)}
+                bol.append((d.name, tur, len(dz), s, time.strftime('%d.%m.%Y %H:%M', time.localtime(lf.stat().st_mtime)), lf))
+        def dosya_bag(pdf, xl):
+            return ' · '.join(f'<a href="{q(p.relative_to(kok))}">{t}</a>' for p, t in ((pdf, 'PDF'), (xl, 'Excel')) if p)
+        sv = lambda n, k: f'<td class="c" style="{"color:" + {"Acil": "#c62828", "Öncelikli": "#ef6c00", "İzle": "#8a6100"}[k] + ";font-weight:700" if n else "color:#bbb"}">{n or "·"}</td>'
+        sat_b = ''.join(f'<tr><td><a href="{q(lf.relative_to(kok))}">{e(ad)}</a></td><td>{e(tur)}</td><td class="c">{n}</td><td class="c">{s["pano"]}</td>'
+                        f'<td class="c">{s["cekim"]}</td>' + ''.join(sv(s[k], k) for k in tr.SEV) + f'<td>{zm}</td></tr>' for ad, tur, n, s, zm, lf in bol)
+        sat_t = ''.join(f'<tr><td>{e(ad)}</td><td class="c">{r.get("cekim", "") or ""}</td>'
+                        + ''.join(sv(r.get({"Acil": "acil", "Öncelikli": "oncelikli", "İzle": "izle"}[k]) or 0, k) for k in tr.SEV)
+                        + f'<td>{zm}</td><td>{dosya_bag(pdf, xl)}</td></tr>'
+                        for ad, r, zm, pdf, xl in tek)
+        th = lambda *a: '<tr>' + ''.join(f'<th>{x}</th>' for x in a) + '</tr>'
+        govde = ((f'<h2>Klasörlere bölünmüş raporlar</h2><p class="s">Her satır bir işin rapor listesini açar.</p><table>{th("İş", "Tür", "Rapor", "Pano", "Çekim", *tr.SEV, "Güncelleme")}{sat_b}</table>' if bol else '')
+                 + (f'<h2>Tek raporlar</h2><table>{th("Rapor", "Çekim", *tr.SEV, "Tarih", "Dosya")}{sat_t}</table>' if tek else '')
+                 or '<p class="s">Henüz rapor yok.</p>')
+        metin = ('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Termal raporlar — ana liste</title><style>'
+                 'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'
+                 'h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 4px}.s{color:#626a77;margin:0 0 10px}'
+                 'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8;text-align:left}'
+                 '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}a:hover{text-decoration:underline}'
+                 '</style></head><body><h1>Termal raporlar — ana liste</h1><p class="s">Fluke Reporter › Raporlar sekmesinde üretilen raporlar. '
+                 'Bu sayfa her rapor üretilince kendiliğinden güncellenir; klasörle birlikte taşınırsa bağlantılar çalışmaya devam eder.</p>'
+                 + govde + '</body></html>')
+        f = kok / self.ANA_LISTE
+        try:
+            if not (f.is_file() and f.read_text(encoding='utf-8') == metin):
+                tr.yaz_atomik(f, metin)
+        except OSError:
+            pass
+
     def teslim(self, j):
         """Tek rapor ayarda seçilen klasöre de kopyalanır (çalışma kopyası ciktilar'da kalır: arayüz oradan gösterir).
         Yalnız PDF/Excel/HTML; aynı adlı eski dosyanın üstüne yazılır."""
@@ -2254,6 +2325,7 @@ def make_handler(st):
             if p == '/api/notlar':
                 return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
+                threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
                 rs = [r for r in st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC') if (OUT / r['ad']).is_dir()]   # silinmiş klasörler listelenmez
                 for r in rs:
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists(); r['xlsx'] = rapor_dosya(OUT / r['ad'], '.xlsx').exists()
