@@ -261,9 +261,20 @@ def ayar_yaz(**kw):
 
 
 def _git(*a, zaman=90):
+    e = dict(os.environ, GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='never')   # depo kapalıysa şifre penceresi açılıp beklemesin
     r = subprocess.run(['git', '-C', str(ROOT), *a], capture_output=True, text=True, encoding='utf-8', errors='replace',
-                       timeout=zaman, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                       timeout=zaman, env=e, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     return r.returncode, (r.stdout or '').strip(), (r.stderr or '').strip()
+
+
+DEPO_KAPALI = ('Açık depo bulunamadı: uygulama final sürümünde. Yeni sürümler ortak klasördeki sürüm paketiyle gelir '
+               '(paketin içindeki Fluke_Reporter_Kurulum.cmd; ayarlar ve önbellek korunur).')
+
+
+def _depo_kapali(e):   # GitHub deposu private yapıldı / kaldırıldı: oturumsuz erişim bu hatalardan birini verir
+    e = e.lower()
+    return any(k in e for k in ('repository not found', 'could not read username', 'authentication failed',
+                                'terminal prompts disabled', 'error: 403', 'returned error: 401', 'returned error: 403'))
 
 
 def _git_hata(e):
@@ -397,6 +408,10 @@ ESKI_DALLAR = {'claude/devir-notu', 'old-main', 'antigravity'}   # eski kurulum/
 def guncelleme_durum(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
     import shutil
+    if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
+        p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
+        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca ortak klasördeki yeni paketin içindeki '
+                         '"Fluke_Reporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:
             k = json.loads((ROOT / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('kaynak', '')
@@ -409,7 +424,7 @@ def guncelleme_durum(getir):
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
         if k:
-            return {'hata': _git_hata(e)}
+            return {'bilgi': DEPO_KAPALI, 'numara': surum_no()} if _depo_kapali(e) else {'hata': _git_hata(e)}
     k, dal, e = _git('rev-parse', '--abbrev-ref', 'HEAD')
     if k:
         return {'hata': _git_hata(e)}
@@ -488,8 +503,8 @@ def guncelle():
     if esik_tasi():   # eski sürümün eşik kaydı güncellemeyi engellemesin
         yavas_kaydet('GUNCELLEME eski eşik kaydı config/esik_kullanici.json dosyasına taşındı')
     d = guncelleme_durum(True)
-    if d.get('hata'):
-        return d
+    if d.get('hata') or d.get('bilgi'):   # paket kurulumu / depo kapalı: güncellenecek bir şey yok
+        return {'hata': d.get('hata') or d['bilgi']}
     if d['yerel_degisiklik']:
         return {'hata': 'Program dosyalarında yerel değişiklik var; güvenlik için otomatik güncellenmedi.'}
     _, once, _ = _git('rev-parse', 'HEAD')
@@ -1086,6 +1101,9 @@ class State:
             yaz(f'HATA yerel kopya: {e}'); ayna = None
         if ayna is None:
             j.update(durum='hata', bitis=time.time()); self._isler_yaz(); return
+        if j.get('iptal'):   # kopyalama sürerken İptal et'e basıldı: üretim hiç başlamaz
+            yaz('IPTAL kopyalama bitti, üretim başlatılmadı (kullanıcı iptal etti)')
+            j.update(durum='iptal', bitis=time.time()); self._isler_yaz(); return
         cmd = list(cmd); cmd[cmd.index('--kok') + 1] = str(ayna)
         self._surec_baslat(jid, j, cmd, out, 'a', ayna)
 
@@ -1097,6 +1115,28 @@ class State:
         if j.get('durum') == 'calisiyor':
             (pathlib.Path(j['log']).parent / '_duraklat').write_text('1', encoding='utf-8')
             j['durum'] = 'duraklatiliyor'; self._isler_yaz()
+
+    def iptal(self, jid):
+        """Rapor üret › İptal et (21.12.2026): hemen durdurur (Duraklat çekim sınırında durur, kopyalama sırasında yoktu).
+        Klasörlere bölünmüş iş toplu üretimin kendi iptaliyle (yarım klasör yazılmaz, kilitler temizlenir); tek rapor süreç
+        ağacı kapatılarak. Biten analizler önbellekte kalır; Devam et ile kaldığı yerden sürer."""
+        j = self.jobs.get(jid)
+        if not j:
+            return
+        if j.get('durum') == 'kopyalaniyor':
+            j['iptal'] = True; j['asama_not'] = 'iptal ediliyor (kopyalama bitince)'; self._isler_yaz(); return
+        if j.get('durum') not in ('calisiyor', 'duraklatiliyor'):
+            return
+        if j.get('tur') == 'bol':
+            f = OUT / '_toplu' / ('bol_' + jid) / '_iptal'; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
+        else:
+            p = self.procs.get(jid)
+            pid = p.pid if p else j.get('pid')
+            if pid:
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(pid)], capture_output=True,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        j.update(durum='iptal', bitis=time.time()); self._isler_yaz()
+        yavas_kaydet(f"İŞ iptal edildi: {j.get('kapsam')}")
 
     def devam(self, jid):
         j = self.jobs[jid]
@@ -1216,7 +1256,7 @@ class State:
             h.append((now, r['yapilan'])); h[:] = [x for x in h if now - x[0] < 120]
             if len(h) > 1 and h[-1][1] > h[0][1]:
                 r['kalan'] = int((r['toplam'] - r['yapilan']) * (h[-1][0] - h[0][0]) / (h[-1][1] - h[0][1]))
-        r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata')
+        r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata', 'iptal')
         r['dosya'] = {b: rapor_dosya(OUT / j['rapor'], '.' + b).exists() for b in ('pdf', 'xlsx')} if durum in ('bitti', 'guncel') and not bol else {}
         r['hazir'] = any(r['dosya'].values())
         r['bol'] = bol
@@ -1656,8 +1696,15 @@ class State:
             f = self.gunluk_paketi()
         except Exception as e:  # noqa: BLE001
             return {'hata': f'Günlük toplanamadı: {e}'}
-        ok, msg = teshis_gonder.gonder(f, 'gunluk')
-        return {'ok': True, 'yer': msg, 'dosya': str(f)} if ok else {'hata': f'Gönderilemedi: {msg}', 'dosya': str(f)}
+        ok, msg = teshis_gonder.gonder(f, 'gunluk') if not (ROOT / 'PAKET.txt').exists() else (False, 'sürüm paketi kurulumu')
+        if ok:
+            return {'ok': True, 'yer': msg, 'dosya': str(f)}
+        try:   # GitHub kullanılamıyor (depo kapalı / paket kurulumu): ortak klasöre bırakılır, geliştirici oradan alır
+            d = self.cikti_kok() / '_sistem' / 'teshis'; d.mkdir(parents=True, exist_ok=True)
+            hedef = d / f'{platform.node()}_{f.name}'; shutil.copy2(f, hedef)
+            return {'ok': True, 'yer': f'ortak klasör: {hedef}', 'dosya': str(f)}
+        except OSError as e:
+            return {'hata': f'Gönderilemedi: {msg}; ortak klasöre de yazılamadı: {e}', 'dosya': str(f)}
 
     def toplu_gunluk(self, mod, birim):   # toplu_rapor'un ara klasöründeki (bölüm başına) uretim.log'lar, son 150 satır
         import hashlib
@@ -2341,12 +2388,12 @@ def make_handler(st):
                 return self.js({'ok': True})
             if self.path == '/api/is/geri':
                 st.geri(str(body.get('is', ''))); return self.js({'ok': True})
-            if self.path in ('/api/is/duraklat', '/api/is/devam', '/api/is/kaldir'):
+            if self.path in ('/api/is/duraklat', '/api/is/devam', '/api/is/kaldir', '/api/is/iptal'):
                 jid = str(body.get('is', ''))
                 if jid not in st.jobs:
                     return self.js({'hata': 'iş bulunamadı'})
                 try:
-                    {'/api/is/duraklat': st.duraklat, '/api/is/devam': st.devam, '/api/is/kaldir': st.kaldir}[self.path](jid)
+                    {'/api/is/duraklat': st.duraklat, '/api/is/devam': st.devam, '/api/is/kaldir': st.kaldir, '/api/is/iptal': st.iptal}[self.path](jid)
                 except ValueError as ex:
                     return self.js({'hata': str(ex)})
                 return self.js({'ok': True})

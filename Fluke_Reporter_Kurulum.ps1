@@ -104,6 +104,11 @@ Write-Host "Program bu bilgisayarın kendi diskine kurulur; raporlar ve kayıtla
 Adim "Kaynak" "anında"
 Bilgi "Başlatıldığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' } else { '(yerel disk)' })"
 Bilgi "Bilgisayar: $env:COMPUTERNAME | kullanıcı: $env:USERNAME"
+# Sürüm paketi (tools\Surum_Paketi_Olustur.cmd; içinde PAKET.txt): program dosyaları yalnız bu klasörden kopyalanır,
+# GitHub'a hiç gidilmez, git gerekmez (GitHub'dan bağımsız dağıtım). Python paketleri yine internetten kurulur.
+$paket = Test-Path (Join-Path $kaynak 'PAKET.txt')
+$paketAdi = $(if ($paket) { (Get-Content (Join-Path $kaynak 'PAKET.txt') -Raw).Trim() } else { '' })
+if ($paket) { Bilgi "Sürüm paketi: $paketAdi (GitHub kullanılmaz; program dosyaları bu klasörden kopyalanır)" }
 function GitBul {   # komut yolunda yoksa bilinen klasörlerde (yalnız bu oturumun yoluna eklenir; program da aynı yerlere bakar)
     if (Get-Command git -ErrorAction SilentlyContinue) { return $true }
     $adaylar = @("$env:ProgramFiles\Git\cmd", "${env:ProgramFiles(x86)}\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") +
@@ -114,8 +119,8 @@ function GitBul {   # komut yolunda yoksa bilinen klasörlerde (yalnız bu oturu
     }
     return $false
 }
-$git = (-not $GitYok) -and (GitBul)   # -GitYok: git olmayan bilgisayarı denemek için
-if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+$git = (-not $GitYok) -and (-not $paket) -and (GitBul)   # -GitYok: git olmayan bilgisayarı denemek için
+if (-not $git -and -not $GitYok -and -not $paket -and (Get-Command winget -ErrorAction SilentlyContinue)) {
     Bilgi "git yok: yalnız bu kullanıcı için kuruluyor (yönetici izni gerekmez; programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa program zip olarak kurulur."
     if ($true) {
         winget install -e --id Git.Git --scope user --silent --accept-source-agreements --accept-package-agreements
@@ -196,7 +201,7 @@ if ($git -and (Test-Path (Join-Path $Hedef '.git'))) {
     else { Remove-Item -Recurse -Force $gecici -ErrorAction SilentlyContinue }
 }
 $kopyaKaynagi = $kaynak
-if (-not $yontem) {   # git yok ya da GitHub'dan klonlanamadı: GitHub'dan zip olarak indir
+if (-not $yontem -and -not $paket) {   # git yok ya da GitHub'dan klonlanamadı: GitHub'dan zip olarak indir
     $zipDosya = Join-Path $env:TEMP 'fluke_reporter_main.zip'; $zipKlasor = Join-Path $env:TEMP 'fluke_reporter_main'
     Bilgi "GitHub'dan zip olarak indiriliyor (~70 MB; ağ hızına göre 10 sn - 3 dk)..."
     try {
@@ -210,6 +215,7 @@ if (-not $yontem) {   # git yok ya da GitHub'dan klonlanamadı: GitHub'dan zip o
     } catch { Uyari "GitHub'dan indirilemedi: $($_.Exception.Message)"; if (-not $kaynakProgram -or $yerinde) { Write-Host "  Program dosyaları alınamadı." -ForegroundColor Red; exit 1 } }
 }
 if (-not $yontem) {
+    if ($paket -and (Test-Path (Join-Path $Hedef '.git'))) { Bilgi "Önceki kurulum git'le yapılmış; .git kalır ama güncellemeler bundan sonra sürüm paketiyle." }
     Bilgi "Program dosyaları kuruluyor (etiket, test ve geçici klasörler hariç)..."
     $s = Get-Date
     robocopy $kopyaKaynagi $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `
@@ -220,11 +226,12 @@ if (-not $yontem) {
     Bilgi ("Kopyalandı: {0} dosya, {1:N0} MB, {2:N0} sn" -f $boy.Count, ($boy.Sum / 1MB), ((Get-Date) - $s).TotalSeconds)
     $LASTEXITCODE = $kod
     if ($LASTEXITCODE -ge 8) { Write-Host "  Kopyalama başarısız (robocopy kodu $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
-    $yontem = $(if ($kopyaKaynagi -eq $kaynak) { 'kopya (' + $kaynak + ')' } else { 'zip (GitHub)' })
+    $yontem = $(if ($paket) { "sürüm paketi ($paketAdi)" } elseif ($kopyaKaynagi -eq $kaynak) { 'kopya (' + $kaynak + ')' } else { 'zip (GitHub)' })
     if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 }
 $surum = ''
-if ($git -and (Test-Path (Join-Path $Hedef '.git'))) { $surum = (git -C $Hedef log -1 --format='%h - %cd' --date=format:'%d.%m.%Y %H:%M') }
+if ($paket) { $surum = "paket $paketAdi" }
+elseif ($git -and (Test-Path (Join-Path $Hedef '.git'))) { $surum = (git -C $Hedef log -1 --format='%h - %cd' --date=format:'%d.%m.%Y %H:%M') }
 elseif ($git -and (Test-Path (Join-Path $kaynak '.git'))) { $surum = (git -C $kaynak log -1 --format='%h - %cd' --date=format:'%d.%m.%Y %H:%M') + ' (kopya)' }
 else { $surum = 'kopya ' + (Get-Date -Format 'dd.MM.yyyy HH:mm') }
 Bilgi "Yöntem: $yontem | sürüm: $surum"
