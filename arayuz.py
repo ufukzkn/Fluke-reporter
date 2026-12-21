@@ -71,7 +71,7 @@ def olcum_tazele(zorla=False):
     Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
     görünümünde/PDF'te başka, Özet'te başka sayılıyordu (39 çekim). İmza değişmediyse hiçbir şey yapmaz; IS2 okunmaz."""
     import hashlib
-    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI).hexdigest()[:16]
+    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum2').hexdigest()[:16]
     f = OUT / '_olcum_imza.txt'
     if not _OLCUM_KILIT.acquire(blocking=False):
         return None
