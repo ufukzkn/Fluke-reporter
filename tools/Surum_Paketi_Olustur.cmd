@@ -28,7 +28,7 @@ git status --porcelain --untracked-files=no | findstr /r "." >nul && echo       
 
 echo [2/3] Zip olusturuluyor (~30 MB, 5-20 sn)
 if not exist "%HEDEF%" mkdir "%HEDEF%" || (echo HATA: hedef klasor acilamadi: %HEDEF% & pause & exit /b 1)
-git archive --format=zip --prefix=FlukeReporter-%SURUM%/ "--add-virtual-file=PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
+git archive --format=zip --prefix=FlukeReporter-%SURUM%/ "--add-virtual-file=FlukeReporter-%SURUM%/PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
 
 echo [3/3] Denetim (aninda)
 for %%z in ("%ZIP%") do echo        %%~nxz - %%~zz bayt
