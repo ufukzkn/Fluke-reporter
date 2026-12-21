@@ -20,6 +20,7 @@ import json
 import os
 import pathlib
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -69,9 +70,47 @@ SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2
 # ADP–Kompanzasyon'da alan klasörü yok (panolar doğrudan grubun altında); alt yapı pano kodunda: OCT-TR23ADP1, U1-TR11ADP3 →
 # fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafo (TR23, TR11). Özet ağacı ve Bulgular filtresi bunları alan / alt alan gibi kullanır (21.12.2026).
 ALANQ = ("(CASE WHEN d.grup LIKE 'ADP%' THEN (CASE upper(substr(d.pano,1,instr(d.pano,'-')-1)) WHEN 'OCT' THEN 'ÖÇT' WHEN 'U1' THEN 'Ü1' "
-         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE d.alan END)")
+         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE alan_kanon(d.alan) END)")
 ALTQ = ("(CASE WHEN d.grup LIKE 'ADP%' AND instr(upper(d.pano),'ADP')>instr(d.pano,'-')+1 "
         "THEN upper(substr(d.pano,instr(d.pano,'-')+1,instr(upper(d.pano),'ADP')-instr(d.pano,'-')-1)) ELSE '' END)")
+
+# Aynı alanın farklı yazımları tek alan sayılır: "06- PRES ARKASI ... BÖLGESİ" = "6- PRES ARKASI ...",
+# "10- PAKETLEMELER BÖLGESİ" = "10- PAKETLEME BÖLGESİ". Anahtar: baştaki numara (0'sız) + ilk kelimenin kökü
+# (çoğul -LER/-LAR atılır). Gösterilen ad, o anahtarın arşivde en çok geçen yazımı (baştaki 0 atılmış).
+_ALAN_RE = re.compile(r'^\s*0*(\d+)\s*[-–.]\s*(\S*)')
+def _alan_anahtar(a):
+    m = _ALAN_RE.match(a or '')
+    if not m:
+        return (a or '').strip().upper()
+    k = m.group(2).upper().replace('İ', 'I')
+    return m.group(1) + '|' + re.sub(r'(LER|LAR)$', '', k)
+def _alan_gor(a):
+    return re.sub(r'^\s*0+(\d)', r'\1', a or '')
+class _AlanKanon:
+    def __init__(self):
+        self.esle = {}; self.imza = None; self.kilit = threading.Lock()
+    def tazele(self, db):
+        """dosya tablosundaki alan yazımlarından eşleme kurar; tablo değişmediyse bir şey yapmaz."""
+        try:
+            imza = db.execute('SELECT COUNT(*), COUNT(DISTINCT alan) FROM dosya').fetchone()[:]
+            if imza == self.imza:
+                return
+            say = {}
+            for a, n in db.execute('SELECT alan, COUNT(*) FROM dosya GROUP BY alan'):
+                say.setdefault(_alan_anahtar(a), []).append((n, a or ''))
+            esle = {}
+            for L in say.values():
+                tem = _alan_gor(max(L)[1])
+                for _, a in L:
+                    esle[a] = tem
+            with self.kilit:
+                self.esle, self.imza = esle, imza
+        except Exception:
+            pass
+    def __call__(self, a):
+        return self.esle.get(a or '', a)
+ALAN_KANON = _AlanKanon()
+
 ISLER_F = OUT / '_isler.json'
 DURUM_ONB = OUT / '_durum_onbellek.json'   # son arşiv taramasının sonucu: açılışta hemen gösterilir
 TOPLU_ONB = OUT / '_toplu_onbellek.json'   # son toplu durum (aynı amaçla)
@@ -619,7 +658,7 @@ def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşım
 class State:
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
-        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle()
+        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self.idx.db.create_function('alan_kanon', 1, ALAN_KANON, deterministic=True); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle()
         self.toplu_p = {}; self.toplu_t0 = {}; self.kuyruk_hata = ''
         # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
         self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
@@ -790,6 +829,7 @@ class State:
 
     # -- sorgular
     def ara(self, a):
+        ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
         w, v = ['1=1'], []
         for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ), ('eleman', 'o.eleman')):
             if a.get(k):
@@ -855,7 +895,7 @@ class State:
             one = []
         onesql = ('(CASE a.sha ' + ' '.join(f'WHEN ? THEN {len(one) - k}' for k in range(len(one))) + ' ELSE 0 END)') if one else '0'   # dosyadaki sırayla
         v = one + v
-        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, d.alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
+        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, alan_kanon(d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
@@ -863,6 +903,7 @@ class State:
         return self.idx.q(sql, v)
 
     def ozet(self):
+        ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
         """Durum sayfasının üst şeridi: önem derecelerine göre bulgu/çekim/pano sayıları, en sıcak Acil'ler, fabrika dağılımı."""
         J = "JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha)"
         say = {r['sev']: r for r in self.idx.q(
@@ -2356,6 +2397,7 @@ def make_handler(st):
             if p == '/api/ara':
                 return self.js(st.ara(a))
             if p == '/api/secenek':
+                ALAN_KANON.tazele(st.idx.db)
                 q = st.idx.q
                 return self.js({'grup': [r['grup'] for r in q('SELECT DISTINCT grup FROM dosya ORDER BY 1')],
                                 'alan': [r['alan'] for r in q(f'SELECT DISTINCT {ALANQ} alan FROM dosya d ORDER BY 1')],

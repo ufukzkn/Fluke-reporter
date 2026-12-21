@@ -5,6 +5,9 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 
 ## 1.4.0 — 21.12.2026
 - Özet: sayfanın başında grup › alan ağacı. Her satırda Acil / Öncelikli / İzle sayıları; satıra tıklayınca açılır, sayıya tıklayınca o kapsam ve seviyedeki bulgular listelenir (ör. Üretim 2 › 07- Pres ve Kurutmalar › Acil). ADP–Kompanzasyon pano kodlarından fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafoya (TR11…) ayrılır.
+- Özet ağacı: Pano sayısına tıklayınca o kapsamın panoları listelenir (pano başına bir satır); çubuğun üstüne gelince renkli sayı, tıklayınca o seviye.
+- Aynı alanın farklı yazımları tek alan sayılır (ör. "06- PRES ARKASI…" ile "6- PRES ARKASI…", "10- PAKETLEME" ile "10- PAKETLEMELER").
+- Bulgular: "panoya göre grupla" seçeneği; Özet'ten gelince eski filtreler sıfırlanır, sayılar Özet'le aynı çıkar.
 - Bulgular: Alan listesi seçilen gruba göre; ADP'de Trafo seçimi; "Yalnız Öncelikli" ve "Yalnız İzle" seviyeleri.
 - Özet'teki pano listesi sayfada 10 satır gösterir; sayfa boyu (10–250) seçilebilir ve hatırlanır.
 Toplu güncelleme: 1.3.18–1.3.24'teki Rapor üret yenilikleri (İptal et, tahmini süre ve disk, PDF'i parçalara bölme, iki adımlı kopyalama, sade seçenekler, rapor listeleri) ve şu düzeltmeler:
