@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.21 — 21.12.2026
+- Rapor üret › klasörlere göre ayrı raporlar: rapor listesi artık işin adıyla yazılır ("Rapor listesi - <ad>.html"). Birkaç işin çıktısı tek klasörde toplanınca listeler birbirinin üstüne yazılmaz. Toplu rapordaki Dizin.html değişmedi.
+
 ## 1.3.20 — 21.12.2026
 - Git kurulum komutu resmî biçimde: winget install --id Git.Git -e --source winget --scope user (Güncelle mesajı ve kurulum).
 

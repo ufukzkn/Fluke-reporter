@@ -1027,7 +1027,7 @@ class State:
         jid = jid or str(int(time.time() * 1000))
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
-               '--cihaz', cihaz, '--is-adi', 'bol_' + jid] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
+               '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
             + (['--zorla'] if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else []) + ['--max-mb', str(self.bicim_ayar()['max_mb'])]
         j = {'id': jid, 'tur': 'bol', 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
@@ -1321,7 +1321,7 @@ class State:
         r['hazir'] = any(r['dosya'].values())
         r['bol'] = bol
         if bol:
-            r['liste'] = durum == 'bitti' and (pathlib.Path(j['hedef']) / 'Dizin.html').exists()
+            r['liste'] = durum == 'bitti' and tr.dizin_dosyasi(j['hedef']).exists()
         return r
 
     # -- sistem: GPU denetimi ve (istenirse) CUDA'lı torch kurulumu
@@ -2473,8 +2473,8 @@ def make_handler(st):
                 h = pathlib.Path(j['hedef'])
                 if body.get('klasor'):
                     os.startfile(str(h if h.is_dir() else h.parent))
-                elif (h / 'Dizin.html').exists():
-                    os.startfile(str(h / 'Dizin.html'))
+                elif tr.dizin_dosyasi(h).exists():
+                    os.startfile(str(tr.dizin_dosyasi(h)))
                 else:
                     return self.js({'hata': 'Rapor listesi henüz yok'})
                 return self.js({'ok': True})

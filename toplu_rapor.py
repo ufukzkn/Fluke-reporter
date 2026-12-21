@@ -21,6 +21,7 @@ import math
 import os
 import pathlib
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -702,6 +703,7 @@ def main():
     ap.add_argument('--paralel', type=int, default=0, help='aynı anda işlenecek birim sayısı (0: çekirdek sayısına göre)')
     ap.add_argument('--yerel-kopya', action='store_true', help='çekimleri önce bu bilgisayara kopyala (ağdaki arşivde çok daha hızlı); '
                     'kopya ciktilar/_arsiv_kopya altında; saklanırsa sonraki üretimde yalnız değişenler kopyalanır (arayüz iş bitince siler)')
+    ap.add_argument('--liste-adi', default='', help='rapor listesinin adı: "Rapor listesi - <ad>.html" (boşsa Dizin.html)')
     ap.add_argument('--is-adi', default='', help='yerel çalışma klasörünün adı (Raporlar sekmesindeki işler ortak toplu üretimle karışmasın)')
     a = ap.parse_args()
     if not a.arsiv:
@@ -722,6 +724,9 @@ def main():
     # ortak analiz arşivi (bilgisayarlar arası; yalnız JSON): işçi süreçler ortam değişkeniyle alır (rapor_index.ortak_analiz)
     os.environ.setdefault('FLUKE_ORTAK_ANALIZ', str(sis(kok_r) / 'analiz_ortak'))   # arayüz verdiyse o (Rapor üret › klasörlere böl: çıktı yerel, depo ortak)
     hedef.mkdir(parents=True, exist_ok=True)
+    if a.liste_adi:   # listenin adı hedefte saklanır: sonradan yeniden yazılınca (dizin_tazele) da aynı ad
+        la = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', a.liste_adi).strip(' .') or 'Seçim'
+        sis(hedef).mkdir(exist_ok=True); (sis(hedef) / '_liste_adi.txt').write_text(la, encoding='utf-8')
     for d_ in (hedef, hedef.parent):   # eski düzendeki dağınık sistem dosyaları _sistem altına
         try:
             sistem_tasi(d_)
@@ -1131,9 +1136,19 @@ def son_uretim_basi(hedef, dizin):
     return bas if bas is not None else son - 1
 
 
+def dizin_dosyasi(hedef):
+    """Rapor listesinin dosyası. Toplu üretimde 'Dizin.html'. Rapor üret › klasörlere böl işlerinde (21.12.2026) işin adıyla
+    'Rapor listesi - <ad>.html': birkaç işin çıktısı elle tek yerde toplanınca listeler birbirinin üstüne yazılmasın."""
+    try:
+        ad = (sis(hedef) / '_liste_adi.txt').read_text(encoding='utf-8').strip()
+    except OSError:
+        ad = ''
+    return pathlib.Path(hedef) / (f'Rapor listesi - {ad}.html' if ad else 'Dizin.html')
+
+
 def dizin_tazele(hedef, mod, zorla=False):
     """Dizin.html ortak dizinden eskiyse (ya da eski biçimdeyse) yeniden yazar; arşiv taranınca / sekme açılınca çağrılır."""
-    df, hf = sis(hedef) / '_dizin.json', hedef / 'Dizin.html'
+    df, hf = sis(hedef) / '_dizin.json', dizin_dosyasi(hedef)
     try:
         if not df.exists():
             return False
@@ -1182,7 +1197,13 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         rows.append(f'<tr{" class=y" if y else ""} data-k="{e(d["yol"])}|{d.get("zaman", 0):.0f}"><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a>{rozet}</td><td class="c">{d["pano"]}</td>'
                     f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
     baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
-    yaz_atomik(hedef / 'Dizin.html',
+    hf = dizin_dosyasi(hedef)
+    if hf.name != 'Dizin.html' and (hedef / 'Dizin.html').is_file():   # aynı işin eski adlı listesi (bu sürümden önce yazılmış)
+        try:
+            (hedef / 'Dizin.html').unlink()
+        except OSError:
+            pass
+    yaz_atomik(hf,
         f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="dizin-surum" content="{DIZIN_SURUM}"><title>Termal raporlar — ' + baslik + '</title><style>'
         'body{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#1b1e24;margin:24px auto;max-width:1000px;padding:0 16px}'
         'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8}'
