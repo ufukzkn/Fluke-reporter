@@ -1125,10 +1125,11 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
    `<div class="pal-sec" role="group" aria-label="Renk paleti">${PALETLER.map(([id,ad,ip,l,d])=>`<button type="button" class="pal-b${curP===id?' on':''}" data-p="${id}" aria-pressed="${curP===id}" title="${esc(ip)}" style="--sw-l-bg:${l[0]};--sw-l-sf:${l[1]};--sw-l-ac:${l[2]};--sw-d-bg:${d[0]};--sw-d-sf:${d[1]};--sw-d-ac:${d[2]}" onclick="paletUygula('${id}')"><span class="pal-sw" aria-hidden="true"><i></i><b></b></span>${ad}</button>`).join('')}</div>`));
  const program=gr('Program',`<div class="ay-s" id="gun"><span class="sub">Denetleniyor…</span></div>`);
  $('#main').innerHTML=`<div class="ay"><h1>Ayarlar</h1><p class="lead">Program sürümü ve güncelleme, klasörler, rapor çıktısı, üretim ve görünüm seçenekleri. <span class="sub" style="cursor:help" title="Seçilen klasörün altındaki bütün IS2 dosyaları taranır, başka dosyalar yok sayılır; klasörün dışı okunmaz. İçinde 01-PANO LİSTELERİ varsa pano adları oradan alınır.">ⓘ</span></p>
- ${program+klasor+cikti+uretim+gorunum+`<div class="ay-g" style="margin-top:28px"><details class="ay-s" style="display:block"><summary class="sub" style="cursor:pointer">Bakım ve teşhis</summary>
+ ${program+klasor+cikti+uretim+gorunum+`<div class="ay-g" style="margin-top:28px"><details class="ay-s" style="display:block" ontoggle="this.open&&yaDoldur()"><summary class="sub" style="cursor:pointer">Bakım ve teşhis</summary>
    <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="gunlukGonder(this)" title="Üretim günlükleri, hata veren klasörlerin günlükleri ve takılma kayıtları GitHub'daki ayrı 'teshis' dalına gönderilir. Rapor ve görüntü gönderilmez; program değişmez.">Günlükleri geliştiriciye gönder</button><span class="sub" id="gg"></span></div>
-   <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn tehlike" onclick="onbellekTemizle()">Analiz önbelleğini temizle</button>
-   <span class="sub">Modelin bütün çekimleri baştan işlemesi için. Normalde gerekmez.</span></div></details></div>`}</div>`;gunDurum(true)}
+   <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select id="ya-k" style="max-width:340px"><option value="">Tüm arşiv</option></select>
+   <select id="ya-m"><option value="tam">Tam tarama</option><option value="hizli">Hızlı tarama</option></select><button class="btn tehlike" onclick="yenidenAnaliz(this)">Yeniden analiz et</button>
+   <span class="sub">Seçilen kısım önbellekten değil baştan analiz edilir, raporu yeniden üretilir. Normalde gerekmez.</span></div></details></div>`}</div>`;gunDurum(true)}
 async function gunDurum(getir){const G=await J('api/guncelleme'+(getir?'?getir=1':'')).catch(e=>({hata:'Denetlenemedi: '+(e instanceof TypeError?'programın sunucusuna ulaşılamadı':e.message)}));const b=$('#gun');if(!b)return;
  if(G.hata){b.innerHTML=`<b style="color:#c62828">${esc(G.hata)}</b><button class="btn" onclick="gunDurum(true)">Yeniden dene</button>`;return}
  const gec=G.dal!==G.ana;
@@ -1150,14 +1151,14 @@ async function gunlukGoster(mod,birim){const x=await J('api/toplu/gunluk?'+qs({m
  const d=document.createElement('dialog');d.className='dlg dlg-gn';d.innerHTML=`<form method="dialog"><h3>Günlük · ${esc(kodOku(birim))}</h3>${x.gunlukler.map(g=>`${x.gunlukler.length>1?`<div class="sub">Bölüm ${esc(g.bolum)} · ${esc(g.zaman)}</div>`:`<div class="sub">${esc(g.zaman)}</div>`}<pre class="tp-log" style="max-height:50vh">${esc(g.metin)}</pre>`).join('')}<div class="dlg-b"><button class="btn pr" value="tamam">Kapat</button></div></form>`;
  document.body.appendChild(d);d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(e.target===d)d.close()});d.showModal();d.querySelectorAll('pre').forEach(p=>p.scrollTop=p.scrollHeight)}
 async function topluRapor(ad,yol,goster){const x=await J('api/toplu/ac',{ad,yol,goster:!!goster});if(x&&x.hata)toast(x.hata,6000)}
-/* Analiz önbelleğini temizleme: iki ayrı onay (ikincisinde SİL yazılır). Normalde gerekmez; yalnız gerçek model süresini ölçmek
-   ya da bozuk önbellekten şüphelenmek gibi durumlar için. */
-async function onbellekTemizle(){
- if(!await dlg({baslik:'Analiz önbelleği temizlensin mi?',metin:'Buna büyük ihtimalle gerek yok. Önbellek, modelin her çekim için bulduğu sonuçları saklar; model veya analiz sürümü değişince program eskiyenleri zaten kendisi yeniler. Temizlenirse bir sonraki tam taramada 2.900 civarı çekimin hepsi modelle baştan işlenir (saatler sürebilir) ve o bitene kadar Bulgular / İnceleme sayfaları eksik görünebilir.',
-   not:'Raporlara, arşive ve ayarlara dokunulmaz. Geri alınamaz.',tamam:'Yine de devam et',iptalYazi:'Vazgeç',tehlike:true}))return;
- const g=await dlg({baslik:'Son onay',metin:'Analiz önbelleği kalıcı olarak silinecek. Emin misiniz? Onaylamak için kutuya SİL yazın.',girdi:'',etiket:'Onay',tamam:'Önbelleği sil',iptalYazi:'Vazgeç',tehlike:true});
- if(g==null||g===false)return;if(String(g).trim().toLocaleUpperCase('tr')!=='SİL')return toast('SİL yazılmadığı için silinmedi',6000);
- const r=await J('api/onbellek-temizle',{onay:'SİL'}).catch(e=>({hata:e.message}));toast(r.hata||r.mesaj,9000)}
+/* Yeniden analiz (Bakım): seçilen kısmın analizleri bu bilgisayarda ve ortak depoda silinir, o kısım yeniden üretilir. */
+async function yaDoldur(){const k=$('#ya-k');if(!k||k.options.length>1)return;const T=await J('api/toplu').catch(()=>null);if(!T)return;
+ const L=[...new Set([...(T.gruplar||[]),...(T.birimler||[])])].sort((a,b)=>a.localeCompare(b,'tr'));
+ k.insertAdjacentHTML('beforeend',L.map(b=>`<option value="${esc(b)}">${b.includes('/')?'\u00a0\u00a0':''}${esc(b.split('/').pop())}</option>`).join(''))}
+async function yenidenAnaliz(b){const k=$('#ya-k').value,m=$('#ya-m').value,ad=k?k.split('/').pop():'Tüm arşiv',tur=m==='tam'?'tam tarama':'hızlı tarama';
+ if(!await dlg({baslik:'Yeniden analiz edilsin mi?',metin:`${ad} için ${tur} analizleri bu bilgisayarda ve ortak depoda silinip baştan yapılacak, raporları yeniden üretilecek.${!k&&m==='tam'?' Tüm arşivin tam taraması bu bilgisayarda yarım saatten uzun, ekran kartı yoksa saatler sürebilir.':''}`,
+   not:'Arşive, raporların eskisine ve ayarlara dokunulmaz.',tamam:'Yeniden analiz et',iptalYazi:'Vazgeç',tehlike:true}))return;
+ b.disabled=true;toast('Analizler siliniyor…',8000);const r=await J('api/yeniden-analiz',{mod:m,kapsam:k?[k]:[],onay:'evet'}).catch(e=>({hata:e.message}));b.disabled=false;toast(r.hata||r.mesaj,10000)}
 async function gunlukGonder(b){if(b.disabled)return;b.disabled=true;toast('Günlükler toplanıp gönderiliyor…',8000);
  try{const x=await J('api/gunluk_gonder',{});if(x.hata)toast(x.hata+(x.dosya?' · Dosya: '+x.dosya:''),15000);else toast('Gönderildi ('+x.yer+'). Geliştiriciye haber verebilirsiniz.',8000)}
  catch(e){toast('Gönderilemedi: '+e,10000)}finally{b.disabled=false}}
