@@ -10,6 +10,10 @@ Toplu güncelleme: 1.3.18–1.3.24'teki Rapor üret yenilikleri (İptal et, tahm
 - Düzeltme: okunabilir çekim olmayan (bozuk ya da yarım kopyalanmış) iş "Rapor hazır" görünüyordu; artık hata olarak nedeniyle gösterilir.
 - Düzeltme: yeniden üretim yarıda iptal edilince önceki raporun PDF'i siliniyordu; eski dosyalar artık yeni rapor yazıldıktan sonra kaldırılır.
 - Düzeltme: kopyalama biterken basılan İptal kaybolabiliyordu.
+- Aynı Rapor adıyla farklı seçimlerden rapor üretilince ilki sessizce değişiyordu; artık ikincisi ayrı klasöre ve kısa ekli dosya adına yazılır (ör. "Ortak ad (b04600)").
+- Seçtiğiniz klasördeki PDF açıkken kopyalama başarılı görünüyordu; artık uyarı çıkar. Kopyalama arka planda yapılır, kart "kopyalanıyor" gösterir, bitiş bildirimi kopyalama bitince gelir.
+- Uzun, Windows'a uymayan (ör. NUL) ya da sekme içeren Rapor adlarıyla iş başlamıyor ve hiçbir şey görünmüyordu; düzeltildi, başlatılamayan iş artık nedenini gösterir.
+- Duraklatılmış iş de İptal edilebilir. İş listesi dosyası artık yarım yazılamaz.
 - İş listesi en yeni 60 işi tutar, süren ya da duraklatılmış işler hiç düşmez; liste yenilenirken kartlar titremez. Eski sekme adları (Durum, Çekimler) Özet ve Bulgular olarak düzeltildi.
 
 ## 1.3.24 — 21.12.2026

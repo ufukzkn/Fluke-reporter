@@ -1214,7 +1214,7 @@ def build(out, items, meta, idx):
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
     hizli = bool(shots) and all(s['align'] == 'atlandi' for s in shots)
-    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta.get('ad') or meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
+    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta.get('ad') or meta['konum']}{meta.get('ad_ek', '')} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
         f" - Part {meta['parca'].split('/')[0]}" if meta.get('parca') else '')
     t_html = time.time(); sure = {'görseller': t_html - t_gorsel}
     duraklat_bak('HTML raporu'); print('ASAMA HTML raporu', flush=True); render_html(out, shots, meta); sure['html'] = time.time() - t_html
@@ -1242,6 +1242,7 @@ def main(argv=None):
     ap.add_argument('--liste', help='kaynak yollarını (arşive göre) satır satır içeren metin dosyası')
     ap.add_argument('--cikti', default=''); ap.add_argument('--kapsam', default='')
     ap.add_argument('--ad', default='', help='Rapor üret › Rapor adı: dosya adı konum yerine bununla başlar')
+    ap.add_argument('--ad-ek', default='', help='aynı adla başka seçimden rapor varsa klasöre eklenen " (abc123)"; dosya adına da eklenir')
     ap.add_argument('--parca', default='', help='toplu üretimde bölüm bilgisi, ör. 1/3 (dosya adına ve başlığa eklenir)')
     ap.add_argument('--limit', type=int, default=0); ap.add_argument('--ensemble', action='store_true')
     import os
@@ -1358,7 +1359,7 @@ def main(argv=None):
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
-            'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad}
+            'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
     meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root)
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
