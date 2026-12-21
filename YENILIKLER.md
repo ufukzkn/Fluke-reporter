@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.12 — 21.12.2026
+- Özet ve Bulgular sayıları güncel eşiklerle hesaplanıyor (önceden 39 çekimde eski sayılar kalmıştı; ör. Acil 175 yerine 171). İlk açılışta arka planda bir kez yenilenir.
+- Bu bilgisayarda rapor üretimi sürerken "Güncelle" beklemenizi söylüyor (süren işin ortasında dosyalar değişmesin).
+- Yeni paket gerektiren güncellemede "Kapat ve kurulumu çalıştır" düğmesi çıkıyor; kurulum penceresi kendiliğinden açılıyor.
+- Boş not kaydedilmiyor.
+
 ## 1.3.11 — 21.12.2026
 - İki bilgisayarın saati farklıysa aynı klasörü aynı anda üretebiliyordu; kilitler artık ortak klasörün saatiyle ölçülüyor.
 - Program kapatılıp açılınca bu bilgisayardaki üretim "İptal et" ile durdurulabiliyor.

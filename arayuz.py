@@ -63,6 +63,46 @@ def is_parcaciklari():
     return '\n'.join(out)
 
 
+_OLCUM_KILIT = threading.Lock()
+
+
+def olcum_tazele(zorla=False):
+    """Özet ve Bulgular'ın saydığı olcum tablosunu güncel eşik ve sınıflama koduyla yeniden yazar (21.12.2026).
+    Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
+    görünümünde/PDF'te başka, Özet'te başka sayılıyordu (39 çekim). İmza değişmediyse hiçbir şey yapmaz; IS2 okunmaz."""
+    import hashlib
+    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI).hexdigest()[:16]
+    f = OUT / '_olcum_imza.txt'
+    if not _OLCUM_KILIT.acquire(blocking=False):
+        return None
+    try:
+        try:
+            if not zorla and f.read_text(encoding='utf-8').strip() == imza:
+                return None
+        except OSError:
+            pass
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0
+        for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
+            try:
+                an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                continue
+            if an.get('align') == 'atlandi':
+                continue
+            fr.classify(an); rows = fr.measurement_rows(an); n += 1
+            idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
+            idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
+        idx.db.commit(); idx.db.close()
+        f.write_text(imza, encoding='utf-8')
+        yavas_kaydet(f'OLCUM {n} çekim güncel eşiklerle yeniden sınıflandı ({time.time() - t0:.0f} s)')
+        return n
+    except Exception as e:  # noqa: BLE001
+        yavas_kaydet(f'OLCUM yeniden sınıflama yapılamadı: {e}')
+        return None
+    finally:
+        _OLCUM_KILIT.release()
+
+
 def onbellek_bakim(guncel, ortak=None, gun=30, sinir=4e9, zorla=False):
     """Yerel analiz önbelleği temizliği (20.12.2026; günde en çok bir kez). guncel: şu anki arşivdeki çekimlerin sha'ları.
     1) Arşivde olmayan ve `gun` gündür yazılmamış çekimler (ör. yıl değişince geçen yılınkiler): analiz sonucu ortak analiz
@@ -467,16 +507,20 @@ while time.time() - t0 < 15:   # kapı (port) boşalana kadar: yoksa yeni süre�
     except OSError:
         s.close(); time.sleep(0.5)
 time.sleep(2)   # eski pencerenin tarayıcı bileşeni (WebView2) kapanabilsin: aynı profili iki pencere paylaşınca sayfa bozuluyordu
-subprocess.Popen(sys.argv[3:])
+if sys.argv[3] == '--konsol':   # paket listesi değişti: kurulum görünür bir pencerede çalışır (adımları ve süresi görünür)
+    subprocess.Popen(sys.argv[4:], creationflags=0x00000010)   # CREATE_NEW_CONSOLE
+else:
+    subprocess.Popen(sys.argv[3:])
 '''
 
 
-def yeniden_baslat(port=8770):
+def yeniden_baslat(port=8770, kur=False):
     """Güncellemeden sonra yeniden başlatma. Yeni süreç, eskisi ve onun penceresi tamamen kapanınca açılır (eskiden sabit
     2 sn bekleniyordu: yavaş bilgisayarda yeni pencere eskisinin kapanmakta olan tarayıcı bileşenine takılıp sekmeler
     karışıyordu; kapatıp açınca düzeliyordu)."""
-    subprocess.Popen([sys.executable, '-c', _YB_KOD, str(os.getpid()), str(port),
-                      sys.executable, '-X', 'utf8', str(ROOT / 'arayuz.py'), *sys.argv[1:]],
+    hedef = (['--konsol', os.environ.get('COMSPEC', 'cmd.exe'), '/c', str(ROOT / 'Kur.cmd')] if kur else
+             [sys.executable, '-X', 'utf8', str(ROOT / 'arayuz.py'), *sys.argv[1:]])
+    subprocess.Popen([sys.executable, '-c', _YB_KOD, str(os.getpid()), str(port), *hedef],
                      cwd=str(ROOT), creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     def _kapat():
         if ANA_PENCERE is not None:
@@ -691,6 +735,8 @@ class State:
         if guncel and not getattr(self, '_bakim_basladi', False) and not self._is_suruyor():   # günde bir kez, arka planda; iş varken değil
             self._bakim_basladi = True
             threading.Thread(target=onbellek_bakim, args=(guncel, self.cikti_kok() / '_sistem' / 'analiz_ortak'), daemon=True).start()
+        if not self._is_suruyor():   # sayılar güncel eşik/sınıflamayla (imza değişmediyse anında döner)
+            threading.Thread(target=olcum_tazele, daemon=True).start()
         try:   # sonraki açılış bunu hemen gösterir
             tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
             tmp.write_text(json.dumps({'surum': 3, 'root': str(self.root), 't': self.t, 'status': self.status,
@@ -1513,6 +1559,17 @@ class State:
         metin = re.sub(r'\S+ \([^)]*\) bilgisayarında', '<PC> (<KULLANICI>) bilgisayarında', metin)
         return metin
 
+    def _bende_is_var(self):   # bu bilgisayarda süren üretim (başka bilgisayarınki güncellemeyi engellemez)
+        try:
+            if any(p and p.poll() is None for p in self.toplu_p.values()):
+                return True
+            if any(self.job(k).get('durum') in ('calisiyor', 'duraklatiliyor') for k in list(self.jobs)):
+                return True
+            return any(x.get('pc') == platform.node() and x.get('pid') and pid_canli(x['pid'])
+                       for m in self.TOPLU for x in calisanlar(self.cikti_kok() / self.TOPLU[m]))
+        except Exception:  # noqa: BLE001
+            return False
+
     def _is_suruyor(self):   # toplu üretim, sırada iş ya da çalışan tek rapor işi var mı (önbelleğe dokunan bakım için)
         try:
             return (any(m.get('calisiyor') for m in self.toplu_durum()['modlar']) or bool(self.kuyruk)
@@ -2124,9 +2181,11 @@ def make_handler(st):
             if self.path == '/api/toplu/durdur':
                 return self.js(st.toplu_durdur(str(body.get('mod', ''))))
             if self.path == '/api/guncelle':
+                if st._bende_is_var():   # süren üretim eski kodla başladı; yarıda dosyaları değişirse motorlar yeni kodu yükler
+                    return self.js({'hata': 'Rapor üretimi sürüyor; bitince (ya da duraklatınca) güncelleyin.'})
                 return self.js(guncelle())
             if self.path == '/api/yeniden-baslat':
-                yeniden_baslat(self.server.server_address[1]); return self.js({'ok': True})
+                yeniden_baslat(self.server.server_address[1], kur=bool(body.get('kur'))); return self.js({'ok': True})
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
                 if 'calisma_sakla' in body:   # toplu üretimin yerel çalışma kopyaları iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
@@ -2285,6 +2344,7 @@ def make_handler(st):
                     if (OUT / r['ad'] / 'rapor.json').exists():
                         subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--yeniden', str(OUT / r['ad'])], cwd=ROOT, capture_output=True)
                         n += 1
+                olcum_tazele(zorla=True)   # Özet/Bulgular sayıları da yeni eşiklerle (yalnız raporlardaki çekimler değil)
                 st.refresh()
                 return self.js({'mesaj': f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).'})
             self.send(404, '{"hata":"yok"}')

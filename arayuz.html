@@ -694,7 +694,7 @@ document.addEventListener('keydown',e=>{if(!location.hash.startsWith('#incele/')
 async function hizli(sha,etiket,metin){const ek=await dlg({baslik:etiket,metin,girdi:'',etiket:'Ek not (boş bırakılabilir)',tamam:'Notu kaydet'});if(ek==null)return;await J('api/not',{sha,etiket,metin:metin+(ek?' — '+ek:'')});toast('Not kaydedildi');incele(sha)}
 /* seçilen tür not metnine "tür: Kontaktör (contactor)" olarak yazılır (etiketleme aktarımı bunu okuyabilir) */
 function turYaz(){const t=$('#nt'),m=$('#nm'),b=m.value.replace(/\s*(· )?tür: [^·]*$/,'').replace(/\s+$/,'');m.value=b;if(t.value)m.value=b+(!b||/—$/.test(b)?' ':' · ')+`tür: ${t.options[t.selectedIndex].text} (${t.value})`}
-async function notEkle(sha){await J('api/not',{sha,etiket:$('#ne').value,metin:$('#nm').value});toast('Not kaydedildi');incele(sha)}
+async function notEkle(sha){if(!$('#nm').value.trim())return toast('Not boş; bir açıklama yazın',5000);await J('api/not',{sha,etiket:$('#ne').value,metin:$('#nm').value});toast('Not kaydedildi');incele(sha)}
 /* ---------------- Rapor üret */
 function uret(){const P=D.durum.filter(p=>p.yollar.length);const T={};
  P.forEach(p=>{const g=p.grup_yol,a=p.alan_yol.includes('/')?p.alan_yol:g;((T[g]=T[g]||{})[a]=T[g][a]||[]).push(p)});
@@ -1138,7 +1138,7 @@ async function gunDurum(getir){const G=await J('api/guncelleme'+(getir?'?getir=1
 function ynHTML(L){return L.map(v=>`<div class="ay-nb" style="margin-top:6px"><b>${esc(v.surum)}</b>${v.tarih?` <span class="sub">${esc(v.tarih)}</span>`:''}${v.maddeler.map(m=>`<span>• ${esc(m)}</span>`).join('')}</div>`).join('')}
 async function gunYap(){const b=$('#gun');b.innerHTML='<span class="sub">Güncelleniyor…</span>';let x;try{x=await J('api/guncelle',{})}catch(e){x={hata:'Güncellenemedi: '+(e instanceof TypeError?'programın sunucusuna ulaşılamadı':e.message)}}
  if(x.hata){b.innerHTML=`<b style="color:#c62828">${esc(x.hata)}</b><button class="btn" onclick="gunDurum(true)">Geri</button>`;return}
- b.innerHTML=`<div style="flex:1 1 300px">Güncellendi: <b>Sürüm ${esc(x.numara||'')}</b> <span class="sub">(${esc(x.surum)})</span> · ${x.degisen} dosya değişti.${(x.gelecek||[]).length?ynHTML(x.gelecek):''}${x.kur?'<br><b>Paket listesi değişti: uygulamayı kapatıp Kur.cmd\'yi bir kez çalıştırın.</b>':''}</div><button class="btn pr" onclick="J('api/yeniden-baslat',{});toast('Uygulama yeniden başlıyor…',8000)">Yeniden başlat</button>`}
+ b.innerHTML=`<div style="flex:1 1 300px">Güncellendi: <b>Sürüm ${esc(x.numara||'')}</b> <span class="sub">(${esc(x.surum)})</span> · ${x.degisen} dosya değişti.${(x.gelecek||[]).length?ynHTML(x.gelecek):''}${x.kur?'<br><b>Yeni paketler gerekiyor: program kapanır, kurulum penceresi açılır (birkaç dakika). Bitince programı yeniden açın.</b>':''}</div>${x.kur?`<button class="btn pr" onclick="J('api/yeniden-baslat',{kur:true});toast('Program kapanıyor; kurulum penceresi açılacak',10000)">Kapat ve kurulumu çalıştır</button>`:`<button class="btn pr" onclick="J('api/yeniden-baslat',{});toast('Uygulama yeniden başlıyor…',8000)">Yeniden başlat</button>`}`}
 async function tekSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/cikti',{tek:true,sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata,6000);toast('Tek raporlar klasörü değişti; sonraki üretimde geçerli');route()}
 async function ciktiSec(){toast('Klasör seçme penceresi açılıyor…');const x=await J('api/cikti',{sec:true});if(x.iptal)return;if(x.hata)return toast(x.hata,6000);toast('Çıktı klasörü değişti');route()}
 function topluEk(m,ad){let h='';
