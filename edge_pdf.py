@@ -106,6 +106,42 @@ def _sureclar(prof):
     return out
 
 
+def _is_bos():
+    """Edge'i baştan içine alacak iş nesnesi (KILL_ON_JOB_CLOSE): Python hangi yolla biterse bitsin (İptal, taskkill, çökme) tutamak
+    kapanır, Windows Edge'in bütün süreçlerini kapatır. 22.12.2026: sonradan bağlamada (_is_nesnesi) ana tarayıcı süreci işe
+    girmiyordu (6 süreçten 1'i), Python zorla öldürülünce Edge'ler kalıyordu; bu bilgisayarda 2 günde 47 Edge, ~15 GB bellek."""
+    if os.name != 'nt':
+        return None
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+
+    class BASIC(ctypes.Structure):
+        _fields_ = [('a', ctypes.c_int64), ('b', ctypes.c_int64), ('LimitFlags', wintypes.DWORD), ('c', ctypes.c_size_t),
+                    ('d', ctypes.c_size_t), ('e', wintypes.DWORD), ('f', ctypes.c_size_t), ('g', wintypes.DWORD), ('h', wintypes.DWORD)]
+
+    class EXT(ctypes.Structure):
+        _fields_ = [('Basic', BASIC), ('Io', ctypes.c_uint64 * 6), ('p', ctypes.c_size_t), ('q', ctypes.c_size_t), ('r', ctypes.c_size_t), ('s', ctypes.c_size_t)]
+    job = k32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    ext = EXT(); ext.Basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not k32.SetInformationJobObject(wintypes.HANDLE(job), 9, ctypes.byref(ext), ctypes.sizeof(ext)):
+        k32.CloseHandle(wintypes.HANDLE(job)); return None
+    return job
+
+
+def _ise_al_ve_baslat(job, proc):
+    """Askıda başlatılmış Edge'i işe koyar ve sürdürür; alt süreçleri doğarken işe girer. Döner: işe girdi mi."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    ok = bool(job) and bool(k32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(int(proc._handle))))
+    ctypes.WinDLL('ntdll').NtResumeProcess(wintypes.HANDLE(int(proc._handle)))   # her durumda sürdür (askıda kalmasın)
+    return ok
+
+
 def _is_nesnesi(pidler):
     if os.name != 'nt' or not pidler:
         return None
@@ -160,10 +196,12 @@ class Edge:
             raise CDPHata('Edge bulunamadı')
         _eski_profilleri_sil()
         self.prof = tempfile.mkdtemp(prefix='fluke_edge_')
+        self.job = _is_bos(); askida = 0x4 if self.job else 0   # CREATE_SUSPENDED: işe konmadan alt süreç açamasın
         self.pr = subprocess.Popen([str(exe), '--headless=new', '--disable-gpu', '--remote-debugging-port=0', f'--user-data-dir={self.prof}',
                                     '--no-first-run', '--no-default-browser-check', '--disable-extensions', *AZALT, 'about:blank'],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | askida)
+        bastan = self.job is not None and _ise_al_ve_baslat(self.job, self.pr)
         dosya = pathlib.Path(self.prof) / 'DevToolsActivePort'
         t0 = time.time()
         while not (dosya.exists() and dosya.stat().st_size > 0):
@@ -171,7 +209,8 @@ class Edge:
                 self.kapat(); raise CDPHata('Edge hata ayıklama kapısı açılmadı')
             time.sleep(0.05)
         time.sleep(0.05)
-        self.job = _is_nesnesi([p.pid for p in _sureclar(self.prof)])
+        if not bastan:   # iş nesnesi kurulamadıysa eski yol: açılmış süreçleri sonradan bağlamayı dene
+            self.job = _is_nesnesi([p.pid for p in _sureclar(self.prof)])
         port, yol = dosya.read_text().split()[:2]
         self.ws = _WS(f'ws://127.0.0.1:{port}{yol}')
         self.no = 0; self.olaylar = []

@@ -1025,13 +1025,14 @@ class State:
         tek_k = pathlib.PurePosixPath(str(yollar[0]).replace('\\', '/').strip('/')).name if len(yollar) == 1 else ''   # tek klasör seçildiyse onun adı (ör. 02-ADP-KOMPANZASYON)
         ad = (kapsam or tek_k or (konum_adi(kon) if kon else 'Seçim')).replace('/', '-').replace('\\', '-').strip() or 'Seçim'
         mod = 'hizli' if hizli else 'tam'
+        ilk = (self.jobs.get(jid) or {}).get('basla_ilk') or (self.jobs.get(jid) or {}).get('basla') if jid else None   # Devam et
         jid = jid or str(int(time.time() * 1000))
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
                '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
-            + (['--zorla'] if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
+            + (['--zorla'] + (['--en-erken', str(ilk)] if ilk else []) if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else []) + ['--max-mb', str(self.bicim_ayar()['max_mb'])]
-        j = {'id': jid, 'tur': 'bol', 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
+        j = {'id': jid, 'tur': 'bol', 'basla_ilk': ilk or time.time(), 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
              'kapsam': (kapsam or ad) + ' · klasörlere bölünmüş', 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': False,
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'bol': True, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         self._surec_baslat(jid, j, cmd, out, 'w')
@@ -1084,11 +1085,11 @@ class State:
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=kok or self.root,   # göreli kaynak yolları buna göre
                                     env=self.alt_env(), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | cpu_sinir.oncelik(y))
         cpu_sinir.bagla(proc, y)
-        j.update(durum='calisiyor', pid=proc.pid, bitis=None)
+        j.update(durum='calisiyor', pid=proc.pid, pid_ts=time.time(), bitis=None)
         self.jobs[jid] = j; self.procs[jid] = proc; self.hiz.pop(jid, None); self._isler_yaz()
 
     def _kopyala_baslat(self, jid, yollar, cmd, out):
-        j = self.jobs[jid]; log = out / 'uretim.log'
+        j = self.jobs[jid]; log = out / 'uretim.log'; j['kopyali'] = True   # iş kartı iki adımlı: kopyalama → üretim
 
         def yaz(m):
             with open(log, 'a', encoding='utf-8') as f:
@@ -1120,28 +1121,38 @@ class State:
             (pathlib.Path(j['log']).parent / '_duraklat').write_text('1', encoding='utf-8')
             j['durum'] = 'duraklatiliyor'; self._isler_yaz()
 
-    def uret_tahmin(self, yollar, hizli=False, analiz=False):
+    def uret_tahmin(self, yollar, hizli=False, analiz=False, cihaz='oto', ensemble=False):
         """Rapor üret başlamadan (21.12.2026): kaç çekim, kaçının analizi hazır (bu bilgisayarda ya da ortak depoda), tahmini
         süre aralığı ve gereken disk yeri. Yer yetmezse 'yetmez' döner ve iş başlatılmaz. Süreler yaklaşık: hazır çekimde rapor
         yazımı ~0,5-1 sn; yeni analiz ekran kartıyla ~1 sn, işlemciyle ~4-8 sn (hızlı taramada model yok, ~0,3-1 sn)."""
-        from rapor_index import cache_dir
+        from rapor_index import ANALIZ_SURUM, cache_dir
         on = [str(y).replace('\\', '/').strip('/') for y in yollar]
         sat = [r for r in self.idx.q('SELECT yol, sha FROM dosya') if r['sha'] and any(r['yol'] == p or r['yol'].startswith(p + '/') for p in on)]
-        shas = {r['sha'] for r in sat}; n = len(sat)
-        hizli = hizli and not analiz; ad = 'analiz_hizli.json' if hizli else 'analiz.json'
-        hazir = {s for s in shas if (cache_dir(s) / ad).exists()}
+        shas = {r['sha'] for r in sat}; n = len(shas)   # aynı içerikli "(2)" kopyaları raporda bir kez
+        hizli = hizli and not analiz; ensemble = ensemble and not hizli
+        # analiz anahtarı fluke_rapor'daki gibi (22.12.2026): dosyanın varlığı yetmez, aynı model ve sürümle yapılmış olmalı
+        anahtar = ANALIZ_SURUM + '|' + ('hizli' if hizli else 'A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum') \
+            + ('|hassas' if not hizli and ayar_oku().get('hizalama') == 'hassas' else '')
+        if hizli:
+            hazir = {s for s in shas if (cache_dir(s) / 'analiz_hizli.json').exists()}
+        else:
+            ak = {r['sha']: r['anahtar'] for r in self.idx.q('SELECT sha, anahtar FROM analiz')}
+            hazir = {s for s in shas if ak.get(s) == anahtar and (cache_dir(s) / 'analiz.json').exists()}
         kok = self.cikti_kok() / '_sistem' / 'analiz_ortak'
         try:
             for d in (kok.iterdir() if kok.is_dir() else []):
                 try:
-                    if (d / '_anahtar.txt').read_text(encoding='utf-8').strip().endswith('|hizli') == hizli:
+                    if (d / '_anahtar.txt').read_text(encoding='utf-8').strip() == anahtar:
                         hazir |= shas & {e.name[:-5] for e in os.scandir(d) if e.name.endswith('.json')}
                 except OSError:
                     pass
         except OSError:
             pass
-        yeni = len(shas - hazir); gpu = bool(getattr(self, 'sistem', {}).get('cuda'))
+        yeni = len(shas - hazir)
+        gpu = cihaz != 'cpu' and bool(getattr(self, 'sistem', {}).get('cuda'))   # seçilen cihaz; GPU seçilip yoksa işlemci
         a_alt, a_ust = (0.3, 1.0) if hizli else (0.8, 1.5) if gpu else (4.0, 8.0)
+        if ensemble:   # 3 model: model aşaması ≈3 kat
+            a_alt, a_ust = a_alt * 2.5, a_ust * 3
         r_alt, r_ust = (0, 0) if analiz else (0.5, 1.0)
         kopya = 0; bos_kopya = None
         if self.yerel_kopya_acik():
@@ -1166,7 +1177,7 @@ class State:
             yetmez.append(f'rapor klasöründe {(cikti + pay) / 1e9:.1f} GB gerekli, {hedef_bos / 1e9:.1f} GB boş')
         if bos_kopya is not None and bos_kopya < kopya + pay:
             yetmez.append(f'çekimlerin yerel kopyası için {(kopya + pay) / 1e9:.1f} GB gerekli, {bos_kopya / 1e9:.1f} GB boş')
-        return {'cekim': n, 'hazir': n - sum(1 for r in sat if r['sha'] not in hazir), 'yeni': yeni, 'gpu': gpu,
+        return {'cekim': n, 'hazir': n - yeni, 'yeni': yeni, 'gpu': gpu,
                 'sn_alt': round(sn[0]), 'sn_ust': round(sn[1]), 'mb': round((cikti + onbellek + kopya) / 1e6),
                 'kopya_mb': round(kopya / 1e6), 'bos_gb': round(bos / 1e9, 1), 'yetmez': '; '.join(yetmez)}
 
@@ -1175,7 +1186,13 @@ class State:
         if not max_mb:
             return False
         pdf = rapor_dosya(out, '.pdf')
-        return pdf.exists() and pdf.stat().st_size > max_mb * 1e6 and not (out / f'{pdf.stem} - Part 1.pdf').exists()
+        if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
+            return False
+        try:
+            x = json.loads((out / '_parcalar.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return True
+        return x.get('max_mb') != max_mb or not x.get('dosyalar') or not all((out / f).exists() for f in x['dosyalar'])
 
     def iptal(self, jid):
         """Rapor üret › İptal et (21.12.2026): hemen durdurur (Duraklat çekim sınırında durur, kopyalama sırasında yoktu).
@@ -1188,14 +1205,17 @@ class State:
             j['iptal'] = True; j['asama_not'] = 'iptal ediliyor (kopyalama bitince)'; self._isler_yaz(); return
         if j.get('durum') not in ('calisiyor', 'duraklatiliyor'):
             return
-        if j.get('tur') == 'bol':
-            f = OUT / '_toplu' / ('bol_' + jid) / '_iptal'; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
-        else:
-            p = self.procs.get(jid)
-            pid = p.pid if p else j.get('pid')
-            if pid:
+        def oldur():
+            if self._canli(jid)[0]:   # süreç bu işin süreci olarak doğrulandıysa (başka programı kapatmamak için)
+                p = self.procs.get(jid); pid = p.pid if p else j.get('pid')
                 subprocess.run(['taskkill', '/T', '/F', '/PID', str(pid)], capture_output=True,
                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+        if j.get('tur') == 'bol':   # toplu motor kendi iptaliyle durur (kilitleri bırakır); durmazsa 20 sn sonra süreç ağacı kapatılır
+            f = OUT / '_toplu' / ('bol_' + jid) / '_iptal'; f.parent.mkdir(parents=True, exist_ok=True); f.touch()
+            threading.Thread(target=lambda: (time.sleep(20), oldur()), daemon=True).start()
+        else:
+            oldur()
         j.update(durum='iptal', bitis=time.time()); self._isler_yaz()
         yavas_kaydet(f"İŞ iptal edildi: {j.get('kapsam')}")
 
@@ -1204,9 +1224,9 @@ class State:
         if j.get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor'):
             return jid
         if j.get('tur') == 'bol':
-            return self.start_bol(j['yollar'], j['kapsam'].replace(' · klasörlere bölünmüş', ''), j['ensemble'], False, j.get('cihaz', 'oto'),
+            return self.start_bol(j['yollar'], j['kapsam'].replace(' · klasörlere bölünmüş', ''), j['ensemble'], j.get('zorla', False), j.get('cihaz', 'oto'),
                                   j.get('hizli', False), j.get('pdf', True), j.get('excel', True), jid)
-        return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False), j.get('analiz', False),
+        return self.start(j['yollar'], j['kapsam'], j['ensemble'], j.get('zorla', False), j.get('cihaz', 'oto'), jid, j.get('hizli', False), j.get('analiz', False),
                           j.get('pdf', True), j.get('excel', True), j.get('parca', False))
 
     def kaldir(self, jid):
@@ -1245,17 +1265,15 @@ class State:
         pid = self.jobs[jid].get('pid')
         if not pid:
             return False, None
-        import ctypes
-        k = ctypes.windll.kernel32; h = k.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return False, None
-        code = ctypes.c_ulong(); k.GetExitCodeProcess(h, ctypes.byref(code)); k.CloseHandle(h)
-        return code.value == 259, None   # STILL_ACTIVE
+        # 22.12.2026: yalnız numaraya bakılmaz; bilgisayar yeniden başladıysa numara başka programa geçmiş olabilir. Komut satırında
+        # fluke_rapor/toplu_rapor geçmeli ve süreç kayıttaki başlangıç anında başlamış olmalı (eski kayıtlarda pid_ts yok: yalnız komut).
+        import is_yonetimi
+        return is_yonetimi.surec_dogrula(pid, self.jobs[jid].get('pid_ts')) is not None, None
 
     def job(self, jid):
         j = self.jobs[jid]; log = pathlib.Path(j['log'])
         lines = log.read_text(encoding='utf-8', errors='replace').splitlines() if log.exists() and j['durum'] != 'guncel' else []
-        r = {k: j.get(k) for k in ('id', 'rapor', 'kapsam', 'ensemble', 'cihaz', 'hizli', 'analiz')}
+        r = {k: j.get(k) for k in ('id', 'rapor', 'kapsam', 'ensemble', 'cihaz', 'hizli', 'analiz', 'kopyali')}
         r.update(basla=time.strftime('%d.%m %H:%M', time.localtime(j['basla'])), toplam=0, yapilan=0, yeni=0, onbellek=0,
                  hiza={'kabul': 0, 'belirsiz': 0, 'uyumsuz': 0}, simdiki='', asama='Arşiv okunuyor', cihaz_ad='', uyari='', hata='')
         bol = j.get('tur') == 'bol'
@@ -1294,7 +1312,8 @@ class State:
             r['hata'] = lines[-1][:300]
         durum = j['durum']
         if durum == 'kopyalaniyor':
-            r['asama'] = 'Çekimler bu bilgisayara kopyalanıyor'
+            k = next((l for l in lines if l.startswith('KOPYA ') and 'tamam' not in l), '')
+            r['asama'] = 'Çekimler bu bilgisayara kopyalanıyor' + (' · ' + k[6:].split(' bu bilgisayara')[0] if k else '')
             r['hata'] = ''
         if durum in ('calisiyor', 'duraklatiliyor'):
             canli, kod = self._canli(jid)
@@ -1303,7 +1322,7 @@ class State:
                 durum = (('bitti' if any(' BITTI ' in l for l in lines[-3:]) else 'duraklatildi' if any(' DURDURULDU' in l for l in lines[-3:])
                           else 'hata') if bol else
                          'duraklatildi' if any(l.startswith('DURAKLATILDI') for l in lines[-3:]) else
-                         'bitti' if (' çekim (' in son or son.startswith('Rapor güncel') or 'rapor üretilmedi' in son) else
+                         'bitti' if any(' çekim (' in l or l.startswith('Rapor güncel') or 'rapor üretilmedi' in l for l in lines[-5:]) else
                          'hata' if r['hata'] or kod not in (None, 0) else 'yarim')
                 j['durum'] = durum; j['bitis'] = time.time(); self._isler_yaz()
                 if durum == 'bitti':
@@ -1319,7 +1338,7 @@ class State:
             h.append((now, r['yapilan'])); h[:] = [x for x in h if now - x[0] < 120]
             if len(h) > 1 and h[-1][1] > h[0][1]:
                 r['kalan'] = int((r['toplam'] - r['yapilan']) * (h[-1][0] - h[0][0]) / (h[-1][1] - h[0][1]))
-        r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata', 'iptal')
+        r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata')   # İptal: iş kapanır, Devam et yok
         r['dosya'] = {b: rapor_dosya(OUT / j['rapor'], '.' + b).exists() for b in ('pdf', 'xlsx')} if durum in ('bitti', 'guncel') and not bol else {}
         r['hazir'] = any(r['dosya'].values())
         r['bol'] = bol
@@ -2152,9 +2171,13 @@ class State:
         src = OUT / j['rapor']; hedef = self.tek_kok() / j['rapor']
         try:
             hedef.mkdir(parents=True, exist_ok=True)
+            var = set()
             for f in src.iterdir():
                 if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx', '.html'):
-                    tr.kopyala_atomik(f, hedef / f.name)
+                    tr.kopyala_atomik(f, hedef / f.name); var.add(f.name)
+            for f in hedef.glob('* - Part *.pdf'):   # önceki üretimin parçaları (rapor daha az parçaya bölündüyse ya da bölünmediyse)
+                if f.name not in var:
+                    f.unlink(missing_ok=True)
             j['teslim'] = str(hedef); self._isler_yaz(); return hedef
         except Exception as e:  # noqa: BLE001  (ağ kesintisi vb.: rapor ciktilar'da duruyor)
             j['teslim_hata'] = str(e); self._isler_yaz(); return None
@@ -2379,13 +2402,15 @@ def make_handler(st):
             body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
             if self.path == '/api/uret/tahmin':
                 try:
-                    return self.js(st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')), bool(body.get('analiz'))))
+                    return self.js(st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')), bool(body.get('analiz')),
+                                                  str(body.get('cihaz') or 'oto'), bool(body.get('ensemble'))))
                 except Exception as ex:  # noqa: BLE001
                     return self.js({'hata': str(ex)})
             if self.path == '/api/uret':
                 try:
                     if not body.get('yer_tamam') and (t := st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')),
-                                                                           bool(body.get('analiz'))))['yetmez']:
+                                                                           bool(body.get('analiz')), str(body.get('cihaz') or 'oto'),
+                                                                           bool(body.get('ensemble'))))['yetmez']:
                         return self.js({'hata': 'Diskte yer yetmiyor: ' + t['yetmez'] + '. Yer açıp yeniden deneyin ya da seçimi küçültün.'})
                     if not body.get('cakisma_tamam') and (c := st.cakisan(body.get('yollar', []))):
                         return self.js({'cakisma': c})

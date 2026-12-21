@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.24 — 21.12.2026
+- Düzeltme: PDF için açılan görünmez Edge'ler, iş iptal edilince ya da program kapanınca açık kalıyordu (zamanla onlarca Edge, GB'larca bellek). Artık her durumda kapanıyor.
+- Rapor üret: Duraklat → sonra Devam et ile sürer; İptal et → iş hemen durur ve kapanır (Devam et yok). "Kaldır" düğmesinin adı "Listeden kaldır".
+- Rapor üret: arşiv ağdaysa iş kartı iki adım gösterir (1 · çekimleri kopyalama, 2 · rapor üretimi); kopyalama sırasında kart canlı yenilenir, kopyalama hatası bildirilir.
+- Rapor üret: seçenekler "Tam tarama (modelli)" ve "Hızlı tarama (modelsiz)"; 3 model birleşik yalnız ek modeller kuruluysa görünür (Toplu raporda da). "Klasörlere göre ayrı raporlar" artık varsayılan kapalı.
+- Rapor üret: tahmini süre seçilen cihaza (işlemci / ekran kartı) ve 3 modele göre hesaplanır; diskte yer yetmiyorsa üret düğmesi kapanır.
+- Ekran kartı hazırsa Rapor üret ve Toplu raporda büyük kart yerine küçük bir işaret görünür.
+- Düzeltmeler: yarıda kalan PDF parçalaması Devam et'te tamamlanır, parça sınırı değişince yeniden bölünür; teslim klasöründe eski parçalar kalmaz; Devam et "güncel olsa da yeniden üret"i unutmaz (biten klasörleri baştan üretmeden); çok erken basılan İptal kaybolmaz; program yeniden açılınca başka bir programın süreci "iş çalışıyor" sanılmaz.
+
 ## 1.3.23 — 21.12.2026
 - Rapor üret › klasörlere göre ayrı raporlar: "Rapor adı" boş bırakılır ve tek klasör seçilirse iş (ve rapor listesi) o klasörün adını alır, ör. "Rapor listesi - 02-ADP-KOMPANZASYON.html".
 
