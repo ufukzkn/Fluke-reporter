@@ -215,10 +215,7 @@ if (-not $yontem -and -not $paket) {   # git yok ya da GitHub'dan klonlanamadı:
     } catch { Uyari "GitHub'dan indirilemedi: $($_.Exception.Message)"; if (-not $kaynakProgram -or $yerinde) { Write-Host "  Program dosyaları alınamadı." -ForegroundColor Red; exit 1 } }
 }
 if (-not $yontem) {
-    if ($paket -and (Test-Path (Join-Path $Hedef '.git'))) {   # eski git kurulumu paketle güncelleniyor: artık GitHub'a bağlı değil
-        Remove-Item -Recurse -Force (Join-Path $Hedef '.git') -ErrorAction SilentlyContinue
-        Bilgi "Önceki kurulumun GitHub bağlantısı kaldırıldı; güncellemeler bundan sonra sürüm paketiyle."
-    }
+    if ($paket -and (Test-Path (Join-Path $Hedef '.git'))) { Bilgi "Önceki kurulum git'le yapılmış; .git kalır ama güncellemeler bundan sonra sürüm paketiyle." }
     Bilgi "Program dosyaları kuruluyor (etiket, test ve geçici klasörler hariç)..."
     $s = Get-Date
     robocopy $kopyaKaynagi $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `
