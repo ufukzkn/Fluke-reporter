@@ -36,6 +36,26 @@ import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
 import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
 import toplu_rapor as tr  # noqa: E402
+import cpu_sinir  # noqa: E402
+
+
+def _git_yolu_ekle():
+    """git komut yolunda değilse bilinen klasörlerde aranır ve bu sürecin yoluna eklenir (Güncelle, teşhis gönderme; alt
+    süreçler de görür). Git kurulu ama yola eklenmemiş bilgisayarda (ör. GitHub Desktop'ın kendi git'i) Güncelle çalışsın."""
+    if sys.platform != 'win32' or shutil.which('git'):
+        return
+    import glob
+    yerel = os.environ.get('LOCALAPPDATA', '')
+    aday = [os.path.join(os.environ.get(k, ''), 'Git', 'cmd') for k in ('ProgramFiles', 'ProgramFiles(x86)')] \
+        + [os.path.join(yerel, 'Programs', 'Git', 'cmd')] \
+        + sorted(glob.glob(os.path.join(yerel, 'GitHubDesktop', 'app-*', 'resources', 'app', 'git', 'cmd')), reverse=True)
+    for d in aday:
+        if os.path.isfile(os.path.join(d, 'git.exe')):
+            os.environ['PATH'] = os.environ.get('PATH', '') + os.pathsep + d
+            return
+
+
+_git_yolu_ekle()
 from rapor_index import AYAR, Index, OUT, kod_okunur, cache_dir, guncel_mi, konum_adi, klasor_sec, rapor_dosya  # noqa: E402
 import rapor_index  # noqa: E402
 from urllib.parse import quote  # noqa: E402
@@ -881,7 +901,7 @@ class State:
         if not any(yol in v for v in self.kaynak.values()):
             raise ValueError('bilinmeyen çekim')
         r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--kok', str(self.root), '--yalniz-analiz', '--isci', '1'],
-                           cwd=self.root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300,
+                           cwd=self.root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, env=self.alt_env(),
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         sat = next((l for l in r.stdout.splitlines() if l.startswith('ANALIZ ')), '')
         sha = sat.split()[1] if len(sat.split()) > 1 else None
@@ -992,7 +1012,7 @@ class State:
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
                '--cihaz', cihaz, '--is-adi', 'bol_' + jid] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
             + (['--zorla'] if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
-            + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
+            + (['--yerel-kopya'] if self.yerel_kopya_acik() else []) + ['--max-mb', str(self.bicim_ayar()['max_mb'])]
         j = {'id': jid, 'tur': 'bol', 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
              'kapsam': (kapsam or ad) + ' · klasörlere bölünmüş', 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': False,
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'bol': True, 'basla': time.time(), 'log': str(out / 'uretim.log')}
@@ -1041,8 +1061,10 @@ class State:
 
     def _surec_baslat(self, jid, j, cmd, out, kip, kok=None):
         with open(out / 'uretim.log', kip, encoding='utf-8') as lf:   # alt süreç kendi kopyasını tutar; buradaki tanıtıcı kapanır
+            y = self.cpu_yuzde()
             proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=kok or self.root,   # göreli kaynak yolları buna göre
-                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                                    env=self.alt_env(), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | cpu_sinir.oncelik(y))
+        cpu_sinir.bagla(proc, y)
         j.update(durum='calisiyor', pid=proc.pid, bitis=None)
         self.jobs[jid] = j; self.procs[jid] = proc; self.hiz.pop(jid, None); self._isler_yaz()
 
@@ -1374,7 +1396,7 @@ class State:
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'cpu_sinir': self.cpu_yuzde(), 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
     def toplu_eksik(self, mod, bekle=3):
         """Hesap arka planda, tür başına tek iş parçacığında: istek en çok `bekle` sn bekler, sonra son bilinen sonucu
@@ -1704,9 +1726,22 @@ class State:
         (OUT / f'_toplu_{mod}_kapsam.json').write_text(json.dumps(kapsam, ensure_ascii=False), encoding='utf-8')   # Sürdür için
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_t0[mod] = time.time()   # bu çalıştırmanın başlangıcı: günlükte henüz kendi satırı yokken eskisi gösterilmesin
-        self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT),
-                                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        y = self.cpu_yuzde()
+        self.toplu_p[mod] = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=str(ROOT), env=self.alt_env(),
+                                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | cpu_sinir.oncelik(y))
+        cpu_sinir.bagla(self.toplu_p[mod], y)
         return {'ok': True}
+
+    def alt_env(self):
+        """Rapor üreten alt süreçlerin ortamı: ortak analiz deposu (bilgisayarlar arası, 20.12.2026). Toplu üretim bunu kendi
+        kuruyordu; Rapor üret ve tek çekim analizi kullanmıyor, önbelleği boş bilgisayarda her çekimi baştan analiz ediyordu."""
+        e = dict(os.environ); e['FLUKE_ORTAK_ANALIZ'] = str(self.cikti_kok() / '_sistem' / 'analiz_ortak')
+        return e
+
+    @staticmethod
+    def cpu_yuzde():
+        v = ayar_oku().get('cpu_sinir', 0)
+        return v if v in cpu_sinir.SECENEKLER else 0
 
     def yerel_kopya_acik(self):
         """Çekimler üretimden önce bu bilgisayara kopyalanır mı: arşiv ağdaysa her zaman (ağdan tek tek okumak saatler sürer);
@@ -2223,6 +2258,10 @@ def make_handler(st):
                     ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
                 if 'oto_toparla' in body:   # üretim bitince Toparla'yı önersin (10 sn sonra kendiliğinden) mi (varsayılan: evet)
                     ayar_yaz(oto_toparla=bool(body['oto_toparla'])); st._temiz = False; return self.js({'ok': True})
+                if 'cpu_sinir' in body:   # işlemci kullanım sınırı (%): çalışan işlere de hemen uygulanır
+                    y = body['cpu_sinir'] if body['cpu_sinir'] in cpu_sinir.SECENEKLER else 0
+                    ayar_yaz(cpu_sinir=y); n = cpu_sinir.guncelle(y)
+                    yavas_kaydet(f'AYAR işlemci sınırı %{y or "yok"} · çalışan {n} işe uygulandı'); return self.js({'ok': True, 'uygulanan': n})
                 if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)
                     ayar_yaz(oto_onay=bool(body['oto_onay'])); st._temiz = False; return self.js({'ok': True})
                 if 'kopya_sakla' in body:   # ağdaki arşivin yerel kopyası iş bitince saklansın mı (varsayılan: silinir)

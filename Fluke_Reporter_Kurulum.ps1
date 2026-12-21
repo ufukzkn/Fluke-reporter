@@ -104,14 +104,23 @@ Write-Host "Program bu bilgisayarın kendi diskine kurulur; raporlar ve kayıtla
 Adim "Kaynak" "anında"
 Bilgi "Başlatıldığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' } else { '(yerel disk)' })"
 Bilgi "Bilgisayar: $env:COMPUTERNAME | kullanıcı: $env:USERNAME"
-$git = (-not $GitYok) -and [bool](Get-Command git -ErrorAction SilentlyContinue)   # -GitYok: git olmayan bilgisayarı denemek için
+function GitBul {   # komut yolunda yoksa bilinen klasörlerde (yalnız bu oturumun yoluna eklenir; program da aynı yerlere bakar)
+    if (Get-Command git -ErrorAction SilentlyContinue) { return $true }
+    $adaylar = @("$env:ProgramFiles\Git\cmd", "${env:ProgramFiles(x86)}\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") +
+        @(Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cmd" -Directory -ErrorAction SilentlyContinue |
+          Sort-Object FullName -Descending | ForEach-Object { $_.FullName })
+    foreach ($d in $adaylar) {
+        if ($d -and (Test-Path (Join-Path $d 'git.exe'))) { $env:Path += ";$d"; Bilgi "git bulundu: $d"; return $true }
+    }
+    return $false
+}
+$git = (-not $GitYok) -and (GitBul)   # -GitYok: git olmayan bilgisayarı denemek için
 if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Bilgi "git yok: kuruluyor (programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa program zip olarak kurulur."
+    Bilgi "git yok: yalnız bu kullanıcı için kuruluyor (yönetici izni gerekmez; programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa program zip olarak kurulur."
     if ($true) {
-        winget install -e --id Git.Git --silent --accept-source-agreements --accept-package-agreements
+        winget install -e --id Git.Git --scope user --silent --accept-source-agreements --accept-package-agreements
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-        foreach ($d in "$env:ProgramFiles\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") { if (Test-Path $d) { $env:Path += ";$d" } }
-        $git = [bool](Get-Command git -ErrorAction SilentlyContinue)
+        $git = GitBul
         if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); program zip olarak kurulacak." }
     }
 }

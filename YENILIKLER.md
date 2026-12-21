@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.16 — 21.12.2026
+- Rapor üret artık ortak analiz deposunu da kullanıyor: başka bilgisayarın analiz ettiği çekimler baştan analiz edilmiyor (örnek: 20 çekim 15 saniyede).
+- Ayarlar › Üretim: "İşlemci kullanımı" (Sınırsız / en çok %70 / en çok %50). Rapor üretimi bilgisayarı yormasın diye; çalışan işe de hemen uygulanır.
+- Rapor hazır bildiriminde "Konumu aç" düğmesi.
+- Kurulum git'i yönetici izni istemeden, yalnız bu kullanıcı için kuruyor; bilgisayarda kurulu git'i komut yolunda olmasa da buluyor.
+- Rapor üret › klasörlere böl, PDF parça sınırı ayarına uyuyor.
+
 ## 1.3.15 — 21.12.2026
 - Özet ve Bulgular, sıcaklığı doğrulanamayan çekimleri (kamera verisi şüpheli) artık Acil saymıyor; raporlarla aynı sayıyı veriyor. Örnek arşivde Acil 156 → 147 (raporlardaki sayı zaten 147'ydi). İlk açılışta kendiliğinden yeniden hesaplanır; raporların yeniden üretilmesi gerekmez.
 
