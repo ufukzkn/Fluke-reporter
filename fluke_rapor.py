@@ -23,8 +23,10 @@ import base64
 import html
 import io
 import json
+import math
 import os
 import pathlib
+import shutil
 import sys
 import time
 import zipfile
@@ -1210,7 +1212,7 @@ def build(out, items, meta, idx):
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
     hizli = bool(shots) and all(s['align'] == 'atlandi' for s in shots)
-    base = meta['dosya_adi'] = f"{meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
+    base = meta['dosya_adi'] = f"{meta['ad_kok']} - Part {meta['parca'].split('/')[0]}" if meta.get('ad_kok') else f"{meta['konum']} - Termal {'hızlı tarama' if hizli else 'rapor'} {(dates[-1][:10] if dates else time.strftime('%Y-%m-%d'))}" + (
         f" - Part {meta['parca'].split('/')[0]}" if meta.get('parca') else '')
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
@@ -1250,6 +1252,8 @@ def main(argv=None):
     ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')
     ap.add_argument('--hassas-hizalama', action='store_true', help='önizleme eşlemesinde tam arama (yavaş, çok az farkla daha hassas); '
                     'verilmezse ayarlardaki seçim (varsayılan hızlı)')
+    ap.add_argument('--max-mb', type=float, default=0, help='PDF bu boyutu (MB) aşarsa ayrıca pano sınırından "Part 1, Part 2…" '
+                    'parçalarına da bölünür (tam PDF kalır). 0: bölme yok (varsayılan)')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args(argv)
     global HASSAS
@@ -1273,7 +1277,8 @@ def main(argv=None):
         print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle (A_v12_tum) devam ediliyor.', flush=True)
         weights = [MODELS[0]]
     mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '') + ('|hassas' if HASSAS else '')
-    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root):
+    if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
+            and not parca_eksik(out, a.max_mb):
         return guncel_cikis(out)
     idx = Index(); diag = []
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
@@ -1281,7 +1286,8 @@ def main(argv=None):
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
     if out is None:
         out = klasor_sec((konum_adi((r['grup'], r['alan'], r['pano']) for _, r in rows) if rows else 'rapor') + (' - hızlı tarama' if a.hizli else ''), sources, root).resolve()
-        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root):
+        if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
+            and not parca_eksik(out, a.max_mb):
             return guncel_cikis(out)
     key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + ('|hassas' if HASSAS else '')
     det, items, t0, yeni = None, [], time.time(), 0
@@ -1356,11 +1362,72 @@ def main(argv=None):
         raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')
                          + '; rapor üretilmedi.')
     shots = build(out, items, meta, idx)
+    if a.max_mb and PDF:
+        parcalara_bol(out, items, meta, idx, a.max_mb)
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
     son_rapor(out)
     print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni - ortaktan} önbellekten, {ortaktan} ortak arşivden; '
           f'analiz {t_an:.0f} s), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
+
+
+def parca_eksik(out, max_mb):
+    """Parçalama istendi, tam PDF sınırı aşıyor ama parçalar yok: rapor güncel olsa da yeniden yazılır (parçalar üretilsin)."""
+    if not (max_mb and PDF and out):
+        return False
+    pdf = rapor_dosya(out, '.pdf')
+    return pdf.exists() and pdf.stat().st_size > max_mb * 1e6 and not any(out.glob(f'{pdf.stem} - Part 1.pdf'))
+
+
+class _SessizIndeks:   # parça raporları indekse ayrı rapor olarak yazılmasın (ölçümler tam raporla zaten yazıldı)
+    def __init__(self, i):
+        self._i = i
+
+    def put_report(self, *a, **k):
+        pass
+
+    def put_measurements(self, *a, **k):
+        pass
+
+    def __getattr__(self, n):
+        return getattr(self._i, n)
+
+
+def parcalara_bol(out, items, meta, idx, max_mb):
+    """Rapor üret › "PDF'i parçalara böl" (22.12.2026): tam PDF max_mb'yi aşarsa çekimler pano sırasıyla, pano bölünmeden
+    eşit parçalara ayrılır ve her parça ayrı PDF olur ("<ad> - Part i.pdf", başlıkta "part i/k"); tam PDF yerinde kalır.
+    Toplu rapordaki parçalamanın aynısı (orada parçalar baştan ayrı üretilir); sınır %90 payla, boyut tam PDF'ten ölçülür."""
+    global EXCEL
+    pdf = rapor_dosya(out, '.pdf')
+    if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
+        return
+    gruplar = {}
+    for row, an in items:   # pano klasörü sırası korunur
+        gruplar.setdefault(row['yol'].rsplit('/', 1)[0], []).append((row, an))
+    gl = list(gruplar.values())
+    if len(gl) < 2:
+        print('UYARI tek pano bölünemez; PDF parçalara ayrılmadı', flush=True); return
+    k = min(len(gl), math.ceil(pdf.stat().st_size / (max_mb * 1e6 * 0.9)))
+    hedef = len(items) / k
+    parcalar, cur = [], []
+    for g in gl:
+        if cur and len(cur) + len(g) > hedef * 1.15 and len(parcalar) < k - 1:
+            parcalar.append(cur); cur = []
+        cur += g
+    if cur:
+        parcalar.append(cur)
+    k = len(parcalar); gecici = out / '_parcalar'; ex = EXCEL; EXCEL = False
+    try:
+        for i, p in enumerate(parcalar, 1):
+            print(f'ASAMA PDF parça {i}/{k}', flush=True)
+            d = gecici / str(i)
+            build(d, p, {**meta, 'parca': f'{i}/{k}', 'ad_kok': pdf.stem}, _SessizIndeks(idx))
+            f = rapor_dosya(d, '.pdf')
+            if f.exists():
+                shutil.move(str(f), str(out / f.name))
+    finally:
+        EXCEL = ex; shutil.rmtree(gecici, ignore_errors=True)
+    print(f'PARCA {k} parça (≤{max_mb:g} MB hedefi)', flush=True)
 
 
 def son_rapor(out):

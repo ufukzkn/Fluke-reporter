@@ -5,6 +5,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 
 ## 1.3.19 — 21.12.2026
 - Rapor üret: seçim yapınca kaç çekimin yeni analiz edileceği, tahmini süre ve gereken disk yeri yazar. Yer yetmiyorsa iş başlatılmaz.
+- Rapor üret: "PDF'i parçalara böl" seçeneği (varsayılan kapalı). Tek PDF 15 MB'ı aşarsa ayrıca pano sınırından "Part 1, Part 2…" dosyalarına bölünür; tam PDF de kalır.
+- Git yoksa Güncelle, git'in yönetici izni olmadan nasıl kurulacağını (winget komutu) yazar.
 - Nasıl kullanılır'a "Tek rapor: Rapor üret" bölümü (Toplu raporla farkı dahil).
 
 ## 1.3.18 — 21.12.2026

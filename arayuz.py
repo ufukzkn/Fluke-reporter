@@ -419,7 +419,9 @@ def guncelleme_durum(getir):
             k = ''
         if k:
             return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "Fluke_Reporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
-        return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı.' if not shutil.which('git') else
+        return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı. Kurmak için Başlat menüsünde "cmd" açıp şunu yazın '
+                         '(yönetici izni gerekmez, yalnız bu kullanıcıya kurar): winget install -e --id Git.Git --scope user '
+                         '— sonra programı kapatıp açın.' if not shutil.which('git') else
                 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
@@ -1034,7 +1036,7 @@ class State:
         self._surec_baslat(jid, j, cmd, out, 'w')
         return jid
 
-    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None, hizli=False, analiz=False, pdf=True, excel=True):
+    def start(self, yollar, kapsam, ensemble, zorla=False, cihaz='oto', jid=None, hizli=False, analiz=False, pdf=True, excel=True, parca=False):
         if not (pdf or excel):
             raise ValueError('PDF ve Excel ikisi birden kapatılamaz; en az birini seçin.')
         for y in yollar:
@@ -1053,8 +1055,9 @@ class State:
             out = klasor_sec((konum_adi(kon) if kon else 'Seçim') + (' - hızlı tarama' if hizli else ''), abs_y, self.root); name = out.name
         mkey = 'hizli' if hizli else ('A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum')
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
-             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'basla': time.time(), 'log': str(out / 'uretim.log')}
-        if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root):
+             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'parca': parca, 'basla': time.time(), 'log': str(out / 'uretim.log')}
+        mmb = self.bicim_ayar()['max_mb'] if parca and pdf and not analiz else 0
+        if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root) and not self._parca_eksik(out, mmb):
             j.update(durum='guncel', bitis=time.time())
             self.jobs[jid] = j; self._isler_yaz()
             threading.Thread(target=self.teslim, args=(j,), daemon=True).start()   # klasör sonradan değiştiyse oraya da kopyalanır
@@ -1065,7 +1068,7 @@ class State:
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
                '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
             + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
-            + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz'])
+            + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) + (['--max-mb', str(mmb)] if mmb else [])
         if self.yerel_kopya_acik():   # ağdaki arşiv: seçilen çekimler önce bu bilgisayara kopyalanır (toplu üretimdeki gibi)
             (out / 'uretim.log').write_text('', encoding='utf-8')
             j.update(durum='kopyalaniyor', bitis=None); self.jobs[jid] = j; self._isler_yaz(); self._temiz = False
@@ -1166,6 +1169,13 @@ class State:
                 'sn_alt': round(sn[0]), 'sn_ust': round(sn[1]), 'mb': round((cikti + onbellek + kopya) / 1e6),
                 'kopya_mb': round(kopya / 1e6), 'bos_gb': round(bos / 1e9, 1), 'yetmez': '; '.join(yetmez)}
 
+    @staticmethod
+    def _parca_eksik(out, max_mb):   # fluke_rapor.parca_eksik'in aynısı (arayüz fluke_rapor'u içe aktarmaz)
+        if not max_mb:
+            return False
+        pdf = rapor_dosya(out, '.pdf')
+        return pdf.exists() and pdf.stat().st_size > max_mb * 1e6 and not (out / f'{pdf.stem} - Part 1.pdf').exists()
+
     def iptal(self, jid):
         """Rapor üret › İptal et (21.12.2026): hemen durdurur (Duraklat çekim sınırında durur, kopyalama sırasında yoktu).
         Klasörlere bölünmüş iş toplu üretimin kendi iptaliyle (yarım klasör yazılmaz, kilitler temizlenir); tek rapor süreç
@@ -1196,7 +1206,7 @@ class State:
             return self.start_bol(j['yollar'], j['kapsam'].replace(' · klasörlere bölünmüş', ''), j['ensemble'], False, j.get('cihaz', 'oto'),
                                   j.get('hizli', False), j.get('pdf', True), j.get('excel', True), jid)
         return self.start(j['yollar'], j['kapsam'], j['ensemble'], False, j.get('cihaz', 'oto'), jid, j.get('hizli', False), j.get('analiz', False),
-                          j.get('pdf', True), j.get('excel', True))
+                          j.get('pdf', True), j.get('excel', True), j.get('parca', False))
 
     def kaldir(self, jid):
         j = self.jobs.get(jid)
@@ -2313,7 +2323,8 @@ def make_handler(st):
                         return self.js({'is': jid, **st.job(jid)})
                     jid = st.start(body['yollar'], body.get('kapsam', ''), bool(body.get('ensemble')), bool(body.get('zorla')),
                                    body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', hizli=bool(body.get('hizli')),
-                                   analiz=bool(body.get('analiz')), pdf=body.get('pdf', True) is not False, excel=body.get('excel', True) is not False)
+                                   analiz=bool(body.get('analiz')), pdf=body.get('pdf', True) is not False, excel=body.get('excel', True) is not False,
+                                   parca=bool(body.get('parca')))
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
