@@ -420,7 +420,7 @@ def guncelleme_durum(getir):
         if k:
             return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "Fluke_Reporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
         return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı. Kurmak için Başlat menüsünde "cmd" açıp şunu yazın '
-                         '(yönetici izni gerekmez, yalnız bu kullanıcıya kurar): winget install -e --id Git.Git --scope user '
+                         '(yönetici izni gerekmez, yalnız bu kullanıcıya kurar): winget install --id Git.Git -e --source winget --scope user '
                          '— sonra programı kapatıp açın.' if not shutil.which('git') else
                 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
     if getir:

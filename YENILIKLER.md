@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.3.20 — 21.12.2026
+- Git kurulum komutu resmî biçimde: winget install --id Git.Git -e --source winget --scope user (Güncelle mesajı ve kurulum).
+
 ## 1.3.19 — 21.12.2026
 - Rapor üret: seçim yapınca kaç çekimin yeni analiz edileceği, tahmini süre ve gereken disk yeri yazar. Yer yetmiyorsa iş başlatılmaz.
 - Rapor üret: "PDF'i parçalara böl" seçeneği (varsayılan kapalı). Tek PDF 15 MB'ı aşarsa ayrıca pano sınırından "Part 1, Part 2…" dosyalarına bölünür; tam PDF de kalır.
