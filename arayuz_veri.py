@@ -144,7 +144,9 @@ class VeriSorgu:
         # grup → alan (ADP: fabrika) → trafo ağacı: her düğümde Acil / Öncelikli / İzle bulgu sayısı ve pano sayısı
         agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
                           f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
-        return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac,
+        # aynı ağaçta analiz edilmiş bütün panolar (bulgusu olmayanlar dahil): Pano sütunundaki "/ toplam"
+        tum = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, COUNT(DISTINCT d.pano) pano FROM analiz o {J} GROUP BY 1, 2, 3")
+        return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac, 'agac_pano': tum,
                 'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n'],
                 'pano_analiz': self.idx.q("SELECT COUNT(*) n FROM (SELECT DISTINCT d.grup, d.pano FROM dosya d JOIN analiz a ON a.sha=d.sha)")[0]['n']}
 
