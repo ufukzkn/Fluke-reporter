@@ -29,7 +29,7 @@ def yaz(f, d):
 class Ortak(ortak.Gecici):
     def setUp(self):
         super().setUp(); self.h = self.t / 'RAPORLAR' / 'Hızlı tarama'; self.h.mkdir(parents=True); self.uyku = []
-        gercek = time.sleep; self.yama(tr.time, 'sleep', lambda s: (self.uyku.append(s), gercek(min(s, .002)))); self.yama(tr, '_SAAT', {})
+        gercek = time.sleep; self.yama(tr.time, 'sleep', lambda s: (self.uyku.append(s), gercek(1 if s == 1 else min(s, .002)))); self.yama(tr, '_SAAT', {})
 
     def dizin(self, *k):
         yaz(tr.sis(self.h) / '_dizin.json', list(k)); return list(k)

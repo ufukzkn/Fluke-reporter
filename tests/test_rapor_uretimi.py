@@ -234,12 +234,11 @@ class Tam(Uretim):
     TUR = []
 
     def setUp(self):
-        super().setUp(); self.tespit = [('contactor', [150, 150, 200, 200], .9), ('mcb', [300, 150, 350, 200], .8), ('mcb_row', [250, 100, 450, 225], .7)]; self.det = 0
+        super().setUp(); self.tespit = ortak.TESPIT; self.det = 0
 
         def det(im):
             self.det += 1; return list(self.tespit)
-        self.yama(fr, 'detektor', lambda w, c='oto': det); self.yama(fr.ta, 'hot_device_confirm', lambda *a: None)
-        self.yama(fr.ta, 'align', lambda v, k, T: dict(status='kabul', reason='', affine=(.6, 0, .6, 0), direct=None))
+        ortak.sahte_model(self, det)
 
     def test_eleman_bulgusu_ve_indeks(self):
         self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman'], f['no'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 1, 95.0)])

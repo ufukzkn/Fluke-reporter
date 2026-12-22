@@ -151,6 +151,7 @@ def durum_kur(test, arsiv, tara=False):
     import arayuz
     for ad in ('refresh_arka', '_kuyruk_isle', 'sistem_denetle'):
         test.yama(arayuz.State, ad, lambda self: None)
+    test.yama(arayuz.ALAN_KANON, 'imza', None)   # süreç boyunca bir kez kurulur; her testin veritabanı ayrı
     s = arayuz.State(pathlib.Path(arsiv)); s._paket_tamam = True; test.addCleanup(s.idx.db.close)
     if tara:
         s.refresh()
@@ -166,3 +167,13 @@ class SahteSurec:
 
     def poll(self):
         return self.kod
+
+
+TESPIT = [('contactor', [150, 150, 200, 200], .9), ('mcb', [300, 150, 350, 200], .8), ('mcb_row', [250, 100, 450, 225], .7)]
+
+
+def sahte_model(test, det):
+    """Tam tarama modelsiz: tespitleri det(görüntü) verir, hizalama birebir (fotoğraf → termal .6)."""
+    import fluke_rapor as fr
+    test.yama(fr, 'detektor', lambda w, c='oto': det); test.yama(fr.ta, 'hot_device_confirm', lambda *a: None)
+    test.yama(fr.ta, 'align', lambda v, k, T: dict(status='kabul', reason='', affine=(.6, 0, .6, 0), direct=None))
