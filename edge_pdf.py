@@ -92,7 +92,7 @@ class _WS:
 
 
 # ---- Windows iş nesnesi: sahibi kapanınca Edge de kapanır ----
-def _sureclar(prof):
+def edge_surecleri(prof):
     """Bu profil klasörüyle açılmış Edge süreçleri (ilk Edge süreci asıl tarayıcıyı başlatıp hemen çıkıyor)."""
     try:
         import psutil
@@ -213,7 +213,7 @@ class Edge:
             time.sleep(0.05)
         time.sleep(0.05)
         if not bastan:   # iş nesnesi kurulamadıysa eski yol: açılmış süreçleri sonradan bağlamayı dene
-            self.job = _is_nesnesi([p.pid for p in _sureclar(self.prof)])
+            self.job = _is_nesnesi([p.pid for p in edge_surecleri(self.prof)])
         port, yol = dosya.read_text().split()[:2]
         self.ws = _WS(f'ws://127.0.0.1:{port}{yol}')
         self.no = 0; self.olaylar = []
@@ -309,7 +309,7 @@ class Edge:
                 pass
             self.ws.kapat()
         else:
-            for q in _sureclar(self.prof):
+            for q in edge_surecleri(self.prof):
                 try:
                     q.kill()
                 except Exception:  # noqa: BLE001

@@ -48,8 +48,10 @@ def is2_say(d):
     return sum(1 for f in d.rglob('*') if f.suffix.lower() == '.is2')   # Windows'ta glob büyük/küçük harfe duyarsız: tek tarama
 
 
-def _dogrudan(d):
-    return any(f.is_file() and f.suffix.lower() == '.is2' for f in d.iterdir())
+def birim_ozeti(birim):
+    """Klasörün kısa özeti: kilit, kayıt ve çalışma klasörü adlarında. Değeri değişirse eski kayıtlar bulunamaz."""
+    import hashlib
+    return hashlib.sha1(str(birim).replace('\\', '/').encode('utf-8')).hexdigest()[:12]
 
 
 def ayna_yolu(root):
@@ -591,8 +593,7 @@ def kaynak_dokum(root, uyeler):   # {göreli yol: [boyut, zaman]}: rapora giren 
 
 
 def dokum_yolu(hedef, birim):
-    import hashlib
-    return sis(hedef) / '_kaynak' / (hashlib.sha1(birim.encode('utf-8')).hexdigest()[:12] + '.json')
+    return sis(hedef) / '_kaynak' / (birim_ozeti(birim) + '.json')
 
 
 def dokum_yaz(hedef, birim, ki, d):
@@ -989,8 +990,7 @@ def main():
     hatali = set()   # bu çalıştırmada hata veren klasörler: iş sonunda kendiliğinden bir kez daha denenir
 
     def birim_kilidi(b):
-        import hashlib
-        return sis(hedef) / '_kilit' / (hashlib.sha1(b.relative_to(root).as_posix().encode('utf-8')).hexdigest()[:12] + '.json')
+        return sis(hedef) / '_kilit' / (birim_ozeti(b.relative_to(root).as_posix()) + '.json')
 
     def birim_isle(bi, b, uyeler):
         if durdur.exists():
@@ -1061,8 +1061,7 @@ def main():
             if durdur.exists():
                 return
             # ara klasör kısa ve sabit ad: derin klasör ağaçlarında Windows'un 260 karakter yol sınırına takılmasın
-            import hashlib
-            wd = is_kok / hashlib.sha1(rel.as_posix().encode('utf-8')).hexdigest()[:12] / (f'b{pi}' if len(parcalar) > 1 else '_')
+            wd = is_kok / birim_ozeti(rel.as_posix()) / (f'b{pi}' if len(parcalar) > 1 else '_')
             wd.mkdir(parents=True, exist_ok=True)
             (wd / '_duraklat').unlink(missing_ok=True)
             (wd / 'kaynaklar.txt').write_text('\n'.join(d.relative_to(root).as_posix() for d, _ in parca), encoding='utf-8')

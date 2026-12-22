@@ -87,13 +87,24 @@ def ekle(cekimler, kod, ad):
     with _kilitli():
         d = dict(_hepsi())
         for sha, yol in cekimler:
-            z = max(time.time() + _SAAT[0], float((d.get(sha) or {}).get('zaman') or 0) + .001)   # saati geri bir bilgisayarda da son seçim geçerli olsun
-            d[sha] = {'sha': sha, 'yol': yol, 'kod': kod, 'ad': ad, 'zaman': z, 'pc': _pc(), 'uid': uuid.uuid4().hex[:12], 'bekler': True, 'saat': _SAAT[0]}
+            e = d.get(sha) or {}; ham = time.time(); onceki = float(e.get('onceki') if e.get('bekler') and 'onceki' in e else e.get('zaman') or 0)
+            z = max(ham + _SAAT[0], float(e.get('zaman') or 0) + .001)   # geçici; kesin zaman gönderirken ortak klasörün saatiyle (_damga)
+            d[sha] = {'sha': sha, 'yol': yol, 'kod': kod, 'ad': ad, 'zaman': z, 'pc': _pc(), 'uid': uuid.uuid4().hex[:12], 'bekler': True, 'ham': ham, 'onceki': onceki}
         _yaz(d)
 
 
 _ESITLE = threading.Lock(); _UYARI = set()
 _SAAT = [0.0]   # ortak klasörün saati eksi bu bilgisayarın saati (sn); esitle() ölçer. Saati yanlış bilgisayarın seçimi sıralamayı bozmasın
+
+
+def _damga(x):
+    """Gönderilecek seçimin ortak saate göre zamanı; değiştirdiği seçimden her zaman sonra. ham: basıldığı andaki yerel saat."""
+    if 'ham' in x:
+        return max(x['ham'] + _SAAT[0], x.get('onceki', 0) + .001)
+    return float(x['zaman']) + _SAAT[0] - x.get('saat', 0.0)   # 1.7.4 ve öncesinden bekleyen
+
+
+_YEREL_ALAN = ('bekler', 'saat', 'ham', 'onceki')
 
 
 def _saat_olc(dz):
@@ -115,12 +126,12 @@ def esitle(sis):
                 if not pathlib.Path(sis).parent.is_dir():
                     raise OSError('rapor klasörüne ulaşılamıyor')
                 dz.mkdir(parents=True, exist_ok=True); _saat_olc(dz)
-                bekler = [{**x, 'zaman': float(x['zaman']) + _SAAT[0] - x.get('saat', 0.0)} if x.get('bekler') else x for x in bekler]
+                bekler = [{**x, 'zaman': _damga(x)} if x.get('bekler') else x for x in bekler]
                 with open(f, 'ab+') as h:   # önceki yazma yarıda kesildiyse yeni satır ona yapışmasın
                     h.seek(0, 2); bas = b''
                     if h.tell():
                         h.seek(-1, 2); bas = b'' if h.read(1) == b'\n' else b'\n'
-                    h.write(bas + ''.join(json.dumps({k: v for k, v in x.items() if k not in ('bekler', 'saat')}, ensure_ascii=False) + '\n' for x in bekler).encode('utf-8'))
+                    h.write(bas + ''.join(json.dumps({k: v for k, v in x.items() if k not in _YEREL_ALAN}, ensure_ascii=False) + '\n' for x in bekler).encode('utf-8'))
             except OSError as ex:
                 hata = ex; bekler = []
         gelen = {}
@@ -143,7 +154,7 @@ def esitle(sis):
             d = dict(_hepsi()); yaz = False
             for sha, x in list(d.items()):
                 if x.get('bekler') and x.get('uid') in gitti:
-                    d[sha] = {k: v for k, v in gitti[x['uid']].items() if k not in ('bekler', 'saat')}; yaz = True
+                    d[sha] = {k: v for k, v in gitti[x['uid']].items() if k not in _YEREL_ALAN}; yaz = True
             for sha, x in gelen.items():
                 if sha not in d or _anahtar(x) > _anahtar(d[sha]):
                     d[sha] = x; degisti = True

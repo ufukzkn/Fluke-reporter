@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections import defaultdict
 from pathlib import Path
@@ -98,6 +99,27 @@ class Test(unittest.TestCase):
         kod = f"import sys; sys.path.insert(0, {str(Path(ps.__file__).parent)!r}); import pathlib, pano_secim as p; p.YEREL = pathlib.Path({str(ps.YEREL)!r})\nfor i in range(40): p.ekle([(sys.argv[1] + str(i), 'y')], 'K', 'A')"
         P = [subprocess.Popen([sys.executable, '-X', 'utf8', '-c', kod, x]) for x in 'pq']; self.assertEqual([p.wait(60) for p in P], [0, 0])
         ps._BELLEK[0] = None; self.assertEqual(len(ps.etkin()), 82)
+
+    def test_saati_yanlis_bilgisayar(self):   # ilk seçim, ortak klasörün saati ölçülmeden yapılıyor
+        import toplu_rapor
+        z = [1_000_000.0]; fark = [0]; eski = time.time, toplu_rapor.simdi, ps._SAAT[0]
+        time.time = lambda: z[0] + fark[0]; toplu_rapor.simdi = lambda *a: z[0]
+
+        def sec(pc, f, ad, gonder=True):
+            fark[0] = f; ps._SAAT[0] = 0.0; self.pc(pc); z[0] += 60; ps.ekle([('s', 'y')], 'K', ad)
+            if gonder:
+                ps.esitle(self.sis)
+            return ps.etkin()['s']['ad']
+        try:
+            for f in (10800, -10800):
+                self.assertEqual(sec('A', f, 'bir'), 'bir'); self.assertEqual(sec('A', f, 'iki'), 'iki')   # kendi seçimi geri dönmez
+                self.assertEqual(sec('B', 0, 'üç'), 'üç')   # sonradan seçen kazanır
+                fark[0] = f; self.pc('A'); ps.esitle(self.sis); self.assertEqual(ps.etkin()['s']['ad'], 'üç')
+                self.assertEqual(sec('A', f, 'dört', False), 'dört'); self.assertEqual(sec('A', f, 'beş'), 'beş'); self.assertEqual(sec('B', 0, 'altı'), 'altı')
+            x = json.loads((self.sis / 'pano_secimleri' / 'A.jsonl').read_text(encoding='utf-8').splitlines()[-1])
+            self.assertAlmostEqual(x['zaman'], z[0] - 60, delta=1); self.assertFalse(set(ps._YEREL_ALAN) & set(x))
+        finally:
+            time.time, toplu_rapor.simdi, ps._SAAT[0] = eski
 
     def test_okunamayan_bilgisayar(self):   # birinin dosyası açılamıyorsa ötekininki gelir, bekleyen bir kez gönderilir
         self.pc('B'); ps.ekle([('b', 'y')], 'Ü2-12010', 'BANT'); ps.esitle(self.sis); (self.sis / 'pano_secimleri' / 'C.jsonl').mkdir()

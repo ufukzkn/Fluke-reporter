@@ -122,7 +122,7 @@ def uygula(an, sha, L, is2):
                 p.update(owner=k, near=None, sira=None, bolge=False)
     o = fr._js({'imza': imza, 'anahtar': anahtar(L), 'dets': dets, 'peaks': tepe})
     try:
-        f.write_text(json.dumps(o, ensure_ascii=False), encoding='utf-8')
+        rapor_index.yaz_atomik(f, json.dumps(o, ensure_ascii=False), 5)
     except OSError:
         pass
     an.update(dets=o['dets'], peaks=o['peaks'], _elle=o['anahtar'])

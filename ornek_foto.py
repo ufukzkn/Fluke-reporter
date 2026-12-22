@@ -7,7 +7,7 @@ import io
 import json
 import threading
 
-from rapor_index import OUT, cache_dir
+from rapor_index import OUT, cache_dir, yaz_atomik
 
 D = OUT / '_ornekler'
 SURUM = 1
@@ -85,7 +85,7 @@ def uret(idx, foto, kok):
         M.sort(key=lambda x: -x[0]); out[tur] = []
         for i, (_, g, s, p, kes) in enumerate(M[:ADET]):
             kes.save(D / f'{tur}_{i}.jpg', quality=85); out[tur].append({'sha': s, 'pano': p, 'guven': round(g, 2)})
-    t = D / 'ornek.json.yeni'; t.write_text(json.dumps({'imza': imza, 'tur': out}, ensure_ascii=False), encoding='utf-8'); t.replace(D / 'ornek.json')
+    yaz_atomik(D / 'ornek.json', json.dumps({'imza': imza, 'tur': out}, ensure_ascii=False), 5)
     return out
 
 
