@@ -1,5 +1,6 @@
 """pano_secim / ortak_kayit: seçimlerin ve analizlerin iki bilgisayar arasında paylaşımı. Çalıştırma: python -X utf8 tests/test_pano_secim.py"""
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -78,6 +79,72 @@ class Test(unittest.TestCase):
         self.assertEqual(ok.analizleri_al(C, self.sis, 'z9', [sha], lambda s, a: [(1, 'mcb', 'MCB', 50, 10, 'İzle', 'x')]), 1)
         self.assertEqual(len(C.q('SELECT * FROM olcum')), 1); self.assertEqual(C.load_analysis(sha)['align'], 'kabul')
         self.assertEqual(ok.analizleri_al(C, self.sis, 'z9', [sha], lambda s, a: []), 0)
+
+    def test_eszamanli_surec(self):   # rapor süreci eşitlerken arayüzde yapılan seçim kaybolmamalı
+        self.pc('B'); ps.ekle([('uzak', 'b/x.IS2')], 'Ü2-12010', 'BANT'); ps.esitle(self.sis)
+        self.pc('A'); eski = Path.read_text
+
+        def yavas(p, *a, **k):
+            if p.suffix == '.jsonl' and not getattr(self, 'oldu', 0):
+                self.oldu = 1; ps.ekle([('yeni', 'a/y.IS2')], 'Ü2-12001', 'TOZ')   # tam ağ okunurken
+            return eski(p, *a, **k)
+        Path.read_text = yavas
+        try:
+            ps.esitle(self.sis)
+        finally:
+            Path.read_text = eski
+        self.assertEqual(set(ps.etkin()), {'uzak', 'yeni'}); self.assertTrue(ps._hepsi()['yeni'].get('bekler'))
+        kod = f"import sys; sys.path.insert(0, {str(Path(ps.__file__).parent)!r}); import pathlib, pano_secim as p; p.YEREL = pathlib.Path({str(ps.YEREL)!r})\nfor i in range(40): p.ekle([(sys.argv[1] + str(i), 'y')], 'K', 'A')"
+        P = [subprocess.Popen([sys.executable, '-X', 'utf8', '-c', kod, x]) for x in 'pq']; self.assertEqual([p.wait(60) for p in P], [0, 0])
+        ps._BELLEK[0] = None; self.assertEqual(len(ps.etkin()), 82)
+
+    def test_okunamayan_bilgisayar(self):   # birinin dosyası açılamıyorsa ötekininki gelir, bekleyen bir kez gönderilir
+        self.pc('B'); ps.ekle([('b', 'y')], 'Ü2-12010', 'BANT'); ps.esitle(self.sis); (self.sis / 'pano_secimleri' / 'C.jsonl').mkdir()
+        self.pc('A'); ps.ekle([('a', 'y')], 'Ü2-12001', 'TOZ')
+        for _ in range(3):
+            ps.esitle(self.sis)
+        self.assertEqual(set(ps.etkin()), {'a', 'b'}); self.assertEqual(len((self.sis / 'pano_secimleri' / 'A.jsonl').read_text(encoding='utf-8').splitlines()), 1)
+
+    def test_bozuk_yerel(self):
+        self.pc('A'); ps.YEREL.write_text('{yarim', encoding='utf-8'); ps._BELLEK[1] = {}
+        self.assertEqual(ps.etkin(), {}); self.assertTrue(ps.YEREL.with_suffix('.bozuk').exists())
+
+    def test_kilitli_excel(self):   # Excel o an okunamıyorsa son bilinen liste kullanılır, önbellek bozulmaz
+        import openpyxl
+        k = self.d / 'arsiv'; (k / '01-LISTE').mkdir(parents=True); f = k / '01-LISTE' / 'Ü2 Pano Kodları.xlsx'; on = self.d / 'on.json'
+        self.assertEqual(tp.token(f.stem), tp.CATALOGUES['04'])
+
+        def yaz(ad):
+            w = openpyxl.Workbook(); w.active.append(['PANO ADI', 'PANO KISA KODU']); w.active.append([ad, 'Ü2-12010']); w.save(f)
+        yaz('BANT'); oku = lambda **a: tp.load_catalogues(k, [], **(a or {'onbellek': on}))[tp.CATALOGUES['04']]['U212010']
+        self.assertEqual(oku(), {'BANT'}); once = on.read_bytes()
+        yaz('YENİ AD'); iyi = f.read_bytes(); f.write_bytes(b'yarim kayit')
+        self.assertEqual(oku(), {'BANT'}); self.assertEqual(oku(yedek=on), {'BANT'}); self.assertEqual(on.read_bytes(), once)
+        f.write_bytes(iyi); self.assertEqual(oku(), {'YENİ AD'})
+
+    def test_kayit_yeniden_denenir(self):
+        A = self.pc('A'); A.put_file('g/p/1.IS2', 10, 1000.0, {'digest': 'a' * 64, 'group': 'G', 'section': '—', 'panel': 'P', 'title': '', 'date': '', 'asset': '', 'match': '', 'note': ''}); ok.paylas(A, self.sis, 'A', ['g/p/1.IS2'])
+        C = self.pc('B'); gercek = C.db
+
+        class Kilitli:
+            def __getattr__(s, k):
+                if k == 'islem':
+                    raise RuntimeError('database is locked')
+                return getattr(gercek, k)
+        C.db = Kilitli()
+        try:
+            with self.assertRaises(RuntimeError):
+                ok.dosyalari_al(C, self.sis, 'B', {'g/p/1.IS2': (10, 1000.0)})
+        finally:
+            C.db = gercek
+        self.assertEqual(ok.dosyalari_al(C, self.sis, 'B', {'g/p/1.IS2': (10, 1000.0)}), 1)
+
+    def test_yarim_foto(self):
+        import io
+        import numpy as np
+        from PIL import Image
+        b = io.BytesIO(); Image.fromarray(np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype='uint8')).save(b, 'JPEG'); b = b.getvalue()
+        self.assertEqual(tp.eksik_foto(b), 0); self.assertLess(tp.eksik_foto(b[:-20]), 2); self.assertAlmostEqual(tp.eksik_foto(b[:len(b) // 2]), 50, delta=6)
 
 
 if __name__ == '__main__':

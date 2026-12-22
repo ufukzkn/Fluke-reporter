@@ -1035,7 +1035,7 @@ class State:
             return
         diag = []
         t_bas = time.time(); tara = self.tarama_koku()
-        books = tp.load_catalogues(tara, diag)
+        books = tp.load_catalogues(tara, diag, yedek=OUT / '_pano_listeleri.json')
         strata, _ = tp.inventory(tara, diag, OUT)
         cek = [(c.path.relative_to(tara).as_posix(), g, f.name) for (g, _), F in strata.items() for f, cs in F.items() for c in cs]
         self._ortak_oku(tara, cek, books)
@@ -1234,7 +1234,9 @@ class State:
                 o = hepsi[i - 1] if i else None; s = hepsi[j] if j < len(hepsi) else None
                 gun = lambda k: k if k and (k['tarih'] or '')[:10] == (x['tarih'] or '')[:10] else None
                 o, s = gun(o), gun(s)
-                th_ = [{'kod': pano_klasorle.kod_yaz(t), 'ad': listede[t], 'guclu': gu} for t, gu in pano_secim.tahmin(o and o['kod'], s and s['kod'], listede, cekilen)] if x['tur'] == 'qr' else []
+                on = {tp.token(k['kod'])[:2]: k['kod'].split('-')[0] for k in (o, s) if k and '-' in k['kod']}   # arşivdeki yazım: Ü3-… değil U3-…
+                yz = lambda t: on.get(t[:2], pano_klasorle.kod_yaz(t).split('-')[0]) + '-' + pano_klasorle.kod_yaz(t).split('-', 1)[1]
+                th_ = [{'kod': yz(t), 'ad': listede[t], 'guclu': gu} for t, gu in pano_secim.tahmin(o and o['kod'], s and s['kod'], listede, cekilen)] if x['tur'] == 'qr' else []
                 gr = G.setdefault((x['g'], x['kod'], x['kq']), {'tur': x['tur'], 'kod': x['kod'], 'kq': x['kq'], 'grup': tp.GROUPS[x['g']], 'alan': rapor_index.alan_adi(x['yol'].split('/')[1]) if x['yol'].count('/') >= 3 else '',
                                                        'adaylar': [{'kod': x['kod'], 'ad': a} for a in x['adlar']] if x['tur'] == 'cakisma' else
                                                                   [{'kod': k, 'ad': a} for k, tk in ((x['kod'], x['tok']), (x['kq'], tp.token(x['kq']))) for a in L.kod.get(tk, ('', []))[1]] if x['tur'] == 'fark' else [], 'seri': []})

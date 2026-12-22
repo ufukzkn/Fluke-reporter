@@ -1316,6 +1316,7 @@ def main(argv=None):
             and not parca_eksik(out, a.max_mb):
         return guncel_cikis(out)
     idx = Index(); diag = []
+    adlar = pano_secim.kapsam(root, sources)   # adlar okunmadan önce: üretim sürerken yapılan seçim raporu eski saydırsın
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
     strata, _ = tp.inventory(root, diag, OUT, sadece=[s if pathlib.Path(s).is_absolute() else root / s for s in sources])
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
@@ -1391,7 +1392,7 @@ def main(argv=None):
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
-    meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root); meta['adlar'] = pano_secim.kapsam(root, sources)
+    meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root); meta['adlar'] = adlar
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
         raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')

@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.2 — 22.12.2026
+- Rapor üretilirken seçilen pano, raporda eski adla kalabiliyordu; artık rapor sonraki üretimde yenilenir.
+- Pano listesi Excel'i o an kaydedildiği ya da ağ koptuğu için okunamazsa pano adları boşalmaz; son bilinen liste kullanılır.
+- Rapor üretimi başlarken yapılan pano seçimi kaybolmaz. Yavaş ağ Pano seçimi sayfasını bekletmez.
+- Fotoğraf dosyası yarım kalmış çekimlere uyarı notu düşülür.
+- "Panoyu seç" bağlantısı doğrudan o panonun kartını açar. Kartlarda önerilen pano ile klasörün ve karekodun gösterdiği panolar etiketlidir.
+- "Panosu yanlış mı?" penceresinde şu anki kod yazılı gelir; seçimi kaldırmak ayrı bir düğmedir.
+
 ## 1.7.1 — 22.12.2026
 - Başka bir bilgisayarda analiz edilen çekimler artık ana sayfaya, Bulgular'a ve envantere kendiliğinden gelir. Bunun için iki bilgisayarda da bu sürüm olmalı.
 - Yeni sayfa: Pano listeleri › Pano seçimi. Listede aynı kodu paylaşan panolar ve yanlış karekod okutulan çekimler fotoğraflarıyla görünür; doğru panoyu seçersiniz. IS2 dosyaları ve Excel değişmez, seçim öteki bilgisayarda da geçerli olur.

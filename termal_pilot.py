@@ -128,26 +128,44 @@ def inventory(root, diagnostics, output_dir, sadece=None):
     return strata, groups_found
 
 
-def load_catalogues(root, diagnostics, onbellek=None):
-    """Pano listeleri (01-… klasöründeki Excel'ler). onbellek: dosya imzası değişmedikçe Excel'ler yeniden açılmaz."""
+LISTE_OKUNAMADI = 'Pano listesi okunamadı'
+
+
+def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
+    """Pano listeleri (01-… klasöründeki Excel'ler). onbellek: dosya imzası değişmedikçe Excel'ler yeniden açılmaz.
+    Bir Excel o an okunamazsa (Excel'de kaydediliyor, ağ koptu) o listenin önbellekteki son hali kullanılır ve önbelleğe yazılmaz.
+    yedek: Excel'ler her zaman okunsun, önbellek yalnız bu durum için kullanılsın."""
     import json
+    o = {}; imza = None
+    if onbellek or yedek:
+        try:
+            o = json.loads(Path(onbellek or yedek).read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            pass
+    ac = lambda b: defaultdict(set, {t: set(v) for t, v in b.items()})
     if onbellek:
         try:
             dirs = [p for p in liste_koku(root).iterdir() if p.is_dir() and p.name.startswith('01')]
             imza = sorted([str(f), f.stat().st_size, f.stat().st_mtime] for d in dirs for f in d.glob('*.xlsx'))
-            o = json.loads(Path(onbellek).read_text(encoding='utf-8'))
             if o.get('kok') == str(root) and o.get('imza') == imza:
-                return {k: defaultdict(set, {t: set(v) for t, v in b.items()}) for k, b in o['books'].items()}
+                return {k: ac(b) for k, b in o['books'].items()}
         except Exception:  # noqa: BLE001
             imza = None
-        books = _load_catalogues(root, diagnostics)
+    n = len(diagnostics); books = _load_catalogues(root, diagnostics)
+    okunamayan = [token(Path(d['yol']).stem) for d in diagnostics[n:] if d['durum'] == LISTE_OKUNAMADI]
+    if okunamayan:
+        try:
+            if liste_koku(Path(o['kok'])) == liste_koku(root):
+                books.update({k: ac(o['books'][k]) for k in okunamayan if k not in books and k in o['books']})
+        except (KeyError, OSError, TypeError):
+            pass
+    elif onbellek and imza is not None:
         try:
             Path(onbellek).write_text(json.dumps({'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
                                                  ensure_ascii=False), encoding='utf-8')
         except Exception:  # noqa: BLE001
             pass
-        return books
-    return _load_catalogues(root, diagnostics)
+    return books
 
 
 def _load_catalogues(root, diagnostics):
@@ -188,7 +206,7 @@ def _load_catalogues(root, diagnostics):
                 finally:
                     book.close()
             except (OSError, BadZipFile, KeyError, ValueError) as exc:
-                diagnostics.append({'durum': 'Pano listesi okunamadı', 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
+                diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
     for name in sorted(set(CATALOGUES.values()) - books.keys()):
         diagnostics.append({'durum': 'Pano listesi eksik veya boş', 'yol': name})
     return books
@@ -269,6 +287,18 @@ def read_thermal_export(directory, relative, notes):
     return None
 
 
+def eksik_foto(data):
+    """Dosyası yarım kalmış fotoğrafın altındaki düz gri (çözülemeyen) kısmın yüzdesi."""
+    with Image.open(io.BytesIO(data)) as im:
+        g = im.convert('RGB').resize((64, 200), Image.Resampling.BOX); px = g.tobytes(); n = 0
+    for r in range(199, -1, -1):
+        s = px[r * 192:r * 192 + 192]
+        if min(s) < 122 or max(s) > 134:
+            break
+        n += 1
+    return n / 2
+
+
 def read_capture(capture, root, books, seen, exports=None):
     if capture.path.stat().st_size > 64 * 1024 * 1024:
         raise ValueError('IS2 dosya boyutu sınırı aşıldı')
@@ -298,6 +328,8 @@ def read_capture(capture, root, books, seen, exports=None):
         has_radiometry = 'CalTempDataRex.gpbenc' in names or 'Images/Main/IR.data' in names
     if not visible:
         notes.append('Görünür fotoğraf yok')
+    elif (ek := eksik_foto(visible)) >= 2:
+        notes.append(f'Fotoğraf dosyası yarım: alttaki %{ek:.0f} görünmüyor, oradaki elemanlar tanınamaz')
     source = capture.path.relative_to(root).as_posix()
     clean_thermal = read_thermal_export(exports, source, notes)
     if not thumbnail and not clean_thermal:

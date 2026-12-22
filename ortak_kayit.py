@@ -47,7 +47,7 @@ def dosyalari_al(idx, sis, pc, yerel):
     yerel: {arşive göre yol: (boyut, zaman)}. Alınan satır sayısı."""
     var = {r['yol']: (r['boyut'], r['mtime']) for r in idx.q('SELECT yol, boyut, mtime FROM dosya')}
     eksik = {y: b for y, b in yerel.items() if y not in var or var[y][0] != b[0] or abs(var[y][1] - b[1]) > 2}
-    d = pathlib.Path(sis) / 'dosya_kaydi'; ekle = {}
+    d = pathlib.Path(sis) / 'dosya_kaydi'; ekle = {}; okunan = {}
     if not eksik or not d.is_dir():
         return 0
     for f in sorted(d.glob('*.json.gz')):
@@ -62,12 +62,13 @@ def dosyalari_al(idx, sis, pc, yerel):
                 x = dict(zip(ALAN, r)); b = eksik.get(x['yol'])
                 if b and x['boyut'] == b[0] and abs(x['mtime'] - b[1]) <= 2 and re.fullmatch('[0-9a-f]{64}', x['sha'] or ''):
                     ekle[x['yol']] = {**x, 'mtime': b[1]}
-            _ONCEKI[str(f)] = im
+            okunan[str(f)] = im
         except (OSError, ValueError, KeyError, TypeError, EOFError):
             continue
     if ekle:
         with idx.db.islem():
             idx.db.executemany(f"REPLACE INTO dosya({','.join(ALAN)}) VALUES({','.join('?' * len(ALAN))})", [tuple(x[k] for k in ALAN) for x in ekle.values()])
+    _ONCEKI.update(okunan)   # veritabanına yazıldıktan sonra: yazılamadıysa sonraki turda yeniden denensin
     return len(ekle)
 
 
