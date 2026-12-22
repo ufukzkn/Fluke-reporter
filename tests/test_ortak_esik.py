@@ -119,6 +119,14 @@ class Denetim177(unittest.TestCase):
         self.assertEqual([say(q) for q in ('u2', 'Ü2', 'degirmen', 'DEĞİRMEN', 'firin', 'fırın', 'oct', 'Şalt', '%', '09002 FIRIN')], [2, 2, 1, 1, 1, 1, 1, 1, 1, 0])
         self.assertEqual(ao.metin_kosulu('  ', ('a',)), (None, []))
 
+    def test_coklu_secim(self):
+        import sqlite3
+        import arayuz_ortak as ao
+        db = sqlite3.connect(':memory:'); db.execute('create table t(a)'); db.executemany('insert into t values(?)', [('x',), ('y',), ('z',), (None,)])
+        def say(d):
+            k, v = ao.coklu_kosul(d, lambda x: ('a=?', [x])); return db.execute('select count(*) from t where ' + k, v).fetchone()[0]
+        self.assertEqual([say(d) for d in ('x', 'x|y', '!x', '!x|y', '!', "x' or 1=1")], [1, 2, 3, 2, 4, 0])   # boş (NULL) değer "hariç"te kaybolmaz
+
     def test_rapor_adi_ve_model_anahtari(self):
         import arayuz_isler as ai
         self.assertEqual([ri.dosya_adi_temizle(x) for x in ('Kazan: 1. bakım', 'Ne oldu?', 'a/b\\c', 'nul', 'x. ', None)], ['Kazan- 1. bakım', 'Ne oldu-', 'a-b-c', 'nul raporu', 'x', ''])
