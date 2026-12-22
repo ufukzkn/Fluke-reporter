@@ -318,7 +318,7 @@ html[data-theme=dark] .pal-sw{--sw-bg:var(--sw-d-bg);--sw-sf:var(--sw-d-sf);--sw
 </style></head><body>
 <header><div class="hbar"><a class="brand" href="#durum" title="Ana sayfa" onclick="event.preventDefault();anaSayfa()">Thermal<span>Reporter</span></a><nav id="nav"></nav>
 <div class="hr"><span class="sub gnc" id="gnc" hidden title="Arşiv arka planda taranıyor; ekrandaki son bilinen durum, bitince kendiliğinden yenilenir"><i></i>güncelleniyor</span><span class="sub" id="upd"></span><button class="ib" id="ren" title="Arşivi yeniden tara" aria-label="Arşivi yeniden tara"></button><button class="ib" id="ayr" title="Ayarlar" aria-label="Ayarlar" onclick="go('ayarlar')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68 1.65 1.65 0 0 0 10 3.17V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><button class="ib" id="tema" title="Tema"></button></div></div></header>
-<div id="arsivyok" hidden></div><div id="arsivyeni" hidden></div><div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
+<div id="esikfark" hidden></div><div id="arsivyok" hidden></div><div id="arsivyeni" hidden></div><div id="altnav"></div><main id="main"><p class="empty">Yükleniyor…</p></main><div id="toast"></div>
 <script>
 const SC={'Acil':'#c62828','Öncelikli':'#e8590c','İzle':'#d9a400','Normal':'#8a919c'};
 const ST={'Tam taramada':'var(--st1)','Hızlı taramada':'var(--st2)','Raporlanmadı':'#6b7480','Çekim yok':'#b9bfc8'};
@@ -421,7 +421,7 @@ function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.
  const g=Object.keys(A).filter(k=>!B[k]).length;
  if(!c&&!g)return 'Arşiv güncel · değişiklik yok';
  return 'Arşiv güncellendi · '+[c?`${c} yeni çekim (${pn.size} pano${yp?`, ${yp} ilk kez ölçülen`:''})`:'',g?`${g} pano listeden çıktı`:''].filter(Boolean).join(' · ')}
-async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');window._yuklendi=true;$('#upd').textContent=D.t?'veri '+D.t.slice(0,16):'';route();arsivDenetle();gncBak();arsivYeniDenetle()}
+async function load(){window._OZ=null;D=await J('api/durum');OPT=await J('api/secenek');window._yuklendi=true;$('#upd').textContent=D.t?'veri '+D.t.slice(0,16):'';route();arsivDenetle();gncBak();arsivYeniDenetle();esikFark()}
 /* açılışta ekran diskteki son taramayla hemen gelir; güncel tarama bitince (sayfa veriye bağlıysa) yeniden çizilir */
 /* ağdaki arşiv taranırken kaç dakika süreceği: aynı yoldan son taramanın ölçülen süresi; ilk kez ise ölçümlere göre 2–3 dk
    (şirket ağı, ≈3.000 çekim). Kopya saklanıyorsa tarama kopyadan yapılır, not gerekmez. */
@@ -599,12 +599,14 @@ async function al(){$('#atm').hidden=!suzVar(AD);const p={grup:$('#ag').value,al
  [r=>SEVR[r.sev],r=>r.pano,r=>r.grup+' '+r.alan,r=>r.eleman,r=>r.tmax,r=>r.dt,r=>r.tarih,null])}
 /* ---------------- Pano listeleri: Excel'lerdeki panolar (salt okunur) ve IS2 klasörleme */
 const PLD={'#pq':'','#pg':'','#pc':''};
-async function panolar(){$('#main').innerHTML=`<h1>Pano listeleri</h1><p class="lead">Arşivdeki pano Excel’lerinin tek listede birleşmiş hali. Bölge, pano kodundan çıkarılır. Excel’lere yazılmaz.</p>
+async function panolar(){$('#main').innerHTML=`<h1>Pano listeleri</h1><p class="lead">Arşivdeki pano Excel’lerinin tek listede birleşmiş hali. Bölge, pano kodundan çıkarılır. Program Excel’lere yazmaz; düzeltmeyi Excel’de yapıp kaydedin, sonra sağ üstteki yenile düğmesine basın.</p><div class="filters" id="plx" hidden></div>
  <div class="filters"><label style="flex:1 1 220px;max-width:340px">Pano / bölge<input id="pq" type="search" placeholder="kod, ad ya da bölge"></label><label>Grup<select id="pg">${opts(uniq(D.durum.map(p=>p.grup)),'Tümü')}</select></label>
  <label>Göster<select id="pc"><option value="">Bütün panolar</option><option value="var">Çekimi olanlar</option><option value="yok">Hiç çekimi olmayanlar</option><option value="cift">Aynı kodu paylaşan panolar</option></select></label>
  <button class="btn ghost" id="ptm" hidden onclick="suzSifirla(PLD,plCiz)">${IC.kapat}Filtreleri temizle</button></div><div id="pl"><p class="empty">Yükleniyor…</p></div>`;
  suzYukle('panolar',PLD);$('#pq').oninput=$('#pg').onchange=$('#pc').onchange=plCiz;window._PL=null;let x;try{x=await J('api/panolar')}catch(e){if($('#pl'))$('#pl').innerHTML=yukHata(e,'panolar');return}if(!$('#pl'))return;
- if(x.hata||!x.satir.length)return $('#pl').innerHTML=`<p class="empty">${esc(x.hata||'Arşivde pano listesi (01-PANO LİSTELERİ) bulunamadı.')}</p>`;window._PL=x.satir;plCiz()}
+ if(x.hata||!x.satir.length)return $('#pl').innerHTML=`<p class="empty">${esc(x.hata||'Arşivde pano listesi (01-PANO LİSTELERİ) bulunamadı.')}</p>`;window._PL=x.satir;plExcel(x.excel||[]);plCiz()}
+function plExcel(L){const e=$('#plx');e.hidden=!L.length;e.innerHTML=`<label>Excel’i aç<select onchange="if(this.value){listeAc({ad:this.value});this.value=''}"><option value="">Liste seçin…</option>${L.map(a=>`<option value="${esc(a)}">${esc(a.replace(/\.xlsx$/i,''))}</option>`).join('')}</select></label><button class="btn" onclick="listeAc({})">${IC.klasor}Excel klasörünü aç</button>`}
+async function listeAc(b){const x=await J('api/liste-ac',b);toast(x.hata||(b.ad?'Excel açılıyor…':'Klasör açılıyor…'),x.hata?6000:2500)}
 function plCiz(){if(!window._PL||!$('#pl'))return;$('#ptm').hidden=!suzVar(PLD);suzKaydet('panolar',PLD);const q=trDuz($('#pq').value),g=$('#pg').value,c=$('#pc').value;
  const R=_PL.filter(r=>(!g||r.grup===g)&&(!c||(c==='var'?r.cekim:c==='yok'?!r.cekim:r.ad.length>1))&&(!q||trDuz([r.kod,...r.ad,r.grup,r.bolge_ad].join(' ')).includes(q)));
  if(!R.length)return $('#pl').innerHTML='<p class="empty">Bu filtrelerle pano yok.</p>';
@@ -690,13 +692,14 @@ function klCiz(){const x=KL,el=$('#kl'),suren=x.asama==='plan'||x.asama==='kopya
 /* ---------------- Eleman envanteri: üç görünüm (fotoğraflı kartlar / gruba göre ağaç / elemana göre ağaç). Sayıya tıklayınca Bulgu listesi o filtreyle açılır */
 const EVD={'#eg':'','#ee':'','#eq':''};let EV=null,EVK=[];
 const EVA=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('envanter')||'[]')}catch(e){return[]}})());
-const evGor=()=>{try{return sessionStorage.getItem('envGor')||'kart'}catch(e){return 'kart'}};   // kart | grup | eleman
-function evGorSec(g){try{sessionStorage.setItem('envGor',g)}catch(e){}evCiz()}
+const evGor=()=>{try{return sessionStorage.getItem('envGorunum')||'kart'}catch(e){return 'kart'}};   // kart | grup | eleman
+function evGorSec(g){try{sessionStorage.setItem('envGorunum',g)}catch(e){}evCiz()}
 function envanter(){$('#main').innerHTML=`<h1>Eleman envanteri</h1><p class="lead">Hangi grupta hangi elemandan kaç tane var. Türleri ve sayıları model fotoğraflardan tahmin etti; yanılabilir, kesin envanter değildir.</p>
- <div class="filters"><label>Görünüm<select id="ev" onchange="evGorSec(this.value)"><option value="kart">Fotoğraflı kartlar</option><option value="grup">Ağaç: gruba göre</option><option value="eleman">Ağaç: elemana göre</option></select></label><label>Eleman türü<select id="ee">${opts(OPT.eleman,'Tümü')}</select></label><label>Grup<select id="eg">${opts(OPT.grup,'Tümü')}</select></label>
+ <div class="seg" id="ev" role="group" aria-label="Görünüm" style="margin:0 0 14px">${[['kart','Fotoğraflı kartlar'],['grup','Ağaç: gruba göre'],['eleman','Ağaç: elemana göre']].map(([k,t])=>`<button data-v="${k}" onclick="evGorSec('${k}')">${t}</button>`).join('')}</div>
+ <div class="filters"><label>Eleman türü<select id="ee">${opts(OPT.eleman,'Tümü')}</select></label><label>Grup<select id="eg">${opts(OPT.grup,'Tümü')}</select></label>
  <label style="flex:1 1 200px;max-width:320px">Pano / metin<input id="eq" type="search" placeholder="kod, ad ya da alan"></label><button class="btn ghost" id="etm" hidden onclick="suzSifirla(EVD,evYukle)">${IC.kapat}Filtreleri temizle</button></div><p class="sonuc" id="evs" role="status"></p><div id="evk"></div>
  <p class="sub" id="evi" hidden style="margin:0 0 8px">Satıra tıklayınca açılır; sayıya tıklayınca o elemanlar Bulgu listesi’nde açılır.</p><div id="env"><p class="empty">Yükleniyor…</p></div>`;
- $('#ev').value=evGor();suzYukle('envanter',EVD);EVF=null;evFoto();$('#ee').onchange=$('#eg').onchange=evCiz;$('#eq').oninput=()=>{clearTimeout(window._evT);window._evT=setTimeout(evYukle,250)};evYukle()}
+ suzYukle('envanter',EVD);EVF=null;evFoto();$('#ee').onchange=$('#eg').onchange=evCiz;$('#eq').oninput=()=>{clearTimeout(window._evT);window._evT=setTimeout(evYukle,250)};evYukle()}
 /* Fotoğraflı kartlar: tür başına bir kart (aynı filtreler); açılınca örnekler ve bütün alanlar. Fotoğrafları program seçer (ornek_foto.py) */
 let EVF=null,EVC='';const EVR=['#b5703c','#3a8f93','#c2a02e','#8577b8','#6f8f3f','#b05a7a'];
 async function evFoto(){const x=await J('api/ornek').catch(()=>null);if(!x||!$('#evk'))return;const yeni=!EVF||EVF.imza!==x.imza;EVF=x;if(yeni)evKart();if(x.surer){clearTimeout(window._evF);window._evF=setTimeout(evFoto,3000)}}
@@ -716,7 +719,7 @@ async function evYukle(){const no=window._evNo=(window._evNo||0)+1,x=await J('ap
 function evAc(i){const k=EVK[i].k;EVA.has(k)?EVA.delete(k):EVA.add(k);try{sessionStorage.setItem('envanter',JSON.stringify([...EVA]))}catch(e){}const y=scrollY;evCiz();scrollTo(0,y)}
 function evGit(i,ne,el){const f=EVK[i].f;araGit({'#ag':f.g||'','#aa':f.a||'','#aalt':f.t||'','#at':el||f.e||'','#ay':'eleman','#as':ne==='b'?'b':'','#apg':ne==='p','#aq':$('#eq').value})}
 function evCiz(){if(!EV||!$('#env'))return;$('#etm').hidden=!suzVar(EVD);suzKaydet('envanter',EVD);const fg=$('#eg').value,fe=$('#ee').value,gor=evGor(),yeni=f=>({n:0,b:0,p:new Set(),e:{},c:{},f});
- const K=yeni({g:fg,e:fe});EVK=[];$('#evk').hidden=gor!=='kart';$('#env').hidden=$('#evi').hidden=gor==='kart';const ekle=(d,r)=>{d.n+=r[5];d.b+=r[6];d.p.add(r[0]+'|'+r[3]);d.e[r[4]]=(d.e[r[4]]||0)+r[5]};
+ const K=yeni({g:fg,e:fe});EVK=[];document.querySelectorAll('#ev button').forEach(b=>{b.classList.toggle('on',b.dataset.v===gor);b.setAttribute('aria-pressed',b.dataset.v===gor)});$('#evk').hidden=gor!=='kart';$('#env').hidden=$('#evi').hidden=gor==='kart';const ekle=(d,r)=>{d.n+=r[5];d.b+=r[6];d.p.add(r[0]+'|'+r[3]);d.e[r[4]]=(d.e[r[4]]||0)+r[5]};
  for(const r of EV.satir){if(fg&&r[0]!==fg||fe&&r[4]!==fe)continue;const[g,a,t,,e]=r;ekle(K,r);
   let d=K,f={g:fg,e:fe};const yol=(gor==='eleman'?[[e,{e}]]:[]).concat([[g,{g}],[a,{a}]],t?[[t,{t}]]:[]);
   for(const[ad,ek] of yol){f={...f,...ek};d=d.c[ad]=d.c[ad]||yeni(f);ekle(d,r)}}
@@ -725,7 +728,7 @@ function evCiz(){if(!EV||!$('#env'))return;$('#etm').hidden=!suzVar(EVD);suzKayd
  const sirala=(d,lv)=>Object.keys(d.c).sort(gor==='eleman'&&!lv?(x,y)=>d.c[y].n-d.c[x].n:TRC.compare);
  const sat=(ad,v,lv,k)=>{const i=EVK.push({k,f:v.f})-1,alt=Object.keys(v.c),cip=gor==='grup'&&!fe,ac=EVA.has(k),acilir=alt.length||cip;
   const B=(ne,m,ip)=>`<button class="agn" onclick="event.stopPropagation();evGit(${i},'${ne}')" title="${ip}">${S(m)}</button>`;
-  return `<tr class="${acilir?'click':''} ag${lv}" ${acilir?`onclick="evAc(${i})"`:''}><td class="k" style="padding-left:${8+lv*22}px"><span class="agok">${acilir?(ac?'▾':'▸'):''}</span>${esc(ad)}</td><td class="n">${B('p',v.p.size,'Panoları listele (pano başına bir satır)')}</td><td class="n">${B('n',v.n,'Bu elemanları listele')}</td><td class="n${v.b?'':' z'}">${v.b?B('b',v.b,'Yalnız bulgusu olanları listele'):'·'}</td><td><div class="ozb" style="width:${Math.max(2,100*v.n/mx)}%"><i style="flex:1;background:var(--acc)"></i></div></td></tr>`+
+  return `<tr class="${acilir?'click':''} ag${lv}" ${acilir?`onclick="evAc(${i})"`:''}><td class="k" style="padding-left:${8+lv*22}px"><span class="agok">${acilir?(ac?'▾':'▸'):''}</span>${esc(ad)}</td><td class="n">${B('p',v.p.size,'Panoları listele (pano başına bir satır)')}</td><td class="n">${B('n',v.n,'Bu elemanları listele')}</td><td class="n${v.b?'':' z'}">${v.b?B('b',v.b,'Yalnız bulgusu olanları listele'):'·'}</td><td>${k==='_top'?'':`<div class="ozb" style="width:${Math.min(100,Math.max(2,100*v.n/mx))}%"><i style="flex:1;background:var(--acc)"></i></div>`}</td></tr>`+
   (ac&&cip?`<tr class="evc"><td colspan="5" style="padding-left:${30+lv*22}px">${Object.entries(v.e).sort((x,y)=>y[1]-x[1]).map(([e,n])=>`<button class="btn sm" data-e="${esc(e)}" onclick="evGit(${i},'n',this.dataset.e)" title="Bu elemanları listele">${esc(e)} <b>${S(n)}</b></button>`).join('')}</td></tr>`:'')+
   (ac?sirala(v,lv+1).map(c=>sat(c,v.c[c],lv+1,k+'|'+c)).join(''):'')};
  $('#env').innerHTML=K.n?`<div class="tbl agac"><table><tr><th>${gor==='grup'?'Grup › alan':'Eleman › grup › alan'}</th><th class="n">Pano</th><th class="n">Adet</th><th class="n" title="Elemanın kendisi sınırı aşmış olanlar; yanındaki sıcak noktalar bu sayıda yok">Bulgulu</th><th style="width:26%"></th></tr>
@@ -1561,6 +1564,17 @@ async function esik(){const E=await J('api/esik');if(tab!=='esik')return;const T
  Object.entries(S).map(([k,v])=>`<tr><td class="k" title="${esc(k)}">${esc(k=='_genel'?'Genel (eleman tanınmadı)':TRA[k]||k)}</td>${[0,1,2].map(i=>ed?`<td><input type="number" style="width:72px" data-k="${esc(k)}" data-i="${i}" value="${v.mutlak[i]}"></td>`:`<td class="n"><b>${v.mutlak[i]}</b></td>`).join('')}<td>${ed?`<input type="checkbox" data-k="${esc(k)}" data-o ${v.ortam?'checked':''}>`:v.ortam?'evet':'<span class="sub">hayır</span>'}</td><td title="aynı türden diğer elemanlarla karşılaştırma">${v.benzer!==false?'evet':'<span class="sub">hayır</span>'}</td><td title="aynı hizadaki komşu sıcak noktalarla (fazlar) karşılaştırma">${v.faz!==false?'evet':'<span class="sub">hayır</span>'}</td><td class="sub">${esc(v.not||'')}</td></tr>`).join('')+
  `</table></div>${ed?'':`<p class="sub" style="margin-top:12px">Ortam farkı ${E.ortam.izle}/${E.ortam.oncelikli}/${E.ortam.acil} °C · benzer/faz farkı ${E.benzer.izle}/${E.benzer.oncelikli}/${E.benzer.acil} °C (İzle/Öncelikli/Acil)${E.fark_dusur!==false?' · sınırın altındaki sıcaklıklarda farklar bir seviye düşürülür':''}</p>`}<div class="filters" style="margin-top:12px;${ed?'':'display:none'}">${['ortam','benzer'].map(g=>`<b style="align-self:center">${g=='ortam'?'Ortam farkı':'Benzer/faz farkı'}</b>`+['izle','oncelikli','acil'].map(l=>`<label>${l}<input type="number" style="width:72px" data-g="${g}" data-l="${l}" value="${E[g][l]}"></label>`).join('')).join('')}
  <label class="chk" title="ör. 41 °C kontaktör ortamın +15 °C üstünde diye uyarı almaz"><input type="checkbox" id="fdus" ${E.fark_dusur!==false?'checked':''}> sınırın altındaki sıcaklıklarda fark ölçütlerini bir seviye düşür</label><span class="sp"></span><button class="btn pr" onclick="esikKaydet()">${IC.kaydet}Kaydet ve tüm raporları yeniden sınıfla</button></div><p class="sub" id="es"></p>`}
+/* Ortak klasördeki eşikler bu bilgisayardakinden farklıysa: uyarı, sonra yalnız farklı satırlar sorulur */
+async function esikFark(){const x=await J('api/esik/ortak').catch(()=>null),b=$('#esikfark');if(!x)return;window._EF=x;let ert='';try{ert=sessionStorage.getItem('esikErt')}catch(e){}
+ b.hidden=!x.fark.length||(ert===x.imza&&tab!=='esik');if(b.hidden)return;
+ b.innerHTML=`<div class="card" style="margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:var(--acc)"><b>Eşikler ortak klasördekinden farklı.</b><span class="sub" style="flex:1 1 240px">${x.fark.length} satır değişik${x.pc?`; ortaktakini ${esc(x.kullanici||x.pc)} (${esc(x.pc)}) ${esc(x.zaman)} tarihinde kaydetti`:''}. Raporlar iki bilgisayarda farklı sonuç verebilir.</span><button class="btn pr" onclick="esikSec()">Karşılaştır</button><button class="btn" onclick="try{sessionStorage.setItem('esikErt',_EF.imza)}catch(e){}this.closest('#esikfark').hidden=true">Sonra</button></div>`}
+async function esikSec(){const X=window._EF,TRA=X._tr||{},yz=(f,v)=>f.bolum==='siniflar'?v.mutlak.join(' / ')+' °C'+(f.yerel.ortam!==f.ortak.ortam?(v.ortam?' · ortam farkına bakılır':' · ortam farkına bakılmaz'):''):f.bolum==='fark_dusur'?(v?'açık':'kapalı'):[v.izle,v.oncelikli,v.acil].join(' / ')+' °C',
+ ad=f=>f.bolum==='siniflar'?(f.tur==='_genel'?'Genel (eleman tanınmadı)':TRA[f.tur]||f.tur):f.bolum==='ortam'?'Ortam farkı':f.bolum==='benzer'?'Benzer/faz farkı':'Sınır altında farkı düşür';
+ X.fark.forEach(f=>f.sec='ortak');
+ if(!await dlg({baslik:'Hangi eşikler geçerli olsun?',metin:'Her satırda birini seçin (İzle / Öncelikli / Acil). Seçtikleriniz bu bilgisayara ve ortak klasöre kaydedilir; bu bilgisayardaki raporlar yeni değerlerle yenilenir.',
+  ek:`<div class="tbl" style="max-height:50vh"><table><tr><th>Eşik</th><th>Ortak klasör</th><th>Bu bilgisayar</th></tr>${X.fark.map((f,i)=>`<tr><td><b>${esc(ad(f))}</b></td>${['ortak','yerel'].map(s=>`<td><label style="white-space:nowrap"><input type="radio" name="ef${i}" ${s==='ortak'?'checked':''} onchange="_EF.fark[${i}].sec='${s}'"> ${esc(yz(f,f[s]))}</label></td>`).join('')}</tr>`).join('')}</table></div>`,tamam:'Seçilenleri kaydet'}))return;
+ const E=await J('api/esik');delete E._tr;X.fark.forEach(f=>{const v=f[f.sec];if(f.bolum==='siniflar')Object.assign(E.siniflar[f.tur],v);else if(f.bolum==='fark_dusur')E.fark_dusur=v;else Object.assign(E[f.bolum],v)});E._ortak=X.imza;
+ toast('Kaydediliyor ve raporlar yenileniyor…',8000);const r=await J('api/esik',E);toast(r.hata||r.mesaj,8000);if(tab==='esik')esik();load()}
 async function esikKaydet(){const E=window._E;
  const bos=[...document.querySelectorAll('[data-i],[data-g]')].find(i=>i.value.trim()===''||!isFinite(+i.value)||+i.value<=0);
  if(bos){bos.focus();bos.style.outline='2px solid #c62828';return toast('Boş ya da geçersiz eşik kutusu var; her kutuya 0\'dan büyük bir sayı yazın',7000)}
@@ -1568,7 +1582,7 @@ async function esikKaydet(){const E=window._E;
  document.querySelectorAll('[data-o]').forEach(i=>E.siniflar[i.dataset.k].ortam=i.checked);document.querySelectorAll('[data-g]').forEach(i=>E[i.dataset.g][i.dataset.l]=+i.value);E.fark_dusur=$('#fdus').checked;
  $('#es').textContent='Kaydediliyor ve raporlar yeniden üretiliyor…';let r;
  try{r=await J('api/esik',E)}catch(e){r={hata:e instanceof TypeError?'programın sunucusuna ulaşılamadı':e.message}}
- if(r.hata){$('#es').textContent='Kaydedilmedi: '+r.hata;return toast('Eşikler kaydedilmedi: '+r.hata,9000)}
+ if(r.ortak_farkli)esikFark();if(r.hata){$('#es').textContent='Kaydedilmedi: '+r.hata;return toast('Eşikler kaydedilmedi: '+r.hata,9000)}
  $('#es').textContent=r.mesaj;toast(r.mesaj,7000);window._esikDuz=0;load()}
 temaGoster();load();
 /* pywebview penceresinde: yeni sekmede açılan yerel PDF/HTML bağlantıları uygulama içinde ayrı pencerede (Excel/zip indirilir) */

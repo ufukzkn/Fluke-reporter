@@ -2875,7 +2875,29 @@ class State:
             out.append({'kod': pano_klasorle.kod_yaz(t), 'ad': adlar, 'grup': tp.GROUPS[g], 'bolge': b,
                         'bolge_ad': f'{b} · {rapor_index.tr_baslik(pano_klasorle.BOLGE[b])}' if b else '',
                         'cekim': p.get('cekim', 0), 'pano': p.get('kod') if p.get('cekim') else ''})
-        return {'satir': out, 'sorun': L.sorun}
+        return {'satir': out, 'sorun': L.sorun, 'excel': [f.name for f in self.liste_excel()]}
+
+    def liste_excel(self):
+        """Arşivdeki pano listesi Excel'leri (programın okudukları)."""
+        try:
+            return [f for d in sorted(tp.liste_koku(self.root).iterdir()) if d.is_dir() and d.name.startswith('01')
+                    for f in sorted(d.glob('*.xlsx')) if tp.token(f.stem) in tp.CATALOGUES.values()]
+        except OSError:
+            return []
+
+    def liste_ac(self, b):
+        """Pano listesi Excel'ini Excel'de ya da bulunduğu klasörde açar (program yazmaz). Yalnız listedeki dosyalar açılır."""
+        L = self.liste_excel()
+        if not L:
+            return {'hata': 'Pano listesi Excel dosyaları bulunamadı ya da arşive ulaşılamıyor.'}
+        if b.get('ad'):
+            f = next((x for x in L if x.name == b['ad']), None)
+            if not f:
+                return {'hata': 'Bu Excel artık yok; sayfayı yenileyin.'}
+            os.startfile(str(f))
+        else:
+            os.startfile(str(L[0].parent))
+        return {'ok': True}
 
     def klasorle(self, b):
         """Klasörleme sayfasının işlemleri; kaynak dosyalar yalnız okunur."""
@@ -3100,6 +3122,12 @@ def make_handler(st):
                 return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor, 'tarama': st.tarama_bilgi()})
             if p == '/api/ara':
                 return self.js(st.ara(a))
+            if p == '/api/esik/ortak':   # öteki bilgisayarın kaydettiği eşikler farklı mı
+                import ortak_esik
+                try:
+                    return self.js({**ortak_esik.durum(st._sis()), '_tr': _fr().TR})
+                except (OSError, ValueError) as ex:
+                    return self.js({'fark': [], 'sorun': str(ex)})
             if p == '/api/panolar':
                 return self.js(st.panolar())
             if p == '/api/secim':
@@ -3310,6 +3338,8 @@ def make_handler(st):
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/klasor-deneme':
                 return self.js(st.klasor_deneme())
+            if self.path == '/api/liste-ac':
+                return self.js(st.liste_ac(body))
             if self.path == '/api/onbellek-sil':
                 return self.js(st.onbellek_sil())
             if self.path in ('/api/klasorle', '/api/secim'):
@@ -3451,14 +3481,31 @@ def make_handler(st):
                 yeni, hata = esik_dogrula(body)
                 if hata:
                     return self.js({'hata': hata})
-                eski = rapor_index.esik_degerleri(rapor_index.esik_yukle())
+                import ortak_esik
+                eski = ortak_esik.yerel(); sis = st._sis(); o = None
+                try:   # öteki bilgisayarın değişikliği görülmeden üstüne yazılmasın
+                    o = ortak_esik.oku(sis)
+                    if o and ortak_esik.farklar(eski, o['degerler']) and body.get('_ortak') != ortak_esik.imza(o['degerler']):
+                        return self.js({'hata': 'Ortak klasördeki eşikler bu bilgisayardakinden farklı. Önce sayfanın başındaki “Karşılaştır” düğmesiyle hangisinin geçerli olacağını seçin.', 'ortak_farkli': True})
+                except (OSError, ValueError) as ex:
+                    yavas_kaydet(f'EŞİK ortak kayıt okunamadı: {ex}')
+
+                def paylas():
+                    if o and o['degerler'] == yeni or not o and yeni == eski:
+                        return ''
+                    try:
+                        ortak_esik.yaz(sis, yeni); return ''
+                    except OSError as ex:
+                        yavas_kaydet(f'EŞİK paylaşılamadı: {ex}')
+                        return ' Ortak klasöre yazılamadı: öteki bilgisayarlar bu değişikliği görmez. Bağlantı gelince program ikisini karşılaştırıp size sorar.'
                 if yeni == eski:   # değer değişmediyse dosyaya yazılmaz, raporlar yeniden üretilmez
-                    return self.js({'mesaj': 'Değişiklik yok; raporlar yeniden üretilmedi.'})
+                    return self.js({'mesaj': 'Bu bilgisayardaki değerler değişmedi; raporlar yeniden üretilmedi.' + paylas()})
                 varsay = rapor_index.esik_degerleri(json.loads(rapor_index.ESIK_VARSAYILAN.read_text(encoding='utf-8')))
                 if yeni == varsay:
                     rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
                 else:
                     rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
+                paylasim = paylas()
                 n = 0
                 for r in st.idx.q('SELECT ad FROM rapor'):
                     if (OUT / r['ad'] / 'rapor.json').exists():
@@ -3466,7 +3513,7 @@ def make_handler(st):
                         n += 1
                 olcum_tazele(zorla=True)   # Özet/Bulgular sayıları da yeni eşiklerle (yalnız raporlardaki çekimler değil)
                 st.refresh()
-                return self.js({'mesaj': f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).'})
+                return self.js({'mesaj': f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).' + paylasim})
             self.send(404, '{"hata":"yok"}')
     return H
 

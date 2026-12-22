@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.4 — 22.12.2026
+- Eşikler bilgisayarlar arasında karşılaştırılır: başka bir bilgisayar eşikleri değiştirdiyse program haber verir ve yalnız farklı satırlarda hangisinin geçerli olacağını sorar.
+- Pano listeleri sayfasından Excel açılabilir ya da Excel'lerin klasörüne gidilebilir.
+- Eleman envanteri her açılışta fotoğraflı kartlarla başlar; ağaç görünümleri yanındaki düğmelerdedir. "Toplam" satırı sayfayı sağa taşırmaz.
+- Saati yanlış olan bir bilgisayarda yapılan pano seçimi, sonradan yapılan doğru seçimin yerine geçmez.
+
 ## 1.7.3 — 22.12.2026
 - Eleman envanterinde "Görünüm" menüsü geri geldi: fotoğraflı kartlar, gruba göre ağaç, elemana göre ağaç. Ağaç artık kartların altında değil, seçilince sayfanın başında açılır.
 - "Klasör denemesi" (Ayarlar › Bakım ve teşhis) kendi kendine çalışır: arşivden 5 çekim seçer, RAPORLAR klasörüne kopyalayıp denetler, geri siler ve sonucu tek satırda söyler.
