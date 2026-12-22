@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.5 — 22.12.2026
+
+- Pano listeleri Excel gibi: her liste ayrı sayfa, satırlar bölgelerine göre, yanlarında karekodları. Karekoda tıklayınca büyür.
+- Eşik karşılaştırmasında ve saati yanlış bilgisayarda pano seçiminde yapılan seçim geri dönmez.
+- Çekimler'de panosu belirsiz çekimler süzülebilir; "karanlık fotoğraf" rozeti yalnız gerçekten karanlık olanlarda çıkar.
+- Rapor üret'te arama açıkken üst kutu yalnız görünen panoları seçer. İşlemci yüzdesi Enter'la kaydedilir.
+- Not kaydedince sayfa başa atlamaz; dar pencerede çekim sayfası taşmaz; arşiv raporunun süre tahmini kısa denemelerden etkilenmez.
+- Tek panolu büyük rapor her istekte baştan üretilmez.
+
 ## 1.7.4 — 22.12.2026
 - Eşikler bilgisayarlar arasında karşılaştırılır: başka bir bilgisayar eşikleri değiştirdiyse program haber verir ve yalnız farklı satırlarda hangisinin geçerli olacağını sorar.
 - Pano listeleri sayfasından Excel açılabilir ya da Excel'lerin klasörüne gidilebilir.

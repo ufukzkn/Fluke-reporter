@@ -249,7 +249,6 @@ def klasor_sec(ad, yollar, kok=None, mesgul=()):
     """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
     import hashlib
-    import hashlib
     d = OUT / ad
     ozet = OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
     if ad in mesgul:   # bu adı başka seçimin süren ya da yarım işi kullanıyor (rapor.json henüz/artık yok)
@@ -355,6 +354,34 @@ def yaz_atomik(yol, veri, deneme=40):
             tmp.unlink(missing_ok=True)
         except OSError:
             pass
+
+
+def json_oku(f):
+    """Dosya yoksa ya da bozuksa (yazarken kesilmiş) None: çağıran yeniden hesaplar."""
+    try:
+        return json.loads(pathlib.Path(f).read_text(encoding='utf-8'))
+    except (FileNotFoundError, ValueError):
+        return None
+
+
+PARCA_ISARET = '_parcalar.json'   # parçalama bitince: {"max_mb", "dosyalar"}; yarıda kalan ya da sınırı değişen parçalama tanınsın
+
+
+def parca_eksik(out, max_mb):
+    """Parçalama istendi, tam PDF sınırı aşıyor ama parçalar tamam değil (hiç yok, yarıda kaldı ya da sınır değişti): rapor güncel
+    olsa da yeniden yazılır. Tamamlık işaret dosyasından: aynı sınırla bitmiş ve listedeki bütün parçalar yerinde (22.12.2026)."""
+    if not (max_mb and out):
+        return False
+    pdf = rapor_dosya(out, '.pdf')
+    if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
+        return False
+    try:
+        x = json.loads((out / PARCA_ISARET).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return True
+    if x.get('bolunemez') and x.get('max_mb') == max_mb:
+        return False
+    return x.get('max_mb') != max_mb or not x.get('dosyalar') or not all((out / f).exists() for f in x['dosyalar'])
 
 
 def _kayit(satir):   # teşhis: arayüzün takılma günlüğüne (Ayarlar › Bakım ve teşhis › günlük paketi)
@@ -652,26 +679,23 @@ class Index:
     def _yerel_analiz(self, sha, key):
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz
             f = cache_dir(sha) / 'analiz_hizli.json'
-            an = json.loads(f.read_text(encoding='utf-8')) if f.exists() else None
+            an = json_oku(f)
             return an if an and an.get('surum') == key.split('|')[0] else None
         r = self.db.execute('SELECT anahtar FROM analiz WHERE sha=?', (sha,)).fetchone()
         f = cache_dir(sha) / 'analiz.json'
-        if r and r['anahtar'] == key and f.exists():
-            return json.loads(f.read_text(encoding='utf-8'))
-        return None
+        return json_oku(f) if r and r['anahtar'] == key else None
 
     def load_analysis(self, sha):
-        f = cache_dir(sha) / 'analiz.json'
-        return json.loads(f.read_text(encoding='utf-8')) if f.exists() else None
+        return json_oku(cache_dir(sha) / 'analiz.json')
 
     def put_analysis(self, sha, key, an, ortaga=True):
         d = cache_dir(sha); d.mkdir(parents=True, exist_ok=True)
         if ortaga and (o := ortak_analiz()) is not None:   # yeni hesaplanan sonuç ortak arşive (varsa üzerine yazılmaz)
             o.yaz(sha, key, an)
         if key.endswith('|hizli'):
-            (d / 'analiz_hizli.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
+            yaz_atomik(d / 'analiz_hizli.json', json.dumps(an, ensure_ascii=False, default=str), 5)
             return
-        (d / 'analiz.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
+        yaz_atomik(d / 'analiz.json', json.dumps(an, ensure_ascii=False, default=str), 5)
         with self.db.islem():
             self.db.execute('REPLACE INTO analiz VALUES(?,?,?,?,?,?,?,?,?)',
                             (sha, key, time.strftime('%Y-%m-%d %H:%M'), an['align'], int(an['suspect']), an['tmin'], an['tmax'],
@@ -691,10 +715,3 @@ class Index:
             self.db.executemany('INSERT INTO rapor_oge VALUES(?,?)', [(ad, s) for s in shas])
 
     # -- notlar
-    def add_note(self, sha, etiket, metin):
-        with self.db.islem():
-            self.db.execute('INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,?)', (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M')))
-
-    def set_note(self, nid, durum):
-        with self.db.islem():
-            self.db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid))

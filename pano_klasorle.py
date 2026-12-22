@@ -471,12 +471,13 @@ def _karar_topla(k):
 def liste_kopyala(hedef, liste_kok):
     """Hedefte pano listesi yoksa Excel'leri de koyar: klasör tek başına arşiv olarak açılabilsin."""
     kay = [d for d in Path(liste_kok).iterdir() if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper()]
-    if not kay or any(d.is_dir() and d.name.startswith('01') for d in Path(hedef).iterdir()):
+    if not kay or any(d.is_dir() and d.name.startswith('01') and d.name != kay[0].name for d in Path(hedef).iterdir()):
         return 0
-    d = Path(hedef) / kay[0].name; d.mkdir(); n = 0
+    from rapor_index import yaz_atomik
+    d = Path(hedef) / kay[0].name; d.mkdir(exist_ok=True); n = 0   # klasör varsa yalnız eksikler: önceki kopya yarıda kesilmiş olabilir
     for f in sorted(kay[0].glob('*.xlsx')):
-        if not f.name.startswith('~$'):
-            shutil.copy2(f, d / f.name); n += 1
+        if not f.name.startswith('~$') and not (d / f.name).exists():
+            yaz_atomik(d / f.name, f.read_bytes()); z = f.stat(); os.utime(d / f.name, (z.st_atime, z.st_mtime)); n += 1
     return n
 
 

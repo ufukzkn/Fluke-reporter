@@ -50,6 +50,7 @@ from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, ko
 MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
 import rapor_index as _ri  # noqa: E402
+from edge_pdf import EDGE, edge_surecleri  # noqa: E402
 ESIK = _ri.esik_yukle()   # cihaz bazlı TASLAK eşikler (varsayılan + Eşikler sayfasında kaydedilenler)
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]
 SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
@@ -1223,7 +1224,7 @@ def build(out, items, meta, idx):
     (out / 'img').mkdir(parents=True, exist_ok=True)
     t_gorsel = time.time()
     if not meta.get('parca'):
-        (out / PARCA_ISARET).unlink(missing_ok=True)
+        (out / _ri.PARCA_ISARET).unlink(missing_ok=True)
     (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     shots, seen = [], set()
     E = elle.hepsi(); meta['elle'] = {}   # elle eklenen elemanlar (not) → rapora hangi hâliyle girdi
@@ -1407,22 +1408,8 @@ def main(argv=None):
           f'analiz {t_an:.0f} s), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
-PARCA_ISARET = '_parcalar.json'   # parçalama bitince: {"max_mb", "dosyalar"}; yarıda kalan ya da sınırı değişen parçalama tanınsın
-
-
 def parca_eksik(out, max_mb):
-    """Parçalama istendi, tam PDF sınırı aşıyor ama parçalar tamam değil (hiç yok, yarıda kaldı ya da sınır değişti): rapor güncel
-    olsa da yeniden yazılır. Tamamlık işaret dosyasından: aynı sınırla bitmiş ve listedeki bütün parçalar yerinde (22.12.2026)."""
-    if not (max_mb and PDF and out):
-        return False
-    pdf = rapor_dosya(out, '.pdf')
-    if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
-        return False
-    try:
-        x = json.loads((out / PARCA_ISARET).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return True
-    return x.get('max_mb') != max_mb or not x.get('dosyalar') or not all((out / f).exists() for f in x['dosyalar'])
+    return PDF and _ri.parca_eksik(out, max_mb)
 
 
 class _SessizIndeks:   # parça raporları indekse ayrı rapor olarak yazılmasın (ölçümler tam raporla zaten yazıldı)
@@ -1444,7 +1431,7 @@ def parcalara_bol(out, items, meta, idx, max_mb):
     eşit parçalara ayrılır ve her parça ayrı PDF olur ("<ad> - Part i.pdf", başlıkta "part i/k"); tam PDF yerinde kalır.
     Toplu rapordaki parçalamanın aynısı (orada parçalar baştan ayrı üretilir); sınır %90 payla, boyut tam PDF'ten ölçülür."""
     global EXCEL
-    (out / PARCA_ISARET).unlink(missing_ok=True)
+    (out / _ri.PARCA_ISARET).unlink(missing_ok=True)
     pdf = rapor_dosya(out, '.pdf')
     for f in out.glob(f'{pdf.stem} - Part *.pdf'):   # önceki (yarım ya da farklı sınırlı) parçalama
         f.unlink(missing_ok=True)
@@ -1455,6 +1442,7 @@ def parcalara_bol(out, items, meta, idx, max_mb):
         gruplar.setdefault(row['yol'].rsplit('/', 1)[0], []).append((row, an))
     gl = list(gruplar.values())
     if len(gl) < 2:
+        (out / _ri.PARCA_ISARET).write_text(json.dumps({'max_mb': max_mb, 'bolunemez': True}), encoding='utf-8')   # her açılışta baştan üretilmesin
         print('UYARI tek pano bölünemez; PDF parçalara ayrılmadı', flush=True); return
     k = min(len(gl), math.ceil(pdf.stat().st_size / (max_mb * 1e6 * 0.9)))
     hedef = len(items) / k
@@ -1475,7 +1463,7 @@ def parcalara_bol(out, items, meta, idx, max_mb):
             if f.exists():
                 shutil.move(str(f), str(out / f.name)); adlar.append(f.name)
         if len(adlar) == k:   # yalnız bütün parçalar yazıldıysa "tamam" işareti
-            (out / PARCA_ISARET).write_text(json.dumps({'max_mb': max_mb, 'dosyalar': adlar}, ensure_ascii=False), encoding='utf-8')
+            (out / _ri.PARCA_ISARET).write_text(json.dumps({'max_mb': max_mb, 'dosyalar': adlar}, ensure_ascii=False), encoding='utf-8')
     finally:
         EXCEL = ex; shutil.rmtree(gecici, ignore_errors=True)
     print(f'PARCA {k} parça (≤{max_mb:g} MB hedefi)', flush=True)
@@ -1491,35 +1479,15 @@ def guncel_cikis(out):
     print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
-EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
-        pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
-
-
-def _edge_bul(prof):
-    try:
-        import psutil
-    except ImportError:
-        return []
-    anahtar = os.path.normcase(str(prof))
-    out = []
-    for p in psutil.process_iter(['name', 'cmdline']):
-        try:
-            if (p.info['name'] or '').lower() == 'msedge.exe' and anahtar in os.path.normcase(' '.join(p.info['cmdline'] or [])):
-                out.append(p)
-        except (psutil.Error, OSError):
-            pass
-    return out
-
-
 def edge_var(prof):
-    return bool(_edge_bul(prof))
+    return bool(edge_surecleri(prof))
 
 
 def edge_kapat(prof):
     """Bu PDF için açılan Edge süreçlerini (kendi profil klasörüyle tanınır) kapatır. Edge'in ilk süreci asıl tarayıcıyı
     başlatıp hemen çıkabiliyor; o zaman süreç ağacı kopar ve taskkill /T geride onlarca Edge bırakıyordu (15.12.2026:
     tam taramada ~90 açık Edge). Kullanıcının kendi Edge pencereleri bu profili kullanmadığı için etkilenmez."""
-    hedef = _edge_bul(prof)
+    hedef = edge_surecleri(prof)
     if not hedef:
         return 0
     import psutil

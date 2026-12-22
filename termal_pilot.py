@@ -145,8 +145,7 @@ def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
     ac = lambda b: defaultdict(set, {t: set(v) for t, v in b.items()})
     if onbellek:
         try:
-            dirs = [p for p in liste_koku(root).iterdir() if p.is_dir() and p.name.startswith('01')]
-            imza = sorted([str(f), f.stat().st_size, f.stat().st_mtime] for d in dirs for f in d.glob('*.xlsx'))
+            imza = sorted([str(f), f.stat().st_size, f.stat().st_mtime] for f in liste_dosyalari(root))
             if o.get('surum') == 2 and o.get('kok') == str(root) and o.get('imza') == imza:   # surum: 1.7.2 öncesi eksik liste yazabiliyordu
                 return {k: ac(b) for k, b in o['books'].items()}
         except Exception:  # noqa: BLE001
@@ -161,59 +160,72 @@ def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
             pass
     elif onbellek and imza is not None:
         try:
-            Path(onbellek).write_text(json.dumps({'surum': 2, 'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
-                                                 ensure_ascii=False), encoding='utf-8')
+            from rapor_index import yaz_atomik
+            yaz_atomik(onbellek, json.dumps({'surum': 2, 'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
+                                             ensure_ascii=False), 5)
         except Exception:  # noqa: BLE001
             pass
     return books
 
 
+def liste_dosyalari(root):
+    """Arşivdeki pano listesi Excel'leri. '~$…': Excel açıkken yanına koyduğu geçici dosya, liste değildir."""
+    return [f for d in sorted(liste_koku(root).iterdir()) if d.is_dir() and d.name.startswith('01')
+            for f in sorted(d.glob('*.xlsx')) if not f.name.startswith('~$')]
+
+
 def _ayni_listeler(imza, root, haric):
     """Önbellek arşivin yerel kopyasından yazılmış olabilir (yol farklı): okunabilen Excel'lerin ad ve boyutları aynıysa aynı listelerdir."""
     f = {(Path(p).name, b) for p, b, _ in imza or () if token(Path(p).stem) not in haric}
-    g = {(x.name, x.stat().st_size) for d in liste_koku(root).iterdir() if d.is_dir() and d.name.startswith('01') for x in d.glob('*.xlsx') if token(x.stem) not in haric}
+    g = {(x.name, x.stat().st_size) for x in liste_dosyalari(root) if token(x.stem) not in haric}
     return bool(f) and f == g
+
+
+def liste_sayfasi(name, title):
+    """Üretim 3 Excel'inde Üretim 2'nin eski listeleri de duruyor; oradan yalnız Ü3 sayfası okunur."""
+    return name != CATALOGUES['05'] or token(title) == 'U3PANOLARI'
+
+
+def liste_basligi(rows):
+    """Satır yineleyicisini başlıktan sonrasına ilerletir; (kod sütunu, ad sütunu) ya da None."""
+    for n, header in enumerate(rows, start=1):
+        h = [token(v or '') for v in header]
+        kod = next((i for i, x in enumerate(h) if x.startswith('PANOKISAKOD')), None)
+        if kod is not None and 'PANOADI' in h:
+            return kod, h.index('PANOADI')
+        if n >= 10:
+            return None
+    return None
 
 
 def _load_catalogues(root, diagnostics):
     books = {}
     root = liste_koku(root)
-    directories = [p for p in root.iterdir() if p.is_dir() and p.name.startswith('01')]
-    for folder in sorted(directories):
-        for file in sorted(folder.glob('*.xlsx')):
-            name = token(file.stem)
-            if name not in CATALOGUES.values() or name in books:
-                continue
+    for file in liste_dosyalari(root):
+        name = token(file.stem)
+        if name not in CATALOGUES.values() or name in books:
+            continue
+        try:
+            book = load_workbook(file, read_only=True, data_only=True)
             try:
-                book = load_workbook(file, read_only=True, data_only=True)
-                try:
-                    index = defaultdict(set)
-                    for sheet in book:
-                        if name == CATALOGUES['05'] and token(sheet.title) != 'U3PANOLARI':
-                            continue
-                        rows = iter(sheet.values)
-                        for header_row, header in enumerate(rows, start=1):
-                            headings = [token(v or '') for v in header]
-                            if 'PANOADI' in headings and any(h.startswith('PANOKISAKOD') for h in headings):
-                                break
-                            if header_row >= 10:
-                                headings = []
-                                break
-                        else:
-                            headings = []
-                        if not headings:
-                            continue
-                        code_index = next(i for i, h in enumerate(headings) if h.startswith('PANOKISAKOD'))
-                        name_index = headings.index('PANOADI')
-                        for row in rows:
-                            if row[code_index] and row[name_index]:
-                                index[token(row[code_index])].add(' '.join(str(row[name_index]).split()))
-                    if index:
-                        books[name] = index
-                finally:
-                    book.close()
-            except (OSError, BadZipFile, KeyError, ValueError) as exc:
-                diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
+                index = defaultdict(set)
+                for sheet in book:
+                    if not liste_sayfasi(name, sheet.title):
+                        continue
+                    rows = iter(sheet.values)
+                    sutun = liste_basligi(rows)
+                    if not sutun:
+                        continue
+                    code_index, name_index = sutun
+                    for row in rows:
+                        if row[code_index] and row[name_index]:
+                            index[token(row[code_index])].add(' '.join(str(row[name_index]).split()))
+                if index:
+                    books[name] = index
+            finally:
+                book.close()
+        except (OSError, BadZipFile, KeyError, ValueError) as exc:
+            diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
     for name in sorted(set(CATALOGUES.values()) - books.keys()):
         diagnostics.append({'durum': 'Pano listesi eksik veya boş', 'yol': name})
     return books

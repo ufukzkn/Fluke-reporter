@@ -1,5 +1,6 @@
 """Eşiklerin bilgisayarlar arasında karşılaştırılması ve pano seçiminde saat farkı."""
 import copy
+import hashlib
 import json
 import pathlib
 import sys
@@ -88,6 +89,28 @@ class Tarama173(unittest.TestCase):
         with mock.patch.object(ps, 'kapsam', return_value={'liste': 'x', 'secim': ''}):
             self.assertFalse(ri._adlar_ayni({'liste': '', 'secim': ''}, 'k', [])); self.assertTrue(ri._adlar_ayni({}, 'k', [])); self.assertTrue(ri._adlar_ayni({'liste': 'x'}, 'k', []))
         self.assertEqual(tr.ad_degisen({'im': {'liste': ''}}, {'liste': 'x', 'secim': ''}), ['liste']); self.assertEqual(tr.ad_degisen({'im': {}}, {'liste': 'x', 'secim': ''}), [])
+
+
+    def test_yeni_tur_silinmez(self):
+        with tempfile.TemporaryDirectory() as t:
+            sis = pathlib.Path(t) / 'R' / '_sistem'; sis.mkdir(parents=True); V = oe.yerel(); Y = json.loads(json.dumps(V)); Y['siniflar']['yeni_tur'] = {'mutlak': [1, 2, 3], 'ortam': False}
+            oe.yaz(sis, Y); oe.yaz(sis, V); self.assertEqual(oe.oku(sis)['degerler']['siniflar']['yeni_tur']['mutlak'], [1, 2, 3])
+
+    def test_acik_excel_gecici_dosyasi(self):
+        import termal_pilot as tp
+        with tempfile.TemporaryDirectory() as t:
+            d = self._arsiv(pathlib.Path(t)); (d / '~$Ü2 PANO KODLARI.xlsx').write_bytes(b'x'); s = []
+            self.assertEqual(len(tp.load_catalogues(pathlib.Path(t), s, onbellek=pathlib.Path(t) / 'o.json')), 2)
+            self.assertFalse([x for x in s if x['durum'] == tp.LISTE_OKUNAMADI]); self.assertTrue((pathlib.Path(t) / 'o.json').exists())
+
+    def test_ortak_islevler(self):
+        self.assertEqual(tr.birim_ozeti('05-ÜRETİM 3\\a'), hashlib.sha1('05-ÜRETİM 3/a'.encode('utf-8')).hexdigest()[:12])   # eski kayıtlarla aynı ad
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / 'a.json'; self.assertIsNone(ri.json_oku(f)); f.write_text('{"yar', encoding='utf-8'); self.assertIsNone(ri.json_oku(f))
+            with mock.patch.object(ri, 'rapor_dosya', return_value=pathlib.Path(t) / 'r.pdf'):
+                o = pathlib.Path(t); self.assertFalse(ri.parca_eksik(o, 1)); (o / 'r.pdf').write_bytes(b'0' * 1_100_000); self.assertTrue(ri.parca_eksik(o, 1))
+                (o / 'p1.pdf').write_bytes(b'0'); (o / ri.PARCA_ISARET).write_text('{"max_mb": 1, "dosyalar": ["p1.pdf"]}', encoding='utf-8')
+                self.assertFalse(ri.parca_eksik(o, 1)); self.assertTrue(ri.parca_eksik(o, .5)); self.assertFalse(ri.parca_eksik(o, 0)); (o / ri.PARCA_ISARET).write_text('{"max_mb": 1, "bolunemez": true}', encoding='utf-8'); self.assertFalse(ri.parca_eksik(o, 1)); self.assertTrue(ri.parca_eksik(o, .5))
 
 
 if __name__ == '__main__':

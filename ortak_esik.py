@@ -41,6 +41,11 @@ def yaz(sis, V):
     if not f.parent.parent.is_dir():
         raise OSError('ortak klasöre ulaşılamıyor')
     f.parent.mkdir(parents=True, exist_ok=True)
+    try:   # daha yeni sürümün eklediği eleman türleri silinmesin
+        eski = json.loads(f.read_text(encoding='utf-8'))['degerler']['siniflar']
+        V = {**V, 'siniflar': {**{k: v for k, v in eski.items() if k not in V['siniflar']}, **V['siniflar']}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
     try:
         kul = getpass.getuser()
     except Exception:  # noqa: BLE001

@@ -138,5 +138,32 @@ class Test(unittest.TestCase):
         self.assertFalse([x for x in r if 'HATA' in x], r); self.assertEqual(list(self.h.iterdir()), []); self.assertTrue(a.exists())
 
 
+
+class Liste175(unittest.TestCase):
+    def _excel(self, d):
+        from openpyxl import Workbook
+        d.mkdir(parents=True, exist_ok=True)
+        for ad, sayfa in (('Ü2 Pano Kodları', 'ÜRETİM 2'), ('Ü3 Pano Kodları', 'Ü3. PANOLARI')):
+            w = Workbook(); s = w.active; s.title = sayfa; s.append(['PANO ADI', 'PANO KISA KODU', 'QR KOD'])
+            s.append([' PRES  ANA', 'Ü2-07001']); s.append([None, 'Ü2-08153']); s.append([None, None]); s.append(['SON', 'Ü2-07 002'])
+            if sayfa.startswith('Ü3'):
+                w.create_sheet('Ü2 ESKİ').append(['PANO ADI', 'PANO KISA KOD'])
+            w.save(d / f'{ad}.xlsx')
+
+    def test_sayfa_gorunumu(self):
+        import pano_liste
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t) / '01-PANO LİSTELERİ'; self._excel(d)
+            R, diger = pano_liste.oku(d / 'Ü3 Pano Kodları.xlsx')
+            self.assertEqual([(r['no'], r['ad'], r['kod'], r['qr']) for r in R], [(2, 'PRES ANA', 'Ü2-07001', None), (3, '', 'Ü2-08153', None), (5, 'SON', 'Ü2-07 002', None)])
+            self.assertEqual(diger, 1); self.assertEqual(pano_liste.oku(d / 'Ü2 Pano Kodları.xlsx')[1], 0)
+
+    def test_yarim_liste_kopyasi_tamamlanir(self):
+        with tempfile.TemporaryDirectory() as t:
+            k = Path(t) / 'arsiv'; h = Path(t) / 'hedef'; self._excel(k / '01-PANO LİSTELERİ'); h.mkdir()
+            self.assertEqual(pk.liste_kopyala(h, k), 2); e = h / '01-PANO LİSTELERİ' / 'Ü2 Pano Kodları.xlsx'; e.unlink()
+            self.assertEqual(pk.liste_kopyala(h, k), 1); self.assertTrue(e.exists()); self.assertEqual(pk.liste_kopyala(h, k), 0)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -214,9 +214,9 @@ def eylem(kok, turler, tur, mod=None, pc=None, pid=None, neden=''):
         if j['bende'] or j['terk'] or j['yas'] <= TERK_SN:
             return {'hata': 'Yalnız 30 dakikadan uzun süredir yaşam sinyali gelmeyen başka bilgisayar işi terk edilmiş sayılabilir.'}
         tf = tr.terk_yolu(kok / j['ad'], pc, pid); tf.parent.mkdir(parents=True, exist_ok=True)
-        tf.write_text(json.dumps({'pc': pc, 'pid': pid, 'isaretleyen_pc': ben, 'isaretleyen': os.environ.get('USERNAME', ''),
+        tr.yaz_atomik(tf, json.dumps({'pc': pc, 'pid': pid, 'isaretleyen_pc': ben, 'isaretleyen': os.environ.get('USERNAME', ''),
                                   'zaman': time.strftime('%d.%m.%Y %H:%M:%S'), 'son_sinyal_dk': round(j['yas'] / 60),
-                                  'neden': neden or 'yaşam sinyali 30 dakikadan uzun süredir yok'}, ensure_ascii=False), encoding='utf-8')
+                                  'neden': neden or 'yaşam sinyali 30 dakikadan uzun süredir yok'}, ensure_ascii=False), 5)
         _gunluk(kok, {'eylem': 'terk edilmiş say', 'mod': mod, 'hedef_pc': pc, 'pid': pid, 'kayit': tf.relative_to(kok).as_posix()})
         return {'ok': True}
     return {'hata': 'bilinmeyen eylem'}

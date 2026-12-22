@@ -789,7 +789,7 @@ def esik_tasi():
             return False
         fark = rapor_index.esik_degerleri(yerel) != rapor_index.esik_degerleri(json.loads(bas))
         if fark and not rapor_index.ESIK_KULLANICI.exists():
-            rapor_index.ESIK_KULLANICI.write_text(json.dumps(rapor_index.esik_degerleri(yerel), ensure_ascii=False, indent=1), encoding='utf-8')
+            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(rapor_index.esik_degerleri(yerel), ensure_ascii=False, indent=1), 5)
     except (OSError, ValueError, KeyError):
         return False
     k3, _, _ = _git('checkout', '--', 'config/esik_tablosu.json')
@@ -1005,7 +1005,7 @@ class State:
         try:
             f = OUT / '_tarama_suresi.json'
             d = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
-            d[f'{self.root}|{kaynak}'] = round(sn, 1); f.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
+            d[f'{self.root}|{kaynak}'] = round(sn, 1); rapor_index.yaz_atomik(f, json.dumps(d, ensure_ascii=False), 5)
         except (OSError, ValueError):
             pass
 
@@ -1341,6 +1341,8 @@ class State:
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık' AND n.etiket=?)"); v.append(a['uyari'][4:])
         elif a.get('uyari') == 'pano_disi':   # programın kendi bulduğu: bulgu notunda "pano dışı olabilir" yazar
             w.append("EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")")
+        elif a.get('uyari') == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
+            w.append("d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')")
         elif a.get('uyari'):
             w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
         tani = {   # çekim bazında eleman tanıma: bulguların elemana bağlanıp bağlanamadığı (olcum: tur='_nokta' ve eleman metni)
@@ -1411,7 +1413,7 @@ class State:
             s = self._elle_oku(); s.pop(sha, None)
             if L:
                 s[sha] = elle.anahtar(L)
-            self._elle_f().write_text(json.dumps(s), encoding='utf-8')
+            rapor_index.yaz_atomik(self._elle_f(), json.dumps(s), 5)
         if not L:
             return ''
         ks = [i for i, d in enumerate(an['dets']) if d.get('elle')]; e = elle.ayikla(metin)
@@ -1651,7 +1653,7 @@ class State:
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'parca': parca, 'ad': ad, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         mmb = self.bicim_ayar()['max_mb'] if parca and pdf and not analiz else 0
-        if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root) and not self._parca_eksik(out, mmb):
+        if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root) and not rapor_index.parca_eksik(out, mmb):
             j.update(durum='guncel', bitis=time.time())
             self.jobs[jid] = j; self._isler_yaz()
             threading.Thread(target=self.teslim, args=(j,), daemon=True).start()   # klasör sonradan değiştiyse oraya da kopyalanır
@@ -1775,19 +1777,6 @@ class State:
         return {'cekim': n, 'hazir': n - yeni, 'yeni': yeni, 'gpu': gpu,
                 'sn_alt': round(sn[0]), 'sn_ust': round(sn[1]), 'mb': round((cikti + onbellek + kopya) / 1e6),
                 'kopya_mb': round(kopya / 1e6), 'bos_gb': round(bos / 1e9, 1), 'yetmez': '; '.join(yetmez)}
-
-    @staticmethod
-    def _parca_eksik(out, max_mb):   # fluke_rapor.parca_eksik'in aynısı (arayüz fluke_rapor'u içe aktarmaz)
-        if not max_mb:
-            return False
-        pdf = rapor_dosya(out, '.pdf')
-        if not pdf.exists() or pdf.stat().st_size <= max_mb * 1e6:
-            return False
-        try:
-            x = json.loads((out / '_parcalar.json').read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            return True
-        return x.get('max_mb') != max_mb or not x.get('dosyalar') or not all((out / f).exists() for f in x['dosyalar'])
 
     def iptal(self, jid):
         """Rapor üret › İptal et (21.12.2026): hemen durdurur (Duraklat çekim sınırında durur, kopyalama sırasında yoktu).
@@ -2078,6 +2067,7 @@ class State:
                 if tum:
                     r['tum'] = {'birim': tum[0], 'basla': tum[1], 'dk': tum[2]}
                 # hız (tahmini süre için): üretim yapan son çalıştırmanın süresi / ürettiği çekim (güncel diye atlananlar sayılmaz)
+                olculen = 0   # az çekimli çalıştırmada modelin yüklenmesi baskın: 100 çekimi geçen son çalıştırma, yoksa en büyüğü
                 for i in reversed([i for i, x in enumerate(sat) if ' BASLA ' in x]):
                     bit = next((y for y in sat[i + 1:] if ' BASLA ' in y or ' BITTI ' in y or ' DURDURULDU ' in y or ' IPTAL ' in y), None)
                     if not bit or ' BASLA ' in bit:
@@ -2086,11 +2076,13 @@ class State:
                     ur = [y for y in sat[i + 1:j] if ' TAMAM ' in y and 'güncel' not in y]
                     n = sum(int(m_.group(1)) for y in ur for m_ in [_re.search(r' · (\d+) çekim · ', y)] if m_)
                     ya = sum(int(m_.group(1)) for y in ur for m_ in [_re.search(r' · (\d+) yeni analiz', y)] if m_)
-                    if n >= 10:
+                    if n >= 10 and n > olculen:
+                        olculen = n
                         sn = time.mktime(time.strptime(bit[:19], '%d.%m.%Y %H:%M:%S')) - time.mktime(time.strptime(sat[i][:19], '%d.%m.%Y %H:%M:%S'))
                         r['hiz'] = round(max(sn, 1) / n, 2)
                         r['hiz_yeni'] = ya / n if any(' yeni analiz' in y for y in ur) else None   # ölçülen çalıştırmada yeni analiz oranı
-                        break
+                        if n >= 100:
+                            break
                 rt0 = max([self.toplu_t0.get(mod, 0)] + [x.get('basla_ts', 0) for x in cl if x.get('pc') == ben]) if r['calisiyor'] else 0
                 if rt0 and (not son or t0 < rt0 - 120):   # yeni çalıştırma henüz günlüğe yazmadı: sabahki eski çalıştırmanın süresi/sayaçları gösterilmez
                     son = []; r.update(son=[], biten=0, birim=None, hata=0, hatalar=[], kopya_sn=None, basla=time.strftime('%d.%m.%Y %H:%M', time.localtime(rt0)),
@@ -2419,7 +2411,7 @@ class State:
         import hashlib
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
-        d = OUT / '_toplu' / mod / hashlib.sha1(birim.replace('\\', '/').encode('utf-8')).hexdigest()[:12]
+        d = OUT / '_toplu' / mod / tr.birim_ozeti(birim)
         out = []
         for f in sorted(d.glob('*/uretim.log')) if d.is_dir() else []:
             sat = f.read_text(encoding='utf-8', errors='replace').splitlines()
@@ -2479,7 +2471,7 @@ class State:
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
         if '--excelsiz' in cmd and '--pdfsiz' in cmd:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
-        (OUT / f'_toplu_{mod}_kapsam.json').write_text(json.dumps(kapsam, ensure_ascii=False), encoding='utf-8')   # Sürdür için
+        rapor_index.yaz_atomik(OUT / f'_toplu_{mod}_kapsam.json', json.dumps(kapsam, ensure_ascii=False), 5)   # Sürdür için
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_t0[mod] = time.time()   # bu çalıştırmanın başlangıcı: günlükte henüz kendi satırı yokken eskisi gösterilmesin
         y = self.cpu_yuzde()
@@ -2598,7 +2590,7 @@ class State:
         """Sırayı diske yazar: yerelde (kalıcı) ve ortak çıktı klasöründe _sira/<bilgisayar>.json (başka bilgisayarlar salt okunur
         görür; her bilgisayar yalnız kendi dosyasını yazar, kilit gerekmez). Sıra boşsa ortak dosya silinir."""
         try:
-            SIRA_F.write_text(json.dumps(self.kuyruk, ensure_ascii=False, indent=1), encoding='utf-8')
+            rapor_index.yaz_atomik(SIRA_F, json.dumps(self.kuyruk, ensure_ascii=False, indent=1), 5)
         except OSError:
             pass
         try:
@@ -2872,7 +2864,7 @@ class State:
         dur = {p.get('anahtar'): p for p in self.status}; out = []
         for t, (g, adlar) in L.kod.items():
             p = dur.get(f'{g}|{t}') or {}; b = L.bolge(t)
-            out.append({'kod': pano_klasorle.kod_yaz(t), 'ad': adlar, 'grup': tp.GROUPS[g], 'bolge': b,
+            out.append({'kod': pano_klasorle.kod_yaz(t), 'ad': adlar, 'g': g, 'grup': tp.GROUPS[g], 'bolge': b,
                         'bolge_ad': f'{b} · {rapor_index.tr_baslik(pano_klasorle.BOLGE[b])}' if b else '',
                         'cekim': p.get('cekim', 0), 'pano': p.get('kod') if p.get('cekim') else ''})
         return {'satir': out, 'sorun': L.sorun, 'excel': [f.name for f in self.liste_excel()]}
@@ -2880,10 +2872,30 @@ class State:
     def liste_excel(self):
         """Arşivdeki pano listesi Excel'leri (programın okudukları)."""
         try:
-            return [f for d in sorted(tp.liste_koku(self.root).iterdir()) if d.is_dir() and d.name.startswith('01')
-                    for f in sorted(d.glob('*.xlsx')) if tp.token(f.stem) in tp.CATALOGUES.values()]
+            return [f for f in tp.liste_dosyalari(self.root) if tp.token(f.stem) in tp.CATALOGUES.values()]
         except OSError:
             return []
+
+    def liste_sayfa(self, g):
+        """Bir pano listesi Excel'i, sayfa görünümü için: Excel sırasıyla satırlar ve karekod resimleri. Değişmeyen dosya bellekten."""
+        import base64
+        import pano_liste
+        ad = tp.CATALOGUES.get(g); f = next((x for x in self.liste_excel() if tp.token(x.stem) == ad), None)
+        if not f:
+            return {'hata': 'Bu listenin Excel dosyası bulunamadı ya da arşive ulaşılamıyor.'}
+        try:
+            z = f.stat(); k = (str(f), z.st_size, z.st_mtime); B = self.__dict__.setdefault('_liste_bellek', {})
+            if B.get(g, (None,))[0] != k:
+                R, diger = pano_liste.oku(f)
+                for r in R:
+                    r['t'] = pano_klasorle.kod_yaz(tp.token(r['kod'])) if r['kod'] else ''
+                    r['qr_farkli'] = bool(r['qr'] and r['qr_kod'] and tp.token(r['qr_kod']) != tp.token(r['kod']))
+                    r['qr'] = base64.b64encode(r['qr']).decode() if r['qr'] else ''
+                B[g] = (k, {'dosya': f.name, 'satir': R, 'diger': diger, 'tarih': time.strftime('%d.%m.%Y %H:%M', time.localtime(z.st_mtime))})
+            return B[g][1]
+        except Exception as e:  # noqa: BLE001  — açık/bozuk Excel: sayfa, programın bildiği listeyi karekodsuz gösterir
+            yavas_kaydet(f'LİSTE okunamadı {f.name}: {type(e).__name__}: {e}')
+            return {'hata': f'{f.name} şu an okunamadı (başka yerde açık olabilir); karekodsuz gösteriliyor.'}
 
     def liste_ac(self, b):
         """Pano listesi Excel'ini Excel'de ya da bulunduğu klasörde açar (program yazmaz). Yalnız listedeki dosyalar açılır."""
@@ -3139,6 +3151,8 @@ def make_handler(st):
                     return self.js({**ortak_esik.durum(st._sis()), '_tr': _fr().TR})
                 except (OSError, ValueError) as ex:
                     return self.js({'fark': [], 'sorun': str(ex)})
+            if p == '/api/liste':
+                return self.js(st.liste_sayfa(a.get('g', '')))
             if p == '/api/panolar':
                 return self.js(st.panolar())
             if p == '/api/secim':
@@ -3493,18 +3507,20 @@ def make_handler(st):
                 if hata:
                     return self.js({'hata': hata})
                 import ortak_esik
-                eski = ortak_esik.yerel(); sis = st._sis(); o = None
+                eski = ortak_esik.yerel(); sis = st._sis(); o = None; ulasilamadi = False
                 try:   # öteki bilgisayarın değişikliği görülmeden üstüne yazılmasın
                     o = ortak_esik.oku(sis)
                     if o and ortak_esik.farklar(eski, o['degerler']) and body.get('_ortak') != ortak_esik.imza(o['degerler']):
                         return self.js({'hata': 'Ortak klasördeki eşikler bu bilgisayardakinden farklı. Önce sayfanın başındaki “Karşılaştır” düğmesiyle hangisinin geçerli olacağını seçin.', 'ortak_farkli': True})
                 except (OSError, ValueError) as ex:
-                    yavas_kaydet(f'EŞİK ortak kayıt okunamadı: {ex}')
+                    ulasilamadi = isinstance(ex, OSError); yavas_kaydet(f'EŞİK ortak kayıt okunamadı: {ex}')
 
                 def paylas():
                     if o and o['degerler'] == yeni or not o and yeni == eski:
                         return ''
                     try:
+                        if ulasilamadi:   # ortaktaki değişiklik görülmeden üstüne yazılmaz
+                            raise OSError('ortak kayıt okunamamıştı')
                         ortak_esik.yaz(sis, yeni); return ''
                     except OSError as ex:
                         yavas_kaydet(f'EŞİK paylaşılamadı: {ex}')
@@ -3532,13 +3548,10 @@ def make_handler(st):
     return H
 
 
-EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
-        pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
-
-
 def pencere(url):
     """Uygulama penceresi: Edge 'uygulama' kipi (adres çubuğu, sekme yok; kendi görev çubuğu simgesi).
     Ayrı profil sayesinde pencere kendi sürecidir; kapanınca döner. Edge yoksa varsayılan tarayıcı."""
+    from edge_pdf import EDGE
     edge = next((e for e in EDGE if e.exists()), None)
     if not edge:
         webbrowser.open(url); return None
