@@ -15,7 +15,6 @@ Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--a
 import arayuz_ortak   # önce: git yolu, konsolsuz alt süreçler ve modül yolu burada kurulur
 import argparse
 import cpu_sinir
-import glob
 import io
 import json
 import ortak_kayit
@@ -378,7 +377,8 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
             for ext in [e for e in ('.pdf', '.xlsx') if not tur or e[1:] in tur.split(',')]:
                 f = rapor_dosya(d, ext)
-                for x in [f, *(sorted(d.glob(f'{glob.escape(f.stem)} - Part *.pdf')) if ext == '.pdf' else [])]:   # PDF parçalara bölündüyse parçalar da
+                # PDF parçalara bölündüyse parçalar da; yalnız parçalama bittiyse (yarıda kalan eksik parça verirdi)
+                for x in [f, *(rapor_index.pdf_parcalari(d)[0] if ext == '.pdf' else [])]:
                     if x.exists():
                         z.write(x, f'{rapor}/{x.name}')
         return b.getvalue()
@@ -843,6 +843,17 @@ def webview_pencere(url, ikon=None, st=None):
                 import webbrowser
                 webbrowser.open(adres); return
             webview.create_window(baslik or 'ThermalReporter', adres, width=1200, height=900, text_select=True, zoomable=True)
+
+        def zum(self, oran=None):   # pencerenin yakınlaştırması (1.0 = %100); oran verilirse önce onu ayarlar
+            from System import Action
+            b = w.native.webview; s = []
+
+            def yap():
+                if oran:
+                    b.ZoomFactor = min(5.0, max(0.25, float(oran)))
+                s.append(float(b.ZoomFactor))
+            w.native.Invoke(Action(yap))
+            return s[0]
     # açılış: pencere sayfa çizilene dek gizli kalır (WebView2'nin ilk boş/siyah karesi görünmesin); 8 sn içinde
     # yüklenmezse yine de gösterilir. Arka plan Windows uygulama temasına göre (açık/koyu).
     acik = True

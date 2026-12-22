@@ -135,7 +135,7 @@ _RAPOR_ADI = re.compile(r' - Termal (rapor|hızlı tarama) \d{4}-\d\d-\d\d')
 def sekme_kayitlari():
     """Alt+Tab'da görüntüsüz duran eski rapor sekmelerinin Windows'taki (explorer.exe) kayıtları: [pencere]. Edge kapansa da kayıt
     kalıyordu; 1.7.12'den beri yenisi oluşmaz (edge_pdf.SEKME_KAYDI). Kaydın hangi Edge'in olduğu bilinemez: kullanıcının Edge'i açıksa
-    yalnız rapor adı taşıyan ve o an öndeki sekme olmayanlar, açık değilse adsızlar da (boş sekme) eskidir."""
+    arkadaki sekmesi olabileceği için hiçbirine dokunulmaz; hiç Edge penceresi yoksa adsızlar da (boş sekme) eskidir."""
     if os.name != 'nt':
         return []
     import ctypes
@@ -161,7 +161,7 @@ def sekme_kayitlari():
     while h := u.FindWindowExW(None, wintypes.HWND(h), 'Windows.Internal.Shell.TabProxyWindow', None):   # EnumWindows bu kabuk pencerelerini vermiyor
         if u.IsWindowVisible(wintypes.HWND(h)):
             kayit.append((h, metin(u.GetWindowTextW, h)))
-    return [h for h, ad in kayit if (_RAPOR_ADI.search(ad) and not any(ad in e for e in edge)) or (not ad and not edge)]
+    return [h for h, ad in kayit if (_RAPOR_ADI.search(ad) and not any(e != 'ThermalReporter' for e in edge)) or (not ad and not edge)]
 
 
 def sekme_kayitlarini_sil():

@@ -66,14 +66,14 @@ class EsikIslemleri:
             rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
         else:
             rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
-        n = kalan = 0
+        n = kalan = kayittan = 0
         for r in self.idx.q('SELECT ad FROM rapor'):
             if (OUT / r['ad'] / 'rapor.json').exists():
                 p = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--yeniden', str(OUT / r['ad'])], cwd=ROOT, capture_output=True)
                 if p.returncode:
                     kalan += 1; yavas_kaydet(f"EŞİK rapor yenilenemedi {r['ad']}: " + p.stderr.decode('utf-8', 'replace').strip()[-300:])
                 else:
-                    n += 1
+                    n += 1; kayittan += rapor_index.KAYITTAN.encode() in p.stdout
                     if ayar_oku().get('tek_cikti') and (self.tek_kok() / r['ad']).is_dir():   # seçilen klasördeki kopya eski eşikle kalmasın
                         j = {'rapor': r['ad']}; self.teslim(j)
                         if j.get('teslim_hata'):
@@ -81,7 +81,8 @@ class EsikIslemleri:
         olcum_tazele(zorla=True)   # Özet/Bulgular sayıları da yeni eşiklerle (yalnız raporlardaki çekimler değil)
         self.refresh()
         return (f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).'
-                + (f' {kalan} rapor yenilenemedi, eski eşiklerle duruyor; Raporlar sayfasından yeniden üretin.' if kalan else ''))
+                + (f' {kayittan} raporun klasörü değişmiş ya da arşive ulaşılamıyor: bunlar içindeki çekimlerle yenilendi; son hâli için Rapor üret ile yeniden üretin.' if kayittan else '')
+                + (f' {kalan} rapor yenilenemedi, eski eşiklerle duruyor. PDF ya da Excel dosyası açıksa kapatıp Raporlar sayfasından yeniden üretin.' if kalan else ''))
 
     @staticmethod
     def _esik_varsayilan():
