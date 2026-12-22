@@ -1,5 +1,5 @@
 @echo off
-rem Fluke Reporter teshis 4: ayni 1-2 klasoru (60-120 cekim) once agdan, sonra yerel kopyadan uretir (hizli + tam), her biri bos onbellekle.
+rem ThermalReporter teshis 4: ayni 1-2 klasoru (60-120 cekim) once agdan, sonra yerel kopyadan uretir (hizli + tam), her biri bos onbellekle.
 rem Sonuc: teshis\teshis4_<PC>_<tarih>.txt; bitince SORMADAN GitHub'da ayri "teshis" dalina gonderilir (program degismez). VPN ile de calisir.
 rem Toplam sure: 10-30 dk (tam tarama iki kez). Kaynak arsive ve ortak RAPORLAR'a yazmaz; gecici dosyalar sonunda silinir.
 chcp 65001 >nul

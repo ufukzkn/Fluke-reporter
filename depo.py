@@ -1,5 +1,5 @@
 """Programın GitHub adresleri. Depo adı değişirse kurulu bilgisayarlar yeni adresten de güncellenebilsin (1.5.1).
-Eski ad, yeni ada geçişten birkaç sürüm sonra kaldırılabilir. Kurulum dosyalarında (Fluke_Reporter_Kurulum.cmd / .ps1) da aynı liste var."""
+Eski ad, yeni ada geçişten birkaç sürüm sonra kaldırılabilir. Kurulum dosyalarında (ThermalReporter_Kurulum.cmd / .ps1) da aynı liste var."""
 from __future__ import annotations
 
 ADRESLER = ['https://github.com/ufukzkn/Fluke-reporter.git', 'https://github.com/ufukzkn/ThermalReporter.git']

@@ -1,4 +1,4 @@
-# Fluke Reporter — proje bağlamı
+# ThermalReporter — proje bağlamı
 
 Kullanıcıyla Türkçe konuş. Kullanıcı elektrik panolarındaki elemanları (kontaktör, sigorta, klemens vb.) çok iyi tanımıyor; görsel yorum ve eleman adlandırmada yardım bekliyor.
 

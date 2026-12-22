@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.5.2 — 22.12.2026
+- Ad her yerde ThermalReporter: masaüstü ve Başlat menüsü kısayolları, kurulum ve kaldırma pencereleri, Windows Uygulamalar listesi. Eski kısayollar ilk açılışta kendiliğinden yenilenir; ayarlar, önbellek ve raporlar yerinde kalır.
+- Kurulum dosyasının yeni adı ThermalReporter_Kurulum.cmd; ortak klasördeki eski dosya da çalışmaya devam eder.
+
 ## 1.5.1 — 22.12.2026
 - Not kaydı ağı beklemez: not hemen kaydedilir, ortak klasöre arkada gönderilir; ağ yoksa program açıkken dakikada bir yeniden denenir.
 - Bulgu listesi'nde Elle işaret filtresi: yalnız işaretlediğiniz bulgular (ör. yanlış alarmlar). İşaretli satırlarda etiketi görünür.

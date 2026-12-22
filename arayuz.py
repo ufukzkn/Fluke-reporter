@@ -1,4 +1,4 @@
-"""Fluke Reporter — yerel arayüz (prototip, 05.12.2026).
+"""ThermalReporter — yerel arayüz (prototip, 05.12.2026).
 
 Tarayıcıda çalışan küçük yerel uygulama (yalnız bu bilgisayar, 127.0.0.1); ek kütüphane gerekmez.
 Veri kaynağı rapor_index (SQLite + analiz önbelleği): her çekim bir kez analiz edilir, raporlar/arama/inceleme indeksten gelir.
@@ -466,7 +466,7 @@ def _git(*a, zaman=90):
 
 
 DEPO_KAPALI = ('Açık depo bulunamadı: uygulama final sürümünde. Yeni sürümler ortak klasördeki sürüm paketiyle gelir '
-               '(paketin içindeki Fluke_Reporter_Kurulum.cmd; ayarlar ve önbellek korunur).')
+               '(paketin içindeki ThermalReporter_Kurulum.cmd; ayarlar ve önbellek korunur).')
 
 
 def _depo_kapali(e):   # GitHub deposu private yapıldı / kaldırıldı: oturumsuz erişim bu hatalardan birini verir
@@ -537,22 +537,38 @@ def program_surumu():
 KURULUM_ACILIS = time.time()
 
 
-def kisayol_duzelt():
-    """Eski kurulumların kısayolu .venv-ml içindeki pythonw.exe'yi gösteriyordu ("Dosya konumunu aç" Python klasörüne gidiyordu):
-    bu programa ait masaüstü / Başlat menüsü kısayolları ana klasördeki "Fluke Reporter.cmd"ye çevrilir. Bir kez çalışır."""
-    if os.name != 'nt' or not (ROOT / 'Fluke Reporter.cmd').exists() or ayar_oku().get('kisayol_cmd') == str(ROOT):
+def kisayol_duzelt(masaustu='', programlar='', kayit='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FlukeReporter'):
+    """Programın adı ThermalReporter oldu (1.5.2). Bu kuruluma ait eski adlı masaüstü / Başlat menüsü kısayolları yeni adla
+    yeniden yazılır, Windows Uygulamalar listesindeki ad da değişir. Başka kurulumun kısayoluna dokunulmaz; yeni kısayol
+    yazılamazsa eskisi kalır ("Fluke Reporter.cmd" duruyor, çalışmaya devam eder). Bir kez çalışır."""
+    if os.name != 'nt' or not (ROOT / 'ThermalReporter.cmd').exists() or \
+            (ayar_oku().get('kisayol_ad') == str(ROOT) and not (ROOT / 'Fluke Reporter.lnk').exists()):   # Kur.ps1 hâlâ eski adla koyuyor (o dosya değişince güncelleme paket kurulumu başlatır)
         return
     ps = r"""
-$w = New-Object -ComObject WScript.Shell; $eski = '%s'; $yeni = '%s'
-$yer = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Fluke Reporter'))
-foreach ($d in $yer) { $l = Join-Path $d 'Fluke Reporter.lnk'
-  if (Test-Path $l) { $s = $w.CreateShortcut($l); if ($s.TargetPath -ieq $eski) { $s.TargetPath = $yeni; $s.Arguments = ''; $s.WindowStyle = 7; $s.Save() } } }
-""" % (str(ROOT / '.venv-ml' / 'Scripts' / 'pythonw.exe').replace("'", "''"), str(ROOT / 'Fluke Reporter.cmd').replace("'", "''"))
+$ErrorActionPreference = 'Stop'; $kok = $env:TR_KOK.TrimEnd('\'); $w = New-Object -ComObject WScript.Shell
+$m = $(if ($env:TR_MASAUSTU) { $env:TR_MASAUSTU } else { [Environment]::GetFolderPath('Desktop') })
+$p = $(if ($env:TR_PROGRAMLAR) { $env:TR_PROGRAMLAR } else { [Environment]::GetFolderPath('Programs') })
+foreach ($x in @(@($m, $m), @((Join-Path $p 'Fluke Reporter'), (Join-Path $p 'ThermalReporter')), @($kok, $kok))) {
+  $l = Join-Path $x[0] 'Fluke Reporter.lnk'
+  if (Test-Path -LiteralPath $l) { $e = $w.CreateShortcut($l)
+    if ($e.WorkingDirectory.TrimEnd('\') -ieq $kok) {
+      New-Item -ItemType Directory -Force $x[1] | Out-Null; $y = Join-Path $x[1] 'ThermalReporter.lnk'; $s = $w.CreateShortcut($y)
+      $s.TargetPath = Join-Path $kok 'ThermalReporter.cmd'; $s.WindowStyle = 7; $s.WorkingDirectory = $kok; $s.IconLocation = $e.IconLocation; $s.Save()
+      if (Test-Path -LiteralPath $y) { Remove-Item -LiteralPath $l -Force } } }
+  if ($x[0] -ne $x[1] -and (Test-Path -LiteralPath $x[0]) -and -not (Get-ChildItem -LiteralPath $x[0] -Force)) { Remove-Item -LiteralPath $x[0] -Force } }
+$rk = $env:TR_KAYIT
+if ((Test-Path $rk) -and ("$((Get-ItemProperty $rk).InstallLocation)".TrimEnd('\') -ieq $kok)) {
+  Set-ItemProperty $rk DisplayName 'ThermalReporter'; Set-ItemProperty $rk Publisher 'ThermalReporter'
+  Set-ItemProperty $rk UninstallString ('"' + (Join-Path $kok 'ThermalReporter_Kaldir.cmd') + '"') }
+"""
     try:
         r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], capture_output=True, timeout=60,
+                           env=dict(os.environ, TR_KOK=str(ROOT), TR_MASAUSTU=str(masaustu), TR_PROGRAMLAR=str(programlar), TR_KAYIT=kayit),
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if r.returncode == 0:
-            ayar_yaz(kisayol_cmd=str(ROOT))
+            ayar_yaz(kisayol_ad=str(ROOT))
+        else:
+            yavas_kaydet(f'KISAYOL yeni ada geçirilemedi: {r.stderr.decode("cp850", "replace").strip()[:300]}')
     except (OSError, subprocess.SubprocessError):
         pass
 
@@ -609,14 +625,14 @@ def guncelleme_durum(getir):
     if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
         p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
         return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca ortak klasördeki yeni paketin içindeki '
-                         '"Fluke_Reporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
+                         '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:
             k = json.loads((ROOT / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('kaynak', '')
         except Exception:  # noqa: BLE001
             k = ''
         if k:
-            return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "Fluke_Reporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
+            return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "ThermalReporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
         return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı. Kurmak için Başlat menüsünde "cmd" açıp şunu yazın '
                          '(yönetici izni gerekmez, yalnız bu kullanıcıya kurar): winget install --id Git.Git -e --source winget --scope user '
                          '— sonra programı kapatıp açın.' if not shutil.which('git') else
@@ -3062,7 +3078,8 @@ def main():
         PENCERE_HAZIR.set()
     threading.Thread(target=_on_yukle, daemon=True).start()
     threading.Thread(target=kurulum_kaydi, args=(st,), daemon=True).start()
-    threading.Thread(target=kisayol_duzelt, daemon=True).start()
+    if not a.tarayici_acma:   # yalnız sunucu kipi (deneme) kullanıcının kısayollarına dokunmaz
+        threading.Thread(target=kisayol_duzelt, daemon=True).start()
     threading.Thread(target=st.notort.surekli, daemon=True, name='notlar').start()
     print('ThermalReporter arayüzü:', url, flush=True)
     if a.tarayici_acma:

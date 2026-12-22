@@ -1,4 +1,4 @@
-"""Fluke Reporter — analiz önbelleği ve SQLite indeksi (05.12.2026).
+"""ThermalReporter — analiz önbelleği ve SQLite indeksi (05.12.2026).
 
 Kurgu ("bir kez analiz et, çok kez raporla"):
   - dosya   : arşivdeki her IS2 → (boyut, değişme zamanı) ile tanınır; SHA-256, pano kimliği/adı, tarih.

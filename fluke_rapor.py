@@ -1,4 +1,4 @@
-"""Fluke Reporter — uçtan uca rapor prototipi (05.12.2026).
+"""ThermalReporter — uçtan uca rapor prototipi (05.12.2026).
 
 Bir arşiv klasöründeki (fabrika, alan ya da tek pano) IS2 çekimlerini alır ve tek komutla:
   1. pano kimliği: klasör adı + IS2 içindeki QR kimliği → Excel pano listesindeki ad (termal_pilot)
