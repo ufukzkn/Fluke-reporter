@@ -163,11 +163,17 @@ class Tarama173(unittest.TestCase):
         import fluke_rapor as fr
         with tempfile.TemporaryDirectory() as t:
             out = pathlib.Path(t); ham = json.dumps({'kaynaklar': ['a/b.IS2'], 'meta': {'kok': t}}); (out / 'rapor.json').write_text(ham, encoding='utf-8')
-            idx = mock.Mock(); idx.q.return_value = [{'sha': 'ff' * 32, 'yol': 'a/b.IS2'}]
-            with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build') as b, mock.patch.object(fr, 'cache_dir', return_value=out / 'yok'):
-                self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()
-                with mock.patch.object(fr, 'gorsel_tamamla') as g:
-                    fr.rerender(t); g.assert_called_once(); b.assert_called_once()
+            idx = mock.Mock(ortaktan=0); idx.analysis.return_value = {'align': 'kabul', 'dets': []}
+            satir = (mock.Mock(path=out / 'a' / 'b.IS2'), {'sha': 'ff' * 32, 'yol': 'a/b.IS2', 'pano': 'b'})
+            with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[]) as b, mock.patch.object(fr, 'son_rapor'), \
+                    mock.patch.object(fr, 'collect', return_value=([], [])) as c, mock.patch.object(fr, 'gorsel_tamamla', side_effect=OSError('yok')) as g:
+                self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()   # arşive ulaşılamadı
+                c.return_value = ([satir], [])
+                self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()   # görüntü hazırlanamadı
+                g.side_effect = None; idx.analysis.return_value = None
+                self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()   # yeni çekim: analiz ister
+                idx.analysis.return_value = {'align': 'kabul', 'dets': []}
+                fr.rerender(t); b.assert_called_once()
             self.assertEqual((out / 'rapor.json').read_text(encoding='utf-8'), ham)
 
     def _arsiv(self, k):

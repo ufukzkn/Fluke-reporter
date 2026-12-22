@@ -15,6 +15,7 @@ Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--a
 import arayuz_ortak   # önce: git yolu, konsolsuz alt süreçler ve modül yolu burada kurulur
 import argparse
 import cpu_sinir
+import glob
 import io
 import json
 import ortak_kayit
@@ -377,8 +378,9 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
             for ext in [e for e in ('.pdf', '.xlsx') if not tur or e[1:] in tur.split(',')]:
                 f = rapor_dosya(d, ext)
-                if f.exists():
-                    z.write(f, f'{rapor}/{f.name}')
+                for x in [f, *(sorted(d.glob(f'{glob.escape(f.stem)} - Part *.pdf')) if ext == '.pdf' else [])]:   # PDF parçalara bölündüyse parçalar da
+                    if x.exists():
+                        z.write(x, f'{rapor}/{x.name}')
         return b.getvalue()
 
 
@@ -801,13 +803,13 @@ def make_handler(st):
 def pencere(url):
     """Uygulama penceresi: Edge 'uygulama' kipi (adres çubuğu, sekme yok; kendi görev çubuğu simgesi).
     Ayrı profil sayesinde pencere kendi sürecidir; kapanınca döner. Edge yoksa varsayılan tarayıcı."""
-    from edge_pdf import EDGE
-    edge = next((e for e in EDGE if e.exists()), None)
+    from edge_pdf import SEKME_KAYDI, edge_yolu
+    edge = edge_yolu()
     if not edge:
         webbrowser.open(url); return None
     prof = OUT / '_uygulama_profil'
-    return subprocess.Popen([str(edge), f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
-                             '--no-first-run', '--no-proxy-server', '--no-default-browser-check', '--disable-features=Translate',
+    return subprocess.Popen([edge, f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
+                             '--no-first-run', '--no-proxy-server', '--no-default-browser-check', f'--disable-features=Translate,{SEKME_KAYDI}',
                              # profil şişmesin (10.12.2026: eklenti/bileşen indirmeleriyle 907 MB olmuştu): yalnız bu sayfa için gerekenler
                              '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-component-update',
                              '--disable-sync', '--disable-background-networking', '--disk-cache-size=52428800'])

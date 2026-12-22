@@ -3,6 +3,16 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.12 — 22.12.2026
+
+- Rapor üretimi artık Alt+Tab listesinde görüntüsüz "4 grup - 110 pano…" gibi satırlar bırakmaz. Önceden birikenler bilgisayar yeniden başlatılınca gider.
+- Tablolardaki sayılar başlıklarıyla ortalı.
+- Eşik değişince tek raporlar kendi seçimleriyle (hızlı/tam, PDF/Excel, parçalar) yenilenir. Klasöre yeni çekim geldiyse rapor eksik hâliyle "güncel" sayılmaz.
+- Arşiv klasörüne ulaşılamıyor uyarısı program açıkken de çıkar, bağlantı gelince kendiliğinden kalkar.
+- Paket (zip), PDF parçalara bölündüyse parçaları da içerir.
+- Tablolardaki tarihler gün.ay.yıl biçiminde; ters girilen tarih aralığı da çalışır.
+- Ağaç satırları klavyeyle açılır, eleman türü kutusu Esc ile kapanır, klasör yolu penceresi şimdiki yolla açılır.
+
 ## 1.7.11 — 22.12.2026
 
 - Ana sayfada Pano sütunu bulgusu olan panoların yanında toplamı da gösterir (ör. 140 / 455).

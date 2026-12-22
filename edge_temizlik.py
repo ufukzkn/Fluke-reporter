@@ -26,6 +26,45 @@ def sahip_yaz(prof):
         pass
 
 
+def surecler(prof):
+    """Bu profil klasörüyle açılmış Edge süreçleri (ilk Edge süreci asıl tarayıcıyı başlatıp hemen çıkabiliyor)."""
+    try:
+        import psutil
+    except ImportError:
+        return []
+    anahtar = os.path.normcase(str(prof)); out = []
+    for p in psutil.process_iter(['name']):
+        try:
+            if (p.info['name'] or '').lower() == 'msedge.exe' and anahtar in os.path.normcase(' '.join(p.cmdline())):
+                out.append(p)
+        except (psutil.Error, OSError):
+            pass
+    return out
+
+
+def oldur(hedef, sure=5):
+    """Süreçleri kapatır, en çok `sure` sn bekler. Döner: bu sürede kapananların sayısı."""
+    if not hedef:
+        return 0
+    import psutil
+    for p in hedef:
+        try:
+            p.kill()   # psutil süreç numarası yeniden kullanılmışsa öldürmez
+        except psutil.Error:
+            pass
+    return len(psutil.wait_procs(hedef, timeout=sure)[0])
+
+
+def profilleri_sil(haric=()):
+    """1 saatten eski geçici Edge profil klasörlerini siler; kullanımdaysa Windows izin vermez."""
+    for d in pathlib.Path(tempfile.gettempdir()).glob(ONEK + '*'):
+        try:
+            if os.path.normcase(str(d)) not in haric and time.time() - d.stat().st_mtime > 3600:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def uretenler():
     """Şu an çalışan rapor süreçleri (tek rapor ve arşiv raporu): {(pid, başlangıç)}."""
     import psutil
@@ -98,21 +137,9 @@ def durum():
 
 def temizle():
     """Kalmış Edge'leri kapatır, geçici profil klasörlerini siler. Döner: durum() + 'kapanan' (kapanan süreç)."""
-    import psutil
     L = bul(); k = [x for x in L if x['kalmis']]; hedef = [p for x in k for p in x['surecler']]
-    for p in hedef:
-        try:
-            p.kill()   # psutil süreç numarası yeniden kullanılmışsa öldürmez
-        except psutil.Error:
-            pass
-    kapanan = len(psutil.wait_procs(hedef, timeout=5)[0]) if hedef else 0   # kapanma emri verildi; Edge'in sönmesi 15–40 sn sürebiliyor, beklenmez
-    acik = {x['prof'] for x in L if not x['kalmis']}
-    for d in pathlib.Path(tempfile.gettempdir()).glob(ONEK + '*'):
-        try:
-            if os.path.normcase(str(d)) not in acik and time.time() - d.stat().st_mtime > 3600:
-                shutil.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
+    kapanan = oldur(hedef)
+    profilleri_sil(haric={x['prof'] for x in L if not x['kalmis']})
     for x in k:
         shutil.rmtree(x['prof'], ignore_errors=True)
     return {'kalmis': len(k), 'kalmis_surec': len(hedef), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k), 'kapanan': kapanan}

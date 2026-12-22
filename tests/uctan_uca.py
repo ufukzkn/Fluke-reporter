@@ -140,6 +140,22 @@ def main():
             yer = {f.parent.name for f in h.rglob('*.IS2')}; assert len(list(d.parent.rglob('*.IS2'))) == len(F), 'kaynak değişti'
             assert len(list(h.rglob('*.IS2'))) == n, (n, yer); assert {Y[0].split('/')[-1], Y[1].split('/')[-1]} <= yer, yer; return f'{len(F)} dosyadan {n} çekim (aynı içerik bir kez) → {sorted(yer)}'
 
+        def esik_rapor():   # eşik kaydı tek raporu kendi seçimleriyle yeniler; yeni çekim varsa dokunmaz ve rapor güncel sayılmaz
+            g = dict(yollar=[Y[2]], kapsam='Esik', excel=False); j = is_bitsin(uret(**g)['is']); d = k / 'ciktilar' / j['rapor']; oku = lambda: json.loads((d / 'rapor.json').read_text('utf-8'))
+            guncel = lambda: (r := uret(**g)).get('hazir') or is_bitsin(r['is'])['durum'] == 'guncel'
+            def esik(v):
+                E = iste('/api/esik'); E.pop('_tr'); E['siniflar']['_genel']['mutlak'] = [v, v + 10, v + 20]; r = iste('/api/esik', {**E, '_kendi': True}); assert not r.get('hata'), r; return r['mesaj']
+            once = oku(); esik(47); s = oku(); assert s['meta']['imza'] != once['meta']['imza'], 'rapor yenilenmedi'
+            assert s['meta']['model_anahtari'] == 'hizli' and all(x['align'] == 'atlandi' for x in s['shots']) and not list(d.glob('*.xlsx')) and list(d.glob('*.pdf')), 'seçimler korunmadı'
+            assert s['meta']['dosya_adi'] == once['meta']['dosya_adi'] and guncel(), 'yenilenen rapor güncel değil'
+            f = a / Y[2] / 'IR_ESIK.IS2'; shutil.copy2(next(next(arsiv.glob('05-*')).rglob('*.IS2')), f)   # analizi olmayan çekim
+            try:
+                b = (d / 'rapor.json').read_bytes(); m = esik(48); assert (d / 'rapor.json').read_bytes() == b and 'yenilenemedi' in m, m
+                assert not guncel() and len(oku()['shots']) == len(s['shots']) + 1, 'yeni çekim rapora girmedi'
+            finally:
+                f.unlink()
+            iste('/api/esik/tablo', {'islem': 'uygula', 'ad': 'Program varsayılanı'})
+
         def esikler():
             E = iste('/api/esik'); E.pop('_tr'); E['siniflar']['fan']['mutlak'] = [41, 51, 61]
             r = iste('/api/esik', {**E, '_kendi': True}); assert not r.get('hata'), r; assert iste('/api/esik/ortak')['kendi'] and not (R / '_sistem' / 'esikler.json').exists()
@@ -192,7 +208,7 @@ def main():
 
         bekle(acik, 60, 'açılış')
         for ad, f in (('Tam tarama', tam_tarama),) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),
-                      ('Klasör başına ayrı rapor', bolunmus), ('Arşiv raporu (hızlı)', toplu), ('Yeni çekim gelince yalnız o klasör eskir', yeni_cekim),
+                      ('Klasör başına ayrı rapor', bolunmus), ('Eşik değişince tek rapor', esik_rapor), ('Arşiv raporu (hızlı)', toplu), ('Yeni çekim gelince yalnız o klasör eskir', yeni_cekim),
                       ('Arşiv raporunu iptal, İş yönetimi', toplu_durdur), ('Toparla', toparla),
                       ('Eşikler', esikler), ('İşçi açıkken eşik değişmesi', esik_isci), ('Notlar', notlar), ('IS2 klasörle: önizle, kopyala', klasorle),
                       ('Klasör denemesi', lambda: str(iste('/api/klasor-deneme', {}))[:120]), ('Önbelleği sil', lambda: str(iste('/api/onbellek-sil', {}))[:120])):

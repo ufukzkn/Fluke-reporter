@@ -50,7 +50,6 @@ from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, ko
 MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
 import rapor_index as _ri  # noqa: E402
-from edge_pdf import EDGE, edge_surecleri  # noqa: E402
 ESIK = _ri.esik_yukle()   # cihaz bazlı TASLAK eşikler (varsayılan + Eşikler sayfasında kaydedilenler)
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]
 SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
@@ -1286,6 +1285,7 @@ def main(argv=None):
     ap.add_argument('--max-mb', type=float, default=0, help='PDF bu boyutu (MB) aşarsa ayrıca pano sınırından "Part 1, Part 2…" '
                     'parçalarına da bölünür (tam PDF kalır). 0: bölme yok (varsayılan)')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
+    ap.add_argument('--onbellekten', action='store_true', help='yeni analiz gerekiyorsa rapora dokunmadan dur (eşik değişince yenileme)')
     a = ap.parse_args(argv)
     global ESIK   # kalıcı işçi birçok raporu yazar: eşik arada değişmiş olabilir. Önce baytlar: arada değişirse rapor eski sayılır
     esik_b = _ri.esik_baytlari(); ESIK = _ri.esik_yukle()
@@ -1333,6 +1333,8 @@ def main(argv=None):
     idx.ortak_onden([row['sha'] for _, row in rows], key)   # paylaşılan analiz arşivi (toplu üretimde): paralel okuma
     onb = {i: idx.analysis(row['sha'], key) for i, (cap, row) in enumerate(rows, 1)}
     bekle = [i for i, v in onb.items() if v is None]
+    if a.onbellekten and (bekle or not rows):
+        raise SystemExit(f'{len(bekle)} çekim yeni ya da yeniden analiz istiyor; rapor değiştirilmedi.' if rows else 'Çekimlere ulaşılamadı; rapor değiştirilmedi.')
     isci = max(1, min(a.isci, len(bekle)))
     havuz = None; gelecek = {}
     if isci > 1 and len(bekle) > 2:
@@ -1373,6 +1375,8 @@ def main(argv=None):
             try:   # analiz ortak arşivden geldiyse ya da görüntüler temizlendiyse: görselleri IS2'den (modelsiz) üret
                 gorsel_tamamla(row['sha'], cap.path)
             except Exception as ex:  # noqa: BLE001
+                if a.onbellekten:
+                    raise SystemExit(f"Çekim görüntüsü hazırlanamadı ({row['yol']}: {ex}); rapor değiştirilmedi.") from ex
                 diag.append({'durum': 'Görsel üretilemedi', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
         items.append((row, an))
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
@@ -1474,144 +1478,51 @@ def guncel_cikis(out):
     print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
-def edge_var(prof):
-    return bool(edge_surecleri(prof))
-
-
-def edge_kapat(prof):
-    """Bu PDF için açılan Edge süreçlerini (kendi profil klasörüyle tanınır) kapatır. Edge'in ilk süreci asıl tarayıcıyı
-    başlatıp hemen çıkabiliyor; o zaman süreç ağacı kopar ve taskkill /T geride onlarca Edge bırakıyordu (15.12.2026:
-    tam taramada ~90 açık Edge). Kullanıcının kendi Edge pencereleri bu profili kullanmadığı için etkilenmez."""
-    hedef = edge_surecleri(prof)
-    if not hedef:
-        return 0
-    import psutil
-    for p in hedef:
-        try:
-            p.kill()
-        except psutil.Error:
-            pass
-    if hedef:
-        psutil.wait_procs(hedef, timeout=5)
-    return len(hedef)
-
-
 def make_pdf(out, base):
-    """<ad>.html → <ad>.pdf. Önce kalıcı başsız Edge (edge_pdf, CDP); olmazsa eski tek seferlik Edge yolu.
+    """<ad>.html → <ad>.pdf. Önce kalıcı görünmez Edge; olmazsa her PDF için ayrı açılan Edge (ikisi de edge_pdf).
     Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır."""
-    if os.environ.get('FLUKE_PDF_ESKI') != '1':
-        import edge_pdf
-        tmp = out / '_yazdir.html'
-        tmp.write_text((out / f'{base}.html').read_text(encoding='utf-8'), encoding='utf-8')
-        try:
-            edge_pdf.yazdir(tmp, (out / f'{base}.pdf').resolve(), bekle=lambda: duraklat_bak('PDF'))
-            return
-        except Duraklatildi:
-            raise
-        except Exception as e:  # noqa: BLE001
-            print(f'Kalıcı Edge ile PDF olmadı ({e}); eski yolla deneniyor.', flush=True)
-        finally:
-            tmp.unlink(missing_ok=True)
-    _make_pdf_tek(out, base)
-
-
-def _make_pdf_tek(out, base):
-    """Eski yol: her PDF için Edge'i --print-to-pdf ile ayrı açar (yedek)."""
-    import subprocess
-    edge = next((e for e in EDGE if e.exists()), None)
-    if not edge:
+    import edge_pdf
+    if not edge_pdf.edge_yolu():
         print('Edge bulunamadı; PDF atlandı (HTML tarayıcıdan PDF olarak yazdırılabilir).'); return
-    tmp = out / '_yazdir.html'
+    tmp = out / '_yazdir.html'; pdf = (out / f'{base}.pdf').resolve(); bekle = lambda: duraklat_bak('PDF')  # noqa: E731
     tmp.write_text((out / f'{base}.html').read_text(encoding='utf-8'), encoding='utf-8')
-    import shutil, tempfile
-    import edge_pdf, edge_temizlik
-    is_nesnesi = edge_pdf._is_bos()   # bu yolda da program ölürse Windows Edge'i kapatsın (önceden yalnız kalıcı Edge'de vardı)
-    prof = tempfile.mkdtemp(prefix='fluke_edge_')   # ayrı profil: açık bir Edge oturumu işi yutmasın (PDF yazılmadan dönüyordu)
-    edge_temizlik.sahip_yaz(prof)
-    pdf = (out / f'{base}.pdf').resolve(); before = pdf.stat().st_mtime if pdf.exists() else 0
-    gl = out / f'_edge_{os.getpid()}.log'   # önceki çalıştırmadan kalan Edge alt süreci eski günlüğü tutuyor olabilir
-    with open(gl, 'w', encoding='utf-8', errors='replace') as lf:
-        pr = subprocess.Popen([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', f'--user-data-dir={prof}',
-                               f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], stdout=lf, stderr=subprocess.STDOUT,
-                              creationflags=0x4 if is_nesnesi else 0)   # askıda: işe konmadan alt süreç açamasın
-    if is_nesnesi:
-        edge_pdf._ise_al_ve_baslat(is_nesnesi, pr)
-    t0 = time.time(); son = None
-
-    def bitmis():
-        # Edge PDF'i yazdıktan sonra kendiliğinden kapanana dek 30–600 s oyalanabiliyor (14.12.2026 ölçüm): dosya tamamlanınca kapatılır
-        try:
-            st = pdf.stat()
-        except OSError:
-            return False
-        if st.st_mtime <= before or st.st_size < 1000:
-            return False
-        with open(pdf, 'rb') as fh:
-            fh.seek(-1024, 2); tamam = b'%%EOF' in fh.read()
-        return tamam
     try:
-        while pr.poll() is None:   # büyük raporda dakikalar sürer: Duraklat'a bu sırada da bak
-            if time.time() - t0 > 1800:
-                raise subprocess.TimeoutExpired(pr.args, 1800)
-            duraklat_bak('PDF')
-            boy = pdf.stat().st_size if pdf.exists() else None
-            if bitmis() and boy == son:
-                subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-                pr.kill()   # taskkill alt süreçleri kapatıyor ama ana Edge süreci çoğu kez kalıyor: 30 s beklemek yerine hemen (15.12.2026 ölçüm: PDF 1,7 s, bekleme 30 s)
-                try:
-                    pr.wait(5)
-                except subprocess.TimeoutExpired:
-                    pass
-                break
-            son = boy
-            time.sleep(0.5)
-    except BaseException:
-        subprocess.run(['taskkill', '/T', '/F', '/PID', str(pr.pid)], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        edge_kapat(prof)
-        tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
-        raise
-    if pr.poll() is None:
-        pr.kill()
-    else:   # ilk Edge süreci erken çıktı: asıl tarayıcı hâlâ yazıyor olabilir; PDF tamamlanana (ya da Edge bitene) dek bekle
-        t1 = time.time(); son = None
-        while time.time() - t1 < 600 and edge_var(prof):
-            boy = pdf.stat().st_size if pdf.exists() else None
-            if bitmis() and boy == son:
-                break
-            son = boy
-            time.sleep(0.5)
-    edge_kapat(prof)   # ilk süreç erken çıktıysa (döngü hiç kapatmadan biter) asıl Edge süreçleri burada kapanır
-    r = subprocess.CompletedProcess(pr.args, pr.returncode if pr.returncode is not None else 0, gl.read_text(encoding='utf-8', errors='replace'), '')
-    try:
-        gl.unlink(missing_ok=True)
-    except PermissionError:   # öldürülen Edge'in bir alt süreci günlüğü birkaç saniye tutabiliyor; PDF hazır, önemsiz
-        pass
-    tmp.unlink(missing_ok=True); shutil.rmtree(prof, ignore_errors=True)
-    if not pdf.exists() or pdf.stat().st_mtime <= before:
-        print('UYARI: PDF üretilemedi; HTML raporu tarayıcıdan PDF olarak yazdırılabilir.', r.returncode, (r.stdout + r.stderr)[-500:])
+        if os.environ.get('FLUKE_PDF_ESKI') != '1':
+            try:
+                edge_pdf.yazdir(tmp, pdf, bekle=bekle)
+                return
+            except Duraklatildi:
+                raise
+            except Exception as e:  # noqa: BLE001
+                print(f'Kalıcı Edge ile PDF olmadı ({e}); eski yolla deneniyor.', flush=True)
+        oldu, cikti = edge_pdf.yazdir_tek(tmp, pdf, bekle=bekle)
+        if not oldu:
+            print('UYARI: PDF üretilemedi; HTML raporu tarayıcıdan PDF olarak yazdırılabilir.', cikti)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def rerender(out):
-    """Raporu önbellekteki analizlerden güncel eşiklerle yeniden üretir (IS2 yalnız önbellekten silinmiş görüntüler için okunur).
-    Görüntüler tamamlanamıyorsa rapora hiç dokunulmaz: build eski rapor.json'u baştan siliyor."""
-    out = pathlib.Path(out).resolve(); d = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))
-    idx = Index(); items = []
-    for yol in d.get('kaynaklar', []):
-        row = idx.q('SELECT * FROM dosya WHERE yol=?', (yol,))
-        an = idx.load_analysis(row[0]['sha']) if row else None
-        if an:
-            items.append((row[0], an))
-    if not items:
-        raise SystemExit('Bu rapor eski biçimde (önbellek yok); kaynak klasörle yeniden üretin.')
-    m = d['meta']
-    for row, _ in items:
-        try:
-            gorsel_tamamla(row['sha'], pathlib.Path(m.get('kok') or '.') / row['yol'])
-        except Exception as e:  # noqa: BLE001
-            raise SystemExit(f"Çekim görüntüsü hazırlanamadı ({row['yol']}: {e}); rapor değiştirilmedi.") from e
-    if m.get('kaynak_yollar'):
-        m['imza'] = imza(m['kaynak_yollar'], m.get('model_anahtari', ''), pathlib.Path(m['kok']) if m.get('kok') else None)
-    build(out, items, m, idx)
+    """Raporu güncel eşiklerle, kayıtlı seçimleriyle (kaynak, tarama türü, PDF/Excel, parça sınırı, ad) yeniden üretir. Üretimin tek yolu
+    main'dir; ayrı kopyası yeni çekimi atlayıp raporu yine de güncel damgalıyordu (22.12.2026). Yeni ya da yeniden analiz isteyen çekim
+    varsa rapora dokunulmaz (--onbellekten): eski eşikli olduğu için zaten "güncel değil" görünür, Rapor üret ile yenilenir."""
+    out = pathlib.Path(out).resolve(); d = json.loads((out / 'rapor.json').read_text(encoding='utf-8')); m = d['meta']
+    kaynak = m.get('kaynak_yollar') or d.get('kaynaklar')
+    if not kaynak:
+        raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
+    anahtar, _, limit = (m.get('model_anahtari') or 'A_v12_tum').partition('|limit')
+    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}
+    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
+    if tur is None:
+        raise SystemExit(f'Raporun modeli ({anahtar}) bu bilgisayarda yok; yeniden üretin.')
+    pdf, excel = (rapor_dosya(out, x).exists() for x in ('.pdf', '.xlsx'))
+    try:
+        parca_mb = json.loads((out / _ri.PARCA_ISARET).read_text(encoding='utf-8')).get('max_mb', 0)
+    except (OSError, ValueError):
+        parca_mb = 0
+    secim = [x for ad, v in (('--kok', m.get('kok')), ('--kapsam', m.get('kapsam')), ('--ad', m.get('ad')), ('--ad-ek', m.get('ad_ek')), ('--parca', m.get('parca')),
+                             ('--limit', limit), ('--max-mb', parca_mb)) if v for x in [f'{ad}={v}']]
+    main([*kaynak, f'--cikti={out}', '--onbellekten', *tur, *secim, *([] if excel or not pdf else ['--excelsiz']), *([] if pdf or not excel else ['--pdfsiz'])])
 
 
 def isci_modu():

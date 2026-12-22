@@ -74,6 +74,10 @@ class EsikIslemleri:
                     kalan += 1; yavas_kaydet(f"EŞİK rapor yenilenemedi {r['ad']}: " + p.stderr.decode('utf-8', 'replace').strip()[-300:])
                 else:
                     n += 1
+                    if ayar_oku().get('tek_cikti') and (self.tek_kok() / r['ad']).is_dir():   # seçilen klasördeki kopya eski eşikle kalmasın
+                        j = {'rapor': r['ad']}; self.teslim(j)
+                        if j.get('teslim_hata'):
+                            yavas_kaydet(f"EŞİK rapor kopyalanamadı {r['ad']}: {j['teslim_hata']}")
         olcum_tazele(zorla=True)   # Özet/Bulgular sayıları da yeni eşiklerle (yalnız raporlardaki çekimler değil)
         self.refresh()
         return (f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).'
