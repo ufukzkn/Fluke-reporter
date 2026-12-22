@@ -1558,12 +1558,18 @@ def _make_pdf_tek(out, base):
     tmp = out / '_yazdir.html'
     tmp.write_text((out / f'{base}.html').read_text(encoding='utf-8'), encoding='utf-8')
     import shutil, tempfile
+    import edge_pdf, edge_temizlik
+    is_nesnesi = edge_pdf._is_bos()   # bu yolda da program ölürse Windows Edge'i kapatsın (önceden yalnız kalıcı Edge'de vardı)
     prof = tempfile.mkdtemp(prefix='fluke_edge_')   # ayrı profil: açık bir Edge oturumu işi yutmasın (PDF yazılmadan dönüyordu)
+    edge_temizlik.sahip_yaz(prof)
     pdf = (out / f'{base}.pdf').resolve(); before = pdf.stat().st_mtime if pdf.exists() else 0
     gl = out / f'_edge_{os.getpid()}.log'   # önceki çalıştırmadan kalan Edge alt süreci eski günlüğü tutuyor olabilir
     with open(gl, 'w', encoding='utf-8', errors='replace') as lf:
         pr = subprocess.Popen([str(edge), '--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--generate-pdf-document-outline', f'--user-data-dir={prof}',
-                               f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], stdout=lf, stderr=subprocess.STDOUT)
+                               f'--print-to-pdf={pdf}', tmp.resolve().as_uri()], stdout=lf, stderr=subprocess.STDOUT,
+                              creationflags=0x4 if is_nesnesi else 0)   # askıda: işe konmadan alt süreç açamasın
+    if is_nesnesi:
+        edge_pdf._ise_al_ve_baslat(is_nesnesi, pr)
     t0 = time.time(); son = None
 
     def bitmis():
