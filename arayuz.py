@@ -15,7 +15,6 @@ Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--a
 import arayuz_ortak   # önce: git yolu, konsolsuz alt süreçler ve modül yolu burada kurulur
 import argparse
 import cpu_sinir
-import glob
 import io
 import json
 import ortak_kayit
@@ -378,7 +377,8 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
             for ext in [e for e in ('.pdf', '.xlsx') if not tur or e[1:] in tur.split(',')]:
                 f = rapor_dosya(d, ext)
-                for x in [f, *(sorted(d.glob(f'{glob.escape(f.stem)} - Part *.pdf')) if ext == '.pdf' else [])]:   # PDF parçalara bölündüyse parçalar da
+                # PDF parçalara bölündüyse parçalar da; yalnız parçalama bittiyse (yarıda kalan eksik parça verirdi)
+                for x in [f, *([d / p for p in (rapor_index.json_oku(d / rapor_index.PARCA_ISARET) or {}).get('dosyalar', [])] if ext == '.pdf' else [])]:
                     if x.exists():
                         z.write(x, f'{rapor}/{x.name}')
         return b.getvalue()

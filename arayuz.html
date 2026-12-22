@@ -44,6 +44,7 @@ header{position:sticky;top:0;z-index:10;background:var(--surf);border-bottom:1px
 .hbar{display:flex;align-items:center;gap:18px;max-width:1320px;margin:0 auto;padding:8px max(3vw,16px);flex-wrap:wrap}
 .brand{font-weight:700;font-size:16px;letter-spacing:-.01em;white-space:nowrap;color:inherit;text-decoration:none;cursor:pointer;border-radius:6px;padding:2px 6px;margin-left:-6px}.brand:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}.brand:focus-visible{outline:2px solid var(--acc)}.brand span{color:var(--acc)}.ar-not{margin:0 0 12px;border-left:4px solid var(--acc);padding:10px 14px}#arsivyeni .card{position:relative;padding-right:52px!important;margin:12px max(5vw,16px) 0;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-color:var(--onc-yazi)}.brand.on{background:var(--surf2);box-shadow:inset 0 -2px 0 var(--acc)}
 nav{display:flex;gap:2px;flex-wrap:wrap}nav button{border:0;background:none;padding:6px 11px;font:inherit;cursor:pointer;border-radius:6px;color:var(--mut)}
+@media(max-width:1050px){.hbar{gap:8px}nav{gap:0}nav button{padding:6px 5px}}
 nav button:hover{background:var(--surf2);color:var(--ink)}nav button.on{background:var(--surf2);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)}
 .hr{margin-left:auto;display:flex;align-items:center;gap:6px}.ib{border:1px solid var(--line);background:var(--surf);color:var(--mut);border-radius:6px;height:30px;min-width:30px;padding:0 8px;cursor:pointer;font:inherit}
 .ib:hover{color:var(--ink);border-color:var(--line2)}#ayr{display:inline-grid;place-items:center;padding:0}#ayr .ic{width:17px;height:17px;margin:0}#ayr.on{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 8%,var(--surf))}
@@ -374,7 +375,7 @@ function toastKapat(){const t=$('#toast');clearTimeout(t._h);t.classList.remove(
 const ZUMLAR=[25,33,50,67,75,80,90,100,110,125,150,175,200,250,300,400,500];let _zum=100;
 const zumApi=()=>window.pywebview&&window.pywebview.api&&window.pywebview.api.zum;
 async function zumBak(y){if(!zumApi())return;let z;try{z=Math.round(100*await window.pywebview.api.zum(y?y/100:null))}catch(e){return}
- const d=z!==_zum,b=$('#zum');_zum=z;b.hidden=z===100;b.textContent='%'+z;b.title=`Yakınlaştırma %${z}. Tıklayınca %100 olur`;b.setAttribute('aria-label',b.title);
+ const d=z!==_zum,b=$('#zum');_zum=z;b.hidden=z===100;b.textContent='%'+z;document.querySelectorAll('.zum-s').forEach(x=>x.disabled=z===100);b.title=`Yakınlaştırma %${z}. Tıklayınca %100 olur`;b.setAttribute('aria-label',b.title);
  document.querySelectorAll('.zum-d').forEach(e=>e.textContent='%'+z);if(d)toast(`Yakınlaştırma %${z}`,1800)}
 function zumAdim(k){zumBak(k>0?ZUMLAR.find(z=>z>_zum)||500:ZUMLAR.findLast(z=>z<_zum)||25)}
 {let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(zumBak,150)})}addEventListener('pywebviewready',()=>zumBak());zumBak();
@@ -482,11 +483,13 @@ function arsivYeniCiz(){const b=$('#arsivyeni');if(!b)return;if(window._AYkapali
 function go(t){location.hash=t}
 function anaSayfa(){if(location.hash==='#durum'||!location.hash){route();konumDur()}else go('durum');scrollTo(0,0)}
 /* Kalınan yer: her geçmiş adımının kaydırması ve tablo sayfaları saklanır. Geri/ileri (tuş, fare düğmesi, "← Geri") oraya döner, yeni açılan
-   sayfa baştan başlar, yerinde yenileme (route) ekranı oynatmaz. Tarayıcı bunu yapamıyor: içerik sunucudan sonradan geliyor. */
+   sayfa baştan başlar, yerinde yenileme (route) ekranı oynatmaz. O adımdaki süzgeçler de geri gelir (suz_*). Tarayıcı bunu yapamıyor: içerik sunucudan sonradan geliyor. */
 history.scrollRestoration='manual';
 const KONUM={};let _adim=null,_yerine=false,_konT=0,_pgDon={};
-const konumAl=()=>({y:scrollY,p:Object.fromEntries(Object.entries(PG).map(([k,o])=>[k,o.p]))});
-function konumDur(){clearInterval(_konT);_konT=0;_pgDon={}}
+const suzler=()=>{try{return Object.fromEntries(Object.keys(sessionStorage).filter(k=>k.startsWith('suz_')).map(k=>[k,sessionStorage.getItem(k)]))}catch(e){return{}}};
+function suzDon(s){try{for(const k in suzler())if(!(k in s))sessionStorage.removeItem(k);for(const k in s)sessionStorage.setItem(k,s[k])}catch(e){}}
+const konumAl=()=>({y:scrollY,p:Object.fromEntries(Object.entries(PG).map(([k,o])=>[k,o.p])),s:suzler()});
+function konumDur(){clearInterval(_konT);_konT=0}   // sayfa numarası (_pgDon) kalır: liste geç gelirse de kullanılsın
 function konumDon(v){konumDur();if(!v)return;_pgDon={...v.p};const son=Date.now()+6000;let tam=0;
  const bak=()=>{if(document.querySelector('#main>.empty:only-child'))return Date.now()>son&&konumDur();if(Math.abs(scrollY-v.y)>1){scrollTo(0,v.y);tam=0}if(Math.abs(scrollY-v.y)<=1)tam++;if(tam>8||Date.now()>son)konumDur()};
  _konT=setInterval(bak,30)}
@@ -507,7 +510,7 @@ async function sayfaVeri(u,no,yok){let r;try{r=await fetch(u)}catch(e){baglanti(
 /* Liste ya da özet yüklenemedi: eski satırlar yeni filtrenin sonucu sanılmasın */
 const yukHata=(e,fn)=>`<p class="empty">Yüklenemedi: ${esc(/Failed to fetch|NetworkError/i.test(e&&e.message)?'Programın sunucusuna ulaşılamadı.':String(e&&e.message||e))} <button class="btn" onclick="${fn}()">Yeniden dene</button></p>`;
 function route(){const v=konumAl();sayfaCiz();konumDon(v)}   // yerinde yenileme
-function sayfaCiz(){_syf++;const parts=location.hash.slice(1).split('/').map(decodeURIComponent);let t=parts[0]||'durum';if(t==='raporlar')t='uret';   // eski bağlantılar
+function sayfaCiz(){_syf++;_pgDon={};const parts=location.hash.slice(1).split('/').map(decodeURIComponent);let t=parts[0]||'durum';if(t==='raporlar')t='uret';   // eski bağlantılar
  tab=SAYFA[t]?t:({incele:'inceleme',pano:'durum'}[t]||'durum');esikSerit();const ust=SAYFA[tab];
  $('.brand').classList.toggle('on',ust==='durum');$('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='ayarlar'&&k!=='durum').map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k==='raporlar'?'uret':k}')">${v}</button>`).join('');{const a=$('#ayr');a.classList.toggle('on',ust==='ayarlar');a.setAttribute('aria-current',ust==='ayarlar'?'page':'false')}isRozet();arsivYeniCiz();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}${k==='notlar'?'<span id="ntsay"></span>':k==='secim'?'<span id="pssay"></span>':''}</button>`).join('')}</div>`:'';if(ust==='panolar'){psSay();if(tab!=='secim')J('api/secim').then(x=>psSay(x)).catch(()=>{})}if(A&&$('#ntsay')){notSayCiz();if(tab!=='notlar')J('api/notlar').then(notSayCiz).catch(()=>{})}
@@ -516,7 +519,7 @@ function sayfaCiz(){_syf++;const parts=location.hash.slice(1).split('/').map(dec
  // sekme değişince eski sayfa hemen kalkar; işlemci doluyken / sunucu geç yanıt verirken eski görüntü ekranda kalıyordu (19.12.2026)
  if(tab!==window._sonTab){window._sonTab=tab;$('#main').innerHTML='<p class="empty">Yükleniyor…</p>';const rid=window._rid=(window._rid||0)+1;
   setTimeout(()=>{if(rid===window._rid)f()},20)}else f()}
-window.onhashchange=()=>{if(_adim)KONUM[_adim.k]=konumAl();const s=adimAl();if(window._yuklendi){sayfaCiz();konumDon(s&&KONUM[s.k])}};   // seçenekler gelmeden sayfa çizilmez; load() bitince kendisi çizer
+window.onhashchange=()=>{if(_adim)KONUM[_adim.k]=konumAl();const s=adimAl(),v=s&&KONUM[s.k];if(v)suzDon(v.s);if(window._yuklendi){sayfaCiz();konumDon(v)}};   // seçenekler gelmeden sayfa çizilmez; load() bitince kendisi çizer
 /* ---------------- Durum */
 
 function durum(){const eskiOz=$('#ozet');   // ana sayfa = bulgu özeti (1.5.0: pano listesi ve Raporlama durumu kalktı; işlevleri Arşiv raporu, Raporlar ve Bulgular'da)
@@ -981,7 +984,7 @@ function buyut(f){const yer=document.createComment('fig'),st=f.querySelector('.s
  f.addEventListener('mousemove',e=>{if(dr){tx=e.clientX-dr[0];ty=e.clientY-dr[1];uyg()}});f.ondblclick=()=>{z=1;tx=ty=0;uyg()};
  const kapat=()=>{st.style.transform='';f.querySelector('.rd').style.display='none';f.onwheel=f.onmousedown=f.ondblclick=null;yer.replaceWith(f);lb.remove();document.removeEventListener('keydown',esc_);window.removeEventListener('hashchange',git)},git=()=>{lb.remove();document.removeEventListener('keydown',esc_);window.removeEventListener('hashchange',git)};window.addEventListener('hashchange',git);
  const esc_=e=>{if(e.key==='Escape')kapat()};document.addEventListener('keydown',esc_);lb.onclick=e=>{if(e.target===lb)kapat()}}
-document.addEventListener('keydown',e=>{if(!location.hash.startsWith('#incele/')||document.querySelector('.lb,dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
+document.addEventListener('keydown',e=>{if(!location.hash.startsWith('#incele/')||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('.lb,dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
  if(e.key==='Escape'&&IX?.sec&&!document.querySelector('.lb')){IX.sec=null;hl()}if(e.key==='ArrowLeft'&&IX?.onc)yerine('incele/'+IX.onc);if(e.key==='ArrowRight'&&IX?.son)yerine('incele/'+IX.son)});
 /* tek tıkla işaret: not metni otomatik, istenirse ek açıklama sorulur */
 async function hizli(sha,etiket,metin){const ek=await dlg({baslik:etiket,metin,girdi:'',etiket:'Ek not (boş bırakılabilir)',tamam:'Notu kaydet'});if(ek==null)return;const r=await J('api/not',{sha,etiket,metin:metin+(ek?' — '+ek:'')});if(r&&r.hata)return;toast('Not kaydedildi');inceleYerinde(sha)}
@@ -1450,7 +1453,7 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
   aySatir('Renk paleti','Açık ve koyu temanın zemin, kart ve vurgu renkleri. Açık/koyu geçişi sağ üstteki tema düğmesinden yapılır.',
    `<div class="pal-sec" role="group" aria-label="Renk paleti">${PALETLER.map(([id,ad,ip,l,d])=>`<button type="button" class="pal-b${curP===id?' on':''}" data-p="${id}" aria-pressed="${curP===id}" title="${esc(ip)}" style="--sw-l-bg:${l[0]};--sw-l-sf:${l[1]};--sw-l-ac:${l[2]};--sw-d-bg:${d[0]};--sw-d-sf:${d[1]};--sw-d-ac:${d[2]}" onclick="paletUygula('${id}')"><span class="pal-sw" aria-hidden="true"><i></i><b></b></span>${ad}</button>`).join('')}</div>`)
   +(!zumApi()?'':aySatir('Yakınlaştırma','Ekrandaki her şeyin büyüklüğü. Ctrl basılıyken fare tekerleğiyle ya da Ctrl ve + / − tuşlarıyla da değişir; Ctrl + 0 %100 yapar.',
-   `<button class="btn sm" onclick="zumAdim(-1)" title="Uzaklaştır" aria-label="Uzaklaştır">−</button><b class="zum-d" role="status">%${_zum}</b><button class="btn sm" onclick="zumAdim(1)" title="Yakınlaştır" aria-label="Yakınlaştır">+</button><button class="btn ghost" onclick="zumBak(100)">%100’e dön</button>`)));
+   `<button class="btn sm" onclick="zumAdim(-1)" title="Uzaklaştır" aria-label="Uzaklaştır">−</button><b class="zum-d" role="status">%${_zum}</b><button class="btn sm" onclick="zumAdim(1)" title="Yakınlaştır" aria-label="Yakınlaştır">+</button><button class="btn ghost zum-s" ${_zum===100?'disabled':''} onclick="zumBak(100)">%100’e dön</button>`)));
  const program=gr('Program',`<div class="ay-s" id="gun"><span class="sub">Denetleniyor…</span></div>`);
  $('#main').innerHTML=`<div class="ay"><h1>Ayarlar</h1><p class="lead">Program sürümü ve güncelleme, klasörler, rapor çıktısı, üretim ve görünüm seçenekleri. <span class="sub" style="cursor:help" title="Seçilen klasörün altındaki bütün IS2 dosyaları taranır, başka dosyalar yok sayılır; klasörün dışı okunmaz. İçinde 01-PANO LİSTELERİ varsa pano adları oradan alınır.">ⓘ</span></p>
  ${program+klasor+cikti+uretim+gorunum+`<div class="ay-g" style="margin-top:28px"><details class="ay-s" style="display:block" ontoggle="if(this.open){yaDoldur();edgeDurum()}"><summary class="sub" style="cursor:pointer">Bakım ve teşhis</summary>

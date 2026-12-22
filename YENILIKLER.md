@@ -5,12 +5,16 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 
 ## 1.7.13 — 22.12.2026
 
-- Geri dönünce sayfa kaldığınız yerden açılır: aynı satır, tablonun aynı sayfası. Bütün sayfalarda geçerli (← Geri, Alt + ←, farenin geri tuşu).
+- Geri dönünce sayfa kaldığınız yerden açılır: aynı satır, tablonun aynı sayfası. Bütün sayfalarda geçerli (← Geri, Alt + ←, farenin geri tuşu). O sıradaki süzgeçler de geri gelir.
 - Çekim sayfasında Önceki / Sonraki ile gezdikten sonra Geri doğrudan listeye döner.
 - Bir ayarı değiştirince Ayarlar sayfası başa atlamaz.
+- Ekran dar ya da yakınlaştırılmışken üst menü tek satırda kalır.
 - Yakınlaştırma %100 değilse üstte yazar, tıklayınca %100 olur. Ayarlar › Görünüm'de de var.
 - Güncelle, tek modelle de 3 modelle de üretilmiş raporu güncel sayar. Hepsini seçili modelle baştan üretmek için "güncel olsa da yeniden üret" işaretlenir.
-- Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu).
+- Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
+- Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
+- Eşik kaydetmek, Rapor.cmd'nin açtığı "son rapor"u değiştirmez.
+- Zip'e PDF parçaları yalnız parçalama tamamlandıysa eklenir.
 
 ## 1.7.12 — 22.12.2026
 

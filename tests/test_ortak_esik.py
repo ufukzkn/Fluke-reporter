@@ -163,7 +163,7 @@ class Tarama173(unittest.TestCase):
         import fluke_rapor as fr
         with tempfile.TemporaryDirectory() as t:
             out = pathlib.Path(t); ham = json.dumps({'kaynaklar': ['a/b.IS2'], 'meta': {'kok': t}}); (out / 'rapor.json').write_text(ham, encoding='utf-8')
-            idx = mock.Mock(ortaktan=0); idx.analysis.return_value = {'align': 'kabul', 'dets': []}
+            idx = mock.Mock(ortaktan=0); idx.q.return_value = []; idx.analysis.return_value = {'align': 'kabul', 'dets': []}
             satir = (mock.Mock(path=out / 'a' / 'b.IS2'), {'sha': 'ff' * 32, 'yol': 'a/b.IS2', 'pano': 'b'})
             with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[]) as b, mock.patch.object(fr, 'son_rapor'), \
                     mock.patch.object(fr, 'collect', return_value=([], [])) as c, mock.patch.object(fr, 'gorsel_tamamla', side_effect=OSError('yok')) as g:
@@ -175,6 +175,78 @@ class Tarama173(unittest.TestCase):
                 idx.analysis.return_value = {'align': 'kabul', 'dets': []}
                 fr.rerender(t); b.assert_called_once()
             self.assertEqual((out / 'rapor.json').read_text(encoding='utf-8'), ham)
+
+    def test_yenileme_hep_hata_veren_cekime_takilmaz(self):
+        import fluke_rapor as fr
+        with tempfile.TemporaryDirectory() as t:
+            out = pathlib.Path(t); (out / 'rapor.json').write_text(json.dumps({'kaynaklar': ['a/iyi.IS2'], 'meta': {'kok': t}}), encoding='utf-8')
+            idx = mock.Mock(ortaktan=0); idx.q.return_value = []; idx.analysis.side_effect = lambda sha, k: {'align': 'kabul', 'dets': []} if sha == 'iyi' else None
+            satir = [(mock.Mock(path=out / f'{a}.IS2'), {'sha': a, 'yol': f'a/{a}.IS2', 'pano': 'p'}) for a in ('bozuk', 'iyi')]
+            tani = lambda yol: (out / 'tani.json').write_text(json.dumps([{'durum': 'Analiz hatası', 'yol': yol}]), encoding='utf-8')
+            with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[]) as b, mock.patch.object(fr, 'son_rapor') as s, \
+                    mock.patch.object(fr, 'collect', return_value=(satir, [])), mock.patch.object(fr, 'gorsel_tamamla'), mock.patch.object(fr, 'analyze') as an:
+                self.assertRaises(SystemExit, fr.rerender, t)          # kayıtta yok: yeni çekimdir, rapora dokunulmaz
+                tani('a/iyi.IS2'); self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()
+                tani('a/bozuk.IS2'); fr.rerender(t)
+                self.assertEqual([r['sha'] for r, _ in b.call_args[0][1]], ['iyi'])
+                an.assert_not_called(); s.assert_not_called()          # model çalışmaz; "son rapor" değişmez
+            self.assertIn('a/bozuk.IS2', [x['yol'] for x in json.loads((out / 'tani.json').read_text(encoding='utf-8')) if x['durum'] == 'Analiz hatası'])
+
+    def test_yenileme_arsiv_bagli_degilse_dokunmaz(self):
+        import fluke_rapor as fr
+        with tempfile.TemporaryDirectory() as t:
+            (pathlib.Path(t) / 'rapor.json').write_text(json.dumps({'kaynaklar': ['a.IS2'], 'meta': {'kok': t + '/yok'}}), encoding='utf-8')
+            with mock.patch.object(fr, 'main') as g, self.assertRaisesRegex(SystemExit, 'Arşive ulaşılamadı'):
+                fr.rerender(t)
+            g.assert_not_called()
+
+    def _yenile(self, t, kaynaklar, satirlar, analiz, meta=None, ayar=None, build=None):
+        """rerender'i gerçek main ile, yazma ve arşiv okuma taklidiyle çalıştırır. Döner: (build çağrısı, main argümanları)."""
+        import fluke_rapor as fr
+        out = pathlib.Path(t) / 'r'; out.mkdir(exist_ok=True); (out.parent / '_ayarlar.json').write_text(json.dumps(ayar or {}), encoding='utf-8')
+        (out / 'rapor.json').write_text(json.dumps({'kaynaklar': [f'a/{x}.IS2' for x in kaynaklar], 'shots': [{'sha': x, 'source': f'a/{x}.IS2'} for x in kaynaklar],
+                                                    'meta': {'kok': t, 'imza': 'eski', **(meta or {})}}), encoding='utf-8')
+        idx = mock.Mock(ortaktan=0); idx.analysis.side_effect = lambda sha, k: {'align': 'kabul', 'dets': [], 'k': k} if sha in analiz else None
+        idx.q.side_effect = lambda s, p: [{'sha': p[0][2:-4], 'yol': p[0], 'pano': 'p'}] if 'yol=?' in s else []
+        satir = [(mock.Mock(path=out / f'{a}.IS2'), {'sha': a, 'yol': f'a/{a}.IS2', 'pano': 'p'}) for a in satirlar]
+        with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[], side_effect=build) as b, mock.patch.object(fr, 'OUT', out.parent), \
+                mock.patch.object(fr, 'collect', return_value=(satir, [])), mock.patch.object(fr, 'gorsel_tamamla'), mock.patch.object(fr, 'main', wraps=fr.main) as g:
+            fr.rerender(out)
+        return b, g.call_args and g.call_args[0][0]
+
+    def test_yenileme_cekim_kaybetmez(self):
+        with tempfile.TemporaryDirectory() as t:
+            tam = lambda b: ([r['sha'] for r, _ in b.call_args[0][1]], bool(b.call_args[0][2]['imza']), b.call_count)
+            self.assertEqual(tam(self._yenile(t, 'xy', 'xy', 'xy')[0]), (['x', 'y'], True, 1))          # her şey yerinde
+            self.assertEqual(tam(self._yenile(t, 'xy', 'x', 'xy')[0]), (['x', 'y'], False, 1))           # y'nin panosu taşınmış: çekim düşmez, güncel sayılmaz
+            self.assertEqual(tam(self._yenile(t, 'xy', 'xyz', 'xy')[0]), (['x', 'y'], False, 1))         # yeni çekim z: model çalışmaz, güncel sayılmaz
+            self.assertEqual(tam(self._yenile(t, 'xy', '', 'xy', {'kok': t + '/yok'})[0]), (['x', 'y'], False, 1))   # arşiv bağlı değil
+            self.assertRaises(SystemExit, self._yenile, t, 'xy', 'x', 'x')                                # y'nin analizi de yok
+            self.assertEqual(json.loads((pathlib.Path(t) / 'r' / 'rapor.json').read_text(encoding='utf-8'))['meta']['imza'], 'eski')
+
+    def test_yenileme_silinen_yerel_kopya_yerine_arsive_bakar(self):
+        with tempfile.TemporaryDirectory() as t:
+            arsiv = pathlib.Path(t) / 'arsiv'; (arsiv / 'A').mkdir(parents=True); ayna = tr.ayna_yolu(arsiv)
+            b, arg = self._yenile(t, 'x', 'x', 'x', {'kok': str(ayna), 'kaynak_yollar': [str(ayna / 'A')]}, {'arsiv': str(arsiv)})
+            self.assertEqual((arg[0], f'--kok={arsiv}' in arg, bool(b.call_args[0][2]['imza'])), (str(arsiv / 'A'), True, True))
+
+    def test_yenileme_yazarken_durursa_rapor_kaydi_kalir(self):
+        def acik(out, *a):
+            (out / 'rapor.json').unlink(); raise PermissionError('Excel açık')
+        with tempfile.TemporaryDirectory() as t:
+            self.assertRaises(PermissionError, self._yenile, t, 'x', 'x', 'x', None, None, acik)
+            self.assertEqual(json.loads((pathlib.Path(t) / 'r' / 'rapor.json').read_text(encoding='utf-8'))['meta']['imza'], 'eski')
+
+    def test_zip_yalniz_biten_parcalamayi_alir(self):
+        import arayuz, io, zipfile
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(arayuz, 'OUT', pathlib.Path(t)):
+            d = pathlib.Path(t) / 'r'; d.mkdir(); (d / 'rapor.json').write_text(json.dumps({'meta': {'dosya_adi': 'x'}}), encoding='utf-8')
+            for a in ('x.pdf', 'x - Part 1.pdf', 'x - Part 2.pdf'):
+                (d / a).write_bytes(b'p')
+            ic = lambda: sorted(n.split('/')[-1] for n in zipfile.ZipFile(io.BytesIO(arayuz.State.zip(None, 'r', 'pdf'))).namelist())
+            self.assertEqual(ic(), ['x.pdf'])
+            (d / ri.PARCA_ISARET).write_text(json.dumps({'max_mb': 1, 'dosyalar': ['x - Part 1.pdf', 'x - Part 2.pdf']}), encoding='utf-8')
+            self.assertEqual(ic(), ['x - Part 1.pdf', 'x - Part 2.pdf', 'x.pdf'])
 
     def test_eski_modelli_rapor_eldeki_analizle_yenilenir(self):
         import fluke_rapor as fr

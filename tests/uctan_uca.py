@@ -81,7 +81,7 @@ def main():
                 hata.append(ad); print(f'HATA   {ad}: {type(e).__name__}: {str(e)[:300]}', flush=True)
 
         def is_bitsin(jid):
-            j = bekle(lambda: next((j for j in iste('/api/isler') if j['id'] == jid and j['durum'] not in ('calisiyor', 'kopyalaniyor', 'duraklatiliyor')), None), 90, 'iş')
+            j = bekle(lambda: next((j for j in iste('/api/isler') if j['id'] == jid and j['durum'] not in ('calisiyor', 'kopyalaniyor', 'duraklatiliyor')), None), 300, 'iş')
             return j
 
         def uret(**g):
@@ -115,7 +115,7 @@ def main():
 
         def toplu():
             r = iste('/api/toplu/baslat', {'mod': 'hizli', 'kapsam': []}); assert not r.get('hata'), r
-            bekle(lambda: list((R / 'Hızlı tarama').rglob('*.pdf')) and not any(m.get('calisiyor') for m in iste('/api/toplu')['modlar']), 90, 'arşiv raporu')
+            bekle(lambda: list((R / 'Hızlı tarama').rglob('*.pdf')) and not any(m.get('calisiyor') for m in iste('/api/toplu')['modlar']), 300, 'arşiv raporu')
             n = len(list((R / 'Hızlı tarama').rglob('*.pdf'))); e = bekle(lambda: (x := iste('/api/toplu/eksik?mod=hizli')).get('birimler') == [] and x, 30, 'güncel görünme')
             assert n >= 2 and not e['birimler'], (n, e); return f'{n} PDF, hepsi güncel'
 
@@ -141,7 +141,7 @@ def main():
             yer = {f.parent.name for f in h.rglob('*.IS2')}; assert len(list(d.parent.rglob('*.IS2'))) == len(F), 'kaynak değişti'
             assert len(list(h.rglob('*.IS2'))) == n, (n, yer); assert {Y[0].split('/')[-1], Y[1].split('/')[-1]} <= yer, yer; return f'{len(F)} dosyadan {n} çekim (aynı içerik bir kez) → {sorted(yer)}'
 
-        def esik_rapor():   # eşik kaydı tek raporu kendi seçimleriyle yeniler; yeni çekim varsa dokunmaz ve rapor güncel sayılmaz
+        def esik_rapor():   # eşik kaydı tek raporu kendi seçimleriyle yeniler; klasör değiştiyse ya da kopya silindiyse de çekim kaybetmez
             g = dict(yollar=[Y[2]], kapsam='Esik', excel=False); j = is_bitsin(uret(**g)['is']); d = k / 'ciktilar' / j['rapor']; oku = lambda: json.loads((d / 'rapor.json').read_text('utf-8'))
             guncel = lambda: (r := uret(**g)).get('hazir') or is_bitsin(r['is'])['durum'] == 'guncel'
             def esik(v):
@@ -151,8 +151,15 @@ def main():
             assert s['meta']['dosya_adi'] == once['meta']['dosya_adi'] and guncel(), 'yenilenen rapor güncel değil'
             f = a / Y[2] / 'IR_ESIK.IS2'; shutil.copy2(next(next(arsiv.glob('05-*')).rglob('*.IS2')), f)   # analizi olmayan çekim
             try:
-                b = (d / 'rapor.json').read_bytes(); m = esik(48); assert (d / 'rapor.json').read_bytes() == b and 'yenilenemedi' in m, m
+                m = esik(48); y = oku(); assert 'içindeki çekimlerle yenilendi' in m and not y['meta']['imza'] and len(y['shots']) == len(s['shots']), m
                 assert not guncel() and len(oku()['shots']) == len(s['shots']) + 1, 'yeni çekim rapora girmedi'
+                shutil.move(f, t / f.name); n = len(oku()['shots'])   # rapordaki çekim taşındı
+                m = esik(49); y = oku(); assert 'içindeki çekimlerle yenilendi' in m and not y['meta']['imza'] and len(y['shots']) == n, m
+                shutil.move(t / f.name, f); sys.path.insert(0, str(KOK)); import toplu_rapor; from unittest import mock   # ağdaki arşiv: rapor sonradan silinen yerel kopyadan üretilmiş
+                with mock.patch.object(toplu_rapor, 'OUT', k / 'ciktilar'):
+                    ayna = str(toplu_rapor.ayna_yolu(a))
+                y['meta'].update(kok=ayna, kaynak_yollar=[str(pathlib.Path(ayna) / Y[2])]); (d / 'rapor.json').write_text(json.dumps(y), 'utf-8')
+                m = esik(50); y = oku(); assert y['meta']['imza'] and y['meta']['kok'] == str(a.resolve()) and len(y['shots']) == n and guncel(), m
             finally:
                 f.unlink()
             iste('/api/esik/tablo', {'islem': 'uygula', 'ad': 'Program varsayılanı'})

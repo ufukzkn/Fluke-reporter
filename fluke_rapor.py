@@ -1310,7 +1310,7 @@ def main(argv=None):
     mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '')
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
             and not parca_eksik(out, a.max_mb):
-        return guncel_cikis(out)
+        return guncel_cikis(out, not a.onbellekten)
     idx = Index(); diag = []
     adlar = pano_secim.kapsam(root, sources)   # adlar okunmadan önce: üretim sürerken yapılan seçim raporu eski saydırsın
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
@@ -1333,6 +1333,15 @@ def main(argv=None):
     idx.ortak_onden([row['sha'] for _, row in rows], key)   # paylaşılan analiz arşivi (toplu üretimde): paralel okuma
     onb = {i: idx.analysis(row['sha'], key) for i, (cap, row) in enumerate(rows, 1)}
     bekle = [i for i, v in onb.items() if v is None]
+    atla = set()
+    if a.onbellekten:   # rapordaki bir çekim artık bulunamıyorsa (taşınmış, silinmiş, okunamıyor) rapor eksik yazılmaz
+        kayip = {s['sha'] for s in (_ri.json_oku(out / 'rapor.json') or {}).get('shots') or []} - {r['sha'] for _, r in rows}
+        if kayip:
+            raise SystemExit(f'Rapordaki {len(kayip)} çekim arşivde bulunamadı.')
+    if a.onbellekten:   # üretimde de analiz edilemeyip rapora girmemiş çekim yenilemeyi durdurmaz; tanı kaydında kalır
+        eski = set((_ri.json_oku(out / 'rapor.json') or {}).get('kaynaklar') or [])
+        hatali = {x.get('yol') for x in _ri.json_oku(out / 'tani.json') or [] if x.get('durum') == 'Analiz hatası'} - eski
+        atla = {i for i in bekle if rows[i - 1][1]['yol'] in hatali}; bekle = [i for i in bekle if i not in atla]
     if a.onbellekten and (bekle or not rows):
         raise SystemExit(f'{len(bekle)} çekim yeni ya da yeniden analiz istiyor; rapor değiştirilmedi.' if rows else 'Çekimlere ulaşılamadı; rapor değiştirilmedi.')
     isci = max(1, min(a.isci, len(bekle)))
@@ -1356,6 +1365,8 @@ def main(argv=None):
             print(f'DURAKLATILDI {i - 1}/{len(rows)} (analizler önbellekte; devam edince kaldığı yerden sürer)', flush=True)
             sys.exit(3)
         an = onb.pop(i); kay = 'önbellek'
+        if i in atla:
+            diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'ayrıntı': 'önceki üretimde analiz edilemedi'}); continue
         if an is None:
             kay = 'yeni'
             if det is None and not a.hizli:
@@ -1402,7 +1413,8 @@ def main(argv=None):
         parcalara_bol(out, items, meta, idx, a.max_mb)
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
-    son_rapor(out)
+    if not a.onbellekten:   # eşik yenilemesi kullanıcının son ürettiği raporu değiştirmez
+        son_rapor(out)
     print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni - ortaktan} önbellekten, {ortaktan} ortak arşivden; '
           f'analiz {t_an:.0f} s), {time.time() - t0:.0f} s → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
@@ -1473,8 +1485,9 @@ def son_rapor(out):
     (OUT / '_son_rapor.txt').write_text(str(rapor_dosya(out, '.html')), encoding='utf-8')
 
 
-def guncel_cikis(out):
-    son_rapor(out)
+def guncel_cikis(out, son=True):
+    if son:
+        son_rapor(out)
     print(f'Rapor güncel (kaynak dosyalar, eşikler ve kod değişmedi); yeniden üretilmedi → {rapor_dosya(out, ".pdf" if PDF else ".xlsx")}')
 
 
@@ -1505,8 +1518,8 @@ def make_pdf(out, base):
 def rerender(out):
     """Raporu güncel eşiklerle, kayıtlı seçimleriyle (kaynak, tarama türü, PDF/Excel, parça sınırı, ad) yeniden üretir. Üretimin tek yolu
     main'dir; ayrı kopyası yeni çekimi atlayıp raporu yine de güncel damgalıyordu (22.12.2026). Yeni ya da yeniden analiz isteyen çekim
-    varsa rapora dokunulmaz (--onbellekten): eski eşikli olduğu için zaten "güncel değil" görünür, Rapor üret ile yenilenir."""
-    out = pathlib.Path(out).resolve(); d = json.loads((out / 'rapor.json').read_text(encoding='utf-8')); m = d['meta']
+    varsa ya da arşiv eksikse (ağ kapalı, pano taşınmış) rapor kayıtlı çekimleriyle yenilenir ve "güncel değil" görünür."""
+    out = pathlib.Path(out).resolve(); ham = (out / 'rapor.json').read_text(encoding='utf-8'); d = json.loads(ham); m = d['meta']
     kaynak = m.get('kaynak_yollar') or d.get('kaynaklar')
     if not kaynak:
         raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
@@ -1516,7 +1529,9 @@ def rerender(out):
         idx = Index(); var = {r['anahtar'].removeprefix(ANALIZ_SURUM + '|') for s in d.get('shots', []) for r in idx.q('SELECT anahtar FROM analiz WHERE sha=?', (s['sha'],))}
         if anahtar not in var and tek in var:
             anahtar = tek
-    kok = m.get('kok') or (_ri.json_oku(OUT / '_ayarlar.json') or {}).get('arsiv')   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
+    arsiv = (_ri.json_oku(OUT / '_ayarlar.json') or {}).get('arsiv'); kok = m.get('kok') or arsiv   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
+    if arsiv and kok != arsiv and _ayna_mi(kok, arsiv):   # ağdaki arşivin yerel kopyasından üretilmiş; kopya iş bitince silinir
+        kaynak = [str(pathlib.Path(arsiv) / pathlib.Path(k).relative_to(kok)) if pathlib.Path(k).is_relative_to(kok) else k for k in kaynak]; kok = arsiv
     tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
     if tur is None:
         raise SystemExit(f'Raporun modeli ({anahtar}) bu bilgisayarda yok; yeniden üretin.')
@@ -1527,7 +1542,51 @@ def rerender(out):
         parca_mb = 0
     secim = [x for ad, v in (('--kok', kok), ('--kapsam', m.get('kapsam')), ('--ad', m.get('ad')), ('--ad-ek', m.get('ad_ek')), ('--parca', m.get('parca')),
                              ('--limit', limit), ('--max-mb', parca_mb)) if v for x in [f'{ad}={v}']]
-    main([*kaynak, f'--cikti={out}', '--onbellekten', *tur, *secim, *([] if excel or not pdf else ['--excelsiz']), *([] if pdf or not excel else ['--pdfsiz'])])
+    try:
+        try:
+            if kok and not pathlib.Path(kok).is_dir():
+                raise SystemExit(f'Arşive ulaşılamadı ({kok}).')
+            main([*kaynak, f'--cikti={out}', '--onbellekten', *tur, *secim, *([] if excel or not pdf else ['--excelsiz']), *([] if pdf or not excel else ['--pdfsiz'])])
+        except (SystemExit, OSError) as e:
+            if isinstance(e, SystemExit) and not isinstance(e.code, str) or not (out / 'rapor.json').exists():   # duraklatma ya da yazarken hata
+                raise
+            _kayittan_yenile(out, d, anahtar + (f'|limit{limit}' if limit else ''), kok, kaynak, parca_mb, pdf or not excel, excel or not pdf, str(e).replace('; rapor değiştirilmedi', ''))
+    except BaseException:
+        if not (out / 'rapor.json').exists():   # yazarken durdu (ör. Excel dosyası açık): kayıt kalsın ki sonra yine yenilenebilsin
+            (out / 'rapor.json').write_text(ham, encoding='utf-8')
+        raise
+
+
+def _ayna_mi(kok, arsiv):
+    import toplu_rapor
+    return pathlib.Path(kok) in (toplu_rapor.ayna_yolu(pathlib.Path(arsiv)), toplu_rapor.ayna_yolu(pathlib.Path(arsiv).resolve()))
+
+
+def _kayittan_yenile(out, d, mkey, kok, kaynak, parca_mb, pdf, excel, neden):
+    """Arşivdeki dosyalara bakmadan, raporda kayıtlı çekimlerin hepsiyle ve eldeki analizlerle yeniler. İmza boş bırakılır: klasörün
+    şimdiki hâli bilinmediği için rapor güncel sayılmaz. Kayıtlı çekimlerden biri bile eksikse rapora dokunulmaz."""
+    global EXCEL, PDF
+    idx = Index(); items = []; sha = {s.get('source'): s['sha'] for s in d.get('shots') or []}
+    for yol in d.get('kaynaklar') or []:
+        r = idx.q('SELECT * FROM dosya WHERE yol=?', (yol,)); s = r and r[0]['sha']
+        an = idx.analysis(s, ANALIZ_SURUM + '|' + mkey.partition('|limit')[0]) if s and sha.get(yol, s) == s else None
+        if an is None:
+            raise SystemExit(f'{neden} {yol} için kayıtlı analiz de yok; rapor değiştirilmedi.')
+        try:
+            gorsel_tamamla(s, pathlib.Path(kok or '.') / yol)
+        except Exception as e:  # noqa: BLE001
+            raise SystemExit(f'{neden} Çekim görüntüsü de hazırlanamadı ({yol}: {e}); rapor değiştirilmedi.') from e
+        items.append((r[0], an))
+    if not items:
+        raise SystemExit(f'{neden} Rapor değiştirilmedi.')
+    print(f'UYARI {neden} Rapor kayıtlı {len(items)} çekimiyle yenilendi, güncel sayılmayacak.', flush=True)
+    m = {**d['meta'], 'imza': '', 'kok': str(kok or ''), 'kaynak_yollar': kaynak, 'model_anahtari': mkey}
+    if mkey.partition('|limit')[0] != (d['meta'].get('model_anahtari') or 'A_v12_tum').partition('|limit')[0]:
+        m['model'] = mkey.partition('|limit')[0]
+    EXCEL, PDF = excel, pdf
+    build(out, items, m, idx)
+    if parca_mb and PDF:
+        parcalara_bol(out, items, m, idx, parca_mb)
 
 
 def isci_modu():
