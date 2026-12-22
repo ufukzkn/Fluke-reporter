@@ -1,0 +1,242 @@
+"""Rapor imzası ve ad kuralları birebir sabit. Buradaki bir değer değişirse arşivdeki BÜTÜN raporlar "eski" sayılır ya da başka
+klasöre yazılmaya başlar: değişiklik bilerek yapıldıysa beklenen değeri güncelleyin, değilse kodu geri alın."""
+import hashlib
+import json
+import os
+import pathlib
+import unittest
+from unittest import mock
+
+import ortak
+import rapor_index as ri
+
+
+class Imza(ortak.Gecici):
+    def setUp(self):
+        super().setUp(); self.a = self.t / 'arsiv'; self.yama(ri, 'SURUM_IMZASI', b'a1|r1')
+        for ad, b, z in (('G/B/P1/IR_1.IS2', 3, 1000.4), ('G/B/P1/IR_2.is2', 5, 2000), ('G/B/P2/IR_3.IS2', 7, 3000), ('G/B/P2/not.txt', 9, 9)):
+            f = self.a / ad; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(b'x' * b); os.utime(f, (z, z))
+
+    def imza(self, *yol, model='hizli', esik=b'e', kok=True):
+        return ri.imza([str(self.a / y) for y in yol or ['G']], model, self.a if kok else None, esik)
+
+    def test_sabit_degerler(self):
+        self.assertEqual(self.imza(), IMZA['hepsi'])
+        self.assertEqual(self.imza('G/B/P1'), IMZA['tek pano'])
+        self.assertEqual(self.imza('G/B/P1/IR_1.IS2'), IMZA['tek dosya'])
+        self.assertEqual(self.imza(model='A_v12_tum'), IMZA['tam'])
+        self.assertEqual(self.imza('G/yok'), IMZA['bos'])
+
+    def test_kaynak_ozeti_bicimi(self):
+        h = mock.Mock(); self.assertEqual(ri.kaynak_ozetle(h, [str(self.a)], self.a), 3)   # yalnız IS2'ler
+        self.assertEqual(b''.join(c.args[0] for c in h.update.call_args_list), b'G/B/P1/IR_1.IS2|3|1000;G/B/P1/IR_2.is2|5|2000;G/B/P2/IR_3.IS2|7|3000;')
+
+    def test_neye_bagli(self):
+        ilk = self.imza()
+        self.assertEqual(self.imza('G/B/P2', 'G/B/P1'), ilk)      # sıra ve seçim biçimi önemsiz: aynı dosyalar
+        self.assertNotEqual(self.imza(model='hizli|limit3'), ilk); self.assertNotEqual(self.imza(esik=b'f'), ilk)
+        self.assertNotEqual(self.imza(kok=False), ilk)
+        f = self.a / 'G/B/P1/IR_1.IS2'; os.utime(f, (1000.3, 1000.3)); self.assertEqual(self.imza(), ilk)   # saniye altı fark sayılmaz (ağ kopyası)
+        os.utime(f, (1002, 1002)); self.assertNotEqual(self.imza(), ilk); os.utime(f, (1000, 1000)); self.assertEqual(self.imza(), ilk)
+        f.write_bytes(b'xxxx'); os.utime(f, (1000, 1000)); self.assertNotEqual(self.imza(), ilk)            # boyut
+        f.write_bytes(b'xxx'); os.utime(f, (1000, 1000)); (self.a / 'G/B/P2/yeni.IS2').write_bytes(b'1'); self.assertNotEqual(self.imza(), ilk)
+        (self.a / 'G/B/P2/yeni.IS2').unlink(); self.yama(ri, 'SURUM_IMZASI', b'a1|r2'); self.assertNotEqual(self.imza(), ilk)
+
+    def test_kopyadan_uretilen_ayni_imza(self):
+        import shutil
+        ilk = self.imza(); b = self.t / 'kopya'; shutil.copytree(self.a, b); self.assertEqual(ri.imza([str(b / 'G')], 'hizli', b, b'e'), ilk)
+
+    def test_arsiv_raporu_imzalari(self):   # ortak klasördeki rapor.json/dizin kaydı ile paylaşılan analiz klasörünün adı
+        import toplu_rapor as tr
+        self.yama(tr, 'SURUM_IMZASI', b'a1|r1'); self.yama(tr, 'esik_baytlari', lambda: b'e'); u = [self.a / 'G']
+        self.assertEqual((tr.ortak_imza(self.a, u, 'hizli'), tr.kaynak_imza(self.a, u), ri.OrtakAnaliz(self.t).klasor('a1|A').name), TOPLU)
+
+    def test_esik_verilmezse_dosyadan(self):
+        V = ri.ESIK_VARSAYILAN.read_bytes(); self.assertEqual(ri.esik_baytlari(), V); self.assertEqual(self.imza(esik=None), self.imza(esik=V))
+        ri.ESIK_KULLANICI.write_bytes(b'{"ortam": {"izle": 12}}'); self.assertEqual(ri.esik_baytlari(), V + b'{"ortam": {"izle": 12}}')
+        self.assertNotEqual(self.imza(esik=None), self.imza(esik=V))
+
+    def test_eski_rapor_imzasinin_bilesenleri(self):   # formül bağımsız olarak yeniden kurulur
+        h = hashlib.sha256(b'M'); h.update(b'E'); h.update(b'a1|r1'); h.update(b'G/B/P1/IR_1.IS2|3|1000;')
+        self.assertEqual(self.imza('G/B/P1/IR_1.IS2', model='M', esik=b'E'), h.hexdigest()[:20])
+
+
+class Surum(unittest.TestCase):
+    def test_surum_ve_varsayilan_esikler(self):
+        """Biri değişince arşivdeki bütün raporlar yeniden üretilir. Bilerek değiştirildiyse buradaki değeri de güncelleyin."""
+        self.assertEqual(ri.SURUM_IMZASI, SURUM)
+        self.assertEqual(ri.SURUM_IMZASI, f'{ri.ANALIZ_SURUM}|{ri.RAPOR_SURUM}'.encode())
+        self.assertEqual(hashlib.sha1(ri.ESIK_VARSAYILAN.read_bytes().replace(b'\r\n', b'\n')).hexdigest()[:12], ESIK_DOSYASI)
+
+
+class Guncel(ortak.Gecici):
+    """guncel_mi: raporun yeniden üretilip üretilmeyeceğine karar veren tek yer."""
+    def setUp(self):
+        super().setUp(); self.a = self.t / 'a'; self.y = [str(self.a / 'G')]; f = self.a / 'G/P/IR_1.IS2'; f.parent.mkdir(parents=True); f.write_bytes(b'1')
+        self.r = self.t / 'r'; self.r.mkdir(); self.yaz()
+
+    def yaz(self, **m):
+        import pano_secim
+        M = {'imza': ri.imza(self.y, 'hizli', self.a), 'dosya_adi': 'Rapor adı', 'adlar': pano_secim.kapsam(self.a, self.y), **m}
+        (self.r / 'rapor.json').write_text(json.dumps({'meta': M}), encoding='utf-8')
+        for x in ('.pdf', '.xlsx'):
+            (self.r / ('Rapor adı' + x)).write_bytes(b'1')
+
+    def g(self, model='hizli', **k):
+        return ri.guncel_mi(self.r, self.y, model, kok=self.a, **k)
+
+    def test_guncel(self):
+        self.assertTrue(self.g()); self.assertFalse(self.g('A_v12_tum'))
+        self.yaz(imza='0' * 20); self.assertFalse(self.g())
+
+    def test_istenen_bicim_yoksa(self):
+        (self.r / 'Rapor adı.xlsx').unlink(); self.assertFalse(self.g()); self.assertTrue(self.g(excel=False)); self.assertFalse(self.g(pdf=False))
+        self.yaz(); (self.r / 'Rapor adı.pdf').unlink(); self.assertFalse(self.g()); self.assertTrue(self.g(pdf=False))
+
+    def test_bozuk_ya_da_yok(self):
+        (self.r / 'rapor.json').write_text('{"meta": ', encoding='utf-8'); self.assertFalse(self.g())
+        (self.r / 'rapor.json').unlink(); self.assertFalse(self.g())
+
+    def test_kaynak_esik_ve_adlar(self):
+        ri.ESIK_KULLANICI.write_text('{}', encoding='utf-8'); self.assertFalse(self.g()); ri.ESIK_KULLANICI.unlink(); self.assertTrue(self.g())
+        self.yaz(adlar={'liste': 'x', 'secim': 'baska'}); self.assertFalse(self.g()); self.yaz()
+        (self.a / 'G/P/IR_2.IS2').write_bytes(b'2'); self.assertFalse(self.g())
+
+    def test_elle_eleman_yalniz_tam_raporu_eskitir(self):
+        with mock.patch.object(ri, '_elle_kapsam', return_value={'sha': 'anahtar'}):
+            self.assertTrue(self.g())
+            self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a)); self.assertFalse(self.g('A_v12_tum'))
+            self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a), elle={'sha': 'anahtar'}); self.assertTrue(self.g('A_v12_tum'))
+
+
+class Adlar(unittest.TestCase):
+    """Rapor klasörü ve dosya adları: değişirse aynı seçim yeni klasöre yazılır, eskisi arşivde sahipsiz kalır."""
+    def test_konum_adi(self):
+        a = ('Üretim 4', '7- PRES VE KURUTMALAR BÖLGESİ', 'OCT-07005'); b = ('Üretim 4', '7- PRES VE KURUTMALAR BÖLGESİ', 'OCT-07006')
+        self.assertEqual(ri.konum_adi([a, a]), 'Üretim 4 - Pres ve Kurutmalar Bölgesi - OCT-07005')
+        self.assertEqual(ri.konum_adi([a, b]), 'Üretim 4 - Pres ve Kurutmalar Bölgesi - 2 pano')
+        self.assertEqual(ri.konum_adi([a, ('Üretim 4', '8- FIRIN', 'X')]), 'Üretim 4 - 2 alan - 2 pano')
+        self.assertEqual(ri.konum_adi([a, ('Üretim 2', '', 'X')]), 'Üretim 2 + Üretim 4 - 2 pano')
+        self.assertEqual(ri.konum_adi([(f'G{i}', '', 'X') for i in range(4)]), '4 grup - 4 pano')
+        self.assertEqual(ri.konum_adi([('ADP–Kompanzasyon', '—', 'U1-TR11ADP1')]), 'ADP–Kompanzasyon - U1-TR11ADP1')
+        self.assertEqual(ri.konum_adi([('G', 'G', 'a/b:c')]), 'G - a-b-c')
+
+    def test_baslik_ve_alan(self):
+        for x, y in (('ISITMA VE İKLİMLENDİRME', 'Isıtma ve İklimlendirme'), ('VE İLE', 'Ve ile'), ('ÇİMENTO DA', 'Çimento da')):
+            self.assertEqual(ri.tr_baslik(x), y)
+        for x, y in (('7- PRES VE KURUTMALAR BÖLGESİ', 'Pres ve Kurutmalar Bölgesi'), ('OCT-TR23', 'OCT-TR23'), ('06. Fırın', 'Fırın'), ('12', '12'), ('', ''), (None, '')):
+            self.assertEqual(ri.alan_adi(x), y)
+
+    def test_dosya_adlari(self):
+        self.assertEqual(ri.dosya_guvenli('a<b>c:d"e/f\\g|h?i*. '), 'a-b-c-d-e-f-g-h-i-'); self.assertEqual(len(ri.dosya_guvenli('x' * 300)), 150)
+        for x, y in (('  Ocak   ayı / fırın. ', 'Ocak ayı - fırın'), ('con', 'con raporu'), ('LPT1.x', 'LPT1.x raporu'), ('', ''), (None, ''), ('a\tb\nc', 'a b c')):
+            self.assertEqual(ri.dosya_adi_temizle(x), y)
+        self.assertEqual(ri.dosya_adi_temizle('a' * 79 + ' b'), 'a' * 79)   # kesilince sonda boşluk kalmaz
+
+    def test_okunur_kod(self):
+        for x, y in (('Ü2-90001', 'Ü2-90001'), ('%7B%22EQUNR%22%3A%22123%22%7D', 'Ekipman 123'), ('https%3A%2F%2Fwww.ornek.com%2Fx', 'QR bağlantısı (ornek.com)'),
+                     ('a%20b', 'a b'), (None, '')):
+            self.assertEqual(ri.kod_okunur(x), y)
+
+
+class Klasor(ortak.Gecici):
+    def rapor(self, ad, m=None, kaynaklar=None):
+        d = self.out / ad; d.mkdir(parents=True, exist_ok=True)
+        if m is not None:
+            (d / 'rapor.json').write_text(json.dumps({'meta': m}), encoding='utf-8')
+        if kaynaklar is not None:
+            (d / 'kaynaklar.txt').write_text('\n'.join(kaynaklar), encoding='utf-8')
+        return d
+
+    def test_klasor_sec(self):
+        A, B = [r'C:\a\G\1', r'C:\a\G\2'], [r'C:\a\G\3']; ek = self.out / f"R ({hashlib.sha1('|'.join(sorted(B)).encode()).hexdigest()[:6]})"
+        self.assertEqual(ri.klasor_sec('R', A), self.out / 'R'); self.assertEqual(ri.klasor_sec('R', B, mesgul={'R'}), ek)
+        self.rapor('R', {'kaynak_yollar': A, 'kok': r'C:\a'})
+        self.assertEqual(ri.klasor_sec('R', A[::-1]), self.out / 'R'); self.assertEqual(ri.klasor_sec('R', B), ek)
+        self.assertEqual(ri.klasor_sec('R', [r'D:\yerel\G\1', r'D:\yerel\G\2'], r'D:\yerel'), self.out / 'R')   # ağ yolu ile yerel kopyası aynı seçim
+        self.assertEqual(ri.klasor_sec('R', [r'D:\yerel\G\1'], r'D:\yerel').name[:3], 'R (')
+        self.rapor('E', {}); self.assertEqual(ri.klasor_sec('E', B), self.out / 'E')   # kaynak kaydı olmayan eski rapor
+
+    def test_yarim_kalan_klasor(self):
+        a = self.t / 'a'; self.rapor('Y', kaynaklar=['G/1']); self.assertEqual(ri.klasor_sec('Y', [str(a / 'G/1')], a), self.out / 'Y')
+        self.assertNotEqual(ri.klasor_sec('Y', [str(a / 'G/2')], a), self.out / 'Y')
+
+    def test_rapor_dosya(self):
+        d = self.rapor('D', {'dosya_adi': 'Uzun ad'}); self.assertEqual(ri.rapor_dosya(d, '.pdf'), d / 'rapor.pdf')
+        (d / 'Uzun ad.pdf').write_bytes(b''); self.assertEqual(ri.rapor_dosya(d, '.pdf'), d / 'Uzun ad.pdf')
+        self.assertEqual(ri.rapor_dosya(self.t / 'yok', '.xlsx'), self.t / 'yok' / 'rapor.xlsx')
+
+    def test_parca_eksik(self):
+        d = self.rapor('P', {'dosya_adi': 'x'}); p = d / 'x.pdf'; p.write_bytes(b'0' * 2_000_000); f = d / ri.PARCA_ISARET; E = lambda mb=1: ri.parca_eksik(d, mb)
+        self.assertEqual((E(), E(0), E(2), E(3)), (True, False, False, False))
+        f.write_text(json.dumps({'max_mb': 1, 'dosyalar': ['a.pdf']})); self.assertTrue(E()); (d / 'a.pdf').write_bytes(b''); self.assertFalse(E())
+        self.assertTrue(E(1.5))   # sınır değişti
+        f.write_text(json.dumps({'max_mb': 1, 'bolunemez': True})); self.assertFalse(E()); self.assertTrue(E(1.5)); f.write_text('{'); self.assertTrue(E())
+        self.assertFalse(ri.parca_eksik(self.t / 'yok', 1)); self.assertFalse(ri.parca_eksik(None, 1))
+
+
+class Kimlik(ortak.Gecici):
+    def test_model_anahtari(self):
+        import arayuz_isler
+        self.assertEqual([arayuz_isler.model_anahtari(*x) for x in ((True, False), (True, True), (False, False), (False, True))], MODEL)
+
+
+
+class OrtakAnalizTest(ortak.Gecici):
+    """Bilgisayarlar arası paylaşılan analizler: ilk yazan kalır, bozuk ya da başka sürüm kullanılmaz, ağ koparsa yerel çalışır."""
+    AN = {'surum': 'a1', 'align': 'kabul', 'dets': [], 'peaks': []}
+
+    def test_ilk_yazan_kalir(self):
+        A, B = ri.OrtakAnaliz(self.t / 'o'), ri.OrtakAnaliz(self.t / 'o'); B.hazirla('a1|M', None)
+        A.yaz('s1', 'a1|M', {**self.AN, 'k': 1}); A.bekle(); B.yaz('s1', 'a1|M', {**self.AN, 'k': 2}); B.bekle()
+        C = ri.OrtakAnaliz(self.t / 'o'); self.assertEqual(C.oku('s1', 'a1|M')['k'], 1); self.assertIsNone(C.oku('s2', 'a1|M')); self.assertIsNone(C.oku('s1', 'a1|M|hizli'))
+        self.assertEqual([p.name for p in C.klasor('a1|M').glob('*.tmp')], [])
+
+    def test_gecersiz(self):
+        o = ri.OrtakAnaliz(self.t / 'o'); d = o.klasor('a1|M'); d.mkdir(parents=True)
+        (d / 'yarim.json').write_text('{"surum"'); (d / 'eski.json').write_text(json.dumps({**self.AN, 'surum': 'a0'}))
+        self.assertIsNone(o.oku('yarim', 'a1|M')); self.assertIsNone(o.oku('eski', 'a1|M')); o.yaz('x', 'a1|M', {'surum': 'a1'}); o.bekle(); self.assertFalse((d / 'x.json').exists())
+
+    def test_yazilamazsa_kapanir(self):
+        (self.t / 'dosya').write_text('x'); o = ri.OrtakAnaliz(self.t / 'dosya')   # klasör olamaz: her yazma hata
+        for i in range(6):
+            o.yaz(f's{i}', 'a1|M', self.AN); o.bekle()
+        self.assertTrue(o.kapali); self.assertIsNone(o.oku('s0', 'a1|M'))
+
+
+class Indeks(ortak.Gecici):
+    AN = {'surum': 'a1', 'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 2, 'dets': [], 'notes': ['n']}
+
+    def setUp(self):
+        super().setUp(); self.i = ri.Index(); self.addCleanup(self.i.db.close)
+
+    def test_hizli_tamin_yerini_almaz(self):
+        i = self.i; i.put_analysis('ab1', 'a1|M', {**self.AN, 'k': 'tam'}); i.put_analysis('ab1', 'a1|hizli', {**self.AN, 'k': 'hizli'})
+        self.assertEqual((i.analysis('ab1', 'a1|M')['k'], i.analysis('ab1', 'a1|hizli')['k'], i.load_analysis('ab1')['k']), ('tam', 'hizli', 'tam'))
+        self.assertIsNone(i.analysis('ab1', 'a2|M')); self.assertIsNone(i.analysis('ab1', 'a2|hizli')); self.assertIsNone(i.analysis('yok', 'a1|M'))
+
+    def test_islem_ya_hep_ya_hic(self):
+        i = self.i; i.put_measurements('s', [(1, 'mcb', 'Otomat', 50, 5, 'İzle', '')])
+        with self.assertRaises(Exception):
+            i.put_measurements('s', [(1, 'mcb', 'Otomat', 50, 5, 'Acil', ''), (2,)])
+        self.assertEqual([r['sev'] for r in i.q('SELECT * FROM olcum')], ['İzle'])   # yarım yazma eskiyi silmez
+        i.put_measurements('s', []); self.assertEqual(i.q('SELECT * FROM olcum'), [])
+
+    def test_dosya_degisince_yeniden_okunur(self):
+        self.i.put_file('G/P/a.IS2', 5, 1.5, {'digest': 's', 'group': 'G', 'section': 'B', 'panel': 'P', 'title': 'T', 'date': None, 'asset': '', 'match': '', 'note': ''})
+        self.assertEqual(self.i.file('G/P/a.IS2', 5, 1.5)['sha'], 's'); self.assertIsNone(self.i.file('G/P/a.IS2', 6, 1.5)); self.assertIsNone(self.i.file('G/P/a.IS2', 5, 1.6))
+
+    def test_rapor_kaydi(self):
+        self.i.put_report('R', 'K', ['a', 'b'], {'Acil': 2}); self.i.put_report('R', 'K', ['c'], {'İzle': 1})
+        r = self.i.q('SELECT * FROM rapor')[0]; self.assertEqual((r['cekim'], r['acil'], r['oncelikli'], r['izle']), (1, 0, 0, 1))
+        self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
+
+
+SURUM = b'a8-2026-12-19|r9-2026-12-22'
+ESIK_DOSYASI = 'a3fbf9398687'
+IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
+MODEL = ['hizli', 'hizli', 'A_v12_tum', 'A_v12_tum+A_v13L+A_v15']
+TOPLU = ('258cd0fc4405b04926e1', ('523c29819af07e65454e', 3), '084a39caa1e127f7')
+
+if __name__ == '__main__':
+    unittest.main()

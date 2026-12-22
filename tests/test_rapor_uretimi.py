@@ -1,0 +1,296 @@
+"""Rapor üretimi baştan sona (fluke_rapor.main / rerender) uydurma arşivle. Gerçek IS2 okuma, analiz, HTML ve Excel çalışır;
+yalnız Edge'in PDF yazması ve model yerine sahtesi konur (gerçek PDF: tests/agir_edge.py)."""
+import contextlib
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sys
+import unittest
+
+from openpyxl import load_workbook
+
+import ortak
+import fluke_rapor as fr
+import rapor_index as ri
+
+P1, P2, P3 = list(ortak.PANOLAR)
+
+
+class Uretim(ortak.Gecici):
+    TUR = ['--hizli']
+
+    def setUp(self):
+        super().setUp(); ortak.sicaklik_hatirla(self); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.out / 'Rapor'; self.pdfler = []; self.mb = 0
+        self.yama(fr, 'make_pdf', self.pdf_yaz); self.yama(fr, 'EXCEL', True); self.yama(fr, 'PDF', True); self.yama(fr, 'DURAKLAT', None); self.yama(fr, 'ESIK', fr.ESIK)
+        self.kaynak = [P1.split('/')[0]]
+
+    def pdf_yaz(self, out, base):
+        """Sahte PDF: boyutu çekim sayısıyla artar (self.mb: çekim başına MB)."""
+        n = (out / f'{base}.html').read_text(encoding='utf-8').count('class="card shot') or len(list((out / 'img').glob('*_v.jpg')))
+        self.pdfler.append(base); (out / f'{base}.pdf').write_bytes(b'%PDF' + b'0' * int(n * self.mb * 1e6))
+
+    def uret(self, *ek, kaynak=None, cikti=True):
+        s = io.StringIO()
+        with contextlib.redirect_stdout(s):
+            fr.main([*[str(self.a / k) for k in kaynak or self.kaynak], '--kok', str(self.a), '--isci', '1', *self.TUR, *([f'--cikti={self.r}'] if cikti else []), *ek])
+        return s.getvalue()
+
+    def j(self, r=None):
+        return json.loads(((r or self.r) / 'rapor.json').read_text(encoding='utf-8'))
+
+    def adlar(self, r=None):
+        return sorted(p.name for p in (r or self.r).iterdir() if p.is_file())
+
+    def iz(self, d=None):
+        return {p.relative_to(d or self.r).as_posix(): (p.stat().st_mtime_ns, p.read_bytes()) for p in (d or self.r).rglob('*') if p.is_file()}
+
+    def bulgular(self, r=None):
+        return [(s['panel'], [(f['sev'], f['tmax']) for f in s['findings']]) for s in self.j(r)['shots']]
+
+    def esik(self, **siniflar):
+        ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {k: {'mutlak': v} for k, v in siniflar.items()}}), encoding='utf-8')
+
+
+AD = 'Üretim 2 - Deneme Bölgesi - 2 pano - Termal hızlı tarama 2026-12-01'
+
+
+class Hizli(Uretim):
+    def test_icerik(self):
+        once = self.iz(self.a); y = self.uret('--kapsam', 'Deneme'); self.assertEqual(self.iz(self.a), once)   # arşive hiç yazılmaz
+        self.assertIn('3 çekim (3 yeni analiz', y); self.assertEqual(self.adlar(), sorted([AD + x for x in ('.pdf', '.xlsx', '.html')] + ['rapor.json']))
+        d = self.j(); m = d['meta']; self.assertEqual(self.bulgular(), [('Ü2-90001', [('Acil', 95.0)]), ('Ü2-90001', []), ('Ü2-90002', [('Öncelikli', 80.0)])])
+        self.assertEqual({k: m[k] for k in ('kapsam', 'model', 'model_anahtari', 'parca', 'ad', 'ad_ek', 'konum', 'dosya_adi', 'kok', 'kaynak_yollar', 'elle', 'tarih_araligi')},
+                         {'kapsam': 'Deneme', 'model': 'yok (hızlı tarama)', 'model_anahtari': 'hizli', 'parca': '', 'ad': '', 'ad_ek': '', 'konum': 'Üretim 2 - Deneme Bölgesi - 2 pano',
+                          'dosya_adi': AD, 'kok': str(self.a), 'kaynak_yollar': [str(self.a / self.kaynak[0])], 'elle': {}, 'tarih_araligi': 'Çekimler 2026-12-01 – 2026-12-01'})
+        self.assertEqual(m['imza'], ri.imza(m['kaynak_yollar'], 'hizli', self.a)); self.assertRegex(m['uretim'], r'^\d\d\.\d\d\.\d{4} \d\d:\d\d$'); self.assertEqual(set(m['adlar']), {'liste', 'secim'})
+        self.assertEqual(d['kaynaklar'], [f'{P1}/IR_90001.IS2', f'{P1}/IR_90002.IS2', f'{P2}/IR_90003.IS2'])
+        s = d['shots'][0]; self.assertEqual({k: s[k] for k in ('group', 'section', 'panel', 'title', 'date', 'source', 'file', 'tmax', 'tmin', 'amb', 'align', 'verified', 'suspect', 'emis')},
+            {'group': 'Üretim 2', 'section': '90- DENEME BÖLGESİ', 'panel': 'Ü2-90001', 'title': 'Deneme panosu 001', 'date': '2026-12-01 10:00:00', 'source': f'{P1}/IR_90001.IS2',
+             'file': 'IR_90001.IS2', 'tmax': 95.0, 'tmin': 30.0, 'amb': 30.0, 'align': 'atlandi', 'verified': True, 'suspect': False, 'emis': .95})
+        self.assertEqual(s['sha'], hashlib.sha256((self.a / s['source']).read_bytes()).hexdigest())
+
+    def test_excel_ve_html_raporla_ayni(self):
+        self.uret(); w = load_workbook(self.r / (AD + '.xlsx')); self.addCleanup(w.close); self.assertEqual(w.sheetnames, ['Özet', 'Bulgular', 'Görseller', 'Çekimler', 'Eşik tablosu'])
+        B = list(w['Bulgular'].values); self.assertEqual(B[0], ('Kritiklik', 'Pano', 'Pano adı', 'Grup', 'Alan', 'Dosya', 'Tarih', 'Eleman / yer', 'Tmax °C', 'ΔT ortam °C', 'Gerekçe', 'Görsel'))
+        self.assertEqual([(r[0], r[1], r[2], r[5], r[8], r[9]) for r in B[1:]], [('Acil', 'Ü2-90001', 'Deneme panosu 001', 'IR_90001.IS2', 95, 65), ('Öncelikli', 'Ü2-90002', 'Deneme panosu 002', 'IR_90003.IS2', 80, 50)])
+        self.assertEqual([(r[4], r[7], r[12], r[13]) for r in list(w['Çekimler'].values)[1:]], [('IR_90001.IS2', 95, 1, 'Acil'), ('IR_90002.IS2', 30, 0, 'Normal'), ('IR_90003.IS2', 80, 1, 'Öncelikli')])
+        O = list(w['Özet'].values); self.assertEqual(O[1][0], '3 çekim · Acil: 1 · Öncelikli: 1'); self.assertEqual([(r[0], r[4], r[5], r[6], r[7], r[8]) for r in O[4:6]], [('Ü2-90001', 2, 1, None, None, 'Acil'), ('Ü2-90002', 1, None, 1, None, 'Öncelikli')])
+        self.assertEqual(len(w['Görseller']._images), 6); self.assertEqual(next(r for r in w['Eşik tablosu'].values if str(r[0]).startswith('Genel'))[1:4], tuple(fr.ESIK['siniflar']['_genel']['mutlak']))
+        h = (self.r / (AD + '.html')).read_text(encoding='utf-8')
+        for x in ('Ü2-90001', 'Ü2-90002', 'IR_90002.IS2', 'Acil bulgular (1 çekim)', '95.0 °C', f'<title>{AD}</title>'):
+            self.assertIn(x, h)
+        self.assertNotIn('Ü3-91001', h); self.assertNotIn('src="img/', h)   # görseller gömülü: tek dosya paylaşılabilir
+
+    def test_guncel_rapor_yeniden_uretilmez(self):
+        self.uret(); once = self.iz(); y = self.uret(); self.assertIn('Rapor güncel', y); self.assertEqual(self.iz(), once); self.assertEqual(len(self.pdfler), 1)
+        self.uret('--zorla'); self.assertEqual(len(self.pdfler), 2)
+
+    def test_yeni_degisen_silinen_cekim(self):
+        self.uret(); say = []; asil = fr.analyze; self.yama(fr, 'analyze', lambda *a, **k: say.append(1) or asil(*a, **k))
+        f = ortak.is2_yap(self.a / P2 / 'IR_90009.IS2', 30, ((100, 100, 91),), ek='yeni'); self.uret(); self.assertEqual(len(say), 1)   # öbürleri önbellekten
+        self.assertEqual(self.bulgular()[-1], ('Ü2-90002', [('Acil', 91.0)]))
+        ortak.is2_yap(f, 30, ((100, 100, 61),), ek='degisti', zaman=ortak.ZAMAN + 60); self.uret(); self.assertEqual(self.bulgular()[-1], ('Ü2-90002', [('İzle', 61.0)]))
+        f.unlink(); self.uret(); self.assertEqual(len(self.j()['shots']), 3); self.assertEqual(len(say), 2)
+
+    def test_bicimler(self):
+        self.uret('--excelsiz'); self.assertEqual(self.adlar(), sorted([AD + '.pdf', AD + '.html', 'rapor.json'])); self.assertIn('Rapor güncel', self.uret('--excelsiz'))
+        self.uret(); self.assertIn(AD + '.xlsx', self.adlar()); self.assertIn('Rapor güncel', self.uret('--pdfsiz'))
+        self.uret('--pdfsiz', '--zorla'); self.assertEqual(self.adlar(), sorted([AD + '.xlsx', AD + '.html', 'rapor.json']))   # istenmeyenin bayat kopyası kalmaz
+        once = self.iz(); self.assertRaises(SystemExit, self.uret, '--pdfsiz', '--excelsiz'); self.assertEqual(self.iz(), once)
+
+    def test_pdf_cikmazsa_guncel_sayilmaz(self):
+        self.yama(fr, 'make_pdf', lambda *a: None); self.uret(); self.yama(fr, 'make_pdf', self.pdf_yaz); self.assertNotIn('Rapor güncel', self.uret()); self.assertIn(AD + '.pdf', self.adlar())
+
+    def test_esik_degisimi(self):
+        self.uret(); self.esik(_genel=[60, 96, 99]); y = self.uret(); self.assertNotIn('Rapor güncel', y); self.assertIn('0 yeni analiz, 3 önbellekten', y)
+        self.assertEqual([b for _, b in self.bulgular()], [[('İzle', 95.0)], [], [('İzle', 80.0)]])
+        w = load_workbook(self.r / (AD + '.xlsx'), read_only=True); self.addCleanup(w.close); self.assertEqual([r[0] for r in w['Bulgular'].values], ['Kritiklik', 'İzle', 'İzle'])
+
+    def test_uretim_surerken_esik_degisirse_rapor_eski_sayilir(self):
+        def pdf(o, b):
+            self.pdf_yaz(o, b); self.esik(_genel=[60, 96, 99])
+        self.yama(fr, 'make_pdf', pdf); self.uret(); self.assertFalse(ri.guncel_mi(self.r, self.j()['meta']['kaynak_yollar'], 'hizli', kok=self.a))
+
+    def test_arsiv_yoksa_rapora_dokunulmaz(self):
+        self.uret(); once = self.iz(); os.rename(self.a, self.t / 'gitti'); (self.a / '01-PANO LİSTELERİ').mkdir(parents=True)
+        for ek in ((), ('--zorla',)):
+            with self.assertRaises(SystemExit) as c:
+                self.uret(*ek)
+            self.assertIn('rapor üretilmedi', str(c.exception)); self.assertEqual(self.iz(), once)
+
+    def test_bozuk_is2_atlanir(self):
+        (self.a / P1 / 'IR_90001.IS2').write_bytes(b'yarim'); self.uret(); self.assertEqual(len(self.j()['shots']), 2)
+        self.assertEqual([(x['durum'], x['yol']) for x in json.loads((self.r / 'tani.json').read_text(encoding='utf-8')) if x['durum'] == 'Okunamadı'], [('Okunamadı', f'{P1}/IR_90001.IS2')])
+        for f in (self.a / P2).glob('*'):
+            f.write_bytes(b'yarim')
+        with self.assertRaises(SystemExit) as c:
+            self.uret(kaynak=[P2], cikti=False)
+        self.assertIn('1 dosya okunamadı', str(c.exception))
+
+    def test_ayni_dosyanin_kopyasi_bir_kez(self):
+        shutil.copy2(self.a / P1 / 'IR_90001.IS2', self.a / P1 / 'IR_90001 (2).IS2'); self.uret(); self.assertEqual(len(self.j()['shots']), 3); self.assertEqual(len(self.j()['kaynaklar']), 4)
+
+    def test_duraklat_ve_devam(self):
+        self.r.mkdir(); (self.r / '_duraklat').write_text(''); s = io.StringIO()
+        with contextlib.redirect_stdout(s), self.assertRaises(SystemExit) as c:
+            self.uret()
+        self.assertEqual(c.exception.code, 3); self.assertEqual(self.adlar(), []); self.uret(); self.assertTrue((self.r / 'rapor.json').exists())
+
+    def test_raporun_ortasinda_durursa_eski_pdf_kalir_ama_guncel_sayilmaz(self):
+        self.uret(); eski = (self.r / (AD + '.pdf')).read_bytes(); self.esik(_genel=[60, 96, 99])
+
+        def pdf(o, b):
+            raise fr.Duraklatildi('PDF')
+        self.yama(fr, 'make_pdf', pdf); self.assertRaises(fr.Duraklatildi, self.uret); self.assertEqual((self.r / (AD + '.pdf')).read_bytes(), eski)
+        self.assertFalse((self.r / 'rapor.json').exists()); self.yama(fr, 'make_pdf', self.pdf_yaz); self.uret(); self.assertEqual(self.bulgular()[0][1], [('İzle', 95.0)])
+
+    def test_ad_secenekleri(self):
+        self.uret(cikti=False); self.assertTrue((self.out / 'Üretim 2 - Deneme Bölgesi - 2 pano - hızlı tarama' / (AD + '.pdf')).exists())   # klasör adı konumdan
+        self.uret('--ad', 'Kazan bakımı', '--ad-ek= (ab12cd)', '--parca', '2/3'); self.assertEqual(self.j()['meta']['dosya_adi'], 'Kazan bakımı (ab12cd) - Termal hızlı tarama 2026-12-01 - Part 2')
+        self.assertIn('part 2/3', (self.r / 'Kazan bakımı (ab12cd) - Termal hızlı tarama 2026-12-01 - Part 2.html').read_text(encoding='utf-8'))
+        self.uret('--ad', 'Yeni', '--zorla'); self.assertEqual({f.split(' - ')[0] for f in self.adlar() if f != 'rapor.json'}, {'Yeni'})   # eski adlı çıktı kalmaz
+
+    def test_liste_dosyasi_ve_limit(self):
+        l = self.t / 'l.txt'; l.write_text(f'{P2}\n\n{P3}\n', encoding='utf-8'); s = io.StringIO()
+        with contextlib.redirect_stdout(s):
+            fr.main(['--liste', str(l), '--kok', str(self.a), '--isci', '1', '--hizli', f'--cikti={self.r}'])
+        self.assertEqual([s['panel'] for s in self.j()['shots']], ['Ü2-90002', 'Ü3-91001']); self.assertEqual(self.j()['meta']['konum'], 'Üretim 2 + Üretim 3 - 2 pano')
+        self.uret('--limit', '1', '--zorla'); self.assertEqual((len(self.j()['shots']), self.j()['meta']['model_anahtari']), (1, 'hizli|limit1'))
+        with self.assertRaises(SystemExit):
+            fr.main(['--hizli'])
+
+    def test_yalniz_analiz(self):
+        y = self.uret('--yalniz-analiz', kaynak=[f'{P1}/IR_90001.IS2'], cikti=False); sha = re.search(r'^ANALIZ (\w{64})$', y, re.M)[1]
+        self.assertTrue((ri.cache_dir(sha) / 'analiz_hizli.json').exists()); self.assertEqual([p.name for p in self.out.glob('*/rapor.json')], [])
+
+    def test_indekse_yazilanlar(self):
+        self.uret(); i = ri.Index(); self.addCleanup(i.db.close); r = i.q('SELECT * FROM rapor')[0]
+        self.assertEqual((r['ad'], r['cekim'], r['acil'], r['oncelikli'], r['izle']), ('Rapor', 3, 1, 1, 0)); self.assertEqual(len(i.q('SELECT * FROM rapor_oge')), 3)
+        self.assertEqual(i.q('SELECT * FROM olcum'), [])   # hızlı tarama, Bulgular sayfasındaki tam ölçümlerin yerini almaz
+
+    def test_supheli_sicaklik(self):
+        ortak.is2_yap(self.a / P2 / 'IR_90003.IS2', 70, ((300, 300, 120),)); ortak.is2_yap(self.a / P1 / 'IR_90002.IS2', 30, ((300, 300, 95),), s=5.6); self.uret(); S = {s['file']: s for s in self.j()['shots']}
+        x = S['IR_90003.IS2']; self.assertEqual((x['findings'], x['suspect'], x['verified']), ([], True, False)); self.assertIn('Sıcaklık çözümü şüpheli', x['notes'][0])   # karenin en soğuğu 70 °C olamaz
+        y = S['IR_90002.IS2']; self.assertEqual((y['findings'][0]['sev'], y['verified']), ('Öncelikli', False)); self.assertTrue(any('DOĞRULANMADI' in n for n in y['notes']))   # doğrulanmamış sıcaklıkta Acil yok
+
+
+class Parcali(Uretim):
+    def setUp(self):
+        super().setUp(); self.mb = 1; self.kaynak = [P1.split('/')[0], P3.split('/')[0]]   # 4 çekim, 3 pano → ≈4 MB
+
+    def parcalar(self):
+        return sorted(p.name.rsplit(' - ', 1)[1] for p in self.r.glob('* - Part *.pdf'))
+
+    def test_bol(self):
+        y = self.uret('--max-mb', '2.5'); self.assertIn('PARCA 2 parça', y); self.assertEqual(self.parcalar(), ['Part 1.pdf', 'Part 2.pdf'])
+        ad = self.j()['meta']['dosya_adi']; self.assertTrue((self.r / f'{ad}.pdf').exists()); self.assertEqual(self.pdfler, [ad, f'{ad} - Part 1', f'{ad} - Part 2'])   # tam PDF de kalır
+        self.assertEqual(ri.json_oku(self.r / ri.PARCA_ISARET), {'max_mb': 2.5, 'dosyalar': [f'{ad} - Part 1.pdf', f'{ad} - Part 2.pdf']}); self.assertFalse((self.r / '_parcalar').exists())
+        self.assertEqual([round((self.r / f'{ad} - Part {i}.pdf').stat().st_size / 1e6) for i in (1, 2)], [2, 2])   # aynı panonun iki çekimi ayrılmaz
+        self.assertEqual((self.j()['meta']['parca'], len(self.j()['shots']), len(list(self.r.glob('*.xlsx')))), ('', 4, 1))
+        i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual([x['ad'] for x in i.q('SELECT ad FROM rapor')], ['Rapor'])
+
+    def test_guncel_ve_eksik_parca(self):
+        self.uret('--max-mb', '2.5'); self.assertIn('Rapor güncel', self.uret('--max-mb', '2.5')); self.assertIn('Rapor güncel', self.uret())
+        next(self.r.glob('* - Part 2.pdf')).unlink(); self.assertNotIn('Rapor güncel', self.uret('--max-mb', '2.5')); self.assertEqual(len(self.parcalar()), 2)
+        self.uret('--max-mb', '1.5'); self.assertEqual(self.parcalar(), ['Part 1.pdf', 'Part 2.pdf', 'Part 3.pdf'])
+        self.uret('--zorla'); self.assertEqual((self.parcalar(), (self.r / ri.PARCA_ISARET).exists()), ([], False))   # parçasız istenince eski parçalar kalmaz
+
+    def test_sinir_altinda_ve_tek_pano(self):
+        self.uret('--max-mb', '50'); self.assertEqual((self.parcalar(), (self.r / ri.PARCA_ISARET).exists()), ([], False))
+        r = self.r; self.r = self.out / 'Tek'; y = self.uret('--max-mb', '1', kaynak=[P1]); self.assertIn('tek pano bölünemez', y); self.assertEqual(self.parcalar(), [])
+        self.assertIn('Rapor güncel', self.uret('--max-mb', '1', kaynak=[P1])); self.r = r
+
+
+class Yenile(Uretim):
+    """Eşik değişince raporun önbellekten yenilenmesi: kayıtlı bütün seçimler korunur, yeni çekim varsa rapora dokunulmaz."""
+    def yenile(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            fr.rerender(self.r)
+
+    def test_secimler_korunur(self):
+        self.mb = 1; self.uret('--kapsam', 'K', '--ad', 'Benim', '--ad-ek= (1)', '--excelsiz', '--max-mb', '1.5'); once = self.j()['meta']; self.esik(_genel=[60, 96, 99]); self.yenile(); m = self.j()['meta']
+        self.assertEqual({k: m[k] for k in once if k not in ('imza', 'uretim')}, {k: once[k] for k in once if k not in ('imza', 'uretim')}); self.assertNotEqual(m['imza'], once['imza'])
+        self.assertEqual(self.bulgular()[0][1], [('İzle', 95.0)]); self.assertEqual((len(list(self.r.glob('*.xlsx'))), len(list(self.r.glob('* - Part *.pdf')))), (0, 2))
+        self.assertTrue(ri.guncel_mi(self.r, m['kaynak_yollar'], 'hizli', excel=False, kok=self.a))
+
+    def test_yalniz_excel_kalir(self):
+        self.uret('--pdfsiz', '--limit', '1'); self.esik(_genel=[60, 96, 99]); self.yenile(); self.assertEqual((len(self.j()['shots']), len(list(self.r.glob('*.pdf'))), len(list(self.r.glob('*.xlsx')))), (1, 0, 1))
+
+    def test_yeni_cekim_ya_da_arsiv_yoksa_dokunmaz(self):
+        self.uret(); self.esik(_genel=[60, 96, 99]); f = ortak.is2_yap(self.a / P2 / 'IR_90010.IS2', 30, ((50, 50, 99),), ek='y'); once = self.iz()
+        self.assertRaises(SystemExit, self.yenile); self.assertEqual(self.iz(), once); f.unlink()
+        os.rename(self.a / P1.split('/')[0], self.t / 'gitti'); self.assertRaises(SystemExit, self.yenile); self.assertEqual(self.iz(), once)
+
+    def test_bilinmeyen_model_ve_eski_bicim(self):
+        self.uret(); d = self.j(); d['meta']['model_anahtari'] = 'B_yok'; (self.r / 'rapor.json').write_text(json.dumps(d), encoding='utf-8'); self.assertRaises(SystemExit, self.yenile)
+        (self.r / 'rapor.json').write_text(json.dumps({'meta': {}}), encoding='utf-8'); self.assertRaises(SystemExit, self.yenile)
+
+
+class Tam(Uretim):
+    """Model yerine sahte tespit: 1. panoda sıcak kontaktör + soğuk otomat, hizalama birebir (fotoğraf 1280 → termal 768)."""
+    TUR = []
+
+    def setUp(self):
+        super().setUp(); self.tespit = [('contactor', [150, 150, 200, 200], .9), ('mcb', [300, 150, 350, 200], .8), ('mcb_row', [250, 100, 450, 225], .7)]; self.det = 0
+
+        def det(im):
+            self.det += 1; return list(self.tespit)
+        self.yama(fr, 'detektor', lambda w, c='oto': det); self.yama(fr.ta, 'hot_device_confirm', lambda *a: None)
+        self.yama(fr.ta, 'align', lambda v, k, T: dict(status='kabul', reason='', affine=(.6, 0, .6, 0), direct=None))
+
+    def test_eleman_bulgusu_ve_indeks(self):
+        self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman'], f['no'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 1, 95.0)])
+        self.assertEqual([(d['cls'], d.get('tmax')) for d in s['dets']], [('contactor', 95.0), ('mcb', 30.0), ('mcb_row', None)]); m = self.j()['meta']
+        self.assertEqual((m['model'], m['model_anahtari'], m['dosya_adi']), ('A_v12_tum', 'A_v12_tum', 'Üretim 2 - Deneme Bölgesi - 2 pano - Termal rapor 2026-12-01'))
+        i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual([(r['tur'], r['tmax'], r['sev']) for r in i.q('SELECT * FROM olcum WHERE sha=? ORDER BY no', (s['sha'],))], [('contactor', 95, 'Acil'), ('mcb', 30, 'Normal')])
+        self.assertEqual({(r['hiza'], r['anahtar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', ri.ANALIZ_SURUM + '|A_v12_tum')})
+
+    def test_hizli_ve_tam_karismaz(self):
+        self.uret(); n = self.det; self.assertEqual(n, 3); self.assertIn('0 yeni analiz', self.uret('--zorla')); self.assertEqual(self.det, n)
+        r, self.r = self.r, self.out / 'H'; self.TUR = ['--hizli']; self.uret(); self.assertEqual(self.bulgular()[0], ('Ü2-90001', [('Acil', 95.0)])); self.assertEqual(self.j()['shots'][0]['dets'], [])
+        i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual(len(i.q("SELECT * FROM olcum WHERE tur='contactor'")), 3); self.r = r; self.assertEqual(self.det, n)
+
+    def test_hizalanamayan(self):
+        self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='', affine=None, direct=None)); import hiza_ek
+        self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None); self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'S1 · hizalama yok')])
+        self.assertEqual(s['dets'], []); self.assertTrue(any('aynı anı göstermiyor' in n for n in s['notes']))
+
+    def test_elle_eklenen_eleman(self):
+        self.tespit = []; self.uret(); sha = self.j()['shots'][0]['sha']; self.assertEqual(self.j()['shots'][0]['findings'][0]['eleman'], 'S1 · eleman tanınamadı')
+        i = ri.Index(); self.addCleanup(i.db.close); i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?, 'Eksik eleman', 'kutu [150, 150, 200, 200] · tür: Kontaktör (contactor)', 'x')", (sha,)); i.db.commit()
+        self.assertNotIn('Rapor güncel', self.uret()); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'Kontaktör #1')]); self.assertIn('elle eklendi', s['findings'][0]['aciklama'])
+        self.assertEqual(list(self.j()['meta']['elle']), [sha]); self.assertIn('Rapor güncel', self.uret())
+        i.db.execute("UPDATE notlar SET durum='çözüldü'"); i.db.commit(); self.uret(); self.assertEqual(self.j()['shots'][0]['dets'], [])
+
+
+class Isci(Uretim):
+    def test_kalici_isci(self):
+        """Toplu üretimin kullandığı sözleşme: satır satır iş, günlük dosyası, 'SONUC <kod>'."""
+        L = [self.t / f'{i}.log' for i in range(3)]; tam = [str(self.a / P1), '--kok', str(self.a), '--isci', '1', '--hizli', f'--cikti={self.r}']; o = io.StringIO()
+        isler = [{'argv': tam, 'log': str(L[0])}, {'argv': [str(self.a / 'yok'), '--kok', str(self.a), '--hizli'], 'log': str(L[1])}, {'argv': tam + ['--zorla'], 'log': str(L[2])}]
+        self.yama(sys, 'stdin', io.StringIO('\n'.join(map(json.dumps, isler[:2])) + '\n\n'))
+        with contextlib.redirect_stdout(o):
+            fr.isci_modu()
+        self.assertEqual(o.getvalue(), 'SONUC 0\nSONUC 1\n'); self.assertIn('2 çekim (2 yeni', L[0].read_text(encoding='utf-8')); self.assertIn('rapor üretilmedi', L[1].read_text(encoding='utf-8'))
+        (self.r / '_duraklat').write_text(''); self.yama(sys, 'stdin', io.StringIO(json.dumps(isler[2]) + '\n')); o = io.StringIO()
+        with contextlib.redirect_stdout(o):
+            fr.isci_modu()
+        self.assertEqual(o.getvalue(), 'SONUC 3\n'); self.assertIn('DURAKLATILDI', L[2].read_text(encoding='utf-8'))
+
+
+class Okuma(ortak.Gecici):
+    """IS2'den sıcaklık okuma: raporun dayandığı sayı."""
+    def test_sicaklik(self):
+        T, b = fr.is2_temp.temperature(str(ortak.is2_yap(self.t / 'a.IS2', 25, ((200, 100, 88),)))); self.assertEqual(T.shape, (576, 768)); self.assertAlmostEqual(T[100, 200], 88, 1); self.assertAlmostEqual(T[400, 600], 25, 1)
+        self.assertEqual((b['extrapolated'], b['bozuk_satir'], b['emissivity']), (False, 0, .95)); self.assertTrue(fr.is2_temp.temperature(str(ortak.is2_yap(self.t / 'b.IS2', s=5.6)))[1]['extrapolated'])
+
+    def test_bozuk_satir(self):
+        import numpy as np
+        p = np.arange(12).reshape(4, 3); p[3, 1] = 32000; o, n = fr.is2_temp.bozuk_onar(p); self.assertEqual((n, o[3].tolist(), o[:3].tolist()), (1, [6, 7, 8], p[:3].tolist())); self.assertEqual(p[3, 1], 32000)
+
+
+if __name__ == '__main__':
+    unittest.main()

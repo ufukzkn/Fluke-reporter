@@ -1,0 +1,185 @@
+"""Hangi sıcaklık hangi seviyeyi alır: sınır değerlerinde, tür tür. Eşik tablosu elle verilir ki tablo değişince değil,
+kural bozulunca kalsın."""
+import copy
+import json
+import unittest
+from unittest import mock
+
+import ortak
+import arayuz_esik as ae
+import fluke_rapor as fr
+import ortak_esik as oe
+import rapor_index as ri
+
+TABLO = {'siniflar': {'_genel': {'mutlak': [60, 75, 90], 'ortam': False}, 'contactor': {'mutlak': [60, 75, 90], 'ortam': True},
+                      'mcb': {'mutlak': [55, 70, 85], 'ortam': True}, 'fan': {'mutlak': [50, 60, 70], 'ortam': True, 'benzer': False, 'faz': False}},
+         'ortam': {'izle': 11, 'oncelikli': 21, 'acil': 41}, 'benzer': {'izle': 4, 'oncelikli': 8, 'acil': 15}, 'fark_dusur': True}
+
+
+class Tablolu(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(fr, 'ESIK', copy.deepcopy(TABLO)); p.start(); self.addCleanup(p.stop)
+
+
+class Karar(Tablolu):
+    def j(self, *a, **k):
+        return fr.judge(*a, **k)[0]
+
+    def test_mutlak_sinirlar(self):
+        for t, s in ((59.9, None), (60, 'İzle'), (74.9, 'İzle'), (75, 'Öncelikli'), (89.9, 'Öncelikli'), (90, 'Acil'), (150, 'Acil')):
+            self.assertEqual(self.j('contactor', t, t), s, t); self.assertEqual(self.j('bilinmeyen_tur', t, t), s, t)
+
+    def test_ortam_farki(self):
+        J = self.j
+        self.assertEqual([J('contactor', 60, 60 - d) for d in (10.9, 11, 20.9, 21, 41, 60)], ['İzle', 'İzle', 'İzle', 'Öncelikli', 'Öncelikli', 'Öncelikli'])   # Acil yalnız mutlaktan
+        self.assertEqual([J('contactor', 59, 59 - d) for d in (11, 20.9, 21, 40.9, 41, 58)], [None, None, 'İzle', 'İzle', 'Öncelikli', 'Öncelikli'])   # sınırın altında bir seviye iner
+        self.assertEqual((J('contactor', 50, 5), J('contactor', 49.9, 5)), ('Öncelikli', 'İzle'))   # sınırın 10 °C altında en çok İzle
+        self.assertEqual(J('_genel', 59, 0), None)   # eleman bilinmiyorsa ortam farkı uyarı vermez
+
+    def test_benzer_farki(self):
+        J = lambda t, d, c='contactor': self.j(c, t, t, d)  # noqa: E731
+        self.assertEqual([J(60, d) for d in (3.9, 7.9, 8, 15)], ['İzle', 'İzle', 'Öncelikli', 'Öncelikli'])
+        self.assertEqual([J(55, d) for d in (4, 7.9, 8, 14.9, 15)], [None, None, 'İzle', 'İzle', 'Öncelikli'])
+        self.assertEqual((J(49, 30), J(40, -30), J(49, 30, 'fan')), ('İzle', None, None))
+        self.assertEqual(J(55, 15, '_genel'), 'Öncelikli')
+
+    def test_dusurme_kapaliyken(self):
+        fr.ESIK['fark_dusur'] = False; self.assertEqual(self.j('contactor', 55, 44), 'İzle'); self.assertEqual(self.j('contactor', 55, 14), 'Öncelikli')
+
+    def test_gerekce(self):
+        self.assertEqual(fr.judge('contactor', 92, 20, 16)[1], ['92 °C ≥ 90 °C sınırı'])
+        self.assertEqual(fr.judge('contactor', 62, 30, 9, 'faz komşularına göre'), ('Öncelikli', ['ortamın +32 °C üstü', 'faz komşularına göre +9 °C']))
+        self.assertEqual(fr.judge('contactor', 40, 35), (None, []))
+
+
+class GercekTablo(unittest.TestCase):
+    def test_her_turun_kendi_siniri(self):
+        """Programla gelen tabloda her tür, kendi üç sınırında tam o seviyeyi alır; sınırlar artan sıradadır."""
+        E = json.loads(ri.ESIK_VARSAYILAN.read_text(encoding='utf-8'))
+        with mock.patch.object(fr, 'ESIK', E):
+            for c, v in E['siniflar'].items():
+                m = v['mutlak']; self.assertTrue(m[0] < m[1] < m[2], c)
+                self.assertEqual([fr.judge(c, t, t)[0] for t in (m[0] - .1, m[0], m[1] - .1, m[1], m[2] - .1, m[2])], [None, 'İzle', 'İzle', 'Öncelikli', 'Öncelikli', 'Acil'], c)
+        self.assertEqual({k for k in fr.TR if not k.endswith('_row') and k not in ('unknown', 'current_transformer')} - set(E['siniflar']), set())
+        self.assertLessEqual(set(fr.ROW_BASE.values()), set(E['siniflar']))
+
+
+def nokta(x, y, t, **k):
+    return {'x': x, 'y': y, 'tmax': t, 'dt': t - 30, 'dt_faz': None, 'owner': None, 'alt': None, 'near': None, 'bolge': False, 'sira': None, **k}
+
+
+def eleman(cls, ir=None, t=None, **k):
+    d = {'cls': cls, 'ad': fr.TR[cls], 'xyxy': [0, 0, 1, 1], 'score': .9}
+    if ir:
+        d.update({'ir': ir, 'tmax': t, 'dt': t - 30} if t is not None else {'ir_sira': ir})
+    return {**d, **k}
+
+
+def analiz(dets=(), peaks=(), **k):
+    return {'amb': 30, 'align': 'kabul', 'suspect': False, 'extrap': False, 'dets': list(dets), 'peaks': list(peaks), 'notes': [], **k}
+
+
+class Bulgular(Tablolu):
+    def b(self, *a, **k):
+        an = fr.classify(analiz(*a, **k)); return an, [(f['sev'], f['eleman'], f['no'], f['tmax']) for f in an['findings']]
+
+    def test_eleman_ve_noktasi_tek_bulgu(self):
+        an, B = self.b([eleman('contactor', [100, 100, 200, 200], 80)], [nokta(150, 150, 80, owner=0), nokta(160, 190, 65, owner=0)])
+        self.assertEqual(B, [('Öncelikli', 'Kontaktör #1', 1, 80)])
+        self.assertEqual([r[:6] for r in fr.measurement_rows(an)], [(1, 'contactor', 'Kontaktör', 80, 50, 'Öncelikli')])
+
+    def test_normal_eleman_da_olculur(self):
+        an, B = self.b([eleman('mcb', [0, 0, 50, 50], 35)]); self.assertEqual(B, []); self.assertEqual([r[5] for r in fr.measurement_rows(an)], ['Normal'])
+
+    def test_noktanin_yeri(self):
+        K = [eleman('contactor', [100, 300, 200, 400], 35)]
+        for p, dets, ad in ((nokta(400, 100, 95), K, 'S1 · eleman tanınamadı'), (nokta(240, 350, 95, near=0), K, 'S1 · Kontaktör #1 yanı'),
+                            (nokta(150, 250, 95), K, 'S1 · Kontaktör #1 üstünde'), (nokta(150, 450, 95), K, 'S1 · Kontaktör #1 altında'),
+                            (nokta(150, 350, 95, sira=0), [eleman('mcb_row', [100, 300, 200, 400])], 'S1 · Otomat sırası #1 içinde')):
+            an, B = self.b(dets, [p]); self.assertEqual([x[:3] for x in B], [('Acil', ad, None)]); self.assertEqual(fr.measurement_rows(an)[-1][1:3], ('_nokta', ad))
+        self.assertEqual(self.b([], [nokta(9, 9, 95)], align='belirsiz')[1][0][1], 'S1 · hizalama yok')
+
+    def test_sira_temel_turun_esigiyle(self):   # MCB sınırı 55 (ortam farkıyla Öncelikli), genel sınır 60
+        self.assertEqual(self.b([eleman('mcb_row', [0, 0, 300, 300])], [nokta(150, 150, 56, sira=0)])[1][0][0], 'Öncelikli')
+        self.assertEqual(self.b([], [nokta(150, 150, 56)])[1], [])
+
+    def test_pano_disi_yalniz_not_duser(self):   # seviye hiç inmez (kullanıcı kararı 22.12.2026)
+        D = [eleman('mcb', [x, y, x + 40, y + 40], 35) for x in (300, 400) for y in (300, 400)]
+        an, B = self.b(D, [nokta(700, 100, 95)]); self.assertEqual(B, [('Acil', 'S1 · eleman alanı dışında', None, 95)]); self.assertIn(fr.DISARI_NOT, an['findings'][0]['aciklama'])
+
+    def test_kablo_bulgusu_elemana_eklenir(self):
+        D = [eleman('contactor', [100, 300, 200, 400], 80)]
+        an, B = self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 70)]); self.assertEqual(len(B), 1); self.assertIn('altındaki kablo/bağlantı da 70 °C', an['findings'][0]['aciklama'])
+        self.assertEqual([x[0] for x in self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 95)])[1]], ['Acil', 'Öncelikli'])   # daha kritik kablo ayrı kalır
+
+    def test_dogrulanmamis_sicaklik(self):
+        a = ([eleman('contactor', [0, 0, 50, 50], 95)], [nokta(20, 20, 95, owner=0)])
+        an, B = self.b(*a, suspect=True); self.assertEqual(B, []); self.assertEqual([r[5] for r in fr.measurement_rows(an)], ['Normal'])
+        an, B = self.b(*a, extrap=True); self.assertEqual(B[0][0], 'Öncelikli'); self.assertIn('doğrulanmadı', an['findings'][0]['aciklama']); self.assertEqual(fr.measurement_rows(an)[0][5], 'Öncelikli')
+
+    def test_hizli_tarama(self):
+        an, B = self.b([], [nokta(300, 300, 95), nokta(380, 300, 92), nokta(381 + 80, 300, 80), nokta(10, 300, 76), nokta(500, 500, 59, dt_faz=30)], align='atlandi')
+        self.assertEqual(B, [('Acil', 'S1 · sıcak bölge', None, 95), ('Öncelikli', 'S2 · sıcak nokta', None, 80), ('Öncelikli', 'S3 · sıcak nokta', None, 76)])   # 80 px içindekiler birleşir, faz farkı sayılmaz
+        self.assertIn('yakınında 1 sıcak nokta daha', an['findings'][0]['aciklama']); self.assertIn('karenin kenarında', an['findings'][2]['aciklama']); self.assertNotIn('kenarında', an['findings'][1]['aciklama'])
+
+    def test_siralama_ve_sinir(self):
+        an, B = self.b([], [nokta(50 + 90 * i, 300 + 100 * (i % 2), 61 + i) for i in range(8)] + [nokta(400, 100, 99), nokta(500, 100, 76)])
+        self.assertEqual((len(an['spots']), [x[0] for x in B[:3]], B[0][3]), (8, ['Acil', 'Öncelikli', 'İzle'], 99))
+
+    def test_faz_karsilastirmasi(self):
+        pk = [(100, 100, 70), (150, 105, 50), (200, 95, 52), (600, 100, 90)]; self.assertEqual(fr.phase_ref(100, 100, pk), 51); self.assertIsNone(fr.phase_ref(600, 100, pk))
+        self.assertEqual(self.b([eleman('fan', [0, 0, 50, 50], 45)], [nokta(20, 20, 45, owner=0, dt_faz=30)])[1], [])   # tek gövdeli türde faz karşılaştırması yok
+
+
+class PanoOzeti(Tablolu):
+    def cekim(self, no, pano, *sev, **k):
+        return {'group': 'G', 'section': 'B', 'panel': pano, 'title': '', 'stem': f'{no:04d}', 'med': 30, 'amb': 30, 'tmax': 50, 'suspect': False, 'notes': [],
+                'findings': [dict(sev=s, eleman='S1 · eleman tanınamadı', no=None, tmax=t, dt=1, aciklama='gerekçe; ikinci') for s, t in sev], **k}
+
+    def test_en_kotu_once(self):
+        r = fr.panel_summary([self.cekim(0, 'P1', ('İzle', 61)), self.cekim(1, 'P2', ('Acil', 95), ('İzle', 60)), self.cekim(2, 'P1'), self.cekim(3, 'P0')])
+        self.assertEqual([(x[2], x[4], dict(x[5]), x[6], x[7]) for x in r], [('P2', 1, {'Acil': 1, 'İzle': 1}, 95, 'p0001'), ('P1', 2, {'İzle': 1}, 61, 'p0000'), ('P0', 1, {}, None, 'p0003')])
+
+    def test_yorum(self):
+        Y = fr.pano_yorum
+        self.assertEqual(Y([self.cekim(0, 'P', ('İzle', 61)), self.cekim(1, 'P', ('Acil', 95))]), ('Acil', 'Acil müdahale gerekli: bir sıcak nokta, gerekçe. Toplam 2 bulgu.'))
+        self.assertEqual(Y([self.cekim(0, 'P')]), (None, 'Normal: eşik üstü ısınma yok (en sıcak nokta 50 °C, pano içi ≈30 °C).'))
+        self.assertIn('havalandırma/fan', Y([self.cekim(0, 'P', amb=40)])[1]); self.assertNotIn('havalandırma', Y([self.cekim(0, 'P', amb=39.9)])[1])
+        self.assertEqual(Y([self.cekim(0, 'P', ('Acil', 95), suspect=True)])[0], None)
+
+    def test_sayfalama_cekim_kaybetmez(self):
+        S = [self.cekim(i, 'P', *[('İzle', 60)] * (i * 3 % 14)) for i in range(11)]; sf = fr.sayfala(S)
+        self.assertEqual([s['stem'] for x in sf for s in x], [s['stem'] for s in S]); self.assertLessEqual(max(map(len, sf)), 2); self.assertEqual(fr.sayfala([]), [])
+
+
+class TabloIslemleri(ortak.Gecici):
+    def test_kullanici_degerleri_eklenir(self):
+        V = ri.esik_yukle(); ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'mcb': {'mutlak': [1, 2, 3], 'kaynak': 'x'}, 'eski_tur': {'mutlak': [1, 2, 3]}}, 'ortam': {'acil': 50}, 'fark_dusur': False}), encoding='utf-8')
+        E = ri.esik_yukle(); self.assertEqual((E['siniflar']['mcb']['mutlak'], E['ortam']['acil'], E['ortam']['izle'], E['fark_dusur']), ([1, 2, 3], 50, V['ortam']['izle'], False))
+        self.assertNotIn('eski_tur', E['siniflar']); self.assertEqual((E['siniflar']['mcb']['kaynak'], E['siniflar']['fan']), (V['siniflar']['mcb']['kaynak'], V['siniflar']['fan']))
+        ri.ESIK_KULLANICI.write_text('{bozuk', encoding='utf-8'); self.assertEqual(ri.esik_yukle(), V)
+
+    def test_gecersiz_tablo_kaydedilmez(self):
+        T = ri.esik_degerleri(ri.esik_yukle()); self.assertEqual(ae.esik_dogrula(T), (T, None))
+        for deg in ([60, 60, 90], [90, 75, 60], [0, 5, 9], [5, 9, 1000], [5, 9], [5, 9, None], [5, 9, '20'], [True, 9, 20], [5, 9, float('nan')]):
+            for yer in ('sinif', 'ortam', 'benzer'):
+                X = copy.deepcopy(T)
+                if yer == 'sinif':
+                    X['siniflar']['mcb']['mutlak'] = deg
+                elif len(deg) == 3:
+                    X[yer] = dict(zip(ri.ESIK_SEVIYE, deg))
+                else:
+                    continue
+                self.assertIsNone(ae.esik_dogrula(X)[0], (yer, deg)); self.assertTrue(ae.esik_dogrula(X)[1])
+        for bozuk in ({}, None, {'siniflar': {}}, {**T, 'siniflar': {k: v for k, v in T['siniflar'].items() if k != 'mcb'}}):
+            self.assertIsNone(ae.esik_dogrula(bozuk)[0], str(bozuk)[:40])
+
+    def test_ortak_imza_ve_birlesim(self):
+        Y = {'siniflar': {'a': {'mutlak': [1, 2, 3], 'ortam': True}, 'b': {'mutlak': [4, 5, 6], 'ortam': False}}, 'ortam': {'izle': 1, 'oncelikli': 2, 'acil': 3}, 'benzer': {'izle': 1, 'oncelikli': 2, 'acil': 3}, 'fark_dusur': True}
+        O = copy.deepcopy(Y); O['siniflar']['a']['mutlak'] = [7, 8, 9]; del O['siniflar']['b']; O['siniflar']['yeni'] = Y['siniflar']['a']; O['fark_dusur'] = False
+        B = oe.birlestir(Y, O); self.assertEqual((B['siniflar'], B['fark_dusur']), ({'a': O['siniflar']['a'], 'b': Y['siniflar']['b']}, False))
+        self.assertEqual([x[:2] for x in oe.farklar(Y, O)], [('siniflar', 'a'), ('fark_dusur', '')]); self.assertEqual(oe.imza(Y), '03e1e40a8209'); self.assertEqual(oe.imza(dict(reversed(Y.items()))), oe.imza(Y))
+
+
+if __name__ == '__main__':
+    unittest.main()
