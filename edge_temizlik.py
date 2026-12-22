@@ -30,14 +30,14 @@ def uretenler():
     """Şu an çalışan rapor süreçleri (tek rapor ve arşiv raporu): {(pid, başlangıç)}."""
     import psutil
     out = set()
-    for p in psutil.process_iter(['name', 'create_time']):
+    for p in psutil.process_iter(['name']):
         if (p.info['name'] or '').lower().startswith('python'):
             try:
-                c = ' '.join(p.cmdline())
+                c = ' '.join(p.cmdline()); t = p.create_time()   # p.info değil: süreç nesnesi iş parçacıkları arasında ortak, öteki tarama info'yu siler
             except (psutil.Error, OSError):
                 continue
             if any(k in c for k in URETEN):
-                out.add((p.pid, p.info['create_time']))
+                out.add((p.pid, t))
     return out
 
 
@@ -57,17 +57,17 @@ def bul():
     """[{'prof', 'surecler', 'mb', 'kalmis'}] — profil başına bir kayıt."""
     import psutil
     prof = {}; uretenler = []
-    for p in psutil.process_iter(['name', 'create_time']):
+    for p in psutil.process_iter(['name']):
         ad = (p.info['name'] or '').lower()
         if ad != 'msedge.exe' and not ad.startswith('python'):
             continue
         try:
-            c = ' '.join(p.cmdline())
+            c = ' '.join(p.cmdline()); t = p.create_time()
         except (psutil.Error, OSError):
             continue
         if ad != 'msedge.exe':
             if any(k in c for k in URETEN):
-                uretenler.append(p.info['create_time'])
+                uretenler.append(t)
         elif m := _PROFIL.search(c):
             prof.setdefault(os.path.normcase(m[1]), []).append(p)
     out = []
@@ -84,7 +84,7 @@ def bul():
                 mb += q.memory_info().rss / 1e6
             except psutil.Error:
                 pass
-        t0 = min(p.info['create_time'] for p in ps)
+        t0 = min(p.create_time() for p in ps)
         out.append({'prof': yol, 'surecler': list(tum.values()), 'mb': mb,
                     'kalmis': time.time() - t0 > YENI_SN and not _sahip_canli(yol, t0, uretenler)})
     return out

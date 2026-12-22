@@ -3,6 +3,38 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.4 — 22.12.2026
+- Eşikler bilgisayarlar arasında karşılaştırılır: başka bir bilgisayar eşikleri değiştirdiyse program haber verir ve yalnız farklı satırlarda hangisinin geçerli olacağını sorar.
+- Pano listeleri sayfasından Excel açılabilir ya da Excel'lerin klasörüne gidilebilir.
+- Eleman envanteri her açılışta fotoğraflı kartlarla başlar; ağaç görünümleri yanındaki düğmelerdedir. "Toplam" satırı sayfayı sağa taşırmaz.
+- Saati yanlış olan bir bilgisayarda yapılan pano seçimi, sonradan yapılan doğru seçimin yerine geçmez.
+- Eşik değişince yenilenemeyen raporlar bozulmaz, eski haliyle kalır ve sayısı söylenir. Silinmiş görüntüler gerekirse çekim dosyasından geri çıkarılır.
+- Pano listesi Excel'i okunamadığı için adsız çıkan raporlar, liste okunabilince kendiliğinden yenilenecekler arasına girer.
+
+## 1.7.3 — 22.12.2026
+- Eleman envanterinde "Görünüm" menüsü geri geldi: fotoğraflı kartlar, gruba göre ağaç, elemana göre ağaç. Ağaç artık kartların altında değil, seçilince sayfanın başında açılır.
+- "Klasör denemesi" (Ayarlar › Bakım ve teşhis) kendi kendine çalışır: arşivden 5 çekim seçer, RAPORLAR klasörüne kopyalayıp denetler, geri siler ve sonucu tek satırda söyler.
+- "Önbelleği sil" düğmesi eklendi (Ayarlar › Bakım ve teşhis): bu bilgisayarda saklanan görüntüleri siler; analiz sonuçları kalır.
+
+## 1.7.2 — 22.12.2026
+- Rapor üretilirken seçilen pano, raporda eski adla kalabiliyordu; artık rapor sonraki üretimde yenilenir.
+- Pano listesi Excel'i o an kaydedildiği ya da ağ koptuğu için okunamazsa pano adları boşalmaz; son bilinen liste kullanılır.
+- Rapor üretimi başlarken yapılan pano seçimi kaybolmaz. Yavaş ağ Pano seçimi sayfasını bekletmez.
+- Fotoğraf dosyası yarım kalmış çekimlere uyarı notu düşülür.
+- "Panoyu seç" bağlantısı doğrudan o panonun kartını açar. Kartlarda önerilen pano ile klasörün ve karekodun gösterdiği panolar etiketlidir.
+- "Panosu yanlış mı?" penceresinde şu anki kod yazılı gelir; seçimi kaldırmak ayrı bir düğmedir.
+
+## 1.7.1 — 22.12.2026
+- Başka bir bilgisayarda analiz edilen çekimler artık ana sayfaya, Bulgular'a ve envantere kendiliğinden gelir. Bunun için iki bilgisayarda da bu sürüm olmalı.
+- Yeni sayfa: Pano listeleri › Pano seçimi. Listede aynı kodu paylaşan panolar ve yanlış karekod okutulan çekimler fotoğraflarıyla görünür; doğru panoyu seçersiniz. IS2 dosyaları ve Excel değişmez, seçim öteki bilgisayarda da geçerli olur.
+- Yanlış karekod okutulan çekimlerde, çekim sırasına göre olası pano önerilir.
+- Çekim sayfasına "panosu yanlış mı?" eklendi: tek bir çekimin panosu da düzeltilebilir.
+- "%7B…" gibi garip pano adları artık hiçbir listede ve yeni raporda görünmez.
+- Daha önce sessizce atlanan 5 çekim artık okunuyor (3'ünün karekodu bir internet bağlantısıydı, 2'sinin fotoğrafı birkaç bayt eksikti).
+- Arşiv raporu, neyin değiştiğini ayrı ayrı yazar: yeni, değişen ve kaldırılan çekimler (dosya adlarıyla), pano listesi, pano seçimi, eşikler, program sürümü.
+- Geride kalan görünmez Edge'lerin temizliği bazen hata verip o turu atlıyordu; düzeltildi.
+- Excel listesinde bir pano adı değişince yalnız o panonun bulunduğu klasörün raporu yenilenir ve yeni ad kullanılır.
+
 ## 1.7.0 — 22.12.2026
 - Eleman envanteri'ne fotoğraflı kartlar geldi: her eleman türü için örnek fotoğraflar, sayılar ve bulunduğu bütün alanlar. Ağaç altında olduğu gibi duruyor (gruba ya da elemana göre).
 - Panosuna karar verilemeyen çekimler kopyalandıktan sonra da programdan yerleştirilir: IS2 klasörle sayfasında fotoğrafa bakıp panoyu yazın, çekim o panonun klasörüne taşınır. Geri alınabilir.

@@ -17,6 +17,8 @@ import contextlib
 import json
 import os
 import pathlib
+import threading
+import platform
 import random
 import sqlite3
 import time
@@ -292,7 +294,17 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
         and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
-        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar))
+        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar)) \
+        and _adlar_ayni(m.get('adlar'), kok, yollar)
+
+
+def _adlar_ayni(eski, kok, yollar):
+    """Pano listesi (Excel) ve pano seçimleri rapordakiyle aynı mı. Eski raporda kayıt yoksa yalnız seçim varsa eski sayılır."""
+    if not kok:
+        return True
+    import pano_secim
+    y = pano_secim.kapsam(kok, yollar); e = eski or {}
+    return e.get('secim', '') == y['secim'] and ('liste' not in e or not y['liste'] or e['liste'] == y['liste'])   # boş: üretilirken liste okunamamıştı, adlar eksik olabilir
 
 
 def _elle_kapsam(kok, yollar):
@@ -319,6 +331,30 @@ CREATE INDEX IF NOT EXISTS notlar_sha ON notlar(sha);
 
 def cache_dir(sha):
     return CACHE / sha[:2] / sha
+
+
+def pc_adi():
+    return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
+
+
+def yaz_atomik(yol, veri, deneme=40):
+    """Dosyayı önce geçici adla yazar, sonra tek hamlede yerine koyar: okuyan yarım dosya görmez, yazma yarıda kesilirse eskisi kalır.
+    Dosya o an başkasında açıksa (Windows reddeder) aralıklarla yeniden dener. Yerel dosyada deneme=5 yeter (≈1 sn)."""
+    yol = pathlib.Path(yol); tmp = yol.with_name(f'{yol.name}.{os.getpid()}-{threading.get_ident()}.yaziliyor')
+    try:
+        tmp.write_bytes(veri if isinstance(veri, bytes) else veri.encode('utf-8'))
+        for i in range(deneme):
+            try:
+                os.replace(tmp, yol); return
+            except PermissionError:
+                if i == deneme - 1:
+                    raise
+                time.sleep(.2 if deneme <= 5 else 0.25 + 0.05 * i)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _kayit(satir):   # teşhis: arayüzün takılma günlüğüne (Ayarlar › Bakım ve teşhis › günlük paketi)

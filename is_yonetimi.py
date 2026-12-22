@@ -21,13 +21,7 @@ import toplu_rapor as tr
 CANLI_SN, YANITSIZ_SN, TERK_SN = 180, 900, 1800   # yaşam sinyali yaşı: taze / yanıt vermiyor / terk edilebilir
 
 
-def sunucu_simdi(d):
-    """Klasörün bulunduğu sunucunun saatiyle "şimdi": deneme dosyası yazılır, değişiklik zamanı okunur."""
-    f = pathlib.Path(d) / f'_saat_{platform.node()}_{os.getpid()}.tmp'
-    try:
-        f.write_text('1', encoding='utf-8'); t = f.stat().st_mtime; f.unlink(missing_ok=True); return t
-    except OSError:
-        return time.time()
+sunucu_simdi = tr.simdi   # klasörün bulunduğu sunucunun saati
 
 
 def _oku(f):

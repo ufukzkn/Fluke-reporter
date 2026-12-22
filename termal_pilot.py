@@ -16,10 +16,9 @@ from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFile, ImageOps
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -33,7 +32,6 @@ from reportlab.pdfgen import canvas
 
 
 VERSION = '0.4.0'
-DRIVE_DEFERRED = 'Drive bağlantılı kayıt ertelendi'
 GROUPS = {
     '02': 'ADP–Kompanzasyon', '03': 'Üretim 1', '04': 'Üretim 2',
     '05': 'Üretim 3', '06': 'Üretim 4',
@@ -44,6 +42,7 @@ CATALOGUES = {
 }
 PANEL_CODE = re.compile(r'(?<![A-Z0-9])(?:OCT|[UÜ][1-4])[- +]*\d{2}[- +]*\d{3}(?!\d)', re.I)
 UNCLASSIFIED = 'Bölge eşleşmedi'
+ImageFile.LOAD_TRUNCATED_IMAGES = True   # fotoğrafının son birkaç baytı eksik IS2 (IR_02121, IR_02547) sessizce atlanıyordu; sıcaklık verisi sağlam
 
 
 @dataclass(frozen=True)
@@ -68,20 +67,6 @@ def short_code(value, group):
         return ''
     prefix, digits = re.fullmatch(r'(OCT|[UÜ][1-4])([- +]*\d{2}[- +]*\d{3})', match[0], re.I).groups()
     return prefix.upper() + '-' + re.sub(r'[^0-9]', '', digits)
-
-
-class DeferredDriveCapture(ValueError):
-    """The asset identity is a Drive URL and needs separate review."""
-
-
-def is_drive_link(value):
-    decoded = unquote(str(value)).strip()
-    if not decoded.lower().startswith(('https://', 'http://')):
-        return False
-    try:
-        return urlsplit(decoded).hostname in {'drive.google.com', 'docs.google.com'}
-    except ValueError:
-        return False
 
 
 def liste_koku(root, derinlik=3):
@@ -139,34 +124,55 @@ def inventory(root, diagnostics, output_dir, sadece=None):
             if not name.lower().endswith('.is2'):
                 continue
             path = folder / name
-            if any(is_drive_link(part) for part in parts):
-                diagnostics.append({'durum': DRIVE_DEFERRED, 'yol': path.relative_to(root).as_posix(),
-                                    'ayrıntı': 'Klasör adı Google Drive bağlantısı.'})
-                continue
             strata[prefix, section][folder].append(Capture(path, prefix, section, folder.name))
     return strata, groups_found
 
 
-def load_catalogues(root, diagnostics, onbellek=None):
-    """Pano listeleri (01-… klasöründeki Excel'ler). onbellek: dosya imzası değişmedikçe Excel'ler yeniden açılmaz."""
+LISTE_OKUNAMADI = 'Pano listesi okunamadı'
+
+
+def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
+    """Pano listeleri (01-… klasöründeki Excel'ler). onbellek: dosya imzası değişmedikçe Excel'ler yeniden açılmaz.
+    Bir Excel o an okunamazsa (Excel'de kaydediliyor, ağ koptu) o listenin önbellekteki son hali kullanılır ve önbelleğe yazılmaz.
+    yedek: Excel'ler her zaman okunsun, önbellek yalnız bu durum için kullanılsın."""
     import json
+    o = {}; imza = None
+    if onbellek or yedek:
+        try:
+            o = json.loads(Path(onbellek or yedek).read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            pass
+    ac = lambda b: defaultdict(set, {t: set(v) for t, v in b.items()})
     if onbellek:
         try:
             dirs = [p for p in liste_koku(root).iterdir() if p.is_dir() and p.name.startswith('01')]
             imza = sorted([str(f), f.stat().st_size, f.stat().st_mtime] for d in dirs for f in d.glob('*.xlsx'))
-            o = json.loads(Path(onbellek).read_text(encoding='utf-8'))
-            if o.get('kok') == str(root) and o.get('imza') == imza:
-                return {k: defaultdict(set, {t: set(v) for t, v in b.items()}) for k, b in o['books'].items()}
+            if o.get('surum') == 2 and o.get('kok') == str(root) and o.get('imza') == imza:   # surum: 1.7.2 öncesi eksik liste yazabiliyordu
+                return {k: ac(b) for k, b in o['books'].items()}
         except Exception:  # noqa: BLE001
             imza = None
-        books = _load_catalogues(root, diagnostics)
+    n = len(diagnostics); books = _load_catalogues(root, diagnostics)
+    okunamayan = [token(Path(d['yol']).stem) for d in diagnostics[n:] if d['durum'] == LISTE_OKUNAMADI]
+    if okunamayan:
         try:
-            Path(onbellek).write_text(json.dumps({'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
+            if liste_koku(Path(o['kok'])) == liste_koku(root) or _ayni_listeler(o.get('imza'), root, okunamayan):
+                books.update({k: ac(o['books'][k]) for k in okunamayan if k not in books and k in o['books']})
+        except (KeyError, OSError, TypeError):
+            pass
+    elif onbellek and imza is not None:
+        try:
+            Path(onbellek).write_text(json.dumps({'surum': 2, 'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
                                                  ensure_ascii=False), encoding='utf-8')
         except Exception:  # noqa: BLE001
             pass
-        return books
-    return _load_catalogues(root, diagnostics)
+    return books
+
+
+def _ayni_listeler(imza, root, haric):
+    """Önbellek arşivin yerel kopyasından yazılmış olabilir (yol farklı): okunabilen Excel'lerin ad ve boyutları aynıysa aynı listelerdir."""
+    f = {(Path(p).name, b) for p, b, _ in imza or () if token(Path(p).stem) not in haric}
+    g = {(x.name, x.stat().st_size) for d in liste_koku(root).iterdir() if d.is_dir() and d.name.startswith('01') for x in d.glob('*.xlsx') if token(x.stem) not in haric}
+    return bool(f) and f == g
 
 
 def _load_catalogues(root, diagnostics):
@@ -207,7 +213,7 @@ def _load_catalogues(root, diagnostics):
                 finally:
                     book.close()
             except (OSError, BadZipFile, KeyError, ValueError) as exc:
-                diagnostics.append({'durum': 'Pano listesi okunamadı', 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
+                diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
     for name in sorted(set(CATALOGUES.values()) - books.keys()):
         diagnostics.append({'durum': 'Pano listesi eksik veya boş', 'yol': name})
     return books
@@ -288,6 +294,18 @@ def read_thermal_export(directory, relative, notes):
     return None
 
 
+def eksik_foto(data):
+    """Dosyası yarım kalmış fotoğrafın altındaki düz gri (çözülemeyen) kısmın yüzdesi."""
+    with Image.open(io.BytesIO(data)) as im:
+        g = im.convert('RGB').resize((64, 200), Image.Resampling.BOX); px = g.tobytes(); n = 0
+    for r in range(199, -1, -1):
+        s = px[r * 192:r * 192 + 192]
+        if min(s) < 122 or max(s) > 134:
+            break
+        n += 1
+    return n / 2
+
+
 def read_capture(capture, root, books, seen, exports=None):
     if capture.path.stat().st_size > 64 * 1024 * 1024:
         raise ValueError('IS2 dosya boyutu sınırı aşıldı')
@@ -314,11 +332,11 @@ def read_capture(capture, root, books, seen, exports=None):
                 notes.append('Pano kimliği üstverisi okunamadı')
         asset_meta = metadata.get('assetInfo') if isinstance(metadata, dict) else None
         asset = str(asset_meta.get('assetID') or '').strip() if isinstance(asset_meta, dict) else ''
-        if is_drive_link(asset):
-            raise DeferredDriveCapture('Gömülü pano kimliği Google Drive bağlantısı.')
         has_radiometry = 'CalTempDataRex.gpbenc' in names or 'Images/Main/IR.data' in names
     if not visible:
         notes.append('Görünür fotoğraf yok')
+    elif (ek := eksik_foto(visible)) >= 2:
+        notes.append(f'Fotoğraf dosyası yarım: alttaki %{ek:.0f} görünmüyor, oradaki elemanlar tanınamaz')
     source = capture.path.relative_to(root).as_posix()
     clean_thermal = read_thermal_export(exports, source, notes)
     if not thumbnail and not clean_thermal:
@@ -594,9 +612,6 @@ def main():
         relative = candidate.path.relative_to(root).as_posix()
         try:
             record, duplicate = read_capture(candidate, root, books, seen, args.thermal_exports)
-        except DeferredDriveCapture as exc:
-            issues.append({'durum': DRIVE_DEFERRED, 'yol': relative, 'ayrıntı': str(exc)})
-            continue
         except (OSError, BadZipFile, KeyError, ValueError, SyntaxError, struct.error, Image.DecompressionBombError) as exc:
             unreadable_count += 1
             issues.append({'durum': 'IS2 okunamadı', 'yol': relative, 'ayrıntı': str(exc).replace(str(root), '')})
@@ -644,7 +659,6 @@ def main():
                         'has_thermal_export': bool(r['thermal_export']), 'pdf_page': i + 1} for i, r in enumerate(rows)]
         run = dict(version=VERSION, seed=args.seed, target_count=args.limit,
                    inventory_count=sum(r['aday'] for r in coverage),
-                   deferred_drive_count=sum(r['durum'] == DRIVE_DEFERRED for r in issues),
                    attempted=attempted, selected_count=len(rows),
                    selected_unique_panels=len({(r['group'], r['section'], str(Path(r['source']).parent)) for r in rows}),
                    duplicate_candidates_skipped=duplicate_count, invalid_candidates_skipped=unreadable_count,

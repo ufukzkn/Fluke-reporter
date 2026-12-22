@@ -44,6 +44,7 @@ import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
 import elle  # noqa: E402
+import pano_secim  # noqa: E402
 from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
 
 MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
@@ -847,9 +848,9 @@ def panel_summary(shots):
     """Pano bazında özet: [(grup, alan, pano, ad, çekim, {sev: sayı}, en yüksek bulgu sıcaklığı, ilk çekim çapası)] — en kötü önce."""
     panels = defaultdict(list)
     for s in shots:
-        panels[(s['group'], s['section'], s['panel'])].append(s)
+        panels[(s['group'], s['section'], s['panel'], s['title'] or '')].append(s)   # aynı kodu taşıyan iki ayrı pano ayrı satır
     rows = []
-    for (g, sec, pan), ss in panels.items():
+    for (g, sec, pan, _), ss in panels.items():
         c = Counter(f['sev'] for s in ss for f in s['findings'])
         tm = max((f['tmax'] for s in ss for f in s['findings']), default=None)
         rows.append((g, sec, pan, ss[0]['title'] or '', len(ss), c, tm, 'p' + ss[0]['stem'], ss))
@@ -1181,9 +1182,10 @@ def collect(sources, root, books, strata, idx, limit=0):
                 info, _ = tp.read_capture(cap, root, books, {})
             except Exception as ex:  # noqa: BLE001
                 diag.append({'durum': 'Okunamadı', 'yol': rel, 'ayrıntı': repr(ex)}); continue
-            idx.put_file(rel, st.st_size, st.st_mtime, info); row = idx.file(rel, st.st_size, st.st_mtime)
-        rows.append((cap, row))
-    return rows, diag
+            idx.put_file(rel, st.st_size, st.st_mtime, info)
+        rows.append((cap, rel, st))
+    pano_secim.tazele(idx, [(rel, c.group, c.panel) for c, rel, _ in rows], books)   # güncel pano listesi ve uygulamada seçilen panolar
+    return [(c, idx.file(rel, st.st_size, st.st_mtime)) for c, rel, st in rows], diag
 
 
 def shot_record(row, an, stem):
@@ -1314,6 +1316,7 @@ def main(argv=None):
             and not parca_eksik(out, a.max_mb):
         return guncel_cikis(out)
     idx = Index(); diag = []
+    adlar = pano_secim.kapsam(root, sources)   # adlar okunmadan önce: üretim sürerken yapılan seçim raporu eski saydırsın
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
     strata, _ = tp.inventory(root, diag, OUT, sadece=[s if pathlib.Path(s).is_absolute() else root / s for s in sources])
     rows, d2 = collect(sources, root, books, strata, idx, a.limit); diag += d2
@@ -1389,7 +1392,7 @@ def main(argv=None):
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
-    meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root)
+    meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root); meta['adlar'] = adlar
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
         raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')
@@ -1626,7 +1629,8 @@ def _make_pdf_tek(out, base):
 
 
 def rerender(out):
-    """Raporu önbellekteki analizlerden güncel eşiklerle yeniden üretir (IS2 okunmaz)."""
+    """Raporu önbellekteki analizlerden güncel eşiklerle yeniden üretir (IS2 yalnız önbellekten silinmiş görüntüler için okunur).
+    Görüntüler tamamlanamıyorsa rapora hiç dokunulmaz: build eski rapor.json'u baştan siliyor."""
     out = pathlib.Path(out).resolve(); d = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))
     idx = Index(); items = []
     for yol in d.get('kaynaklar', []):
@@ -1637,6 +1641,11 @@ def rerender(out):
     if not items:
         raise SystemExit('Bu rapor eski biçimde (önbellek yok); kaynak klasörle yeniden üretin.')
     m = d['meta']
+    for row, _ in items:
+        try:
+            gorsel_tamamla(row['sha'], pathlib.Path(m.get('kok') or '.') / row['yol'])
+        except Exception as e:  # noqa: BLE001
+            raise SystemExit(f"Çekim görüntüsü hazırlanamadı ({row['yol']}: {e}); rapor değiştirilmedi.") from e
     if m.get('kaynak_yollar'):
         m['imza'] = imza(m['kaynak_yollar'], m.get('model_anahtari', ''), pathlib.Path(m['kok']) if m.get('kok') else None)
     build(out, items, m, idx)
