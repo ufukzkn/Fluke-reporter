@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.5.5 — 22.12.2026
+- PDF için açılan görünmez Edge'lerden geride kalanlar açılışta ve 10 dakikada bir kendiliğinden kapatılır. Elle kapatmak için: Ayarlar › Bakım ve teşhis › Kalan Edge'leri kapat ya da tools\Kalan_Edge_Kapat.cmd.
+- İşlemci kullanımı: %80 ve %30 eklendi, istediğiniz yüzde elle yazılabilir; Bulgular'dan rapor üretirken de seçilir.
+- Önbellek sınırı Ayarlar › Üretim'den değiştirilebilir; şu an ne kadar yer kapladığı da yazar.
+
 ## 1.5.4 — 22.12.2026
 - Elle eklenen eleman artık gerçekten çekime eklenir: yerini çizip türünü seçin; yakınındaki sıcak nokta hemen ona bağlanır, Bulgu listesi'nde türüyle çıkar. Raporu eskiyen klasör Toparla'da sayılır.
 - Pano dışı şüphesi artık yalnız not: hiçbir bulgunun seviyesi düşmez. Ana sayfada kaç Acil'in pano dışı olabileceği ayrıca yazar.

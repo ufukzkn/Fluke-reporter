@@ -194,13 +194,55 @@ def olcum_tazele(zorla=False):
         _OLCUM_KILIT.release()
 
 
-def onbellek_bakim(guncel, ortak=None, gun=30, sinir=4e9, zorla=False):
+def onbellek_gb(v=None):
+    """Yerel önbellek üst sınırı (GB, Ayarlar › Üretim); varsayılan 4, en az 0,5."""
+    try:
+        v = float(ayar_oku().get('onbellek_gb', 4) if v is None else v)
+        return round(min(500.0, max(0.5, v)), 1) if v == v else 4.0
+    except (TypeError, ValueError):
+        return 4.0
+
+
+def onbellek_boyut():
+    from rapor_index import CACHE
+    top = gorsel = 0
+    for r, _, _ in os.walk(CACHE):
+        try:
+            for e in os.scandir(r):
+                if e.is_file():
+                    b = e.stat().st_size; top += b; gorsel += b if e.name.endswith('.jpg') else 0
+        except OSError:
+            continue
+    return {'gb': top / 1e9, 'gorsel_gb': gorsel / 1e9}
+
+
+def edge_temizle(neden):
+    """Geride kalan görünmez Edge'leri kapatır; yalnız bir şey kapandıysa günlüğe yazar."""
+    import edge_temizlik
+    d = edge_temizlik.temizle()
+    if d['kalmis']:
+        yavas_kaydet(f"EDGE temizliği ({neden}): {d['kalmis']} kalmış Edge, {d['kalmis_surec']} süreç kapatıldı, ≈{d['kalmis_mb']} MB; kullanımda {d['kullanimda']}")
+    return d
+
+
+def edge_bekci(ara=600):
+    """Açılışta ve 10 dakikada bir: önceki sürümden, çökmeden ya da iptalden kalan Edge'ler birikmesin."""
+    while True:
+        try:
+            edge_temizle('kendiliğinden')
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'EDGE temizliği yapılamadı: {type(ex).__name__}: {ex}')
+        time.sleep(ara)
+
+
+def onbellek_bakim(guncel, ortak=None, gun=30, sinir=None, zorla=False):
     """Yerel analiz önbelleği temizliği (20.12.2026; günde en çok bir kez). guncel: şu anki arşivdeki çekimlerin sha'ları.
     1) Arşivde olmayan ve `gun` gündür yazılmamış çekimler (ör. yıl değişince geçen yılınkiler): analiz sonucu ortak analiz
        arşivinde (`ortak`) varsa klasörü bütünüyle, yoksa yalnız görüntüleri silinir (JSON küçük; tek kopyası kaybolmasın).
        Görüntüler gerekirse IS2'den yeniden çıkarılır.
     2) Önbellek yine `sinir` baytı aşıyorsa en eski çekimlerin görüntüleri (JSON değil) silinir."""
     from rapor_index import CACHE
+    sinir = onbellek_gb() * 1e9 if sinir is None else sinir
     isaret = OUT / '_onbellek_bakim.json'
     try:
         if not zorla and time.time() - json.loads(isaret.read_text(encoding='utf-8')).get('t', 0) < 86400:
@@ -997,7 +1039,7 @@ class State:
         self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
         guncel = {sha_of[k] for (g, k_), v in kaynak.items() for k in (v if isinstance(v, (list, tuple, set)) else []) if k in sha_of}
         if guncel and not getattr(self, '_bakim_basladi', False) and not self._is_suruyor():   # günde bir kez, arka planda; iş varken değil
-            self._bakim_basladi = True
+            self._bakim_basladi = True; self._guncel_sha = guncel
             threading.Thread(target=onbellek_bakim, args=(guncel, self.cikti_kok() / '_sistem' / 'analiz_ortak'), daemon=True).start()
         if not self._is_suruyor():   # sayılar güncel eşik/sınıflamayla (imza değişmediyse anında döner)
             threading.Thread(target=olcum_tazele, daemon=True).start()
@@ -1842,7 +1884,7 @@ class State:
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'hizalama': 'hassas' if a.get('hizalama') == 'hassas' else 'hizli',
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'cpu_sinir': self.cpu_yuzde(), 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'cpu_sinir': self.cpu_yuzde(), 'onbellek_gb': onbellek_gb(), 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
     def toplu_eksik(self, mod, bekle=3):
         """Hesap arka planda, tür başına tek iş parçacığında: istek en çok `bekle` sn bekler, sonra son bilinen sonucu
@@ -2197,10 +2239,15 @@ class State:
         e = dict(os.environ); e['FLUKE_ORTAK_ANALIZ'] = str(self.cikti_kok() / '_sistem' / 'analiz_ortak')
         return e
 
+    def onbellek_temizle(self):
+        """Sınır değişti: aşan görüntüler arka planda hemen silinsin. Arşiv henüz taranmadıysa ya da iş sürüyorsa günlük bakıma kalır."""
+        g = getattr(self, '_guncel_sha', None)
+        if g and not self._is_suruyor():
+            threading.Thread(target=onbellek_bakim, args=(g, self.cikti_kok() / '_sistem' / 'analiz_ortak'), kwargs={'zorla': True}, daemon=True).start()
+
     @staticmethod
     def cpu_yuzde():
-        v = ayar_oku().get('cpu_sinir', 0)
-        return v if v in cpu_sinir.SECENEKLER else 0
+        return cpu_sinir.gecerli(ayar_oku().get('cpu_sinir', 0))
 
     def yerel_kopya_acik(self):
         """Çekimler üretimden önce bu bilgisayara kopyalanır mı: arşiv ağdaysa her zaman (ağdan tek tek okumak saatler sürer);
@@ -2692,6 +2739,11 @@ def make_handler(st):
                 for r in rs:
                     r['pdf'] = rapor_dosya(OUT / r['ad'], '.pdf').exists(); r['xlsx'] = rapor_dosya(OUT / r['ad'], '.xlsx').exists()
                 return self.js(rs)
+            if p == '/api/edge':
+                import edge_temizlik
+                return self.js(edge_temizlik.durum())
+            if p == '/api/onbellek':   # Ayarlar: yerel önbelleğin şu anki boyutu
+                return self.js(onbellek_boyut())
             if p == '/api/ayar_ozet':   # Ayarlar sayfası: toplu durum hesabını beklemez
                 return self.js(st.ayar_ozeti())
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
@@ -2805,15 +2857,19 @@ def make_handler(st):
                 return self.js(guncelle())
             if self.path == '/api/yeniden-baslat':
                 yeniden_baslat(self.server.server_address[1], kur=bool(body.get('kur'))); return self.js({'ok': True})
+            if self.path == '/api/edge':   # geride kalan görünmez Edge'leri kapat (süren işinkiler ve kullanıcınınkiler hariç)
+                return self.js(edge_temizle('elle'))
             if self.path == '/api/cikti':   # toplu rapor çıktı kökü / yapısı: {sec} | {yol} | {varsayilan} | {yapi}
                 if 'calisma_sakla' in body:   # toplu üretimin yerel çalışma kopyaları iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(calisma_sakla=bool(body['calisma_sakla'])); st._temiz = False; return self.js({'ok': True})
                 if 'oto_toparla' in body:   # üretim bitince Toparla'yı önersin (10 sn sonra kendiliğinden) mi (varsayılan: evet)
                     ayar_yaz(oto_toparla=bool(body['oto_toparla'])); st._temiz = False; return self.js({'ok': True})
                 if 'cpu_sinir' in body:   # işlemci kullanım sınırı (%): çalışan işlere de hemen uygulanır
-                    y = body['cpu_sinir'] if body['cpu_sinir'] in cpu_sinir.SECENEKLER else 0
+                    y = cpu_sinir.gecerli(body['cpu_sinir'])
                     ayar_yaz(cpu_sinir=y); n = cpu_sinir.guncelle(y)
-                    yavas_kaydet(f'AYAR işlemci sınırı %{y or "yok"} · çalışan {n} işe uygulandı'); return self.js({'ok': True, 'uygulanan': n})
+                    yavas_kaydet(f'AYAR işlemci sınırı %{y or "yok"} · çalışan {n} işe uygulandı'); return self.js({'ok': True, 'uygulanan': n, 'cpu_sinir': y})
+                if 'onbellek_gb' in body:   # yerel analiz önbelleğinin üst sınırı; aşan kısım hemen (arka planda) temizlenir
+                    ayar_yaz(onbellek_gb=onbellek_gb(body['onbellek_gb'])); st.onbellek_temizle(); return self.js({'ok': True, 'onbellek_gb': onbellek_gb()})
                 if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)
                     ayar_yaz(oto_onay=bool(body['oto_onay'])); st._temiz = False; return self.js({'ok': True})
                 if 'kopya_sakla' in body:   # ağdaki arşivin yerel kopyası iş bitince saklansın mı (varsayılan: silinir)
@@ -3160,6 +3216,7 @@ def main():
     if not a.tarayici_acma:   # yalnız sunucu kipi (deneme) kullanıcının kısayollarına dokunmaz
         threading.Thread(target=kisayol_duzelt, daemon=True).start()
     threading.Thread(target=st.notort.surekli, daemon=True, name='notlar').start()
+    threading.Thread(target=edge_bekci, daemon=True, name='edge').start()
     print('ThermalReporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return

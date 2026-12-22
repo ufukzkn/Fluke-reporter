@@ -19,6 +19,8 @@ import subprocess
 import tempfile
 import time
 
+import edge_temizlik
+
 EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
         pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
 
@@ -196,6 +198,7 @@ class Edge:
             raise CDPHata('Edge bulunamadı')
         _eski_profilleri_sil()
         self.prof = tempfile.mkdtemp(prefix='fluke_edge_')
+        edge_temizlik.sahip_yaz(self.prof)
         self.job = _is_bos(); askida = 0x4 if self.job else 0   # CREATE_SUSPENDED: işe konmadan alt süreç açamasın
         self.pr = subprocess.Popen([str(exe), '--headless=new', '--disable-gpu', '--remote-debugging-port=0', f'--user-data-dir={self.prof}',
                                     '--no-first-run', '--no-default-browser-check', '--disable-extensions', *AZALT, 'about:blank'],

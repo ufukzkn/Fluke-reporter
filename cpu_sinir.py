@@ -10,7 +10,7 @@ import sys
 import threading
 
 DUSUK_ONCELIK = 0x00004000   # BELOW_NORMAL_PRIORITY_CLASS: sınır açıkken diğer programlar (Outlook, tarayıcı) önce gelsin
-SECENEKLER = (0, 50, 70)     # 0: sınırsız
+EN_AZ = 10                   # altında üretim neredeyse durur
 
 _IS = []                     # (iş nesnesi tanıtıcısı, Popen)
 _KILIT = threading.Lock()
@@ -29,6 +29,15 @@ def _k32():
     k.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
     k.CloseHandle.argtypes = (wintypes.HANDLE,)
     return k
+
+
+def gecerli(v):
+    """Ayar değeri → 0 (sınırsız) ya da EN_AZ–99 arası tam sayı."""
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        return 0
+    return 0 if v <= 0 or v >= 100 else max(EN_AZ, v)
 
 
 def _uygula(k, h, yuzde):
