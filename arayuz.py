@@ -38,6 +38,8 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
 import pano_klasorle  # noqa: E402
+import pano_secim  # noqa: E402
+import ortak_kayit  # noqa: E402
 import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
 import toplu_rapor as tr  # noqa: E402
@@ -410,6 +412,8 @@ class NotOrtak:
                 bekler = self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=0 OR durum_bekler IS NOT NULL LIMIT 1')
                 if bekler or tur % 5 == 0:
                     self.esitle(True)
+                if tur % 5 == 0:
+                    self.st.ortak_tur()
                 self.st.elle_esitle()   # başka bilgisayarda eklenen elemanlar burada da işlensin (değişiklik yoksa hiçbir şey yapmaz)
             except Exception as ex:  # noqa: BLE001
                 yavas_kaydet(f'NOT arka plan eşitleme hatası: {type(ex).__name__}: {ex}')
@@ -933,7 +937,8 @@ class State:
         self.toplu_p = {}; self.toplu_t0 = {}; self.kuyruk_hata = ''
         # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
         self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
-        self.status, self.kaynak, self.t = [], {}, ''
+        self.status, self.kaynak, self.t = [], {}, ''; self._ortak_kilit = threading.Lock()
+        self._gorsel_kl = {}; self._gorsel_sira = threading.BoundedSemaphore(4)
         try:
             o = json.loads(DURUM_ONB.read_text(encoding='utf-8'))
             if o.get('root') == str(self.root) and o.get('surum') == 3:
@@ -1032,8 +1037,10 @@ class State:
         t_bas = time.time(); tara = self.tarama_koku()
         books = tp.load_catalogues(tara, diag)
         strata, _ = tp.inventory(tara, diag, OUT)
+        cek = [(c.path.relative_to(tara).as_posix(), g, f.name) for (g, _), F in strata.items() for f, cs in F.items() for c in cs]
+        self._ortak_oku(tara, cek, books)
         sha_of = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
-        anl = {r['sha'] for r in self.idx.q("SELECT DISTINCT sha FROM analiz")}
+        anl = {r['sha'] for r in self.idx.q("SELECT DISTINCT sha FROM analiz")}; secim = pano_secim.etkin()
         rep = {}
         for r in self.idx.q('SELECT sha, rapor FROM rapor_oge'):
             rep.setdefault(r['sha'], set()).add(r['rapor'])
@@ -1042,11 +1049,16 @@ class State:
             for folder, caps in folders.items():
                 code = tp.short_code(folder.name, g) or kod_okunur(folder.name)
                 rel = folder.relative_to(tara).parts
-                names = sorted(books.get(tp.CATALOGUES.get(g, ''), {}).get(tp.token(code), ()))
-                p = panels.setdefault((g, tp.token(code)), {'grup': tp.GROUPS[g], 'alan': sec, 'kod': code, 'ad': names[0] if len(names) == 1 else '',
-                                                            'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:-1]) if len(rel) >= 2 else (rel[0] if rel else ''),
-                                                            'grup_yol': rel[0] if rel else ''})
-                p['yollar'].append('/'.join(rel)); p['kaynak'] += [c.path.relative_to(tara).as_posix() for c in caps]
+                kume = {}   # çekimlerin panosu uygulamada seçildiyse o pano, değilse klasörün panosu
+                for c in caps:
+                    y = c.path.relative_to(tara).as_posix(); s = secim.get(sha_of.get(y))
+                    kume.setdefault((s['kod'], s.get('ad') or '') if s and tp.token(s['kod']) != tp.token(code) else (code, ''), []).append(y)
+                for (kod_, ad_), ys in kume.items():
+                    names = [ad_] if ad_ else sorted(books.get(tp.CATALOGUES.get(g, ''), {}).get(tp.token(kod_), ()))
+                    p = panels.setdefault((g, tp.token(kod_)), {'grup': tp.GROUPS[g], 'alan': sec, 'kod': kod_, 'ad': ' ya da '.join(names),
+                                                                'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:-1]) if len(rel) >= 2 else (rel[0] if rel else ''),
+                                                                'grup_yol': rel[0] if rel else ''})
+                    p['yollar'].append('/'.join(rel)); p['kaynak'] += ys
         for g, cat in tp.CATALOGUES.items():   # listede olup hiç ölçülmemiş panolar
             for tok, names in books.get(cat, {}).items():
                 if (g, tok) not in panels:
@@ -1083,6 +1095,7 @@ class State:
                      else 'Hızlı taramada' if tp_ else 'Raporlanmadı')
             out.append({k: v for k, v in p.items() if k != 'kaynak'})
         self.status, self.kaynak = sorted(out, key=lambda p: (p['grup'], p['alan'], p['kod'])), kaynak; self.t = time.strftime('%d.%m.%Y %H:%M:%S')
+        self._tara = tara; threading.Thread(target=self.ortak_al, daemon=True).start()   # öteki bilgisayarların analizleri
         self.tarama_kaydet(time.time() - t_bas, 'kopya' if tara != self.root else 'ag' if _ag_yolu_(self.root) else 'yerel')
         guncel = {sha_of[k] for (g, k_), v in kaynak.items() for k in (v if isinstance(v, (list, tuple, set)) else []) if k in sha_of}
         if guncel and not getattr(self, '_bakim_basladi', False) and not self._is_suruyor():   # günde bir kez, arka planda; iş varken değil
@@ -1097,6 +1110,170 @@ class State:
             os.replace(tmp, DURUM_ONB)
         except OSError:
             pass
+
+    # -- bilgisayarlar arasında ortak: pano seçimleri, dosya kaydı, analiz sonuçları (22.12.2026)
+    def _sis(self):
+        return self.cikti_kok() / '_sistem'
+
+    def _ortak_oku(self, tara, cek, books):
+        """Tarama sırasında: ortak pano seçimleri ve dosya kaydı alınır, indeksteki pano adları güncel listeyle eşitlenir."""
+        try:
+            pano_secim.esitle(self._sis())
+        except OSError as ex:
+            yavas_kaydet(f'PANO SEÇİMİ eşitlenemedi: {ex}')
+        try:
+            var = {r['yol'] for r in self.idx.q('SELECT yol FROM dosya')}
+            kl = {(tara / y).parent for y, _, _ in cek if y not in var}
+            self._okunmamis = {f.relative_to(tara).as_posix(): bm for f, bm in rapor_index.is2_bilgi(kl).items()} if kl else {}
+            n = ortak_kayit.dosyalari_al(self.idx, self._sis(), NotOrtak.pc(), self._okunmamis) if kl else 0
+            if n:
+                yavas_kaydet(f'ORTAK KAYIT {n} çekimin kaydı öteki bilgisayarlardan alındı')
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'ORTAK KAYIT okunamadı: {type(ex).__name__}: {ex}')
+        try:
+            pano_secim.tazele(self.idx, cek, books)
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'PANO ADI tazelenemedi: {type(ex).__name__}: {ex}')
+        self._cek, self._books = cek, books
+
+    def ortak_al(self):
+        """Arka planda: öteki bilgisayarların tam analizleri envantere, Bulgular'a ve ana sayfaya girer; bu bilgisayarın dosya kaydı
+        paylaşılır. Üretim sürerken yapılmaz (üretim zaten ortak analizleri kullanır)."""
+        if not self.secili or not self.root.is_dir() or self._is_suruyor() or not self._ortak_kilit.acquire(blocking=False):
+            return 0
+        try:
+            t0 = time.time(); yollar = [c[0] for c in getattr(self, '_cek', [])]; sha = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
+            import elle
+            E = elle.hepsi(); n = 0
+
+            def isle(s, an):
+                fr = _fr()
+                if s in E:
+                    elle_uygula(self.idx, self.root, an, s, E[s])
+                fr.classify(an)
+                return fr.measurement_rows(an)
+            with _OLCUM_KILIT:
+                n = ortak_kayit.analizleri_al(self.idx, self._sis(), rapor_index.ANALIZ_SURUM, {sha[y] for y in yollar if y in sha}, isle, dur=self._is_suruyor)
+            ortak_kayit.paylas(self.idx, self._sis(), NotOrtak.pc(), yollar)
+            if n:
+                yavas_kaydet(f'ORTAK ANALİZ {n} çekim öteki bilgisayarlardan alındı ({time.time() - t0:.0f} s)'); self.tara_sonra()
+            return n
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'ORTAK ANALİZ alınamadı: {type(ex).__name__}: {ex}')
+            return 0
+        finally:
+            self._ortak_kilit.release()
+
+    def ortak_tur(self):
+        """Program açıkken 5 dakikada bir: yeni pano seçimi, dosya kaydı ya da analiz geldiyse işlenir."""
+        if not hasattr(self, '_cek') or self.guncelleniyor or not self.root.is_dir():
+            return
+        yeni = pano_secim.esitle(self._sis())
+        if getattr(self, '_okunmamis', None):
+            yeni = ortak_kayit.dosyalari_al(self.idx, self._sis(), NotOrtak.pc(), self._okunmamis) or yeni
+        if yeni:
+            pano_secim.tazele(self.idx, self._cek, self._books); self.tara_sonra()
+        else:
+            self.ortak_al()
+
+    def tara_sonra(self):   # süren tarama varsa o bitince yeniden tara (yeni veri ona yetişmemiş olabilir)
+        def calis():
+            t = self._rth
+            if t is not None and t.is_alive() and t is not threading.current_thread():
+                t.join()
+            self.refresh_arka()
+        threading.Thread(target=calis, daemon=True).start()
+
+    # -- pano seçimi: aynı kodu paylaşan panolar ve yanlış okutulan karekodlar
+    def _secim_eksik_oku(self, yollar):   # listede gösterilecek ama hiç okunmamış çekimler (yalnız okunur)
+        gr = {y: (g, k) for y, g, k in self._cek}
+        try:
+            for y in yollar:
+                p = self.root / y; st_ = p.stat(); parca = pathlib.PurePosixPath(y).parts
+                try:
+                    info, _ = tp.read_capture(tp.Capture(p, gr[y][0], parca[-3] if len(parca) >= 4 else '—', gr[y][1]), self.root, self._books, {})
+                    self.idx.put_file(y, st_.st_size, st_.st_mtime, info)
+                except Exception as ex:  # noqa: BLE001
+                    self._secim_bozuk.add(y); yavas_kaydet(f'PANO SEÇİMİ okunamadı {y}: {ex!r}')
+            pano_secim.tazele(self.idx, self._cek, self._books)
+        except OSError as ex:
+            yavas_kaydet(f'PANO SEÇİMİ okuma yarıda kaldı: {ex}')
+
+    def secim_liste(self):
+        """Pano seçimi sayfası: hangi çekimlerin panosu belirsiz, adaylar, çekim sırasında önceki / sonraki pano ve varsa tahmin."""
+        if not hasattr(self, '_cek'):
+            return {'hazir': False, 'gruplar': []}
+        B = self._books; S = pano_secim.etkin(); R = {r['yol']: r for r in self.idx.q('SELECT yol, sha, tarih, pano, ad, kimlik FROM dosya')}
+        adlar = lambda g, t: sorted(B.get(tp.CATALOGUES.get(g, ''), {}).get(t, ()))
+        self._secim_bozuk = getattr(self, '_secim_bozuk', set()); hepsi, eksik, gorulen = [], [], set()
+        for y, g, kl in self._cek:
+            r = R.get(y); kod = tp.short_code(kl, g) or tp.short_code((r or {}).get('kimlik') or '', g); t = tp.token(kod) if kod else ''
+            n = adlar(g, t) if t else []; s = S.get(r['sha']) if r else None
+            kq = tp.short_code((r or {}).get('kimlik') or '', g); fark = bool(kod and kq and tp.token(kq) != t)   # klasör başka pano, karekod başka pano diyor
+            tur = 'qr' if not kod else 'fark' if fark else 'cakisma' if len(n) > 1 else 'elle' if s else ''
+            if not r:
+                if tur and y not in self._secim_bozuk:
+                    eksik.append(y)
+                continue
+            if r['sha'] in gorulen:   # aynı dosyanın "(2)" kopyası
+                continue
+            gorulen.add(r['sha'])
+            hepsi.append({'yol': y, 'g': g, 'tok': t, 'kod': kod or kod_okunur(kl), 'kq': kq if fark else '', 'adlar': n, 'tur': tur, 'secim': s, **{k: r[k] for k in ('sha', 'tarih', 'pano', 'ad')}})
+        th = getattr(self, '_secim_th', None)
+        if eksik and not (th and th.is_alive()):
+            self._secim_th = threading.Thread(target=self._secim_eksik_oku, args=(eksik,), daemon=True); self._secim_th.start()
+        hepsi.sort(key=lambda x: (x['tarih'] or '', x['yol'].rsplit('/', 1)[-1]))
+        L = self.liste(); listede = {t: ' / '.join(a) for t, (g, a) in L.kod.items() if g != '02'}
+        cekilen = {x['tok'] for x in hepsi if x['tok']} | {tp.token(x['secim']['kod']) for x in hepsi if x['secim']} | {tp.token(p['kod']) for p in self.status if p['cekim']}
+        G = {}; i = 0; komsu = lambda x: {'pano': x['pano'], 'ad': x['ad'], 'saat': (x['tarih'] or '')[11:16], 'gun': (x['tarih'] or '')[:10]} if x else None
+        while i < len(hepsi):
+            j = i; x = hepsi[i]; ayni = lambda a, b: (a['g'], a['kod'], a['kq'], (a['tarih'] or '')[:10]) == (b['g'], b['kod'], b['kq'], (b['tarih'] or '')[:10])
+            while j < len(hepsi) and ayni(hepsi[j], x):
+                j += 1
+            if x['tur']:
+                o = hepsi[i - 1] if i else None; s = hepsi[j] if j < len(hepsi) else None
+                gun = lambda k: k if k and (k['tarih'] or '')[:10] == (x['tarih'] or '')[:10] else None
+                o, s = gun(o), gun(s)
+                th_ = [{'kod': pano_klasorle.kod_yaz(t), 'ad': listede[t], 'guclu': gu} for t, gu in pano_secim.tahmin(o and o['kod'], s and s['kod'], listede, cekilen)] if x['tur'] == 'qr' else []
+                gr = G.setdefault((x['g'], x['kod'], x['kq']), {'tur': x['tur'], 'kod': x['kod'], 'kq': x['kq'], 'grup': tp.GROUPS[x['g']], 'alan': rapor_index.alan_adi(x['yol'].split('/')[1]) if x['yol'].count('/') >= 3 else '',
+                                                       'adaylar': [{'kod': x['kod'], 'ad': a} for a in x['adlar']] if x['tur'] == 'cakisma' else
+                                                                  [{'kod': k, 'ad': a} for k, tk in ((x['kod'], x['tok']), (x['kq'], tp.token(x['kq']))) for a in L.kod.get(tk, ('', []))[1]] if x['tur'] == 'fark' else [], 'seri': []})
+                gr['seri'].append({'once': komsu(o), 'sonra': komsu(s), 'tahmin': th_,
+                                   'cekim': [{'sha': c['sha'], 'dosya': c['yol'].rsplit('/', 1)[-1], 'tarih': (c['tarih'] or '')[:16],
+                                              'secim': {k: c['secim'].get(k) for k in ('kod', 'ad', 'pc')} if c['secim'] else None} for c in hepsi[i:j]]})
+            i = j
+        out = sorted(G.values(), key=lambda g: ({'qr': 0, 'fark': 1, 'cakisma': 2, 'elle': 3}[g['tur']], g['grup'], g['kod']))
+        return {'hazir': True, 'okunuyor': len(eksik), 'gruplar': out,
+                'bekleyen': sum(1 for g in out if g['tur'] != 'elle' and any(not c['secim'] for s in g['seri'] for c in s['cekim']))}
+
+    def secim_yap(self, b):
+        shalar = {str(s) for s in b.get('sha') or []}; kod = str(b.get('kod') or '').strip(); ad = str(b.get('ad') or '').strip()
+        R = [r for r in self.idx.q('SELECT yol, sha, pano, grup FROM dosya ORDER BY yol')]; cek = {r['sha']: r['yol'] for r in reversed(R) if r['sha'] in shalar}
+        if not cek:
+            raise ValueError('Önce çekimleri işaretleyin.')
+        if kod:
+            L = self.liste(); t, yok = L.coz(kod)
+            if not t:
+                raise ValueError(f'Pano listelerinde bu kod yok: {yok or kod}')
+            adl = L.kod[t][1]
+            if ad and ad not in adl:
+                raise ValueError(f'{pano_klasorle.kod_yaz(t)} kodunun listedeki adlarından birini seçin.')
+            if not ad:
+                if len(adl) > 1:
+                    raise ValueError(f'{pano_klasorle.kod_yaz(t)} kodu listede {len(adl)} panoda geçiyor; adını da seçin.')
+                ad = adl[0]
+            kod = next((r['pano'] for r in R if tp.token(r['pano']) == t and tp.short_code(r['pano'], '03')), None) or pano_klasorle.kod_yaz(t)   # arşivdeki yazımı (U3-… / Ü3-…)
+        pano_secim.ekle(list(cek.items()), kod, ad)
+        if hasattr(self, '_cek'):
+            pano_secim.tazele(self.idx, self._cek, self._books)
+
+        def gonder():
+            try:
+                pano_secim.esitle(self._sis())
+            except OSError as ex:
+                yavas_kaydet(f'PANO SEÇİMİ sonra gönderilecek: {ex}')
+        t = threading.Thread(target=gonder, daemon=True); t.start(); t.join(.7); self.tara_sonra()
+        return {'ok': True, 'n': len(cek), 'kod': kod, 'ad': ad}
 
     # -- sorgular
     # Not hangi bulgu satırına ait: hızlı işaret düğmeleri metne satırın adıyla başlar ("S1 · Klemens #5 yanı (128 °C, …", "Kontaktör #3 (…",
@@ -1298,18 +1475,19 @@ class State:
 
     def pano(self, grup, kod):
         """Rapor üretmeden pano görünümü: panonun çekimleri, güncel eşiklerle bulgular (analiz önbellekten)."""
-        info = next((p for p in self.status if p['grup'] == grup and p['kod'] == kod), None)
+        info = next((p for p in self.status if p['grup'] == grup and p['kod'] == kod), None) \
+            or next((p for p in self.status if p['grup'] == grup and tp.token(p['kod']) == tp.token(kod)), None)
         if not info:
             return None
         fr = _fr(); shots, seen = [], set()
-        for yol in self.kaynak.get((grup, kod), []):
+        for yol in self.kaynak.get((grup, info['kod']), []):
             d = self.idx.q('SELECT * FROM dosya WHERE yol=?', (yol,))
             sha = d[0]['sha'] if d else None
             if sha and sha in seen:
                 continue
             seen.add(sha)
             an = self.analiz_oku(sha) if sha else None
-            rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an)}
+            rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an), 'ad': d[0]['ad'] if d else ''}
             if an:
                 self._gorsel_hazir(sha)
                 fr.classify(an); fr.foto_notu(an, sha)
@@ -1338,7 +1516,7 @@ class State:
         fr = _fr(); an = self.analiz_oku(sha)
         if not an:
             return None
-        fr.classify(an); v, th, _ = fr.draw_images(an, sha)
+        self._gorsel_hazir(sha); fr.classify(an); v, th, _ = fr.draw_images(an, sha)
         b = io.BytesIO(); (v if t == 'v' else th).save(b, 'JPEG', quality=80); return b.getvalue()
 
     def tgrid(self, sha):
@@ -1365,13 +1543,16 @@ class State:
         """Önbellek bakımı görüntüleri silmiş olabilir (yalnız JSON kalır): eksikse IS2'den (modelsiz, ~0,5 s) yeniden çıkarır."""
         if not sha or all((cache_dir(sha) / f'{t}.jpg').exists() for t in 'vkt'):
             return
-        try:
-            yol = next((self.root / x['yol'] for x in self.idx.q('SELECT yol FROM dosya WHERE sha=?', (sha,))
-                        if (self.root / x['yol']).exists()), None)
-            if yol:
-                _fr().gorsel_tamamla(sha, yol)
-        except Exception:  # noqa: BLE001
-            pass
+        with self._tl:
+            kl = self._gorsel_kl.setdefault(sha, threading.Lock())
+        with kl, self._gorsel_sira:   # sayfa aynı çekimin iki görselini birlikte ister: ikinci istek yarım dosya okumasın; en çok 4 çekim birden
+            try:
+                yol = None if all((cache_dir(sha) / f'{t}.jpg').exists() for t in 'vkt') else \
+                    next((self.root / x['yol'] for x in self.idx.q('SELECT yol FROM dosya WHERE sha=?', (sha,)) if (self.root / x['yol']).exists()), None)
+                if yol:
+                    _fr().gorsel_tamamla(sha, yol)
+            except Exception as ex:  # noqa: BLE001
+                yavas_kaydet(f'GÖRSEL çıkarılamadı {sha[:12]}: {type(ex).__name__}: {ex}')
 
     def cimg(self, sha, t, ayd=False):
         """Önbellekteki temel görseller (v: fotoğraf, t: termal, k: kamera ekranı); ayd=True: karanlık fotoğraf yalnız gösterim
@@ -1985,7 +2166,8 @@ class State:
             return {'birimler': []}
         hedef = self.cikti_kok() / self.TOPLU[mod]; df = tr.sis(hedef) / '_dizin.json'
         a = ayar_oku(); bicim = [b for b, on in (('.pdf', a.get('pdf', True) is not False), ('.xlsx', bool(a.get('excel')))) if on]
-        anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), len(a.get('gizli_uyari', [])), str(self.root), str(hedef), _kod_imzasi())
+        anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), len(a.get('gizli_uyari', [])), str(self.root), str(hedef), _kod_imzasi(),
+                   pano_secim.YEREL.stat().st_mtime if pano_secim.YEREL.exists() else 0)
         self._eks = getattr(self, '_eks', {})
         if self._eks.get(mod, (None,))[0] == anahtar:
             return self._eks[mod][1]
@@ -1997,15 +2179,22 @@ class State:
         for x in dz:
             by.setdefault(tr.birim_of(x), []).append(x)
         out, sha_of, tum = [], None, {}
+        try:
+            dokum = {f.name for f in (tr.sis(hedef) / '_kaynak').iterdir()}
+        except OSError:
+            dokum = set()
         for b, uy in tr.birimler(self.root, [''], haric=[hedef.parent, hedef]):
             rel = b.relative_to(self.root).as_posix(); es = by.get(rel); ki, n = tr.kaynak_imza(self.root, uy); tum[rel] = n
             if not es:
-                out.append({'birim': rel, 'neden': 'yeni', 'cekim': n, 'yeni': n}); continue
+                out.append({'birim': rel, 'neden': 'yeni', 'cekim': n, 'yeni': n, 'ne': ['hiç üretilmemiş']}); continue
+            im = tr.parca_imza(self.root, uy); ad = sorted({k for x in es for k in tr.ad_degisen(x, im)})
+            if es[0].get('ki') == ki and tr.dokum_yolu(hedef, rel).name not in dokum:   # eski raporların çekim listesi: sonraki değişiklikte hangi dosya olduğu bilinsin
+                tr.dokum_yaz(hedef, rel, ki, tr.kaynak_dokum(self.root, uy))
             oi_ok = any(tr.ortak_imza(self.root, uy, k) == es[0].get('oi') for k in ((mod,) if mod == 'hizli' else ('tam', 'tam+ens')))
             eksik = [x for x in bicim if not all((hedef / e['yol']).with_suffix(x).exists() for e in es)]
             buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15))) \
                 and f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}" not in set(a.get('gizli_uyari', []))   # kullanıcı kapattıysa gösterilmez
-            if oi_ok and not eksik and not buyuk and len(es) == es[0].get('bolumler', 1):
+            if oi_ok and not ad and not eksik and not buyuk and len(es) == es[0].get('bolumler', 1):
                 continue
             if es[0].get('ki'):   # kaynak imzası olan kayıt: çekimler değişti mi kesin bilinir
                 degisti = es[0]['ki'] != ki; yeni = max(0, n - es[0].get('n_is2', n)) if degisti else 0
@@ -2015,7 +2204,19 @@ class State:
                 fl = {f.relative_to(self.root).as_posix() for d in uy for f in pathlib.Path(d).rglob('*') if f.suffix.lower() == '.is2'}
                 once = sum(e['cekim'] for e in es); simdi = len({sha_of.get(f, f) for f in fl})
                 degisti = simdi > once; yeni = max(0, simdi - once)
-            out.append({'birim': rel, 'neden': 'degisti' if degisti else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'bicim',
+            fark = tr.dokum_fark(hedef, rel, es[0].get('ki'), tr.kaynak_dokum(self.root, uy)) if degisti and es[0].get('ki') else None
+            ne = (tr.fark_yazi(fark) if fark else [f'{yeni} yeni çekim' if yeni else 'çekimler değişti']) if degisti else []
+            e_im = es[0].get('im') or {}
+            ne += [{'liste': 'pano listesi (Excel) değişti', 'secim': 'çekimlerin panosu seçildi'}[k] for k in ad if k == 'secim' or not degisti]
+            if e_im:
+                ne += [t for k, t in (('esik', 'eşikler değişti'), ('surum', 'program sürümü değişti')) if e_im.get(k) != im[k]]
+            elif not oi_ok and not degisti:
+                ne.append('eşikler ya da program sürümü değişti')
+            ne += (['PDF/Excel eksik'] if eksik else []) + (['bölümü MB sınırını aşıyor'] if buyuk else [])
+            if fark:
+                yeni = len(fark['yeni'])
+            out.append({'ne': ne, 'fark': {k: [y[len(rel) + 1:] if y.startswith(rel + '/') else y for y in v[:40]] for k, v in fark.items() if v} if fark else None,
+                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'bicim',
                         'cekim': n, 'yeni': yeni, 'anahtar': f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}"})
         r = {'birimler': out, 'toplam': len(by), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
         self._eks[mod] = (anahtar, r)
@@ -2900,6 +3101,8 @@ def make_handler(st):
                 return self.js(st.ara(a))
             if p == '/api/panolar':
                 return self.js(st.panolar())
+            if p == '/api/secim':
+                return self.js(st.secim_liste())
             if p == '/api/klasorle':
                 return self.js(st.klas().durum())
             if p == '/api/klasorle/bekleyen':
@@ -3106,9 +3309,9 @@ def make_handler(st):
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/klasor-deneme':
                 return self.js(st.klasor_deneme(body))
-            if self.path == '/api/klasorle':
+            if self.path in ('/api/klasorle', '/api/secim'):
                 try:
-                    return self.js(st.klasorle(body))
+                    return self.js(st.klasorle(body) if self.path == '/api/klasorle' else st.secim_yap(body))
                 except ValueError as ex:
                     return self.js({'hata': str(ex)})
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)

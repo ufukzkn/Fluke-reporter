@@ -292,7 +292,17 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
         and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
-        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar))
+        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar)) \
+        and _adlar_ayni(m.get('adlar'), kok, yollar)
+
+
+def _adlar_ayni(eski, kok, yollar):
+    """Pano listesi (Excel) ve pano seçimleri rapordakiyle aynı mı. Eski raporda kayıt yoksa yalnız seçim varsa eski sayılır."""
+    if not kok:
+        return True
+    import pano_secim
+    y = pano_secim.kapsam(kok, yollar); e = eski or {}
+    return e.get('secim', '') == y['secim'] and (not e.get('liste') or not y['liste'] or e['liste'] == y['liste'])
 
 
 def _elle_kapsam(kok, yollar):

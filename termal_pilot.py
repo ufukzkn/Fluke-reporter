@@ -16,10 +16,9 @@ from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFile, ImageOps
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -33,7 +32,6 @@ from reportlab.pdfgen import canvas
 
 
 VERSION = '0.4.0'
-DRIVE_DEFERRED = 'Drive bağlantılı kayıt ertelendi'
 GROUPS = {
     '02': 'ADP–Kompanzasyon', '03': 'Üretim 1', '04': 'Üretim 2',
     '05': 'Üretim 3', '06': 'Üretim 4',
@@ -44,6 +42,7 @@ CATALOGUES = {
 }
 PANEL_CODE = re.compile(r'(?<![A-Z0-9])(?:OCT|[UÜ][1-4])[- +]*\d{2}[- +]*\d{3}(?!\d)', re.I)
 UNCLASSIFIED = 'Bölge eşleşmedi'
+ImageFile.LOAD_TRUNCATED_IMAGES = True   # fotoğrafının son birkaç baytı eksik IS2 (IR_02121, IR_02547) sessizce atlanıyordu; sıcaklık verisi sağlam
 
 
 @dataclass(frozen=True)
@@ -68,20 +67,6 @@ def short_code(value, group):
         return ''
     prefix, digits = re.fullmatch(r'(OCT|[UÜ][1-4])([- +]*\d{2}[- +]*\d{3})', match[0], re.I).groups()
     return prefix.upper() + '-' + re.sub(r'[^0-9]', '', digits)
-
-
-class DeferredDriveCapture(ValueError):
-    """The asset identity is a Drive URL and needs separate review."""
-
-
-def is_drive_link(value):
-    decoded = unquote(str(value)).strip()
-    if not decoded.lower().startswith(('https://', 'http://')):
-        return False
-    try:
-        return urlsplit(decoded).hostname in {'drive.google.com', 'docs.google.com'}
-    except ValueError:
-        return False
 
 
 def liste_koku(root, derinlik=3):
@@ -139,10 +124,6 @@ def inventory(root, diagnostics, output_dir, sadece=None):
             if not name.lower().endswith('.is2'):
                 continue
             path = folder / name
-            if any(is_drive_link(part) for part in parts):
-                diagnostics.append({'durum': DRIVE_DEFERRED, 'yol': path.relative_to(root).as_posix(),
-                                    'ayrıntı': 'Klasör adı Google Drive bağlantısı.'})
-                continue
             strata[prefix, section][folder].append(Capture(path, prefix, section, folder.name))
     return strata, groups_found
 
@@ -314,8 +295,6 @@ def read_capture(capture, root, books, seen, exports=None):
                 notes.append('Pano kimliği üstverisi okunamadı')
         asset_meta = metadata.get('assetInfo') if isinstance(metadata, dict) else None
         asset = str(asset_meta.get('assetID') or '').strip() if isinstance(asset_meta, dict) else ''
-        if is_drive_link(asset):
-            raise DeferredDriveCapture('Gömülü pano kimliği Google Drive bağlantısı.')
         has_radiometry = 'CalTempDataRex.gpbenc' in names or 'Images/Main/IR.data' in names
     if not visible:
         notes.append('Görünür fotoğraf yok')
@@ -594,9 +573,6 @@ def main():
         relative = candidate.path.relative_to(root).as_posix()
         try:
             record, duplicate = read_capture(candidate, root, books, seen, args.thermal_exports)
-        except DeferredDriveCapture as exc:
-            issues.append({'durum': DRIVE_DEFERRED, 'yol': relative, 'ayrıntı': str(exc)})
-            continue
         except (OSError, BadZipFile, KeyError, ValueError, SyntaxError, struct.error, Image.DecompressionBombError) as exc:
             unreadable_count += 1
             issues.append({'durum': 'IS2 okunamadı', 'yol': relative, 'ayrıntı': str(exc).replace(str(root), '')})
@@ -644,7 +620,6 @@ def main():
                         'has_thermal_export': bool(r['thermal_export']), 'pdf_page': i + 1} for i, r in enumerate(rows)]
         run = dict(version=VERSION, seed=args.seed, target_count=args.limit,
                    inventory_count=sum(r['aday'] for r in coverage),
-                   deferred_drive_count=sum(r['durum'] == DRIVE_DEFERRED for r in issues),
                    attempted=attempted, selected_count=len(rows),
                    selected_unique_panels=len({(r['group'], r['section'], str(Path(r['source']).parent)) for r in rows}),
                    duplicate_candidates_skipped=duplicate_count, invalid_candidates_skipped=unreadable_count,

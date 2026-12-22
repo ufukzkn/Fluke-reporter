@@ -579,7 +579,61 @@ def var_mi(f):   # dosya gerçekten yok mu? (ağ hatasında "yok" denmez: kayıt
         return True
 
 
-def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=None):
+def parca_imza(root, uyeler):
+    """Raporun bağlı olduğu, 'oi'ye girmeyen ya da ayrı gösterilen parçalar: pano adları (Excel), pano seçimleri, eşikler, sürüm.
+    Kayda ayrı ayrı yazılır; arayüz "tam olarak ne değişti" sorusunu bunlarla yanıtlar."""
+    import hashlib
+    import pano_secim
+    oz = lambda b: hashlib.sha1(b).hexdigest()[:12]
+    return {**pano_secim.imzalar(root, uyeler), 'esik': oz(esik_baytlari()), 'surum': oz(SURUM_IMZASI)}
+
+
+def ad_degisen(x, im):
+    """Kayıttaki rapora göre değişen ad parçaları: 'liste' (pano listesi) ve/veya 'secim' (uygulamada seçilen pano)."""
+    e = x.get('im') or {}; out = []
+    if e.get('liste') and im['liste'] and e['liste'] != im['liste']:   # eski kayıtta / liste okunamayınca bilinmez: değişmiş sayılmaz
+        out.append('liste')
+    if e.get('secim', '') != im['secim']:
+        out.append('secim')
+    return out
+
+
+def kaynak_dokum(root, uyeler):   # {göreli yol: [boyut, zaman]}: rapora giren çekimlerin listesi
+    return {f.relative_to(root).as_posix(): [b, round(m)] for f, (b, m) in is2_bilgi(uyeler).items()}
+
+
+def dokum_yolu(hedef, birim):
+    import hashlib
+    return sis(hedef) / '_kaynak' / (hashlib.sha1(birim.encode('utf-8')).hexdigest()[:12] + '.json')
+
+
+def dokum_yaz(hedef, birim, ki, d):
+    try:
+        f = dokum_yolu(hedef, birim); f.parent.mkdir(parents=True, exist_ok=True)
+        yaz_atomik(f, json.dumps({'birim': birim, 'ki': ki, 'd': d}, ensure_ascii=False))
+    except OSError:
+        pass
+
+
+def dokum_fark(hedef, birim, ki, simdiki):
+    """{'yeni': [...], 'degisen': [...], 'silinen': [...]} ya da None (rapora giren çekimlerin listesi yok)."""
+    try:
+        o = json.loads(dokum_yolu(hedef, birim).read_text(encoding='utf-8'))
+        if o['ki'] != ki:
+            return None
+        e = o['d']
+    except (OSError, ValueError, KeyError):
+        return None
+    return {'yeni': sorted(set(simdiki) - set(e)), 'silinen': sorted(set(e) - set(simdiki)),
+            'degisen': sorted(y for y in set(e) & set(simdiki) if list(e[y]) != list(simdiki[y]))}
+
+
+def fark_yazi(f):
+    return [t for n, t in ((len(f['yeni']), 'yeni çekim'), (len(f['degisen']), 'çekim dosyası değişti'), (len(f['silinen']), 'çekim kaldırıldı')) if n
+            for t in [f'{n} {t}']]
+
+
+def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=None, im=None):
     try:
         es = [x for x in (dizin_oku(hedef) if dz is None else dz) if birim_of(x) == birim]
     except Exception:  # noqa: BLE001
@@ -589,6 +643,8 @@ def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=Non
     if not all((hedef / x['yol']).with_suffix(b).exists() for x in es for b in bicimler):   # istenen her biçim (PDF / Excel) yerinde
         return None
     if max_mb and '.pdf' in bicimler and sinir_asan(es, max_mb):
+        return None
+    if im and any(ad_degisen(x, im) for x in es):
         return None
     return es
 
@@ -631,13 +687,13 @@ def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
     elle_e = set() if anahtar == 'hizli' else elle_eskiyen(dz)
     return [(b, u) for b, u in bl
             if b.relative_to(root).as_posix() in elle_e
-            or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz)]
+            or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz, parca_imza(root, u))]
 
 
 SEV = ('Acil', 'Öncelikli', 'İzle')
 
 
-def degisim_isle(yeni, eski, zorla=False):
+def degisim_isle(yeni, eski, zorla=False, cekim_fark=None):
     """Klasörün yeni dizin kayıtlarına "bu üretimde ne değişti" bilgisini ekler (Dizin'de rozetin altında açılır).
     Hiçbir şey değişmediyse (aynı kaynak, aynı sürüm/eşik, aynı bulgular) eski zaman korunur: rapor "yeni" görünmez."""
     if not yeni:
@@ -650,15 +706,21 @@ def degisim_isle(yeni, eski, zorla=False):
         nedenler = []
         if o.get('ki') and o.get('ki') != y.get('ki'):
             fark = (y.get('n_is2') or 0) - (o.get('n_is2') or 0)
-            nedenler.append(f'{fark} yeni çekim eklendi' if fark > 0 else f'{-fark} çekim kaldırıldı' if fark < 0
-                            else 'bazı çekim dosyaları değişti')
-        if o.get('oi') != y.get('oi') and not nedenler:
+            nedenler += (fark_yazi(cekim_fark) if cekim_fark else []) or [f'{fark} yeni çekim eklendi' if fark > 0 else f'{-fark} çekim kaldırıldı' if fark < 0
+                                                                          else 'bazı çekim dosyaları değişti']
+        a_, b_ = o.get('im') or {}, y.get('im') or {}
+        if a_ and b_:
+            nedenler += [t for k, t in (('esik', 'eşikler değişti'), ('surum', 'program sürümü değişti')) if a_.get(k) != b_.get(k)]
+        elif o.get('oi') != y.get('oi') and not nedenler:
             nedenler.append('eşikler, ayarlar ya da program sürümü değişti')
+        if b_:
+            nedenler += [{'liste': 'pano listesi (Excel) değişti', 'secim': 'çekimlerin panosu uygulamada seçildi'}[k]
+                         for k in ad_degisen(o, b_) if k == 'secim' or o.get('ki') == y.get('ki')]   # klasör eklenince de liste imzası değişir: Excel değişti denmesin
         if not nedenler:
             nedenler.append('yeniden üretimi zorlandı' if zorla else 'eksik ya da hatalı dosya tamamlandı (Toparla)')
         once = {k: top(eski, k) for k in SEV + ('cekim', 'pano')}
         simdi = {k: top(yeni, k) for k in SEV + ('cekim', 'pano')}
-        if once == simdi and o.get('ki') == y.get('ki') and o.get('oi') == y.get('oi') and not zorla:
+        if once == simdi and o.get('ki') == y.get('ki') and o.get('oi') == y.get('oi') and not zorla and not (b_ and ad_degisen(o, b_)):
             for x in yeni:   # içerik aynı: rapor yeni sayılmaz
                 x['zaman'] = o.get('zaman', x['zaman'])
                 if o.get('degisim'):
@@ -762,6 +824,11 @@ def main():
     is_kok = OUT / '_toplu' / (a.is_adi or mod)
     # ortak analiz arşivi (bilgisayarlar arası; yalnız JSON): işçi süreçler ortam değişkeniyle alır (rapor_index.ortak_analiz)
     os.environ.setdefault('FLUKE_ORTAK_ANALIZ', str(sis(kok_r) / 'analiz_ortak'))   # arayüz verdiyse o (Rapor üret › klasörlere böl: çıktı yerel, depo ortak)
+    try:   # öteki bilgisayarda yapılan pano seçimleri bu üretime de girsin (ortak klasör: analiz arşivinin yanı)
+        import pano_secim
+        pano_secim.esitle(pathlib.Path(os.environ['FLUKE_ORTAK_ANALIZ']).parent)
+    except OSError:
+        pass
     hedef.mkdir(parents=True, exist_ok=True)
     if a.liste_adi:   # listenin adı hedefte saklanır: sonradan yeniden yazılınca (dizin_tazele) da aynı ad
         la = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', a.liste_adi).strip(' .') or 'Seçim'
@@ -941,7 +1008,7 @@ def main():
         if durdur.exists():
             return
         rel = b.relative_to(root)
-        oi = ortak_imza(root, uyeler, mod + ('+ens' if a.tam and a.ensemble else ''))
+        oi = ortak_imza(root, uyeler, mod + ('+ens' if a.tam and a.ensemble else '')); im = parca_imza(root, uyeler)
 
         def hazir_mi():
             en_erken = 0
@@ -954,7 +1021,7 @@ def main():
                             en_erken = min(en_erken, x.get('basla_ts', t0))
                     except Exception:  # noqa: BLE001
                         pass
-            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken, a.max_mb)
+            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken, a.max_mb, im=im)
             if hazir and mod == 'tam' and rel.as_posix() in elle_eskiyen(hazir):
                 hazir = None
             if hazir and a.zorla:   # teşhis: yeniden üretimde "hazır" sayıldıysa neden (hangi çalıştırmanın başlangıcı)
@@ -976,7 +1043,7 @@ def main():
         try:
             if hazir_mi():   # kilidi alana dek öteki bitirmiş olabilir
                 return ilerleme()
-            birim_uret(bi, b, uyeler, rel, oi)
+            birim_uret(bi, b, uyeler, rel, oi, im)
             ilerleme()
             with kilit:
                 benimki = [x for x in dizin if birim_of(x) == rel.as_posix()]
@@ -996,7 +1063,8 @@ def main():
             except OSError:
                 pass
 
-    def birim_uret(bi, b, uyeler, rel, oi):
+    def birim_uret(bi, b, uyeler, rel, oi, im):
+        kaynaklar = kaynak_dokum(root, uyeler)
         sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
         parcalar = parcala(uyeler, sinir)
         hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
@@ -1044,7 +1112,7 @@ def main():
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
-                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
+                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'im': im, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
         # klasörün bütün bölümleri bitti: başkası devralmadıysa hepsi birlikte ortak klasöre (yarım klasör karışık kalmasın)
@@ -1058,7 +1126,10 @@ def main():
                     yaz(f"HATA {rel}: {f.name} {getattr(KOPYA_NEDEN, 'metin', 'yazılamadı')}"); eksik = True; hatali.add(rel)
         yeni_k = [{k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
                   if all(n in uretilen for n in x['bolum_dosyalari'])]
-        degisim_isle(yeni_k, [x for x in eski_dizin if birim_of(x) == rel.as_posix()], a.zorla)
+        eski_k = [x for x in eski_dizin if birim_of(x) == rel.as_posix()]
+        degisim_isle(yeni_k, eski_k, a.zorla, dokum_fark(hedef, rel.as_posix(), max(eski_k, key=lambda x: x.get('zaman', 0)).get('ki'), kaynaklar) if eski_k else None)
+        if yeni_k:
+            dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar)
         with kilit:
             dizin.extend(yeni_k)
         if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)
