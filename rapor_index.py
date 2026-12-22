@@ -486,10 +486,34 @@ def ortak_analiz():
     return _ORTAK
 
 
+class _SiraliBaglanti(sqlite3.Connection):
+    """Arayüzde tek bağlantıyı bütün istek iş parçacıkları kullanıyor; aynı sorgu aynı anda iki kez çalışınca hazır ifade
+    paylaşılıp "bad parameter or other API misuse" veriyordu (22.12.2026). Çağrılar sıraya girer."""
+    def __init__(self, *a, **k):
+        import threading
+        self.kilit = threading.RLock(); super().__init__(*a, **k)
+
+    def execute(self, *a):
+        with self.kilit:
+            return super().execute(*a)
+
+    def executemany(self, *a):
+        with self.kilit:
+            return super().executemany(*a)
+
+    def executescript(self, *a):
+        with self.kilit:
+            return super().executescript(*a)
+
+    def commit(self):
+        with self.kilit:
+            super().commit()
+
+
 class Index:
     def __init__(self, path=DB):
         OUT.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False)
+        self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False, factory=_SiraliBaglanti)
         self.db.row_factory = sqlite3.Row
         for dene in range(120):   # ilk açılışta paralel birimler aynı anda WAL'a geçirip tablo kurar; WAL geçişi zaman aşımını beklemez
             try:
@@ -502,7 +526,8 @@ class Index:
                 time.sleep(0.25 + random.random() * 0.25)
 
     def q(self, sql, args=()):
-        return [dict(r) for r in self.db.execute(sql, args)]
+        with self.db.kilit:
+            return [dict(r) for r in self.db.execute(sql, args)]
 
     # -- dosyalar
     def file(self, yol, boyut, mtime):

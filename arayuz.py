@@ -71,45 +71,54 @@ SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2
 # ADP–Kompanzasyon'da alan klasörü yok (panolar doğrudan grubun altında); alt yapı pano kodunda: OCT-TR23ADP1, U1-TR11ADP3 →
 # fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafo (TR23, TR11). Özet ağacı ve Bulgular filtresi bunları alan / alt alan gibi kullanır (21.12.2026).
 ALANQ = ("(CASE WHEN d.grup LIKE 'ADP%' THEN (CASE upper(substr(d.pano,1,instr(d.pano,'-')-1)) WHEN 'OCT' THEN 'ÖÇT' WHEN 'U1' THEN 'Ü1' "
-         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE alan_kanon(d.alan) END)")
+         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE COALESCE((SELECT kanon FROM alan_esle WHERE ham=d.alan), d.alan) END)")
 ALTQ = ("(CASE WHEN d.grup LIKE 'ADP%' AND instr(upper(d.pano),'ADP')>instr(d.pano,'-')+1 "
         "THEN upper(substr(d.pano,instr(d.pano,'-')+1,instr(upper(d.pano),'ADP')-instr(d.pano,'-')-1)) ELSE '' END)")
 
-# Aynı alanın farklı yazımları tek alan sayılır: "06- PRES ARKASI ... BÖLGESİ" = "6- PRES ARKASI ...",
-# "10- PAKETLEMELER BÖLGESİ" = "10- PAKETLEME BÖLGESİ". Anahtar: baştaki numara (0'sız) + ilk kelimenin kökü
-# (çoğul -LER/-LAR atılır). Gösterilen ad, o anahtarın arşivde en çok geçen yazımı (baştaki 0 atılmış).
-_ALAN_RE = re.compile(r'^\s*0*(\d+)\s*[-–.]\s*(\S*)')
-def _alan_anahtar(a):
+# Aynı alanın farklı yazımları tek alan sayılır: "06- PRES ARKASI … BÖLGESİ" = "6- PRES ARKASI …", "10- PAKETLEMELER" =
+# "10- PAKETLEME". Koşul: aynı numara (baştaki 0 sayılmaz) VE adın tamamı aynı ("BÖLGESİ" ile çoğul eki sayılmaz; küçük yazım
+# farkı kabul). Yalnız ilk kelimeye bakılmaz: "6- PRES ARKASI" ile "6- PRES HATTI" ayrı kalır. Ad: arşivde en çok geçen yazım.
+# Eşleme SQLite'ta geçici tabloda (alan_esle) durur. Python'dan SQL fonksiyonu (create_function) KULLANILMAZ: bağlantı iş
+# parçacıkları arasında paylaşılıyor; iki istek aynı anda gelince SQLite kilidi ile GIL birbirini bekliyor, program donuyordu (22.12.2026).
+_ALAN_RE = re.compile(r'^\s*0*(\d+)\s*[-–.]\s*(.*)$')
+
+
+def _alan_parca(a):
     m = _ALAN_RE.match(a or '')
     if not m:
-        return (a or '').strip().upper()
-    k = m.group(2).upper().replace('İ', 'I')
-    return m.group(1) + '|' + re.sub(r'(LER|LAR)$', '', k)
-def _alan_gor(a):
-    return re.sub(r'^\s*0+(\d)', r'\1', a or '')
+        return None, (a or '').strip()
+    k = [re.sub(r'(LER|LAR)$', '', x) for x in m.group(2).upper().replace('İ', 'I').split()]
+    return m.group(1), ' '.join(x for x in k if x not in ('BÖLGESI', 'BOLGESI'))
+
+
+def alan_eslesmesi(satirlar):
+    """[(alan, dosya sayısı)] → {ham yazım: gösterilen ad}"""
+    import difflib
+    kume = []   # [numara, ad, [(sayı, ham)]]
+    for a, n in sorted(satirlar, key=lambda r: (-r[1], r[0] or '')):
+        no, ad = _alan_parca(a)
+        k = next((k for k in kume if k[0] == no and (k[1] == ad or (no and difflib.SequenceMatcher(None, k[1], ad).ratio() >= .88))), None)
+        if k is None:
+            k = [no, ad, []]; kume.append(k)
+        k[2].append((n, a))
+    return {a: re.sub(r'^\s*0+(\d)', r'\1', L[0][1] or '') for _, _, L in kume for _, a in L}
+
+
 class _AlanKanon:
     def __init__(self):
-        self.esle = {}; self.imza = None; self.kilit = threading.Lock()
+        self.imza = None; self.kilit = threading.Lock()
+
     def tazele(self, db):
-        """dosya tablosundaki alan yazımlarından eşleme kurar; tablo değişmediyse bir şey yapmaz."""
-        try:
-            imza = db.execute('SELECT COUNT(*), COUNT(DISTINCT alan) FROM dosya').fetchone()[:]
-            if imza == self.imza:
+        """dosya tablosundaki yazımlar değiştiyse eşleme tablosunu yeniden kurar."""
+        with self.kilit:
+            satir = [(r[0], r[1]) for r in db.execute('SELECT alan, COUNT(*) FROM dosya WHERE alan IS NOT NULL GROUP BY alan ORDER BY alan').fetchall()]
+            if satir == self.imza:
                 return
-            say = {}
-            for a, n in db.execute('SELECT alan, COUNT(*) FROM dosya GROUP BY alan'):
-                say.setdefault(_alan_anahtar(a), []).append((n, a or ''))
-            esle = {}
-            for L in say.values():
-                tem = _alan_gor(max(L)[1])
-                for _, a in L:
-                    esle[a] = tem
-            with self.kilit:
-                self.esle, self.imza = esle, imza
-        except Exception:
-            pass
-    def __call__(self, a):
-        return self.esle.get(a or '', a)
+            db.execute('CREATE TEMP TABLE IF NOT EXISTS alan_esle(ham TEXT PRIMARY KEY, kanon TEXT)')
+            db.executemany('INSERT OR REPLACE INTO alan_esle VALUES(?,?)', list(alan_eslesmesi(satir).items())); db.commit()
+            self.imza = satir
+
+
 ALAN_KANON = _AlanKanon()
 
 ISLER_F = OUT / '_isler.json'
@@ -255,14 +264,12 @@ ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışı
 # kalır (paylasildi=0) ve ortak klasöre ulaşılınca gönderilir.
 class NotOrtak:
     def __init__(self, st):
-        self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.son = 0.0
-        db = st.idx.db
-        for kol in ('uid TEXT', 'pc TEXT', 'paylasildi INTEGER DEFAULT 0'):
-            try:
-                db.execute(f'ALTER TABLE notlar ADD COLUMN {kol}')
-            except sqlite3.OperationalError:
-                pass
+        self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.olay = {}; self.son = 0.0
         import uuid
+        db = st.idx.db; var = {r[1] for r in db.execute('PRAGMA table_info(notlar)').fetchall()}
+        for ad, tur in (('uid', 'TEXT'), ('pc', 'TEXT'), ('paylasildi', 'INTEGER DEFAULT 0'), ('durum_bekler', 'TEXT')):   # durum_bekler: gönderilememiş durum değişikliğinin zamanı
+            if ad not in var:
+                db.execute(f'ALTER TABLE notlar ADD COLUMN {ad} {tur}')
         for (i,) in db.execute('SELECT id FROM notlar WHERE uid IS NULL').fetchall():
             db.execute('UPDATE notlar SET uid=?, pc=? WHERE id=?', (uuid.uuid4().hex[:16], self.pc(), i))
         db.commit()
@@ -278,54 +285,57 @@ class NotOrtak:
         if not self.st.cikti_kok().parent.is_dir():   # arşiv / rapor kökü yok (seçilmemiş ya da ağ kopuk): yerelde kalsın
             raise OSError('rapor klasörüne ulaşılamıyor')
         d = self.dizin(); d.mkdir(parents=True, exist_ok=True)
-        with open(d / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl'), 'a', encoding='utf-8') as f:
-            for x in satirlar:
-                f.write(json.dumps(x, ensure_ascii=False) + '\n')
+        f = d / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl')
+        with open(f, 'ab+') as h:   # yarım kalmış son satır varsa (yazarken ağ koptu) yeni not ona yapışmasın
+            h.seek(0, 2); bas = b''
+            if h.tell():
+                h.seek(-1, 2); bas = b'' if h.read(1) == b'\n' else b'\n'
+            h.write(bas + ''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in satirlar).encode('utf-8'))
 
     def ekle(self, sha, etiket, metin):
         import uuid
-        uid = uuid.uuid4().hex[:16]; zaman = time.strftime('%Y-%m-%d %H:%M')
-        db = self.st.idx.db
-        db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)', (sha, etiket, metin, zaman, uid, self.pc()))
-        db.commit(); self.esitle(zorla=True)
+        uid = uuid.uuid4().hex[:16]; db = self.st.idx.db
+        db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)',
+                   (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M'), uid, self.pc()))
+        db.commit(); self.esitle_bekle(3)
         return uid
 
     def durum(self, nid, durum):
         db = self.st.idx.db
-        r = db.execute('SELECT uid FROM notlar WHERE id=?', (nid,)).fetchone()
-        db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid)); db.commit()
-        if r and r[0]:
-            try:
-                self._ekle_satir([{'tip': 'durum', 'uid': r[0], 'durum': durum, 'zaman': time.strftime('%Y-%m-%d %H:%M'), 'pc': self.pc()}])
-            except OSError:
-                pass
+        db.execute('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', (durum, time.strftime('%Y-%m-%d %H:%M:%S'), nid)); db.commit()
+        self.esitle_bekle(3)
+
+    def esitle_bekle(self, sn, zorla=True):
+        """Eşitlemeyi arka planda başlatır, en çok sn saniye bekler: yavaş ya da kopuk ağ sayfayı ve kaydı bekletmesin."""
+        t = threading.Thread(target=self.esitle, args=(zorla,), daemon=True); t.start(); t.join(sn)
 
     def esitle(self, zorla=False):
-        """Gönderilmemiş yerel notları ortak dosyaya yazar, diğer bilgisayarların notlarını yerel veritabanına alır.
-        En çok 20 sn'de bir ağa bakar (zorla: hemen). Ağ yoksa sessizce yerelle devam eder."""
+        """Gönderilmemiş yerel notları ve durum değişikliklerini ortak dosyaya yazar, diğer bilgisayarlarınkini yerel veritabanına
+        alır. En çok 20 sn'de bir ağa bakar (zorla: hemen). Ağ yoksa yerelde bekler, sonraki eşitlemede yeniden denenir."""
         if not zorla and time.time() - self.son < 20:
             return
-        if not self.kilit.acquire(blocking=False):
+        if not self.kilit.acquire(timeout=30 if zorla else 0):
             return
         try:
             self.son = time.time(); db = self.st.idx.db
-            gon = db.execute('SELECT id, uid, sha, etiket, metin, olusma, pc, durum FROM notlar WHERE paylasildi=0 AND uid IS NOT NULL').fetchall()
+            gon = db.execute('SELECT id, uid, sha, etiket, metin, olusma, pc, durum, durum_bekler, paylasildi FROM notlar '
+                             'WHERE uid IS NOT NULL AND (paylasildi=0 OR durum_bekler IS NOT NULL)').fetchall()
             if gon:
-                try:
-                    self._ekle_satir([{'tip': 'not', 'uid': u, 'sha': sh, 'etiket': e, 'metin': m, 'olusma': o, 'pc': p} for _, u, sh, e, m, o, p, _d in gon]
-                                     + [{'tip': 'durum', 'uid': u, 'durum': dd, 'zaman': o, 'pc': p} for _, u, sh, e, m, o, p, dd in gon if dd and dd != 'açık'])
-                    db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(g[0],) for g in gon]); db.commit()
-                except OSError:
-                    return
+                L = [{'tip': 'not', **{k: r[k] for k in ('uid', 'sha', 'etiket', 'metin', 'olusma', 'pc')}} for r in gon if not r['paylasildi']]
+                L += [{'tip': 'durum', 'uid': r['uid'], 'durum': r['durum'], 'zaman': r['durum_bekler'] or r['olusma'], 'pc': self.pc()}
+                      for r in gon if r['durum_bekler'] or (r['durum'] or 'açık') != 'açık']
+                self._ekle_satir(L)
+                db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(r['id'],) for r in gon])
+                db.executemany('UPDATE notlar SET durum_bekler=NULL WHERE id=? AND durum_bekler=?', [(r['id'], r['durum_bekler']) for r in gon if r['durum_bekler']])
+                db.commit()
             d = self.dizin()
             if not d.is_dir():
                 return
-            bilinen = {u for (u,) in db.execute('SELECT uid FROM notlar WHERE uid IS NOT NULL')}
-            durumlar = []
+            yeni = {}; okundu = {}
             for f in sorted(d.glob('*.jsonl')):
                 try:
                     st_ = f.stat(); imza = (st_.st_size, st_.st_mtime)
-                    if self.okunan.get(f.name) == imza:
+                    if self.okunan.get(str(f)) == imza:
                         continue
                     satirlar = f.read_text(encoding='utf-8', errors='replace').splitlines()
                 except OSError:
@@ -335,18 +345,25 @@ class NotOrtak:
                         x = json.loads(sat)
                     except ValueError:
                         continue
-                    if x.get('tip') == 'not' and x.get('uid') and x['uid'] not in bilinen and x.get('sha'):
-                        db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,1)',
-                                   (x['sha'], x.get('etiket', 'Diğer'), x.get('metin', ''), x.get('olusma', ''), x['uid'], x.get('pc', '')))
-                        bilinen.add(x['uid'])
-                    elif x.get('tip') == 'durum' and x.get('uid'):
-                        durumlar.append((x.get('zaman', ''), x['uid'], x.get('durum', 'çözüldü')))
-                self.okunan[f.name] = imza
-            for _, u, dd in sorted(durumlar):
-                db.execute('UPDATE notlar SET durum=? WHERE uid=?', (dd, u))
-            db.commit()
+                    if not isinstance(x, dict) or not x.get('uid'):
+                        continue
+                    if x.get('tip') == 'not' and x.get('sha'):
+                        yeni[x['uid']] = x
+                    elif x.get('tip') == 'durum':   # durum, notun kendisinden önce okunmuş olabilir: bellekte tutulur
+                        o = (str(x.get('zaman') or ''), str(x.get('durum') or 'çözüldü'))
+                        self.olay[x['uid']] = max(o, self.olay.get(x['uid'], o), key=lambda t: t[0])
+                okundu[str(f)] = imza
+            if not okundu:
+                return
+            yerel = {r['uid']: r for r in db.execute('SELECT uid, durum, durum_bekler FROM notlar WHERE uid IS NOT NULL').fetchall()}
+            db.executemany('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,1)',
+                           [(x['sha'], x.get('etiket') or 'Diğer', x.get('metin') or '', x.get('olusma') or '', u, x.get('pc') or '') for u, x in yeni.items() if u not in yerel])
+            db.executemany('UPDATE notlar SET durum=? WHERE uid=? AND durum_bekler IS NULL', [(dd, u) for u, (_, dd) in self.olay.items()])
+            db.commit(); self.okunan.update(okundu)
+        except OSError:   # ağ yok / klasöre yazılamıyor: yerelde bekler
+            pass
         except Exception as ex:  # noqa: BLE001
-            yavas_kaydet(f'NOT eşitleme hatası: {ex}')
+            yavas_kaydet(f'{time.strftime("%Y-%m-%d %H:%M:%S")} NOT eşitleme hatası: {type(ex).__name__}: {ex}')
         finally:
             self.kilit.release()
 
@@ -763,7 +780,7 @@ def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşım
 class State:
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
-        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self.idx.db.create_function('alan_kanon', 1, ALAN_KANON, deterministic=True); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.notort = NotOrtak(self); self.lock = threading.Lock(); self._isler_yukle()
+        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.notort = NotOrtak(self); self.lock = threading.Lock(); self._isler_yukle()
         self.toplu_p = {}; self.toplu_t0 = {}; self.kuyruk_hata = ''
         # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
         self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
@@ -1002,7 +1019,7 @@ class State:
             one = []
         onesql = ('(CASE a.sha ' + ' '.join(f'WHEN ? THEN {len(one) - k}' for k in range(len(one))) + ' ELSE 0 END)') if one else '0'   # dosyadaki sırayla
         v = one + v
-        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, alan_kanon(d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
+        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, COALESCE((SELECT kanon FROM alan_esle WHERE ham=d.alan), d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
@@ -1044,7 +1061,7 @@ class State:
         except Exception:  # noqa: BLE001
             pass
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
-        self.notort.esitle()   # başka bilgisayarlarda alınan notlar da görünsün
+        self.notort.esitle_bekle(.7, zorla=False)   # başka bilgisayarlarda alınan notlar da görünsün
         return {'an': an, 'dosya': d, 'turler': {k: v for k, v in fr.TR.items() if not k.endswith('_row') and k != 'unknown'}, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
                 'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(an, sha)}
@@ -2535,7 +2552,7 @@ def make_handler(st):
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
-                st.notort.esitle(zorla=True)
+                st.notort.esitle_bekle(3)
                 return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
