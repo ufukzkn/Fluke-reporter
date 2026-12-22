@@ -225,14 +225,24 @@ def edge_temizle(neden):
     return d
 
 
-def edge_bekci(ara=600):
-    """Açılışta ve 10 dakikada bir: önceki sürümden, çökmeden ya da iptalden kalan Edge'ler birikmesin."""
+def edge_bekci(ara=600, bitis=90, bak=15):
+    """Açılışta, 10 dakikada bir ve her rapor üretiminden `bitis` sn sonra (biten, iptal edilen ya da çöken). Bekleme, Edge'in kendi
+    kapanması (15-40 sn) için; art arda biten klasörlerde süre baştan sayılır, temizlik son bitenden sonra bir kez çalışır."""
+    import edge_temizlik
+    once, is_sonu, tur = set(), None, 0.0
     while True:
         try:
-            edge_temizle('kendiliğinden')
+            simdi = edge_temizlik.uretenler(); t = time.monotonic()
+            if once - simdi:
+                is_sonu = t + bitis
+            once = simdi
+            if is_sonu and t >= is_sonu:
+                edge_temizle('rapor bitti'); is_sonu, tur = None, t + ara
+            elif t >= tur:
+                edge_temizle('kendiliğinden'); tur = t + ara
         except Exception as ex:  # noqa: BLE001
-            yavas_kaydet(f'EDGE temizliği yapılamadı: {type(ex).__name__}: {ex}')
-        time.sleep(ara)
+            yavas_kaydet(f'EDGE temizliği yapılamadı: {type(ex).__name__}: {ex}'); tur = time.monotonic() + ara
+        time.sleep(bak)
 
 
 def onbellek_bakim(guncel, ortak=None, gun=30, sinir=None, zorla=False):
@@ -1096,8 +1106,20 @@ class State:
         sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
-               f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 3000")
+               f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 30000")   # envanterdeki toplamlar da eksiksiz listelensin
         return self.idx.q(sql, v)
+
+    def envanter(self, metin=''):
+        """Bulgular › Eleman envanteri: pano ve eleman türü başına adet. Sayılar Bulgu listesi'ndeki 'Elemanın kendisi' satırlarıdır
+        (aynı koşullar), böylece sayıya tıklayınca aynı sayıda satır gelir."""
+        ALAN_KANON.tazele(self.idx.db)
+        w, v = "o.tur!='_nokta'", []
+        if metin:
+            w += ' AND (d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)'; v = [f'%{metin}%'] * 4
+        r = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, d.pano, o.eleman, COUNT(*) n, SUM(o.sev!='Normal') b FROM olcum o "
+                       f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {w} GROUP BY 1, 2, 3, 4, 5", v)
+        a = self.idx.q("SELECT COUNT(*) n, SUM(hiza!='kabul') h FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]
+        return {'satir': [[x['grup'], x['alan'], x['alt'] or '', x['pano'], x['eleman'], x['n'], x['b']] for x in r], 'cekim': a['n'], 'hizasiz': a['h'] or 0}
 
     def cekimler(self, a):
         w, v = ['1=1'], []
@@ -2700,6 +2722,8 @@ def make_handler(st):
                 return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor, 'tarama': st.tarama_bilgi()})
             if p == '/api/ara':
                 return self.js(st.ara(a))
+            if p == '/api/envanter':
+                return self.js(st.envanter(a.get('q', '')))
             if p == '/api/secenek':
                 ALAN_KANON.tazele(st.idx.db)
                 q = st.idx.q

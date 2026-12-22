@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.5.6 — 22.12.2026
+- Bulgular'a Eleman envanteri sekmesi eklendi: hangi grupta ve alanda hangi elemandan kaç tane olduğunu ağaç olarak gösterir, sayıya tıklayınca liste açılır.
+- Bulgu listesi'nde eleman türü seçilince bulgusu olmayanlar da tek düğmeyle gösterilir; liste artık 3.000 satırda kesilmez.
+- Kalan Edge temizliği her rapor üretiminden 1–2 dakika sonra da çalışır.
+
 ## 1.5.5 — 22.12.2026
 - PDF için açılan görünmez Edge'lerden geride kalanlar açılışta ve 10 dakikada bir kendiliğinden kapatılır. Elle kapatmak için: Ayarlar › Bakım ve teşhis › Kalan Edge'leri kapat ya da tools\Kalan_Edge_Kapat.cmd.
 - İşlemci kullanımı: %80 ve %30 eklendi, istediğiniz yüzde elle yazılabilir; Bulgular'dan rapor üretirken de seçilir.
