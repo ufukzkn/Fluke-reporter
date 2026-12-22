@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.13 — 22.12.2026
+
+- Geri dönünce sayfa kaldığınız yerden açılır: aynı satır, tablonun aynı sayfası. Bütün sayfalarda geçerli (← Geri, Alt + ←, farenin geri tuşu).
+- Çekim sayfasında Önceki / Sonraki ile gezdikten sonra Geri doğrudan listeye döner.
+- Bir ayarı değiştirince Ayarlar sayfası başa atlamaz.
+- Yakınlaştırma %100 değilse üstte yazar, tıklayınca %100 olur. Ayarlar › Görünüm'de de var.
+- Güncelle, tek modelle de 3 modelle de üretilmiş raporu güncel sayar. Hepsini seçili modelle baştan üretmek için "güncel olsa da yeniden üret" işaretlenir.
+- Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu).
+
 ## 1.7.12 — 22.12.2026
 
 - Rapor üretimi artık Alt+Tab listesinde görüntüsüz "4 grup - 110 pano…" gibi satırlar bırakmaz. Önceden birikenler de açılışta, her rapor sonunda ve Bakım'daki “Kalan Edge’leri kapat” ile kaldırılır.

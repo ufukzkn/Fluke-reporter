@@ -176,6 +176,36 @@ class Tarama173(unittest.TestCase):
                 fr.rerender(t); b.assert_called_once()
             self.assertEqual((out / 'rapor.json').read_text(encoding='utf-8'), ham)
 
+    def test_eski_modelli_rapor_eldeki_analizle_yenilenir(self):
+        import fluke_rapor as fr
+        tek, uclu = 'A_v12_tum', '+'.join(pathlib.Path(w).parent.parent.name for w in fr.MODELS)
+        def cagri(anahtar, analizler, meta=None):
+            with tempfile.TemporaryDirectory() as t:
+                m = {'kok': t, 'kaynak_yollar': [t], 'model_anahtari': anahtar, **(meta or {})}
+                (pathlib.Path(t) / 'rapor.json').write_text(json.dumps({'meta': m, 'shots': [{'sha': str(i)} for i in range(len(analizler))]}), encoding='utf-8')
+                idx = mock.Mock(); idx.q.side_effect = lambda s, p: [{'anahtar': fr.ANALIZ_SURUM + '|' + analizler[int(p[0])]}]
+                with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'main') as g:
+                    fr.rerender(t); return g.call_args[0][0]
+        self.assertIn(fr.MODELS[0], cagri('A_v12+A_v13L+A_v15', [tek, tek]))      # artık olmayan üçlü: eldeki tek modelli analiz
+        self.assertIn(fr.MODELS[0], cagri(uclu, [tek]))                           # 3 modelliydi, sonra tek modelle yeniden analiz edilmiş
+        self.assertIn('--ensemble', cagri(uclu, [uclu]))
+        self.assertIn('--hizli', cagri('hizli', [tek]))
+        with self.assertRaises(SystemExit):
+            cagri('A_v12+A_v13L+A_v15', ['baska'])
+
+    def test_tek_ve_uc_modelli_rapor_da_gunceldir(self):
+        import toplu_rapor as tr
+        with tempfile.TemporaryDirectory() as t:
+            k = pathlib.Path(t); b = k / '04' / 'a'; (b / 'P').mkdir(parents=True); (b / 'P' / 'x.IS2').write_bytes(b'x'); h = k / 'RAPORLAR'; h.mkdir(); (h / 'r.pdf').write_bytes(b'p')
+            def gerek(yapilan, istenen, zorla=False):
+                kayit = {'birim': '04/a', 'yol': 'r.html', 'oi': tr.ortak_imza(k, [b], yapilan), 'zaman': 1, 'bolumler': 1}
+                with mock.patch.object(tr, 'dizin_oku', return_value=[kayit]), mock.patch.object(tr, 'elle_eskiyen', return_value=set()):
+                    return bool(tr.uretilecekler(k, [(b, [b])], h, istenen, ['.pdf'], 0, zorla))
+            for y, i, beklenen in (('tam', 'tam', False), ('tam+ens', 'tam', False), ('tam', 'tam+ens', False), ('hizli', 'hizli', False), ('hizli', 'tam', True), ('tam', 'hizli', True)):
+                self.assertEqual(gerek(y, i), beklenen, (y, i))
+            self.assertTrue(gerek('tam', 'tam+ens', zorla=True))
+            self.assertEqual(tr.ortak_imzalar(k, [b], ('hizli', 'tam')), [tr.ortak_imza(k, [b], 'hizli'), tr.ortak_imza(k, [b], 'tam')])
+
     def _arsiv(self, k):
         from openpyxl import Workbook
         d = k / '01-PANO LİSTELERİ'; d.mkdir(parents=True)

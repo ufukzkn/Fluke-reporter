@@ -843,6 +843,17 @@ def webview_pencere(url, ikon=None, st=None):
                 import webbrowser
                 webbrowser.open(adres); return
             webview.create_window(baslik or 'ThermalReporter', adres, width=1200, height=900, text_select=True, zoomable=True)
+
+        def zum(self, oran=None):   # pencerenin yakınlaştırması (1.0 = %100); oran verilirse önce onu ayarlar
+            from System import Action
+            b = w.native.webview; s = []
+
+            def yap():
+                if oran:
+                    b.ZoomFactor = min(5.0, max(0.25, float(oran)))
+                s.append(float(b.ZoomFactor))
+            w.native.Invoke(Action(yap))
+            return s[0]
     # açılış: pencere sayfa çizilene dek gizli kalır (WebView2'nin ilk boş/siyah karesi görünmesin); 8 sn içinde
     # yüklenmezse yine de gösterilir. Arka plan Windows uygulama temasına göre (açık/koyu).
     acik = True

@@ -1511,7 +1511,12 @@ def rerender(out):
     if not kaynak:
         raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
     anahtar, _, limit = (m.get('model_anahtari') or 'A_v12_tum').partition('|limit')
-    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}
+    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tek = pathlib.Path(MODELS[0]).parent.parent.name
+    if anahtar != 'hizli':   # üretildiği modelin analizi artık yoksa (eski üçlü) eldeki tek modelli analizle yenilenir ve öyle damgalanır
+        idx = Index(); var = {r['anahtar'].removeprefix(ANALIZ_SURUM + '|') for s in d.get('shots', []) for r in idx.q('SELECT anahtar FROM analiz WHERE sha=?', (s['sha'],))}
+        if anahtar not in var and tek in var:
+            anahtar = tek
+    kok = m.get('kok') or (_ri.json_oku(OUT / '_ayarlar.json') or {}).get('arsiv')   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
     tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
     if tur is None:
         raise SystemExit(f'Raporun modeli ({anahtar}) bu bilgisayarda yok; yeniden üretin.')
@@ -1520,7 +1525,7 @@ def rerender(out):
         parca_mb = json.loads((out / _ri.PARCA_ISARET).read_text(encoding='utf-8')).get('max_mb', 0)
     except (OSError, ValueError):
         parca_mb = 0
-    secim = [x for ad, v in (('--kok', m.get('kok')), ('--kapsam', m.get('kapsam')), ('--ad', m.get('ad')), ('--ad-ek', m.get('ad_ek')), ('--parca', m.get('parca')),
+    secim = [x for ad, v in (('--kok', kok), ('--kapsam', m.get('kapsam')), ('--ad', m.get('ad')), ('--ad-ek', m.get('ad_ek')), ('--parca', m.get('parca')),
                              ('--limit', limit), ('--max-mb', parca_mb)) if v for x in [f'{ad}={v}']]
     main([*kaynak, f'--cikti={out}', '--onbellekten', *tur, *secim, *([] if excel or not pdf else ['--excelsiz']), *([] if pdf or not excel else ['--pdfsiz'])])
 

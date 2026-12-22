@@ -1,6 +1,6 @@
 """Düğmelerin yaptığı işler, geçici bir kopyada baştan sona (hızlı tarama; model gerekmez, ≈1 dk).
 Programın kopyası, küçük bir arşiv ve çıktılar geçici klasördedir; gerçek arşive, ayarlara ve raporlara dokunulmaz.
-Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py [--tam] ["<arşiv>"]
+Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py [--tam] [--yalniz=<adım adından parça>,…] ["<arşiv>"]
 --tam: yalnız modelli tam tarama; sonuç bu bilgisayarın önbelleğindeki analizlerle bayt bayt karşılaştırılır."""
 import io
 import json
@@ -40,7 +40,7 @@ def hazirla(t, arsiv):
 
 def iste(yol, govde=None):
     r = urllib.request.Request(f'http://127.0.0.1:{KAPI}{yol}', None if govde is None else json.dumps(govde).encode(), {'Content-Type': 'application/json'})
-    with urllib.request.urlopen(r, timeout=90) as c:
+    with urllib.request.urlopen(r, timeout=240) as c:   # eşik kaydı bütün raporları yeniler; bilgisayar meşgulken uzar
         b = c.read()
         return json.loads(b) if 'json' in c.headers.get('Content-Type', '') else b
 
@@ -56,7 +56,8 @@ def bekle(kosul, sure=60, ne=''):
 
 
 def main():
-    tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if x != '--tam']
+    tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if not x.startswith('--')]
+    yalniz = [s for x in sys.argv if x.startswith('--yalniz=') for s in x[9:].split(',')]
     arsiv = pathlib.Path(A[0] if A else KOK.parent / '2026 KAYITLARI').resolve()
     t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')); hata = []; p = None
     gunluk = open(t / 'sunucu.txt', 'wb')
@@ -212,7 +213,8 @@ def main():
                       ('Arşiv raporunu iptal, İş yönetimi', toplu_durdur), ('Toparla', toparla),
                       ('Eşikler', esikler), ('İşçi açıkken eşik değişmesi', esik_isci), ('Notlar', notlar), ('IS2 klasörle: önizle, kopyala', klasorle),
                       ('Klasör denemesi', lambda: str(iste('/api/klasor-deneme', {}))[:120]), ('Önbelleği sil', lambda: str(iste('/api/onbellek-sil', {}))[:120])):
-            dene(ad, f)
+            if not yalniz or any(s in ad for s in yalniz):
+                dene(ad, f)
     finally:
         if p:
             import psutil
