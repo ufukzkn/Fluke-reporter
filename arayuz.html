@@ -390,11 +390,12 @@ function thSus(key){const o=PG[key],ths=o.el.querySelectorAll('table tr:first-ch
   if(on)th.setAttribute('aria-sort',o.sd===1?'ascending':'descending');
   th.classList.contains('n')?th.prepend(ar):th.append(ar);
   th.onclick=()=>pgSirala(key,k);th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pgSirala(key,k)}}})}
+const SINIR=30000,KESIK={};   // sunucudaki SATIR_SINIR: liste kesildiyse sayfa sayacında yazar
 function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o.n)),a=o.p*o.n,b=Math.min(N,a+o.n);
  if(!N){o.el.innerHTML=`<div class="tbl"><div class="empty">${o.empty||'Kayıt yok.'}</div></div>`;return}
  const nums=[...new Set([0,1,o.p-1,o.p,o.p+1,pc-2,pc-1])].filter(i=>i>=0&&i<pc).sort((x,y)=>x-y);let pb='',prev=-1;
  nums.forEach(i=>{if(i-prev>1)pb+='<span>…</span>';pb+=`<button class="${i==o.p?'on':''}" onclick="pgGo('${key}',${i})">${i+1}</button>`;prev=i});
- const bar=`<div class="pg"><span>${a+1}–${b} / ${N}</span><span class="sp"></span><button onclick="pgGo('${key}',${o.p-1})" ${o.p==0?'disabled':''} aria-label="önceki">${IC.sol}</button>${pb}<button onclick="pgGo('${key}',${o.p+1})" ${o.p>=pc-1?'disabled':''} aria-label="sonraki">${IC.sag}</button>
+ const bar=`<div class="pg"><span>${a+1}–${b} / ${N}${KESIK[key]?' · yalnız ilk '+SINIR.toLocaleString('tr')+' satır alındı, filtreyle daraltın':''}</span><span class="sp"></span><button onclick="pgGo('${key}',${o.p-1})" ${o.p==0?'disabled':''} aria-label="önceki">${IC.sol}</button>${pb}<button onclick="pgGo('${key}',${o.p+1})" ${o.p>=pc-1?'disabled':''} aria-label="sonraki">${IC.sag}</button>
  <select onchange="PG['${key}'].n=+this.value;PG['${key}'].p=0;try{localStorage.setItem('pg_n_${key}',this.value)}catch(e){};drawPg('${key}')">${[10,25,50,100,250].map(n=>`<option value="${n}" ${n==o.n?'selected':''}>${n} / sayfa</option>`).join('')}</select></div>`;
  if(!o.el||!o.el.isConnected)return;   // yanıt gelmeden sayfadan çıkıldı
  o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>10?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
@@ -438,7 +439,15 @@ function arsivYeniCiz(){const b=$('#arsivyeni');if(!b)return;if(window._AYkapali
  b.innerHTML=`<div class="card"><b style="color:var(--onc-yazi)">Arşiv raporu güncel değil: ${_AY.n} klasörde çekimler değişti ya da raporlanmadı.</b><span class="sub" style="flex:1 1 260px">Arşiv raporu sekmesinde bir tur <b>Hızlı tarama + tam tarama</b> çalıştırın; özet, Bulgular ve ortak klasördeki raporlar ancak böyle güncel olur.</span><button class="btn pr" onclick="go('toplu')">${IC.oynat}Arşiv raporuna git</button><button class="btn ghost sm" onclick="arsivYeniKapat()" title="Gizle; yeni bir değişiklik olursa yeniden çıkar" aria-label="Kapat">${IC.kapat}</button></div>`;b.hidden=false}
 function go(t){location.hash=t}
 function anaSayfa(){if(location.hash==='#durum'||!location.hash)route();else go('durum');scrollTo(0,0)}
-function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComponent);let t=parts[0]||'durum';if(t==='raporlar')t='uret';   // eski bağlantılar
+/* Geç gelen yanıt, bu arada açılmış başka sayfanın üstüne yazmasın: her sayfa açılışı yeni numara alır, eski numaralı yanıt atılır */
+let _syf=0;
+/* Çekim ve pano sayfasının verisi: yanıt geç kaldıysa null, kayıt yoksa "bulunamadı"; sunucu hatası ayrı söylenir (Yeniden dene ile) */
+async function sayfaVeri(u,no,yok){let r;try{r=await fetch(u)}catch(e){baglanti(false);if(no!==_syf)return null;throw e}
+ if(no!==_syf)return null;baglanti(true);if(r.status===404){$('#main').innerHTML=`<p class="empty">${yok}</p>`;return null}
+ const x=await r.json().catch(()=>({hata:'yanıt okunamadı'}));if(no!==_syf)return null;if(!r.ok||x.hata)throw new Error(x.hata||'Sunucu hatası');return x}
+/* Liste ya da özet yüklenemedi: eski satırlar yeni filtrenin sonucu sanılmasın */
+const yukHata=(e,fn)=>`<p class="empty">Yüklenemedi: ${esc(/Failed to fetch|NetworkError/i.test(e&&e.message)?'Programın sunucusuna ulaşılamadı.':String(e&&e.message||e))} <button class="btn" onclick="${fn}()">Yeniden dene</button></p>`;
+function route(){_syf++;const parts=location.hash.slice(1).split('/').map(decodeURIComponent);let t=parts[0]||'durum';if(t==='raporlar')t='uret';   // eski bağlantılar
  tab=SAYFA[t]?t:({incele:'inceleme',pano:'durum'}[t]||'durum');const ust=SAYFA[tab];
  $('.brand').classList.toggle('on',ust==='durum');$('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='ayarlar'&&k!=='durum').map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k==='raporlar'?'uret':k}')">${v}</button>`).join('');{const a=$('#ayr');a.classList.toggle('on',ust==='ayarlar');a.setAttribute('aria-current',ust==='ayarlar'?'page':'false')}isRozet();arsivYeniCiz();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}${k==='notlar'?'<span id="ntsay"></span>':''}</button>`).join('')}</div>`:'';if(A&&$('#ntsay')){notSayCiz();if(tab!=='notlar')J('api/notlar').then(notSayCiz).catch(()=>{})}
@@ -508,7 +517,7 @@ document.addEventListener('click',e=>{const c=e.target;if(!(c instanceof HTMLInp
   getSelection()?.removeAllRanges();if(j-i>0)toast(`${j-i+1} satır ${c.checked?'seçildi':'bırakıldı'}`)}
  sonTik={kap,el:c}},true);
 function araGit(f){window._araOn=f;if(location.hash==='#arama')arama();else go('arama')}   // zaten Bulgular'daysa hash değişmez: elle yenile
-async function ozetCiz(){const el=$('#ozet');if(!el)return;const O=window._OZ||(window._OZ=await J('api/ozet'));if(!$('#ozet'))return;
+async function ozetCiz(){let el=$('#ozet');if(!el)return;if(!window._OZ){el.innerHTML='<p class="empty">Yükleniyor…</p>';let x;try{x=await J('api/ozet')}catch(e){if(el=$('#ozet'))el.innerHTML=yukHata(e,'ozetCiz');return}window._OZ=x;if(!(el=$('#ozet')))return}const O=window._OZ;
  const S=O.say,lv=[['Acil','Acil','hemen müdahale'],['Öncelikli','Öncelikli','planlı duruşta'],['İzle','b','sonraki bakımda']];
  const mx=Math.max(1,...O.fabrika.map(f=>f.acil+f.oncelikli+f.izle));
  el.innerHTML=`<h1 style="margin-bottom:10px">Bulgu özeti</h1><div class="oz"><div class="ozs">${lv.map(([k,f,a])=>{const v=S[k]||{bulgu:0,pano:0,cekim:0};return `<button class="ozk" style="--c:${SC[k]}" onclick="araGit({'#as':'${f}'})" title="${k==='İzle'?'Bütün bulgular listelenir':k==='Öncelikli'?'Öncelikli ve Acil bulgular listelenir':'Acil bulgular listelenir'}"><b>${v.bulgu}</b><span><i class="dot" style="background:${SC[k]}"></i>${k} bulgu</span><small>${v.pano} panoda · ${a}${k==='Acil'&&v.disi?`<br>${v.disi} tanesi pano dışı olabilir`:''}</small></button>`}).join('')}</div>
@@ -534,9 +543,9 @@ function agacHTML(O){window._AGO=O;const T={},top=n=>({acil:0,oncelikli:0,izle:0
  return `<div id="agac" class="tbl agac"><table><tr><th>Grup › alan <span class="sub" style="font-weight:400">(satıra tıklayınca açılır; sayıya tıklayınca bulgular listelenir)</span></th><th class="n">Pano</th><th class="n">Acil</th><th class="n">Öncelikli</th><th class="n">İzle</th><th class="n">Toplam</th><th style="width:26%"></th></tr>
  ${Object.keys(T).sort(TRC.compare).map(g=>sat(g,T[g],0,[g],g)).join('')}</table></div>`}
 /* ---------------- Pano görünümü (rapor üretmeden) */
-async function pano(grup,kod){$('#main').innerHTML='<p class="empty">Pano yükleniyor…</p>';
- const r=await fetch('api/pano?'+qs({grup,kod})).catch(e=>{baglanti(false);throw e});if(!r.ok){$('#main').innerHTML='<p class="empty">Pano bulunamadı.</p>';return}
- const X=await r.json(),p=X.pano,C=X.cekimler,cnt={};C.forEach(s=>(s.findings||[]).forEach(f=>cnt[f.sev]=(cnt[f.sev]||0)+1));
+async function pano(grup,kod){const no=++_syf;$('#main').innerHTML='<p class="empty">Pano yükleniyor…</p>';
+ const X=await sayfaVeri('api/pano?'+qs({grup,kod}),no,'Pano bulunamadı.');if(!X)return;
+ const p=X.pano,C=X.cekimler,cnt={};C.forEach(s=>(s.findings||[]).forEach(f=>cnt[f.sev]=(cnt[f.sev]||0)+1));
  const an=C.filter(s=>s.analiz).length;window._P=p;window._PC=C;
  $('#main').innerHTML=`<div class="crumbs"><a href="javascript:history.back()">← Geri</a> · ${esc(p.grup)} › ${esc(p.alan)}</div>
  <div class="phead"><div><h1>${esc(p.kod)} <span class="sub" style="font-size:15px;font-weight:400">${esc(p.ad)}</span></h1>
@@ -568,7 +577,8 @@ function alanDoldur(keep){const g=$('#ag').value,e=$('#aa'),v=keep?e.value:'',L=
 function trafoDoldur(keep){const g=$('#ag').value,a=$('#aa').value,e=$('#aalt'),v=keep?e.value:'',L=uniq((OPT.alanlar||[]).filter(r=>r[2]&&(!g||r[0]===g)&&(!a||r[1]===a)).map(r=>r[2])).sort(TRC.compare);
  e.innerHTML=opts(L,'Tümü');e.value=L.includes(v)?v:'';$('#aaltl').hidden=!L.length}
 async function al(){$('#atm').hidden=!suzVar(AD);$('#alnot').hidden=!($('#at').value&&$('#as').value==='b');const p={grup:$('#ag').value,alan:$('#aa').value,alt:$('#aalt').value,eleman:$('#at').value,yer:$('#ay').value,isaret:$('#an').value,dtmin:$('#ad').value,sev:$('#as').value,tmin:$('#am').value,q:$('#aq').value};
- suzKaydet('arama',AD);AR=await J('api/ara?'+qs(p));if(PG.arama)PG.arama.p=0;
+ suzKaydet('arama',AD);const no=window._alNo=(window._alNo||0)+1,gec=()=>no!==window._alNo||!$('#al');let R;   // yazarken eski aramanın yanıtı sonra gelebilir
+ try{R=await J('api/ara?'+qs(p))}catch(e){if(!gec()){AR=[];$('#al').innerHTML=yukHata(e,'al')}return}if(gec())return;AR=R;KESIK.arama=R.length>=SINIR;if(PG.arama)PG.arama.p=0;
  const grk=$('#apg').checked?r=>r.grup+'|'+r.pano:$('#agr').checked?r=>r.sha:null;if(grk){const g=new Map();AR.forEach(r=>{const kk=grk(r),x=g.get(kk);if(!x)g.set(kk,Object.assign({},r,{_n:0}));else{x._n++;if(SEVR[r.sev]>SEVR[x.sev]||(r.sev===x.sev&&r.tmax>x.tmax))g.set(kk,Object.assign({},r,{_n:x._n}))}});AR=[...g.values()]}
  paged('arama',$('#al'),AR,'<tr><th>Seviye</th><th>Pano</th><th>Grup › alan</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Tarih</th><th>Gerekçe</th></tr>',
  r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td>${pill(r.sev,SC[r.sev])}</td><td><a href="#pano/${encodeURIComponent(r.grup)}/${encodeURIComponent(r.pano)}" onclick="event.stopPropagation()" title="Pano sayfası"><b>${esc(r.pano)}</b></a><br><span class="sub">${esc(r.ad)}</span></td><td class="sub">${esc(r.grup)}<br>${esc(r.alan)}</td><td>${esc(r.eleman)}${r._n?`<br><span class="sub">+${r._n} bulgu daha</span>`:''}${r.isaret?r.isaret.split(',').map(e=>`<br><span class="badge" title="Elle işaretlendi: ${esc(e)}">✓ ${esc(e.replace(/ \(.*/,''))}</span>`).join(''):''}</td><td class="n">${r.tmax??'—'}</td><td class="n">${r.dt??''}</td><td class="sub" style="white-space:nowrap">${esc(r.tarih)}</td><td>${esc(r.aciklama)}</td></tr>`,
@@ -661,7 +671,8 @@ function inceleme(){$('#main').innerHTML=`<h1>Çekimler</h1><p class="lead">Sat�
  <label title="Çekimdeki en ağır bulguya göre">Bulgu<select id="iv"><option value="">Tümü</option><option value="0">Acil bulgusu olan</option><option value="1">Öncelikli veya Acil bulgusu olan</option><option value="2">Herhangi bir bulgusu olan</option><option value="yok">Bulgusu olmayan</option></select></label>
  <label style="flex:1 1 200px;max-width:320px">Pano / dosya<input id="iq" type="search"></label><label class="chk"><input type="checkbox" id="is"> Sıcaklığı şüpheli</label><label class="chk"><input type="checkbox" id="in"> Açık notu var</label><button class="btn ghost" id="itm" hidden onclick="suzSifirla(ID,il)">${IC.kapat}Filtreleri temizle</button></div>${sepBarHTML()}<div id="il"></div>`;
  ['#ih','#iu','#it','#iv','#is','#in'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;suzYukle('incl',ID);il()}
-async function il(){$('#itm').hidden=!suzVar(ID);suzKaydet('incl',ID);const R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,tani:$('#it').value,sev:$('#iv').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}));if(PG.incl)PG.incl.p=0;
+async function il(){$('#itm').hidden=!suzVar(ID);suzKaydet('incl',ID);const no=window._ilNo=(window._ilNo||0)+1,gec=()=>no!==window._ilNo||!$('#il');let R;
+ try{R=await J('api/cekimler?'+qs({hiza:$('#ih').value,uyari:$('#iu').value,tani:$('#it').value,sev:$('#iv').value,supheli:$('#is').checked?'1':'',not:$('#in').checked?'1':'',q:$('#iq').value}))}catch(e){if(!gec())$('#il').innerHTML=yukHata(e,'il');return}if(gec())return;KESIK.incl=R.length>=SINIR;if(PG.incl)PG.incl.p=0;
  paged('incl',$('#il'),R,'<tr><th class="ck"><input type="checkbox" title="Bu sayfadakilerin hepsini seç / bırak · ipucu: bir kutuya, sonra Shift ile başka bir kutuya tıklayınca aradakiler de seçilir" onchange="sepCHepsi(this.checked)"></th><th>Pano</th><th>Dosya</th><th>Hizalama</th><th>En ağır bulgu</th><th class="n">Tmin–Tmax</th><th class="n">Eleman</th><th class="n">Not</th><th>Uyarılar</th></tr>',
  r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td class="ck" onclick="event.stopPropagation()"><input type="checkbox" class="sc" ${SEP.c[r.sha]?'checked':''} onchange="sepC('${r.sha}','${esc(r.yol).replace(/'/g,"\\'")}','${esc(r.pano).replace(/'/g,"\\'")}',this.checked)"></td><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','var(--one)'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(r.tarih)}</span></td><td>${pill(r.hiza,HZ[r.hiza])}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${(r.notlar||'').split(' | ').filter(Boolean).map(rozet).join('')}</td></tr>`,'Bu filtreye uyan çekim yok.',
  [null,r=>r.pano,r=>r.yol.split('/').pop(),r=>HZR[r.hiza],r=>r.en==null?null:SEVR[SEVN[r.en]],r=>r.tmax,r=>r.eleman,r=>r.notsay||0,null]);
@@ -687,7 +698,8 @@ const FLUKE_HEX='0000000700070e000e1500151c001c2300232a002a3100313800383f003f460
 let IX=null;const GOR=Object.assign({tepe:false,no:true,kut:true,sn:true,fmod:'tum',pal:'rapor'},(()=>{try{return JSON.parse(localStorage.getItem('gor'))||{}}catch(e){return{}}})());
 function gorK(){try{localStorage.setItem('gor',JSON.stringify(GOR))}catch(e){}}
 const vsrc=()=>`api/cimg?sha=${IX.sha}&t=v${IX.ayd?'&ayd=1':''}`;
-async function incele(sha){$('#main').innerHTML='<p class="empty">Çekim yükleniyor…</p>';const r=await fetch('api/incele?sha='+sha).catch(e=>{baglanti(false);throw e});if(!r.ok){$('#main').innerHTML='<p class="empty">Çekim bulunamadı.</p>';return}const X=await r.json(),a=X.an,d=X.dosya[0];
+async function incele(sha){if(location.hash!=='#incele/'+sha)return;   // not kaydı bitene dek başka sayfaya geçilmiş olabilir
+ const no=++_syf;$('#main').innerHTML='<p class="empty">Çekim yükleniyor…</p>';const X=await sayfaVeri('api/incele?sha='+sha,no,'Çekim bulunamadı.');if(!X)return;const a=X.an,d=X.dosya[0];
  const f2=v=>v==null?'—':(+v).toFixed(3);const hz=a.align==='kabul'&&a.affine,FA=hz||a.aday_affine||null;IX={sha,X,a,hz,FA,ayd:a.bright<45||(a.bright_merkez??99)<45,T:null};
  const fpos=FA?`left:${-FA[1]/FA[0]/a.W*100}%;top:${-FA[3]/FA[2]/a.H*100}%;width:${768/FA[0]/a.W*100}%;height:${576/FA[2]/a.H*100}%`:'';
  const L=(()=>{try{return JSON.parse(sessionStorage.getItem('incl'))||[]}catch(e){return[]}})(),i=L.indexOf(sha);IX.onc=i>0?L[i-1]:null;IX.son=i>=0&&i<L.length-1?L[i+1]:null;
@@ -982,6 +994,8 @@ function yamaDugum(p,x,y){
  if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName){p.replaceChild(y,x);return}
  if(x.nodeType!==1){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;return}
  if(x.isEqualNode(y))return;
+ if(x.classList.contains('cpu-k')&&x.contains(document.activeElement))return;   // işlemci sınırı seçilirken / yazılırken dokunma
+ if('serbest' in x.dataset)y.toggleAttribute('open',x.open);   // data-serbest: kutu, kullanıcı nasıl bıraktıysa öyle kalır (yeni HTML bunu bilmez)
  for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
  for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
  const t=x.tagName;
@@ -1042,13 +1056,13 @@ async function toplu(T0){clearTimeout(window._tpT);if(!window._SYS||window._SYS.
   <div class="sub" id="tt_${m.mod}">${(window._ttHTML||{})[m.mod]||''}</div>
   <div class="eylem">${m.durduruldu&&!mesgul?`<button class="btn pr" ${T.arsiv_var?'':'disabled'} onclick="topluSurdur('${m.mod}')" title="Duraklatılan üretimi aynı kapsamla kaldığı yerden sürdürür">${IC.oynat}Sürdür</button><button class="btn tehlike" onclick="topluIptal('${m.mod}',0)" title="Duraklatılan üretimi sürdürmeyeceğim; bitmiş raporlar yerinde kalır">${IC.kapat}İptal et</button>`:''}${mesgul?`<button class="btn pr" ${T.arsiv_var?'':'disabled'} onclick="topluSira('${m.mod}')" title="Çalışan iş bitince başlar">${IC.oynat}Sıraya ekle</button>`:`<button class="btn pr" ${T.arsiv_var?'':'disabled'} onclick="topluBas('${m.mod}')" title="Güncel olan klasörler atlanır; yalnız yeni ya da değişen klasörler üretilir">${IC.oynat}${m.rapor!=null?'Güncelle':'Üret'}</button>`}${m.var?`<button class="btn ghost" onclick="topluAc(event,'${esc(ad)}',0)">${IC.klasor}Klasörü aç</button>`:''}${m.rapor!=null?`<button class="btn rl" onclick="topluAc(event,'${esc(ad)}',1)">${IC.liste}Rapor listesi</button>`:''}<span id="tpt_${m.mod}" style="display:contents">${(window._tptHTML||{})[m.mod]||''}</span></div>`}</div>`};
  const mb=String(T.max_mb).replace('.',',');
- const _tpHtml=`<h1>Arşiv raporu</h1><p class="lead">Arşivdeki her alan klasörü için ayrı rapor; yalnız yeni ya da değişen klasörler üretilir. <span class="sub" style="cursor:help" title="Raporlar arşivin RAPORLAR klasörüne aynı klasör yapısıyla yazılır. ${mb} MB'ı aşan PDF'ler e-postaya sığsın diye bölümlere ayrılır. Güncel olan klasörler atlanır.">ⓘ</span> ${sysCip(window._SYS)}</p>
+ const _tpHtml=`<h1 id="tpbas">Arşiv raporu</h1><p class="lead">Arşivdeki her alan klasörü için ayrı rapor; yalnız yeni ya da değişen klasörler üretilir. <span class="sub" style="cursor:help" title="Raporlar arşivin RAPORLAR klasörüne aynı klasör yapısıyla yazılır. ${mb} MB'ı aşan PDF'ler e-postaya sığsın diye bölümlere ayrılır. Güncel olan klasörler atlanır.">ⓘ</span> ${sysCip(window._SYS)}</p>
  <div class="note ar-not"><b>Arşive yeni çekim geldiyse bir tur çalıştırın:</b> aşağıdaki <b>Hızlı tarama + tam tarama, sırayla</b> düğmesi. Ana sayfadaki özet, Bulgular ve ortak klasördeki raporlar bu turla güncellenir; arşiv güncel değilse eksik kalır. Program açılışta arşivi tarar, yeni çekim görürse üstte uyarır.</div>
  ${klasorKart(T)}<div id="tpeksik">${window._tpEkHTML||''}</div>
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam tarama; tüm arşiv. Tam taramada kartındaki yöntem ve cihaz kullanılır.">${IC.oynat}Hızlı tarama + tam tarama, sırayla</button><label class="sub" title="Güncel sayılan raporlar da baştan üretilir"><input type="checkbox" id="tz_ikisi" ${window._tzIkisi?'checked':''} onchange="window._tzIkisi=this.checked"> güncel olsa da yeniden üret</label>${cpuSec(T.cpu_sinir,1)}</div>${siraKart(T)}
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>
  <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> ${window._isyOzet||'<span class="sub">çalışan, takılan ya da yarım kalan işler</span>'}</summary><div id="isyg">${window._isy?isyCiz(window._isy,true):'<p class="sub">Yükleniyor…</p>'}</div></details>`;
- if(document.querySelector('#main>h1')?.textContent==='Klasör başına raporlar')yamala($('#main'),_tpHtml);else $('#main').innerHTML=_tpHtml;tpHizala();
+ if($('#tpbas')){yamala($('#main'),_tpHtml);if(!document.activeElement?.closest('.cpu-k'))cpuGoster(T.cpu_sinir||0)}else $('#main').innerHTML=_tpHtml;tpHizala();   // yarım bırakılan "Elle gir…" kayıtlı değere döner
  tpEksik(T);if(isyAcik()&&!window._isyT)isyYukle();
  if(mesgul||T.kuyruk.length||T.guncelleniyor||T.hesaplaniyor)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus,.tp-km[open]'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
 /* İş yönetimi: hiçbir şey silinmez; başka bilgisayarda gerçekten çalışan işe dokunulmaz (sunucu da yeniden denetler) */
@@ -1118,7 +1132,7 @@ let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsi
   if(!B.length)return `<div class="tp-ekr"><b>${ad}</b><span class="sub">bütün klasörler güncel</span></div>`;
   const say=k=>B.filter(b=>b.neden===k),yc=B.reduce((t,b)=>t+(b.neden==='degisti'?b.yeni||0:0),0),oz=Object.keys(NDN).filter(k=>say(k).length);
   const hedef=B.filter(b=>b.neden!=='surum');
-  return `<details class="tp-ekr" ${acik[mod]?'open':''} ontoggle="(window._tpEA=window._tpEA||{})['${mod}']=this.open"><summary><b>${ad}</b> <span class="sub">· ${B.length} klasör güncel değil${yc?` · <b style="color:#2e9d4f">${yc} yeni çekim</b>`:''}</span> ${oz.map(k=>`<span class="cip" style="border-color:${NDN[k][1]};color:${NDN[k][1]}">${say(k).length} ${NDN[k][0]}</span>`).join(' ')}</summary>
+  return `<details data-serbest class="tp-ekr" ${acik[mod]?'open':''} ontoggle="(window._tpEA=window._tpEA||{})['${mod}']=this.open"><summary><b>${ad}</b> <span class="sub">· ${B.length} klasör güncel değil${yc?` · <b style="color:#2e9d4f">${yc} yeni çekim</b>`:''}</span> ${oz.map(k=>`<span class="cip" style="border-color:${NDN[k][1]};color:${NDN[k][1]}">${say(k).length} ${NDN[k][0]}</span>`).join(' ')}</summary>
    <div class="tp-ekl">${B.map(b=>`<div><span class="dot" style="background:${NDN[b.neden][1]}"></span><span title="${esc(b.birim)}">${esc(kodOku(b.birim))}</span><span class="sub">${b.neden==='degisti'&&b.yeni?`+${b.yeni} yeni çekim`:NDN[b.neden][0]} · ${b.cekim} çekim</span>${b.neden==='buyuk'?`<button class="btn sm ghost tp-gz" data-k="${esc(b.anahtar)}" onclick="uyariGizle(this.dataset.k)" title="Bu uyarıyı kapat; aynı durum için bir daha gösterilmez (rapor yine sonraki üretimde yeniden bölünür)" aria-label="Uyarıyı kapat">${IC.kapat}</button>`:''}</div>`).join('')}</div>
    ${!mesgul&&hedef.length&&hedef.length<B.length?`<div class="eylem" style="margin-top:6px"><button class="btn sm" onclick="tpYalniz('${mod}')" title="Yalnız rapor sürümü / eşik değişikliği yüzünden eskiyenler atlanır">${IC.oynat}Yalnız yeni ve değişen ${hedef.length} klasörü üret</button><span class="sub">“Güncelle” hepsini (${B.length}) üretir.</span></div>`:''}</details>`}).join('')}</div>`;
  yamala(el,window._tpEkHTML);window._tpE=E}

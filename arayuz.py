@@ -28,6 +28,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -126,6 +127,25 @@ class _AlanKanon:
 
 
 ALAN_KANON = _AlanKanon()
+
+
+def _katla(x):
+    """SQL ifadesi: Türkçe büyük/küçük harf farkını kaldırır (SQLite'ın lower() ve LIKE'ı yalnız İngilizce harfleri bilir: "fırın"
+    yazınca "FIRIN" bulunmuyordu). I, İ, ı ve i aynı sayılır. Python işlevi bilerek yok, nedeni yukarıda (alan_esle notu)."""
+    for a, b in zip('İıÜÖŞĞÇ', 'iiüöşğç'):
+        x = f"replace({x},'{a}','{b}')"
+    return f'lower({x})'
+
+
+def metin_kosulu(metin, kolonlar):
+    """Arama kutusu → (SQL koşulu, değerler); boşsa (None, []). % ve _ joker değil, düz karakterdir."""
+    m = unicodedata.normalize('NFC', metin or '').strip()
+    if not m:
+        return None, []
+    return '(' + ' OR '.join(f"instr({_katla(k)}, {_katla('?')})>0" for k in kolonlar) + ')', [m] * len(kolonlar)
+
+
+SATIR_SINIR = 30000   # Bulgu listesi ve Çekimler en çok bu kadar satır döndürür; arayüz (arayuz.html SINIR) dolunca söyler
 
 ISLER_F = OUT / '_isler.json'
 DURUM_ONB = OUT / '_durum_onbellek.json'   # son arşiv taramasının sonucu: açılışta hemen gösterilir
@@ -1118,12 +1138,13 @@ class State:
             w.append('o.sev=?'); v.append(s[1:])
         if a.get('tmin'):
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
-        if a.get('q'):
-            w.append("(d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)"); v += [f"%{a['q']}%"] * 4
+        k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'o.aciklama', 'd.yol'))
+        if k:
+            w.append(k); v += d
         sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
-               f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 30000")   # envanterdeki toplamlar da eksiksiz listelensin
+               f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT {SATIR_SINIR}")   # envanterdeki toplamlar da eksiksiz listelensin
         return self.idx.q(sql, v)
 
     def envanter(self, metin=''):
@@ -1131,8 +1152,9 @@ class State:
         (aynı koşullar), böylece sayıya tıklayınca aynı sayıda satır gelir."""
         ALAN_KANON.tazele(self.idx.db)
         w, v = "o.tur!='_nokta'", []
-        if metin:
-            w += ' AND (d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)'; v = [f'%{metin}%'] * 4
+        k, d = metin_kosulu(metin, ('d.pano', 'd.ad', 'o.aciklama', 'd.yol'))
+        if k:
+            w += f' AND {k}'; v = d
         r = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, d.pano, o.eleman, COUNT(*) n, SUM(o.sev!='Normal') b FROM olcum o "
                        f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {w} GROUP BY 1, 2, 3, 4, 5", v)
         a = self.idx.q("SELECT COUNT(*) n, SUM(hiza!='kabul') h FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]
@@ -1164,8 +1186,9 @@ class State:
             w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
         elif a.get('sev') == 'yok':   # hiç bulgusu (İzle ve üstü) olmayan çekim
             w.append(f"COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),9)>2")
-        if a.get('q'):
-            w.append('(d.pano LIKE ? OR d.ad LIKE ? OR d.yol LIKE ?)'); v += [f"%{a['q']}%"] * 3
+        k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'd.yol'))
+        if k:
+            w.append(k); v += d
         # öne çıkanlar (ör. sunum örnekleri): ciktilar/_one_cikan.txt, satır başına bir sha; listede en üstte, ★ ile
         try:
             one = [x.strip() for x in (OUT / '_one_cikan.txt').read_text(encoding='utf-8').split() if x.strip()]
@@ -1177,7 +1200,7 @@ class State:
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
-               f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT 3000")
+               f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT {SATIR_SINIR}")
         return self.idx.q(sql, v)
 
     def ozet(self):

@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.6.1 — 22.12.2026
+- Bulgu listesi, Çekimler ve Eleman envanteri araması büyük/küçük harfe takılmaz: "fırın" yazınca FIRIN da bulunur; baştaki ve sondaki boşluklar sayılmaz.
+- Yavaş bağlantıda geç gelen yanıt başka bir sayfanın ya da yeni aramanın üstüne yazılmaz.
+- Arşiv raporu üretim sürerken baştan çizilmez: titreme gitti, işlemci yüzdesi yazılırken kutu kapanmaz, açılan listeler açık kalır.
+- Sayfa yüklenemezse boş ekran ya da "bulunamadı" yerine neden ve Yeniden dene düğmesi çıkar.
+- Çekimler listesi de artık 3.000 satırda kesilmez; 30.000 satırı aşan liste bunu sayfa sayacında yazar.
+
 ## 1.6.0 — 22.12.2026
 - Pano listeleri sekmesi eklendi: Excel'lerdeki bütün panolar tek listede; hiç çekimi olmayanlar ve aynı kodu paylaşan panolar süzülebilir.
 - IS2 klasörle: dağınık IS2 dosyalarını QR kodlarına göre grup / bölge / pano klasörlerine kopyalar. Klasör, alt klasörleriyle birlikte ya da tek tek dosya seçilebilir; önce önizleme gösterir. Kaynak dosyalara dokunmaz, var olan dosyanın üstüne yazmaz.
