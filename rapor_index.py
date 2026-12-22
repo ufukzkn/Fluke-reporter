@@ -130,6 +130,7 @@ def is2_bilgi(yollar):
 # dosyada (Git dışı). Önceden kayıt doğrudan varsayılan dosyaya yazılıyordu: program "yerel değişiklik var" diye güncellenmiyordu.
 ESIK_VARSAYILAN = ROOT / 'config' / 'esik_tablosu.json'
 ESIK_KULLANICI = ROOT / 'config' / 'esik_kullanici.json'
+ESIK_TABLOLAR = ROOT / 'config' / 'esik_tablolari.json'   # kullanıcının adlandırıp sakladığı tablolar (yalnız bu bilgisayar)
 ESIK_SEVIYE = ('izle', 'oncelikli', 'acil')
 
 
@@ -168,17 +169,25 @@ def esik_baytlari():
         return b
 
 
-def imza(yollar, model_anahtari, kok=None):
-    """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
-    Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
-    import hashlib
-    h = hashlib.sha256(model_anahtari.encode())
-    h.update(esik_baytlari()); h.update(SURUM_IMZASI)
+def kaynak_ozetle(h, yollar, kok=None):
+    """IS2 dosyalarını (yol, boyut, zaman) özete ekler; dosya sayısını döndürür. kok verilirse yol arşive göre göreli: ağdaki
+    arşivden ya da yerel kopyasından üretilen rapor aynı imzayı taşır. Biçim değişirse bütün raporlar eski sayılır."""
     bilgi = is2_bilgi(yollar)
     for f in sorted(bilgi):
-        b, m = bilgi[f]   # kok verilirse yol arşive göre göreli: ağdaki arşivden ya da yerel kopyasından üretilen rapor aynı imzayı taşır
+        b, m = bilgi[f]
         y = f.relative_to(kok).as_posix() if kok and f.is_relative_to(kok) else f.as_posix()
         h.update(f'{y}|{b}|{m:.0f};'.encode())
+    return len(bilgi)
+
+
+def imza(yollar, model_anahtari, kok=None, esik=None):
+    """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
+    Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez.
+    esik: üretimin başında okunan eşik baytları (üretim sürerken eşik değişirse rapor eski sayılsın)."""
+    import hashlib
+    h = hashlib.sha256(model_anahtari.encode())
+    h.update(esik_baytlari() if esik is None else esik); h.update(SURUM_IMZASI)
+    kaynak_ozetle(h, yollar, kok)
     return h.hexdigest()[:20]
 
 
@@ -228,6 +237,14 @@ def kod_okunur(ad):
     if t.lower().startswith('http'):
         return 'QR bağlantısı (' + urllib.parse.urlparse(t).netloc.replace('www.', '') + ')'
     return t[:40]
+
+
+def dosya_adi_temizle(ad):
+    """Kullanıcının yazdığı ad → Windows'ta klasör adı olabilecek hâli (yasak karakterler, sondaki nokta, CON/NUL gibi adlar)."""
+    ad = ' '.join(''.join('-' if c in '\\/:*?"<>|' else ' ' if ord(c) < 32 else c for c in (ad or '')).split())[:80].strip(' .')   # önce kes, sonra kırp
+    if ad.split('.')[0].upper() in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}:
+        ad += ' raporu'
+    return ad
 
 
 def konum_adi(items):

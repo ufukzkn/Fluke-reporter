@@ -5,6 +5,7 @@ import json
 import pathlib
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -23,7 +24,7 @@ class Esik(unittest.TestCase):
         p = mock.patch.object(ri, 'ESIK_KULLANICI', k / 'esik_kullanici.json'); p.start(); self.addCleanup(p.stop)
 
     def test_ortak_yoksa(self):
-        self.assertEqual(oe.durum(self.sis), {'fark': []}); self.assertFalse((self.sis / 'esikler.json').exists())   # varsayılan değerler paylaşılmaz
+        self.assertEqual(oe.durum(self.sis), {'durum': 'yok', 'fark': []}); self.assertFalse((self.sis / 'esikler.json').exists())   # varsayılan değerler paylaşılmaz
         Y = oe.yerel(); Y['siniflar']['capacitor']['mutlak'] = [50, 60, 70]; ri.ESIK_KULLANICI.write_text(json.dumps(Y), encoding='utf-8')
         oe.durum(self.sis); self.assertEqual(oe.oku(self.sis)['degerler'], Y); self.assertEqual(oe.durum(self.sis)['fark'], [])
 
@@ -36,6 +37,97 @@ class Esik(unittest.TestCase):
     def test_bozuk_ve_ulasilamayan(self):
         self.sis.mkdir(); (self.sis / 'esikler.json').write_text('{', encoding='utf-8')
         self.assertRaises(ValueError, oe.oku, self.sis); self.assertRaises(OSError, oe.oku, self.sis / 'x' / 'y')
+
+
+class Islem(Esik):
+    """Eşikler sayfasının işleri: eşitleme, kendi eşiğiyle devam, özel tablolar (rapor üretilmez, ayar dosyasına dokunulmaz)."""
+    def setUp(self):
+        super().setUp()
+        import arayuz_esik as ae
+        self.ae = ae; self.ayar = {}; k = self.sis.parents[1]
+        for h, ad, v in ((ae, 'ayar_oku', lambda: dict(self.ayar)), (ae, 'ayar_yaz', lambda **a: self.ayar.update(a)), (ae, 'olcum_tazele', mock.Mock()),
+                         (ae, 'yavas_kaydet', mock.Mock()), (ri, 'ESIK_TABLOLAR', k / 'esik_tablolari.json')):
+            p = mock.patch.object(h, ad, v); p.start(); self.addCleanup(p.stop)
+        self.st = ae.EsikIslemleri(); self.st._sis = lambda: self.sis; self.st.refresh = mock.Mock(); self.st.idx = mock.Mock(); self.st.idx.q.return_value = []
+
+    def _tablo(self, **tur):
+        E = copy.deepcopy(ri.esik_yukle())
+        for k, v in tur.items():
+            E['siniflar'][k]['mutlak'] = v
+        return E
+
+    def test_yalniz_bu_bilgisayar_ortaga_yazmaz(self):
+        r = self.st.esik_kaydet({**self._tablo(fan=[41, 51, 61]), '_kendi': True}); self.assertNotIn('hata', r)
+        self.assertEqual(oe.yerel()['siniflar']['fan']['mutlak'], [41, 51, 61]); self.assertEqual(self.st.esik_durum()['durum'], 'yok')
+        self.assertFalse((self.sis / 'esikler.json').exists()); self.assertTrue(self.ayar['esik_kendi'])
+
+    def test_kendi_esigi_ortagi_ezmez_sonra_esitlenir(self):
+        O = oe.yerel(); O['siniflar']['fan']['mutlak'] = [40, 50, 60]; oe.yaz(self.sis, O)
+        self.assertTrue(self.st.esik_kaydet(self._tablo(plc=[42, 52, 62])).get('ortak_farkli'))
+        self.st.esik_kaydet({**self._tablo(plc=[42, 52, 62]), '_kendi': True}); d = self.st.esik_durum()
+        self.assertEqual((d['durum'], d['kendi'], len(d['fark'])), ('farkli', True, 2)); self.assertEqual(oe.oku(self.sis)['degerler'], O)
+        self.assertIn('hata', self.st.esik_esitle('al', 'eski-imza')); self.assertIn('hata', self.st.esik_esitle('gonder', 'eski-imza'))
+        self.st.esik_esitle('al', d['imza']); self.assertEqual(oe.yerel(), O); self.assertEqual(self.st.esik_durum()['durum'], 'esit'); self.assertFalse(self.ayar['esik_kendi'])
+        self.st.esik_tablo('uygula', self.ae.ONCEKI); self.assertEqual(oe.yerel()['siniflar']['plc']['mutlak'], [42, 52, 62])   # önceki değerler geri gelir
+        self.assertTrue(self.ayar['esik_kendi']); self.assertEqual(oe.oku(self.sis)['degerler'], O)
+        self.st.esik_esitle('gonder', d['imza']); self.assertEqual(oe.oku(self.sis)['degerler'], oe.yerel()); self.assertEqual(self.st.esik_durum()['durum'], 'esit')
+
+    def test_paylasim_raporlardan_once(self):   # raporlar yenilenirken başka bilgisayarın yazdığı değer ezilmesin (22.12.2026)
+        B = copy.deepcopy(oe.yerel()); B['siniflar']['fan']['mutlak'] = [55, 60, 65]; A = self._tablo(fan=[43, 53, 63])
+        self.st.refresh = lambda: oe.yaz(self.sis, B)   # yenileme sürerken öteki bilgisayar kaydediyor
+        self.assertNotIn('hata', self.st.esik_kaydet({**A, '_ortak': ''})); self.assertEqual(oe.oku(self.sis)['degerler'], B)
+
+    def test_ozel_tablolar(self):
+        V = oe.yerel(); self.st.esik_kaydet({**self._tablo(fan=[41, 51, 61]), '_kendi': True})
+        self.assertIn('mesaj', self.st.esik_tablo('kaydet', ' Yaz  dönemi ')); self.assertEqual(self.st.esik_tablo('kaydet', 'Yaz dönemi'), {'var': True})
+        self.st.esik_tablo('uygula', self.ae.VARSAYILAN); self.assertEqual(oe.yerel(), V); self.assertFalse(ri.ESIK_KULLANICI.exists())
+        self.assertEqual([(t['ad'], t['fark']) for t in self.st.esik_tablolar()['tablolar']], [(self.ae.VARSAYILAN, 0), ('Yaz dönemi', 1)])
+        self.assertIn('hata', self.st.esik_tablo('sil', self.ae.VARSAYILAN)); self.st.esik_tablo('sil', 'Yaz dönemi'); self.assertIn('hata', self.st.esik_tablo('uygula', 'Yaz dönemi'))
+
+    def test_bozuk_tablo_dosyasi_ezilmez(self):
+        ri.ESIK_TABLOLAR.write_text('{', encoding='utf-8'); self.assertIn('hata', self.st.esik_tablo('kaydet', 'x')); self.assertEqual(ri.ESIK_TABLOLAR.read_text(encoding='utf-8'), '{')
+
+    def test_ortaga_ulasilamiyor(self):
+        self.st._sis = lambda: self.sis / 'x' / 'y'; self.assertEqual(self.st.esik_durum()['durum'], 'ulasilamadi')
+        self.assertIn('hata', self.st.esik_esitle('al', '')); r = self.st.esik_kaydet(self._tablo(fan=[41, 51, 61])); self.assertIn('Ortak klasöre yazılamadı', r['mesaj'])
+
+
+class YavasAg(unittest.TestCase):
+    """VPN kopunca istekler dakikalarca takılıyordu (22.12.2026 günlüğü: 127 sn)."""
+    def test_son_bilinen_doner(self):
+        import arayuz_ortak as ao
+        b = ao.SonBilinen(); self.assertEqual(b.al('k', lambda: 1, 5)[::2], (1, True)); dur = threading.Event(); n = []
+        def yavas():
+            n.append(1); dur.wait(5); return 2
+        t = time.time(); r, yas, yeni = b.al('k', yavas, .1); self.assertEqual((r, yeni), (1, False)); self.assertLess(time.time() - t, 1)
+        b.al('k', yavas, .05); self.assertEqual(len(n), 1)   # takılı hesap varken ikincisi başlamaz
+        dur.set(); time.sleep(.1); self.assertEqual(b.al('k', lambda: 3, 5)[0], 3)
+        self.assertEqual(b.al('yeni', lambda: time.sleep(.3), .01)[0], None)
+        def hata():
+            raise OSError('ağ yok')
+        self.assertRaises(OSError, b.al, 'k', hata, 5); self.assertEqual(b.al('k', lambda: 4, 5)[0], 4)
+
+
+class Denetim177(unittest.TestCase):
+    def test_arama_turkce_harf(self):
+        import sqlite3
+        import arayuz_ortak as ao
+        db = sqlite3.connect(':memory:'); db.execute('create table t(a, b)')
+        db.executemany('insert into t values(?,?)', [('Ü2-09002', 'FIRIN DEĞİRMENİ'), ('U2-1', None), ('ÖÇT%x', 'şalt')])
+        def say(q):
+            k, v = ao.metin_kosulu(q, ('a', 'b')); return db.execute('select count(*) from t where ' + k, v).fetchone()[0]
+        self.assertEqual([say(q) for q in ('u2', 'Ü2', 'degirmen', 'DEĞİRMEN', 'firin', 'fırın', 'oct', 'Şalt', '%', '09002 FIRIN')], [2, 2, 1, 1, 1, 1, 1, 1, 1, 0])
+        self.assertEqual(ao.metin_kosulu('  ', ('a',)), (None, []))
+
+    def test_rapor_adi_ve_model_anahtari(self):
+        import arayuz_isler as ai
+        self.assertEqual([ri.dosya_adi_temizle(x) for x in ('Kazan: 1. bakım', 'Ne oldu?', 'a/b\\c', 'nul', 'x. ', None)], ['Kazan- 1. bakım', 'Ne oldu-', 'a-b-c', 'nul raporu', 'x', ''])
+        for h, son in (('hassas', '|hassas'), ('hizli', '')):
+            with mock.patch.object(ai, 'ayar_oku', lambda h=h: {'hizalama': h}):
+                self.assertEqual((ai.model_anahtari(True, False), ai.model_anahtari(False, False)), ('hizli', 'A_v12_tum' + son))
+
+    def test_imza_baslangictaki_esikle(self):
+        self.assertEqual(ri.imza([], 'm'), ri.imza([], 'm', esik=ri.esik_baytlari())); self.assertNotEqual(ri.imza([], 'm'), ri.imza([], 'm', esik=b'eski'))
 
 
 class Saat(unittest.TestCase):

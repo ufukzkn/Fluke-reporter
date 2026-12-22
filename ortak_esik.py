@@ -1,5 +1,6 @@
 """Eşiklerin bilgisayarlar arasında eşitliği (22.12.2026). Her bilgisayar kendi eşikleriyle çalışır; Kaydet'e basılınca değerler ortak
-klasöre de yazılır: <_sistem>/esikler.json. Öteki bilgisayar farkı görünce kendiliğinden değiştirmez, farklı satırları kullanıcıya sorar."""
+klasöre de yazılır: <_sistem>/esikler.json. Öteki bilgisayar farkı görünce kendiliğinden değiştirmez; kullanıcı eşitler ya da bilerek
+kendi eşiğiyle devam eder (arayuz_esik.py)."""
 import getpass
 import hashlib
 import json
@@ -60,13 +61,19 @@ def farklar(Y, O):
     return L
 
 
-def durum(sis):
-    """Eşikler sayfası ve açılış uyarısı için. Ortak kayıt yoksa ve bu bilgisayarın eşikleri değiştirilmişse onları paylaşır."""
+def birlestir(Y, O):
+    """O'daki değerler; O'da olmayan satırlar (başka sürümün türleri) Y'den kalır."""
+    return {**{g: O.get(g, Y[g]) for g in Y}, 'siniflar': {k: O['siniflar'].get(k, v) for k, v in Y['siniflar'].items()}}
+
+
+def durum(sis, paylas=True):
+    """Eşikler sayfası ve açılış uyarısı için. Ortak kayıt yoksa ve bu bilgisayarın eşikleri değiştirilmişse onları paylaşır
+    (paylas=False: bilgisayar bilerek kendi eşiğini kullanıyor, yazılmaz)."""
     Y = yerel(); x = oku(sis)
     if x is None:
-        if ri.ESIK_KULLANICI.exists():
-            yaz(sis, Y)
-        return {'fark': []}
+        if paylas and ri.ESIK_KULLANICI.exists():
+            yaz(sis, Y); return {'durum': 'esit', 'fark': []}
+        return {'durum': 'yok', 'fark': []}
     F = farklar(Y, x['degerler'])
-    return {'fark': [{'bolum': b, 'tur': k, 'yerel': a, 'ortak': o} for b, k, a, o in F], 'imza': imza(x['degerler']),
+    return {'durum': 'farkli' if F else 'esit', 'fark': [{'bolum': b, 'tur': k, 'yerel': a, 'ortak': o} for b, k, a, o in F], 'imza': imza(x['degerler']),
             'pc': x.get('pc', ''), 'kullanici': x.get('kullanici', ''), 'zaman': x.get('zaman', '')}

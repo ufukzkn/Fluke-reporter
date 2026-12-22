@@ -225,6 +225,16 @@ class Edge:
         except Exception:  # noqa: BLE001
             return False
 
+    def _al(self, son, hata, bekle=None):   # tek ileti; bu turda gelmediyse None, süre dolduysa CDPHata
+        if time.time() > son:
+            raise CDPHata(hata)
+        if bekle:
+            bekle()
+        try:
+            return json.loads(self.ws.al())
+        except socket.timeout:
+            return None
+
     def _cagir(self, yontem, params=None, oturum=None, bekle=None, sure=120):
         self.no += 1; no = self.no
         m = {'id': no, 'method': yontem, 'params': params or {}}
@@ -233,13 +243,8 @@ class Edge:
         self.ws.gonder(json.dumps(m))
         t0 = time.time()
         while True:
-            if time.time() - t0 > sure:
-                raise CDPHata(f'{yontem} zaman aşımı')
-            if bekle:
-                bekle()
-            try:
-                r = json.loads(self.ws.al())
-            except socket.timeout:
+            r = self._al(t0 + sure, f'{yontem} zaman aşımı', bekle)
+            if r is None:
                 continue
             if r.get('id') == no:
                 if 'error' in r:
@@ -254,15 +259,8 @@ class Edge:
             for i, r in enumerate(self.olaylar):
                 if r.get('method') == ad and r.get('sessionId') == oturum:
                     del self.olaylar[i]; return r
-            if time.time() - t0 > sure:
-                raise CDPHata(f'{ad} gelmedi')
-            if bekle:
-                bekle()
-            try:
-                r = json.loads(self.ws.al())
-            except socket.timeout:
-                continue
-            if 'method' in r:
+            r = self._al(t0 + sure, f'{ad} gelmedi', bekle)
+            if r and 'method' in r:
                 self.olaylar.append(r)
 
     def pdf(self, html_yol, pdf_yol, bekle=None):

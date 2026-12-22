@@ -95,14 +95,11 @@ def listele(kok, turler):
                 j['sahiplenme'].append(x.get('birim') or '(klasör adı kaydedilmemiş)')
             else:
                 j.update(eski=True, surum=j['surum'] or 'eski sürüm (paylaşımı bilmez)')
-        for f in sorted((tr.sis(h) / '_calisanlar').glob('*.json')) if (tr.sis(h) / '_calisanlar').is_dir() else []:
-            x, mt = _oku(f)
-            if x:
-                ekle(x.get('pc', '?'), x.get('pid'), 'calisan', x, mt, f)
-        for f in sorted((tr.sis(h) / '_kilit').glob('*.json')) if (tr.sis(h) / '_kilit').is_dir() else []:
-            x, mt = _oku(f)
-            if x:
-                ekle(x.get('pc', '?'), x.get('pid'), 'kilit', x, mt, f)
+        for tur, kl in (('calisan', '_calisanlar'), ('kilit', '_kilit')):
+            for f in sorted((tr.sis(h) / kl).glob('*.json')) if (tr.sis(h) / kl).is_dir() else []:
+                x, mt = _oku(f)
+                if x:
+                    ekle(x.get('pc', '?'), x.get('pid'), tur, x, mt, f)
         x, mt = _oku(tr.sis(h) / '_kilit.json')
         if x:
             ekle(x.get('pc', '?'), x.get('pid'), 'eski', x, mt, tr.sis(h) / '_kilit.json')
@@ -188,15 +185,8 @@ def eylem(kok, turler, tur, mod=None, pc=None, pid=None, neden=''):
                 return {'hata': 'Bu sürecin nazik durdurma yolu yok; "Zorla kapat" kullanın.', 'zorla': True}
             _gunluk(kok, {'eylem': 'durdur (nazik)', 'mod': mod, 'pid': pid})
             return {'ok': True, 'bekle': 60}
-        import psutil
-        cocuk = p.children(recursive=True)
-        for x in cocuk + [p]:
-            try:
-                x.kill()
-            except psutil.Error:
-                pass
-        psutil.wait_procs(cocuk + [p], timeout=10)
-        _gunluk(kok, {'eylem': 'zorla kapat', 'mod': mod, 'pid': pid, 'ayrinti': f'{len(cocuk)} alt süreçle'})
+        n = tr.agaci_kapat(p)
+        _gunluk(kok, {'eylem': 'zorla kapat', 'mod': mod, 'pid': pid, 'ayrinti': f'{n} alt süreçle'})
         return {'ok': True}
     if not j:
         return {'hata': 'Kayıt bulunamadı (kapanmış olabilir).'}
