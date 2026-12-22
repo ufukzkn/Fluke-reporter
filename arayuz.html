@@ -68,6 +68,11 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .kv-h3{font-size:15px;margin:18px 0 4px}.kv-not{margin-top:14px;padding:10px 14px;border-radius:8px;background:var(--note);border:1px solid var(--note-b);color:var(--note-ink);line-height:1.5;max-width:90ch}
 .kv-sev{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}.kv-sev .card{padding:10px 12px;display:flex;gap:10px;align-items:center}
 .lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
+.kl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;margin-bottom:12px}.kl-k{padding:14px 16px;min-width:0;margin-bottom:12px}.kl-g .kl-k{margin:0}.kl-k h2{margin:0 0 8px;font-size:16px;display:flex;gap:8px;align-items:center}.kl-k p{margin:0 0 10px}
+.kl-d{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}.kl-c{display:inline-flex;gap:6px;align-items:center;cursor:pointer}.kl-y,.kl-l span{overflow-wrap:anywhere}.kl-l{list-style:none;margin:0 0 8px;padding:0;max-height:220px;overflow:auto}.kl-l li{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0}.kl-l li span{min-width:0}
+.tp-say.kl-s{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}.kl-s span{white-space:normal}.kl-u{background:var(--note);border:1px solid var(--note-b);color:var(--note-ink);border-radius:10px;padding:14px 16px;margin:12px 0}.kl-u h2{margin:0 0 4px;font-size:16px}.kl-u p{margin:0 0 8px}.kl-u .sub{color:inherit;opacity:.85;overflow-wrap:anywhere}
+.kl-r{display:flex;flex-wrap:wrap;gap:12px;border-top:1px solid var(--note-b);padding:10px 0;margin-top:8px}.kl-r img{width:128px;height:96px;object-fit:cover;border-radius:6px;flex:none;cursor:zoom-in}.kl-r img.buyuk{width:min(100%,800px);height:auto;cursor:zoom-out}.kl-r>div{min-width:0;flex:1 1 200px}.kl-r input{width:150px}
+.kl-a{margin:8px 0;padding:0 14px}.kl-a summary{cursor:pointer;padding:10px 0}.kl-a summary .sub{margin-left:10px}.kl-a details{margin-left:16px}.kl-a .tbl{margin:4px 0 12px}
 .tp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:14px;margin:14px 0}
 .tp-c{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}.tp-c h2{margin:0;font-size:18px}.tp-c .ust{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .tp-say{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:1px solid var(--line);border-radius:12px;background:var(--surf2);padding:12px 0;margin:8px 0 4px}
@@ -105,7 +110,7 @@ body:has(.sepbar:not([hidden]):not(.satir)) #toast{bottom:84px}body:has(.sepbar:
 .dlg::backdrop{background:rgba(10,12,16,.45);backdrop-filter:blur(2px)}
 .dlg[open]{animation:dlgAc 220ms cubic-bezier(.34,1.56,.64,1)}.dlg[open]::backdrop{animation:dlgArka 200ms ease}
 @keyframes dlgAc{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}@keyframes dlgArka{from{opacity:0}}
-.dlg form{padding:18px 20px 16px;margin:0}.dlg h3{margin:0 0 6px;font-size:17px}.dlg p{margin:0 0 12px;color:var(--mut)}.dlg p.sub{font-size:12.5px;margin:10px 0 0}
+.dlg form{padding:18px 20px 16px;margin:0}.dlg h3{margin:0 0 6px;font-size:17px}.dlg p{overflow-wrap:anywhere;margin:0 0 12px;color:var(--mut)}.dlg p.sub{font-size:12.5px;margin:10px 0 0}
 .dlg-oz{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:4px 0 6px}.dlg-oz div{background:var(--surf2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .dlg-oz b{display:block;font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}.dlg-oz span{font-size:12px;color:var(--mut)}
 .dlg-in{display:grid;gap:4px;font-size:12.5px;color:var(--mut);margin-top:6px}.dlg-in input{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px}
@@ -395,9 +400,10 @@ function drawPg(key){const o=PG[key],N=o.rows.length,pc=Math.max(1,Math.ceil(N/o
  o.el.innerHTML=`<div class="tbl"><table>${o.head}${o.rows.slice(a,b).map((r,i)=>o.rowFn(r,a+i)).join('')}</table></div>`+(N>10?bar:`<div class="pg"><span>${N} kayıt</span></div>`);thSus(key)}
 function pgGo(key,p){const o=PG[key];o.p=Math.max(0,Math.min(p,Math.ceil(o.rows.length/o.n)-1));drawPg(key);o.el.scrollIntoView({block:'nearest'})}
 /* ---------------- yönlendirme */
-const TABS={durum:'Ana sayfa',toplu:'Arşiv raporu',raporlar:'Raporlar',inceleme:'Bulgular',esik:'Eşikler',kilavuz:'Nasıl kullanılır',ayarlar:'Ayarlar'};   // ana sayfa menüde değil: başlığa (ThermalReporter) tıklanınca açılır
-const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',envanter:'inceleme',inceleme:'inceleme',notlar:'inceleme',uret:'raporlar',esik:'esik',kilavuz:'kilavuz',ayarlar:'ayarlar'};   // sayfa → menüde vurgulanan
-const ALT={inceleme:[['inceleme','Çekimler','satır başına bir fotoğraf'],['arama','Bulgu listesi','satır başına bir bulgu'],['envanter','Eleman envanteri','hangi grupta hangi elemandan kaç tane var'],['notlar','Notlar','işaretlenen sorunlar ve notlar']]};   // Raporlar tek sayfa (Rapor üret / İşler); Üretilmiş raporlar 1.5.0'da kalktı
+const TABS={durum:'Ana sayfa',toplu:'Arşiv raporu',raporlar:'Raporlar',inceleme:'Bulgular',panolar:'Pano listeleri',esik:'Eşikler',kilavuz:'Nasıl kullanılır',ayarlar:'Ayarlar'};   // ana sayfa menüde değil: başlığa (ThermalReporter) tıklanınca açılır
+const SAYFA={durum:'durum',toplu:'toplu',arama:'inceleme',envanter:'inceleme',inceleme:'inceleme',notlar:'inceleme',uret:'raporlar',panolar:'panolar',klasorle:'panolar',esik:'esik',kilavuz:'kilavuz',ayarlar:'ayarlar'};   // sayfa → menüde vurgulanan
+const ALT={inceleme:[['inceleme','Çekimler','satır başına bir fotoğraf'],['arama','Bulgu listesi','satır başına bir bulgu'],['envanter','Eleman envanteri','hangi grupta hangi elemandan kaç tane var'],['notlar','Notlar','işaretlenen sorunlar ve notlar']],
+ panolar:[['panolar','Pano listesi','Excel listelerindeki bütün panolar'],['klasorle','IS2 klasörle','dağınık IS2 dosyalarını pano klasörlerine kopyalar']]};   // Raporlar tek sayfa (Rapor üret / İşler); Üretilmiş raporlar 1.5.0'da kalktı
 isIzle();
 function ozetSay(d){const m={};(d?.durum||[]).forEach(p=>m[p.anahtar||p.grup+'|'+p.kod]=p);return m}   // anahtar: pano ölçülünce değişmeyen kimlik
 function farkYaz(A,B){let c=0,pn=new Set(),yp=0;for(const k in B){const a=A[k]?.cekim||0,b=B[k].cekim||0;if(b>a){c+=b-a;pn.add(k);if(!a)yp++}}
@@ -437,7 +443,7 @@ function route(){const parts=location.hash.slice(1).split('/').map(decodeURIComp
  $('.brand').classList.toggle('on',ust==='durum');$('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='ayarlar'&&k!=='durum').map(([k,v])=>`<button class="${k==ust?'on':''}" data-k="${k}" onclick="go('${k==='raporlar'?'uret':k}')">${v}</button>`).join('');{const a=$('#ayr');a.classList.toggle('on',ust==='ayarlar');a.setAttribute('aria-current',ust==='ayarlar'?'page':'false')}isRozet();arsivYeniCiz();
  const A=ALT[ust];$('#altnav').innerHTML=A&&!(t=='incele'&&parts[1])?`<div class="alt">${A.map(([k,v,a])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')" title="${a}">${v}${k==='notlar'?'<span id="ntsay"></span>':''}</button>`).join('')}</div>`:'';if(A&&$('#ntsay')){notSayCiz();if(tab!=='notlar')J('api/notlar').then(notSayCiz).catch(()=>{})}
  if(t=='incele'&&parts[1])return incele(parts[1]);if(t=='pano'&&parts[2])return pano(parts[1],parts.slice(2).join('/'));
- clearTimeout(window._tpT);const f=tab==='toplu'&&window._T?()=>{toplu(window._T);toplu()}:({durum,toplu,arama,envanter,inceleme,notlar,uret,esik,kilavuz,ayarlar})[tab];window.scrollTo(0,0);
+ clearTimeout(window._tpT);const f=tab==='toplu'&&window._T?()=>{toplu(window._T);toplu()}:({durum,toplu,arama,envanter,inceleme,notlar,uret,panolar,klasorle,esik,kilavuz,ayarlar})[tab];window.scrollTo(0,0);
  // sekme değişince eski sayfa hemen kalkar; işlemci doluyken / sunucu geç yanıt verirken eski görüntü ekranda kalıyordu (19.12.2026)
  if(tab!==window._sonTab){window._sonTab=tab;$('#main').innerHTML='<p class="empty">Yükleniyor…</p>';const rid=window._rid=(window._rid||0)+1;
   setTimeout(()=>{if(rid===window._rid)f()},20)}else f()}
@@ -568,6 +574,56 @@ async function al(){$('#atm').hidden=!suzVar(AD);$('#alnot').hidden=!($('#at').v
  r=>`<tr class="click" onclick="go('incele/${r.sha}')"><td>${pill(r.sev,SC[r.sev])}</td><td><a href="#pano/${encodeURIComponent(r.grup)}/${encodeURIComponent(r.pano)}" onclick="event.stopPropagation()" title="Pano sayfası"><b>${esc(r.pano)}</b></a><br><span class="sub">${esc(r.ad)}</span></td><td class="sub">${esc(r.grup)}<br>${esc(r.alan)}</td><td>${esc(r.eleman)}${r._n?`<br><span class="sub">+${r._n} bulgu daha</span>`:''}${r.isaret?r.isaret.split(',').map(e=>`<br><span class="badge" title="Elle işaretlendi: ${esc(e)}">✓ ${esc(e.replace(/ \(.*/,''))}</span>`).join(''):''}</td><td class="n">${r.tmax??'—'}</td><td class="n">${r.dt??''}</td><td class="sub" style="white-space:nowrap">${esc(r.tarih)}</td><td>${esc(r.aciklama)}</td></tr>`,
  ($('#an').value?'Bu işareti taşıyan bulgu satırı yok. Bir satıra bağlı olmayan notlar (ör. eklenen eksik eleman) <a href="#notlar">Notlar</a> sekmesindedir.':'Sonuç yok. Filtreleri genişletin.'),
  [r=>SEVR[r.sev],r=>r.pano,r=>r.grup+' '+r.alan,r=>r.eleman,r=>r.tmax,r=>r.dt,r=>r.tarih,null])}
+/* ---------------- Pano listeleri: Excel'lerdeki panolar (salt okunur) ve IS2 klasörleme */
+const PLD={'#pq':'','#pg':'','#pc':''};
+async function panolar(){$('#main').innerHTML=`<h1>Pano listeleri</h1><p class="lead">Arşivdeki pano Excel’lerinin tek listede birleşmiş hali. Bölge, pano kodundan çıkarılır. Excel’lere yazılmaz.</p>
+ <div class="filters"><label style="flex:1 1 220px;max-width:340px">Pano / bölge<input id="pq" type="search" placeholder="kod, ad ya da bölge"></label><label>Grup<select id="pg">${opts(uniq(D.durum.map(p=>p.grup)),'Tümü')}</select></label>
+ <label>Göster<select id="pc"><option value="">Bütün panolar</option><option value="var">Çekimi olanlar</option><option value="yok">Hiç çekimi olmayanlar</option><option value="cift">Aynı kodu paylaşan panolar</option></select></label>
+ <button class="btn ghost" id="ptm" hidden onclick="suzSifirla(PLD,plCiz)">${IC.kapat}Filtreleri temizle</button></div><div id="pl"><p class="empty">Yükleniyor…</p></div>`;
+ suzYukle('panolar',PLD);$('#pq').oninput=$('#pg').onchange=$('#pc').onchange=plCiz;window._PL=null;const x=await J('api/panolar');if(!$('#pl'))return;
+ if(x.hata||!x.satir.length)return $('#pl').innerHTML=`<p class="empty">${esc(x.hata||'Arşivde pano listesi (01-PANO LİSTELERİ) bulunamadı.')}</p>`;window._PL=x.satir;plCiz()}
+const trDuz=s=>String(s).toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');   // fırın = FIRIN = firin, Ü2 = U2
+function plCiz(){if(!window._PL||!$('#pl'))return;$('#ptm').hidden=!suzVar(PLD);suzKaydet('panolar',PLD);const q=trDuz($('#pq').value.trim()),g=$('#pg').value,c=$('#pc').value;
+ const R=_PL.filter(r=>(!g||r.grup===g)&&(!c||(c==='var'?r.cekim:c==='yok'?!r.cekim:r.ad.length>1))&&(!q||trDuz([r.kod,...r.ad,r.grup,r.bolge_ad].join(' ')).includes(q)));
+ if(!R.length)return $('#pl').innerHTML='<p class="empty">Bu filtrelerle pano yok.</p>';
+ paged('pl',$('#pl'),R,'<tr><th>Kod</th><th>Pano adı</th><th>Grup</th><th>Bölge</th><th class="n">Çekim</th></tr>',
+  r=>`<tr ${r.pano?`class="click" onclick="go('pano/${encodeURIComponent(r.grup)}/${encodeURIComponent(r.pano).replace(/'/g,'%27')}')"`:''}><td><b style="white-space:nowrap">${esc(r.kod)}</b></td><td>${r.ad.map(esc).join('<br>')}${r.ad.length>1?'<br><span class="sub" style="color:var(--onc-yazi)">aynı kod birden çok panoda</span>':''}</td><td>${esc(r.grup)}</td><td>${esc(r.bolge_ad)||(r.bolge===0?'':'<span class="sub">koddan net çıkmıyor</span>')}</td><td class="n">${r.cekim||'<span class="sub">yok</span>'}</td></tr>`,
+  '',[r=>r.kod,r=>r.ad[0],r=>r.grup,r=>r.bolge,r=>r.cekim])}
+let KL=null;
+function klasorle(){KL=null;$('#main').innerHTML='<h1>IS2 klasörle</h1><p class="lead">Dağınık IS2 dosyalarını içlerindeki QR koduna ve pano listelerine göre grup / bölge / pano klasörlerine kopyalar. Seçtiğiniz dosyalar taşınmaz, değiştirilmez.</p><div id="kl"><p class="empty">Yükleniyor…</p></div>';klYenile()}
+async function klYenile(){clearTimeout(window._klT);const no=window._klNo=(window._klNo||0)+1,x=await J('api/klasorle').catch(()=>null);if(no!==window._klNo||!$('#kl'))return;if(!x||x.hata&&!x.asama){window._klT=setTimeout(klYenile,3000);return}
+ const es=KL;KL=x;const suren=x.asama==='plan'||x.asama==='kopya';
+ if(es&&es.asama===x.asama&&suren&&$('#klp'))$('#klp').innerHTML=klIlerle(x);else klCiz();
+ if(suren)window._klT=setTimeout(klYenile,700)}
+async function klI(islem,o){const x=await J('api/klasorle',{islem,...o});if(x.iptal)return;if(x.hata)return toast(x.hata,8000);if(islem!=='ac')await klYenile()}
+function klYol(islem){const y=prompt(islem==='hedef'?'Çıktı klasörünün yolu:':'Klasörün ya da IS2 dosyasının yolu:');if(y&&y.trim())klI(islem,{yol:y})}
+const klN=n=>n.toLocaleString('tr'),klMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.max(1,Math.round(b/1e6))+' MB';
+const klIlerle=x=>`<b>${x.asama==='plan'?'Dosyalar okunuyor':'Kopyalanıyor'}…</b> <span class="sub">${x.toplam?klN(x.yapilan)+' / '+klN(x.toplam)+' dosya':'dosyalar aranıyor'}</span><progress style="width:100%;margin-top:8px" ${x.toplam?`value="${x.yapilan}" max="${x.toplam}"`:''}></progress>`;
+async function klKopyala(){const s=KL.say;if(await dlg({baslik:'Dosyalar kopyalansın mı?',metin:KL.hedef,ozet:[[klN(s.kopya),'dosya'],[klMB(s.boyut),'yer'],...(s.kararsiz?[[klN(s.kararsiz),'karar verilemeyen']]:[])],not:'Kaynak dosyalar yerinde kalır. Çıktı klasöründe var olan hiçbir dosyanın üstüne yazılmaz.',tamam:'Kopyala',iptalYazi:'Vazgeç'}))klI('kopyala')}
+async function klArsiv(){const x=await J('api/arsiv',{yol:KL.hedef});if(x.hata)return toast(x.hata,7000);toast('Arşiv olarak açıldı',4000);await load()}
+function klCiz(){const x=KL,el=$('#kl'),suren=x.asama==='plan'||x.asama==='kopya',dis=suren?'disabled':'',s=x.say,bitti=x.asama==='bitti',acik=new Set([...el.querySelectorAll('details[open]')].map(d=>d.dataset.k));
+ const kart=(n,b,ic)=>`<section class="card kl-k"><h2><span class="kv-n">${n}</span>${b}</h2>${ic}</section>`;
+ let h='<div class="kl-g">'+kart(1,'Neler okunsun?',`${x.kaynak.length?`<ul class="kl-l">${x.kaynak.map(k=>`<li><span>${esc(k)}</span><button class="btn ghost sm" ${dis} data-y="${esc(k)}" onclick="klI('cikar',{yol:this.dataset.y})" title="Listeden çıkar" aria-label="Listeden çıkar">${IC.kapat}</button></li>`).join('')}</ul>`:'<p class="sub">Klasör seçerseniz içindeki bütün IS2 dosyaları okunur. İsterseniz yalnız birkaç dosya da seçebilirsiniz.</p>'}
+  <div class="kl-d"><button class="btn" ${dis} onclick="klI('klasor')">${IC.klasor}Klasör ekle…</button><button class="btn" ${dis} onclick="klI('dosya')">IS2 dosyası seç…</button><button class="btn ghost" ${dis} onclick="klYol('klasor')">Yolu yaz…</button>
+  <label class="kl-c"><input type="checkbox" ${x.alt?'checked':''} ${dis} onchange="klI('alt',{alt:this.checked})">Alt klasörleri de tara</label></div>`)
+ +kart(2,'Nereye yazılsın?',`<p class="kl-y">${x.hedef?esc(x.hedef):'<span class="sub">Boş ya da yeni bir klasör seçin. Var olan arşivi seçerseniz yeni çekimler doğru klasörlere eklenir.</span>'}</p><div class="kl-d"><button class="btn" ${dis} onclick="klI('hedef')">${IC.klasor}${x.hedef?'Değiştir…':'Çıktı klasörü seç…'}</button><button class="btn ghost" ${dis} onclick="klYol('hedef')">Yolu yaz…</button></div>`)+'</div>';
+ if(x.hata)h+=`<div class="note" role="alert">${esc(x.hata)}</div>`;
+ if(suren)h+=`<div class="card kl-k"><div id="klp">${klIlerle(x)}</div><div class="kl-d"><button class="btn" onclick="klI('durdur')">Durdur</button></div></div>`;
+ else if(!s)h+=`<div class="kl-d"><button class="btn pr" ${x.kaynak.length&&x.hedef?'':'disabled'} onclick="klI('onizle')">${IC.ara}Önizle</button><span class="sub">Önizleme hiçbir şey yazmaz; hangi dosyanın nereye gideceğini gösterir.</span></div>`;
+ else{const r=x.sonuc;
+  if(bitti)h+=`<div class="card kl-k"><h2>${r.iptal?'Durduruldu':'Bitti'}: ${klN(r.kopya)} dosya kopyalandı</h2>${r.liste?`<p class="sub">Pano listeleri de (${r.liste} Excel) klasöre konuldu.</p>`:''}${r.hata.length?`<div class="note"><b>${r.hata.length} dosya kopyalanamadı.</b><br>${r.hata.slice(0,10).map(([d,n])=>esc(d)+': '+esc(n)).join('<br>')}</div>`:''}
+   <div class="kl-d"><button class="btn pr" onclick="klI('ac')">${IC.klasor}Klasörü aç</button>${r.iptal?'':'<button class="btn" onclick="klArsiv()">Arşiv olarak aç</button>'}<button class="btn ghost" onclick="klI('cikar')">Yeni klasörleme</button></div></div>`;
+  h+=`<div class="tp-say kl-s">${[[s.dosya,'IS2 dosyası'],[s.pano,'pano'],[s.kopya,bitti?'kopyalandı':'kopyalanacak'],[s.var+s.tekrar,'aynısı var, atlandı',`${s.var} dosya çıktı klasöründe zaten var; ${s.tekrar} dosya, seçilenler içindeki bir başkasının aynısı`],[s.kararsiz,'karar verilemedi']].map(([n,t,a])=>`<div ${a?`title="${a}"`:''}><b>${klN(n)}</b><span>${t}</span></div>`).join('')}</div>`;
+  if(x.okunamayan.length)h+=`<div class="note">Okunamayan klasörler: ${x.okunamayan.map(esc).join(', ')}</div>`;
+  if(!s.dosya)h+='<p class="empty">Seçilenlerin içinde IS2 dosyası yok.</p>';
+  else if(!bitti)h+=`<div class="kl-d"><button class="btn pr" ${s.kopya?'':'disabled'} onclick="klKopyala()">${klN(s.kopya)} dosyayı kopyala</button><button class="btn ghost" onclick="klI('onizle')">Yeniden önizle</button><span class="sub">${s.kopya?klMB(s.boyut):'Hepsi çıktı klasöründe zaten var.'}</span></div>`;
+  if(x.kararsiz.length)h+=`<section class="kl-u"><h2>${klN(s.kararsiz)} çekimin panosuna karar verilemedi, lütfen bakın</h2><p>${bitti?'Bunlar <b>00-KARAR VERİLEMEYENLER</b> klasöründe; nedenleri içindeki NEDEN.txt dosyasında yazıyor.':'Panoyu biliyorsanız kodunu yazın. Yazmadıklarınız <b>00-KARAR VERİLEMEYENLER</b> klasörüne konur.'}</p>${bitti?`<button class="btn" onclick="klI('ac',{karar:1})">${IC.klasor}Bu klasörü aç</button>`:''}
+   ${x.kararsiz.slice(0,60).map((g,i)=>`<div class="kl-r"><img loading="lazy" alt="Çekim fotoğrafı" title="Büyütmek için tıklayın" src="api/klasorle/foto?i=${g.no[0]}" onclick="this.classList.toggle('buyuk')" onerror="this.style.visibility='hidden'"><div><b>${esc(g.neden)}</b><div class="sub">${g.no.length} dosya · ${esc(g.klasor)}${g.yer>1?` ve ${g.yer-1} klasör daha`:''}</div>${g.qr&&!g.neden.includes(g.qr)?`<div class="sub">QR: ${esc(g.qr)}</div>`:''}
+    ${bitti||g.neden.startsWith('Dosya ')?'':`<form class="kl-d" onsubmit="event.preventDefault();klI('elle',{i:${i},kod:this.k.value})"><input name="k" placeholder="ör. Ü2-09002" aria-label="Pano kodu"><button class="btn sm">Bu panoya koy</button></form>`}</div></div>`).join('')}${x.kararsiz.length>60?`<p class="sub">ve ${x.kararsiz.length-60} klasör daha</p>`:''}</section>`;
+  const oz=P=>`<span class="sub">${P.length} pano · ${klN(P.reduce((a,p)=>a+p.n,0))} dosya</span>`;
+  h+=x.agac.map(g=>`<details class="card kl-a" data-k="${esc(g.ad)}" ${acik.has(g.ad)?'open':''}><summary><b>${esc(g.ad)}</b>${oz(g.bolge.flatMap(b=>b.pano))}</summary>${g.bolge.map(b=>{const k=g.ad+'/'+b.ad,L=`<div class="tbl"><table><tr><th>Pano klasörü</th><th>Pano adı</th><th class="n">Dosya</th><th class="n">${bitti?'Kopyalanan':'Kopyalanacak'}</th></tr>${b.pano.map(p=>`<tr><td><b>${esc(p.kod)}</b></td><td>${esc(p.ad)}${p.elle?' <span class="badge">elle</span>':p.klasor?' <span class="badge" title="Dosyada pano QR’ı yok; pano, bulunduğu klasörün adından okundu">klasör adından</span>':''}</td><td class="n">${p.n}</td><td class="n">${p.yeni}</td></tr>`).join('')}</table></div>`;
+   return b.ad?`<details data-k="${esc(k)}" ${acik.has(k)?'open':''}><summary>${esc(b.ad)}${oz(b.pano)}</summary>${L}</details>`:L}).join('')}</details>`).join('')}
+ el.innerHTML=h}
 /* ---------------- Eleman envanteri: aynı ağaç, iki görünüm (gruba göre / elemana göre). Sayıya tıklayınca Bulgu listesi o filtreyle açılır */
 const EVD={'#eg':'','#ee':'','#eq':''};let EV=null,EVK=[];
 const EVA=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('envanter')||'[]')}catch(e){return[]}})());
@@ -1368,6 +1424,8 @@ function kilavuz(){
  <p>Modelin görmediği bir eleman için <b>Eksik kutu çiz</b> ile fotoğrafta yerini gösterin, <b>Eleman türü</b>nü seçip kaydedin. Sıcak nokta belliyse satırındaki <b>eleman eksik</b> düğmesi yeter. Eleman hemen çekime eklenir, yakınındaki sıcak nokta ona bağlanır ve Bulgu listesi’nde türüyle bulunur. Hazır raporu yenilemek için <b>Toparla</b>’ya basın. Notu <b>çözüldü</b> yaparsanız eleman kalkar.</p>
  <div class="tbl"><table><tr><th>Ne arıyorsunuz</th><th>Nerede</th></tr>
  <tr><td>Hangi grupta hangi elemandan kaç tane var</td><td><b>Bulgular › Eleman envanteri</b>; sayıya tıklayınca liste açılır</td></tr>
+ <tr><td>Kameradan alınan dağınık IS2’leri pano klasörlerine ayırmak</td><td><b>Pano listeleri › IS2 klasörle</b>: klasörü ve çıktı yerini seçin, <b>Önizle</b>’ye, sonra kopyalama düğmesine basın</td></tr>
+ <tr><td>Hangi panoların hiç çekimi yok</td><td><b>Pano listeleri</b>’nde <b>Göster: Hiç çekimi olmayanlar</b></td></tr>
  <tr><td>Bir eleman türünün hepsi (bulgusu olmayanlar da)</td><td><b>Eleman envanteri</b>’nde adede tıklayın ya da <b>Bulgu listesi</b>’nde <b>Eleman türü</b> ve <b>Seviye: Tüm ölçümler</b></td></tr>
  <tr><td>İşaretlediğiniz bulgular (ör. yalnız yanlış alarmlar)</td><td><b>Bulgular › Bulgu listesi</b>, <b>Elle işaret</b> filtresi</td></tr>
  <tr><td>Belli kategorideki ya da belli elemandaki notlar (ör. eklediğiniz eksik sigortalar)</td><td><b>Bulgular › Notlar</b>, <b>Kategori</b> ve <b>Eleman türü</b> filtreleri</td></tr>

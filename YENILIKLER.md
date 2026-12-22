@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.6.0 — 22.12.2026
+- Pano listeleri sekmesi eklendi: Excel'lerdeki bütün panolar tek listede; hiç çekimi olmayanlar ve aynı kodu paylaşan panolar süzülebilir.
+- IS2 klasörle: dağınık IS2 dosyalarını QR kodlarına göre grup / bölge / pano klasörlerine kopyalar. Klasör, alt klasörleriyle birlikte ya da tek tek dosya seçilebilir; önce önizleme gösterir. Kaynak dosyalara dokunmaz, var olan dosyanın üstüne yazmaz.
+- Panosuna karar verilemeyen çekimler "00-KARAR VERİLEMEYENLER" klasöründe toplanır ve nedeniyle birlikte uyarılır; isterseniz kopyalamadan önce pano kodunu elle yazabilirsiniz.
+
 ## 1.5.6 — 22.12.2026
 - Bulgular'a Eleman envanteri sekmesi eklendi: hangi grupta ve alanda hangi elemandan kaç tane olduğunu ağaç olarak gösterir, sayıya tıklayınca liste açılır.
 - Bulgu listesi'nde eleman türü seçilince bulgusu olmayanlar da tek düğmeyle gösterilir; liste artık 3.000 satırda kesilmez.
