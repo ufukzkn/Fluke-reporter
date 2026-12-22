@@ -368,7 +368,7 @@ class NotOrtak:
 
     @staticmethod
     def pc():
-        return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
+        return rapor_index.pc_adi()
 
     def dizin(self):
         return self.st.cikti_kok() / '_sistem' / 'notlar'
@@ -534,15 +534,7 @@ def ayar_yaz(**kw):
     # 20.12.2026: eşzamanlı iki kayıt (ya da yazma sırasında okuma) bütün ayarları silebiliyordu: kilit + geçici dosya + os.replace
     with _AYAR_KILIT:
         d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True)
-        tmp = AYAR_F.with_name(AYAR_F.name + '.tmp')
-        tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding='utf-8')
-        for i in range(5):
-            try:
-                os.replace(tmp, AYAR_F); break
-            except PermissionError:
-                if i == 4:
-                    raise
-                time.sleep(0.2)
+        rapor_index.yaz_atomik(AYAR_F, json.dumps(d, ensure_ascii=False, indent=1), 5)
 
 
 def _git(*a, zaman=90):
@@ -1104,10 +1096,8 @@ class State:
         if not self._is_suruyor():   # sayılar güncel eşik/sınıflamayla (imza değişmediyse anında döner)
             threading.Thread(target=olcum_tazele, daemon=True).start()
         try:   # sonraki açılış bunu hemen gösterir
-            tmp = DURUM_ONB.with_name(DURUM_ONB.name + '.yaziliyor')
-            tmp.write_text(json.dumps({'surum': 3, 'root': str(self.root), 't': self.t, 'status': self.status,
-                                       'kaynak': [[g, k, v] for (g, k), v in kaynak.items()]}, ensure_ascii=False), encoding='utf-8')
-            os.replace(tmp, DURUM_ONB)
+            rapor_index.yaz_atomik(DURUM_ONB, json.dumps({'surum': 3, 'root': str(self.root), 't': self.t, 'status': self.status,
+                                       'kaynak': [[g, k, v] for (g, k), v in kaynak.items()]}, ensure_ascii=False), 5)
         except OSError:
             pass
 
@@ -2615,11 +2605,8 @@ class State:
             f = tr.sis(self.cikti_kok()) / '_sira' / f'{platform.node()}.json'
             if self.kuyruk:
                 f.parent.mkdir(parents=True, exist_ok=True)
-                tmp = f.with_name(f.name + '.yaziliyor')
-                tmp.write_text(json.dumps({'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'zaman': time.time(),
-                                           'sira': [{k: x.get(k) for k in ('ad', 'kapsam', 'zorla', 'cihaz', 'ensemble', 'bicim', 'eklendi')} for x in self.kuyruk]},
-                                          ensure_ascii=False), encoding='utf-8')
-                os.replace(tmp, f)
+                tr.yaz_atomik(f, json.dumps({'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'zaman': time.time(),
+                                           'sira': [{k: x.get(k) for k in ('ad', 'kapsam', 'zorla', 'cihaz', 'ensemble', 'bicim', 'eklendi')} for x in self.kuyruk]}, ensure_ascii=False), 5)
             else:
                 f.unlink(missing_ok=True)
         except OSError:   # ortak klasöre ulaşılamıyor: sıra yerelde yine de kalıcı
@@ -2965,23 +2952,35 @@ class State:
             return {'hata': 'bilinmeyen işlem'}
         return {'ok': True}
 
-    def klasor_deneme(self, b):
-        """Ayarlar › Bakım ve teşhis › Klasör denemesi: seçme pencereleri ve (ağdaki) klasöre yazma gerçekten çalışıyor mu."""
-        bas = self.root if self.root.is_dir() else pathlib.Path.home(); a = b.get('adim')
-        if a in ('klasor', 'dosya'):
-            t = time.time()
-            y = klasor_penceresi('Deneme için bir klasör seçin (ağdaki klasör olabilir)', bas) if a == 'klasor' else is2_penceresi('Deneme için birkaç IS2 dosyası seçin', bas)
-            ad = 'Klasör' if a == 'klasor' else 'Dosya'
-            s = f"{ad} seçme penceresi: " + ('HATA, açılamadı' if y is None else 'vazgeçildi' if not y else 'tamam' + (f' ({len(y)} dosya)' if a == 'dosya' else '')) + ('' if ANA_PENCERE is not None else ' · tarayıcı kipi')
-            yavas_kaydet(f'KLASÖR DENEMESİ {s} · {time.time() - t:.0f} sn')
-            return {'satir': [s], 'secilen': y or None}
-        d, ds = str(b.get('klasor') or ''), [str(x) for x in b.get('dosya') or [] if str(x).lower().endswith('.is2')]
-        if not pathlib.Path(d).is_dir() or not ds:
-            return {'hata': 'Klasör ya da IS2 dosyası seçilmedi.'}
-        r = pano_klasorle.deneme(d, ds)
+    def klasor_deneme(self):
+        """Ayarlar › Bakım ve teşhis › Klasör denemesi: açık arşivden kendi seçtiği 5 çekimle okuma, yazma, silme gerçekten çalışıyor mu.
+        Arşivin RAPORLAR klasöründe (tarama oraya bakmaz) geçici bir alt klasör açar ve geri siler; IS2'lere dokunmaz."""
+        if not self.secili or not self.root.is_dir():
+            return {'hata': 'Arşiv klasörüne ulaşılamıyor: ' + str(self.root)}
+        t = time.time(); yol = [c[0] for c in getattr(self, '_cek', [])]
+        if not yol:
+            return {'hata': 'Arşiv henüz taranmadı; tarama bitince yeniden deneyin.'}
+        yer = self.root / 'RAPORLAR'; yer = yer if yer.is_dir() else self.cikti_kok()
+        r = pano_klasorle.deneme(yer, [str(self.root / yol[i * (len(yol) - 1) // 4]) for i in range(5)] if len(yol) > 4 else [str(self.root / y) for y in yol])
+        iyi = not any('HATA' in x or 'silinemedi' in x for x in r)
+        r.insert(0, f'Sonuç: {"sorun yok, okuma ve yazma çalışıyor" if iyi else "HATA var, kırmızı satıra bakın"} ({time.time() - t:.0f} sn)')
         for x in r:
             yavas_kaydet('KLASÖR DENEMESİ ' + x)
         return {'satir': r}
+
+    def onbellek_sil(self):
+        """Ayarlar › Bakım › Önbelleği sil: bu bilgisayardaki bütün görüntüler. Analiz sonuçları kalır (yeniden analiz ayrı düğme)."""
+        if self._is_suruyor():
+            return {'hata': 'Rapor üretimi sürüyor; bitince yeniden deneyin.'}
+        from rapor_index import CACHE
+        n = b = 0
+        for f in CACHE.glob('*/*/*.jpg'):
+            try:
+                k = f.stat().st_size; f.unlink(); n += 1; b += k
+            except OSError:   # o an açık olan görüntü kalır
+                continue
+        yavas_kaydet(f'BAKIM önbellek elle silindi: {n} görüntü, {b / 1e6:.0f} MB')
+        return {'ok': True, 'n': n, 'gb': b / 1e9}
 
     def liste(self):
         return pano_klasorle.Listeler(self.root, OUT / '_pano_listeleri_ekran.json')
@@ -3310,7 +3309,9 @@ def make_handler(st):
                     return self.js(st.tek_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan'))))
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
             if self.path == '/api/klasor-deneme':
-                return self.js(st.klasor_deneme(body))
+                return self.js(st.klasor_deneme())
+            if self.path == '/api/onbellek-sil':
+                return self.js(st.onbellek_sil())
             if self.path in ('/api/klasorle', '/api/secim'):
                 try:
                     return self.js(st.klasorle(body) if self.path == '/api/klasorle' else st.secim_yap(body))
@@ -3457,8 +3458,7 @@ def make_handler(st):
                 if yeni == varsay:
                     rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
                 else:
-                    tmp = rapor_index.ESIK_KULLANICI.with_suffix('.tmp')
-                    tmp.write_text(json.dumps(yeni, ensure_ascii=False, indent=1), encoding='utf-8'); os.replace(tmp, rapor_index.ESIK_KULLANICI)
+                    rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
                 n = 0
                 for r in st.idx.q('SELECT ad FROM rapor'):
                     if (OUT / r['ad'] / 'rapor.json').exists():

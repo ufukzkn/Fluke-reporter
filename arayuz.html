@@ -687,16 +687,16 @@ function klCiz(){const x=KL,el=$('#kl'),suren=x.asama==='plan'||x.asama==='kopya
   h+=x.agac.map(g=>`<details class="card kl-a" data-k="${esc(g.ad)}" ${acik.has(g.ad)?'open':''}><summary><b>${esc(g.ad)}</b>${oz(g.bolge.flatMap(b=>b.pano))}</summary>${g.bolge.map(b=>{const k=g.ad+'/'+b.ad,L=`<div class="tbl"><table><tr><th>Pano klasörü</th><th>Pano adı</th><th class="n">Dosya</th><th class="n">${bitti?'Kopyalanan':'Kopyalanacak'}</th></tr>${b.pano.map(p=>`<tr><td><b>${esc(p.kod)}</b></td><td>${esc(p.ad)}${p.elle?' <span class="badge">elle</span>':p.klasor?' <span class="badge" title="Dosyada pano QR’ı yok; pano, bulunduğu klasörün adından okundu">klasör adından</span>':''}</td><td class="n">${p.n}</td><td class="n">${p.yeni}</td></tr>`).join('')}</table></div>`;
    return b.ad?`<details data-k="${esc(k)}" ${acik.has(k)?'open':''}><summary>${esc(b.ad)}${oz(b.pano)}</summary>${L}</details>`:L}).join('')}</details>`).join('')}
  el.innerHTML=h;klKodlar();klBek()}
-/* ---------------- Eleman envanteri: aynı ağaç, iki görünüm (gruba göre / elemana göre). Sayıya tıklayınca Bulgu listesi o filtreyle açılır */
+/* ---------------- Eleman envanteri: üç görünüm (fotoğraflı kartlar / gruba göre ağaç / elemana göre ağaç). Sayıya tıklayınca Bulgu listesi o filtreyle açılır */
 const EVD={'#eg':'','#ee':'','#eq':''};let EV=null,EVK=[];
 const EVA=new Set((()=>{try{return JSON.parse(sessionStorage.getItem('envanter')||'[]')}catch(e){return[]}})());
-const evGor=()=>{try{return sessionStorage.getItem('envGor')||'grup'}catch(e){return 'grup'}};
+const evGor=()=>{try{return sessionStorage.getItem('envGor')||'kart'}catch(e){return 'kart'}};   // kart | grup | eleman
 function evGorSec(g){try{sessionStorage.setItem('envGor',g)}catch(e){}evCiz()}
 function envanter(){$('#main').innerHTML=`<h1>Eleman envanteri</h1><p class="lead">Hangi grupta hangi elemandan kaç tane var. Türleri ve sayıları model fotoğraflardan tahmin etti; yanılabilir, kesin envanter değildir.</p>
- <div class="filters"><label>Eleman türü<select id="ee">${opts(OPT.eleman,'Tümü')}</select></label><label>Grup<select id="eg">${opts(OPT.grup,'Tümü')}</select></label>
+ <div class="filters"><label>Görünüm<select id="ev" onchange="evGorSec(this.value)"><option value="kart">Fotoğraflı kartlar</option><option value="grup">Ağaç: gruba göre</option><option value="eleman">Ağaç: elemana göre</option></select></label><label>Eleman türü<select id="ee">${opts(OPT.eleman,'Tümü')}</select></label><label>Grup<select id="eg">${opts(OPT.grup,'Tümü')}</select></label>
  <label style="flex:1 1 200px;max-width:320px">Pano / metin<input id="eq" type="search" placeholder="kod, ad ya da alan"></label><button class="btn ghost" id="etm" hidden onclick="suzSifirla(EVD,evYukle)">${IC.kapat}Filtreleri temizle</button></div><p class="sonuc" id="evs" role="status"></p><div id="evk"></div>
- <div class="ev-b"><h2>Ağaç</h2><div class="seg" role="group" aria-label="Ağaç sırası"><button id="ev-grup" onclick="evGorSec('grup')">Gruba göre</button><button id="ev-eleman" onclick="evGorSec('eleman')">Elemana göre</button></div><span class="sub">Satıra tıklayınca açılır; sayıya tıklayınca o elemanlar Bulgu listesi’nde açılır.</span></div><div id="env"><p class="empty">Yükleniyor…</p></div>`;
- suzYukle('envanter',EVD);EVF=null;evFoto();$('#ee').onchange=$('#eg').onchange=evCiz;$('#eq').oninput=()=>{clearTimeout(window._evT);window._evT=setTimeout(evYukle,250)};evYukle()}
+ <p class="sub" id="evi" hidden style="margin:0 0 8px">Satıra tıklayınca açılır; sayıya tıklayınca o elemanlar Bulgu listesi’nde açılır.</p><div id="env"><p class="empty">Yükleniyor…</p></div>`;
+ $('#ev').value=evGor();suzYukle('envanter',EVD);EVF=null;evFoto();$('#ee').onchange=$('#eg').onchange=evCiz;$('#eq').oninput=()=>{clearTimeout(window._evT);window._evT=setTimeout(evYukle,250)};evYukle()}
 /* Fotoğraflı kartlar: tür başına bir kart (aynı filtreler); açılınca örnekler ve bütün alanlar. Fotoğrafları program seçer (ornek_foto.py) */
 let EVF=null,EVC='';const EVR=['#b5703c','#3a8f93','#c2a02e','#8577b8','#6f8f3f','#b05a7a'];
 async function evFoto(){const x=await J('api/ornek').catch(()=>null);if(!x||!$('#evk'))return;const yeni=!EVF||EVF.imza!==x.imza;EVF=x;if(yeni)evKart();if(x.surer){clearTimeout(window._evF);window._evF=setTimeout(evFoto,3000)}}
@@ -704,7 +704,7 @@ const evImg=(e,i)=>{const t=EV.tur[e],f=EVF&&(EVF.tur[t]||[])[i];return f?`api/o
 const evAlan=(g,a)=>a==='—'?'alan klasörü yok':g.startsWith('ADP')?a+' tesisi':a;
 function evKartAc(e){EVC=EVC===e?'':e;const y=scrollY;evKart();scrollTo(0,y)}
 function evAlanGit(b){araGit({'#ag':b.dataset.g,'#aa':b.dataset.a,'#aalt':'','#at':b.dataset.e,'#ay':'eleman','#as':'','#apg':false,'#aq':$('#eq').value})}
-function evKart(){const el=$('#evk');if(!EV||!el)return;const fg=$('#eg').value,fe=$('#ee').value,S=n=>n.toLocaleString('tr'),M={},G=uniq(EV.satir.map(r=>r[0])).sort(TRC.compare),R=g=>EVR[G.indexOf(g)%EVR.length];
+function evKart(){const el=$('#evk');if(!EV||!el||evGor()!=='kart')return;const fg=$('#eg').value,fe=$('#ee').value,S=n=>n.toLocaleString('tr'),M={},G=uniq(EV.satir.map(r=>r[0])).sort(TRC.compare),R=g=>EVR[G.indexOf(g)%EVR.length];
  for(const r of EV.satir){if(fg&&r[0]!==fg||fe&&r[4]!==fe)continue;const m=M[r[4]]=M[r[4]]||{n:0,b:0,p:new Set(),g:{},a:{}};m.n+=r[5];m.b+=r[6];m.p.add(r[0]+'|'+r[3]);m.g[r[0]]=(m.g[r[0]]||0)+r[5];const k=m.a[r[0]]=m.a[r[0]]||{};k[r[1]]=(k[r[1]]||0)+r[5]}
  const L=Object.keys(M).sort((a,b)=>M[b].n-M[a].n);
  const foto=(e,i,s)=>{const u=evImg(e,i);return u?`<img loading="lazy" src="${u}" alt="${esc(e)} örneği">`:`<span class="ek-bos">${s||''}</span>`};
@@ -716,7 +716,7 @@ async function evYukle(){const no=window._evNo=(window._evNo||0)+1,x=await J('ap
 function evAc(i){const k=EVK[i].k;EVA.has(k)?EVA.delete(k):EVA.add(k);try{sessionStorage.setItem('envanter',JSON.stringify([...EVA]))}catch(e){}const y=scrollY;evCiz();scrollTo(0,y)}
 function evGit(i,ne,el){const f=EVK[i].f;araGit({'#ag':f.g||'','#aa':f.a||'','#aalt':f.t||'','#at':el||f.e||'','#ay':'eleman','#as':ne==='b'?'b':'','#apg':ne==='p','#aq':$('#eq').value})}
 function evCiz(){if(!EV||!$('#env'))return;$('#etm').hidden=!suzVar(EVD);suzKaydet('envanter',EVD);const fg=$('#eg').value,fe=$('#ee').value,gor=evGor(),yeni=f=>({n:0,b:0,p:new Set(),e:{},c:{},f});
- const K=yeni({g:fg,e:fe});EVK=[];['grup','eleman'].forEach(g=>{const b=$('#ev-'+g);b.classList.toggle('on',g===gor);b.setAttribute('aria-pressed',g===gor)});const ekle=(d,r)=>{d.n+=r[5];d.b+=r[6];d.p.add(r[0]+'|'+r[3]);d.e[r[4]]=(d.e[r[4]]||0)+r[5]};
+ const K=yeni({g:fg,e:fe});EVK=[];$('#evk').hidden=gor!=='kart';$('#env').hidden=$('#evi').hidden=gor==='kart';const ekle=(d,r)=>{d.n+=r[5];d.b+=r[6];d.p.add(r[0]+'|'+r[3]);d.e[r[4]]=(d.e[r[4]]||0)+r[5]};
  for(const r of EV.satir){if(fg&&r[0]!==fg||fe&&r[4]!==fe)continue;const[g,a,t,,e]=r;ekle(K,r);
   let d=K,f={g:fg,e:fe};const yol=(gor==='eleman'?[[e,{e}]]:[]).concat([[g,{g}],[a,{a}]],t?[[t,{t}]]:[]);
   for(const[ad,ek] of yol){f={...f,...ek};d=d.c[ad]=d.c[ad]||yeni(f);ekle(d,r)}}
@@ -1354,7 +1354,9 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="edgeKapat(this)">Kalan Edge’leri kapat</button>
    <span class="sub" style="flex:1 1 320px"><span id="edge-d"></span> Program PDF yazmak için görünmez Edge açar; iş yarıda kesilirse açık kalabilir. Kalanlar açılışta, her rapor üretiminden 1–2 dakika sonra ve 10 dakikada bir kendiliğinden de kapatılır. Kendi Edge pencerelerinize ve süren üretime dokunulmaz.</span></div>
    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="klasorDene(this)">Klasör denemesi</button>
-   <span class="sub" style="flex:1 1 320px">Klasör ve dosya seçme pencerelerini, sonra seçtiğiniz klasöre (ağdaki klasör olabilir) yazmayı dener. En çok 5 IS2’nin kopyasını yazar ve geri siler. Sonuç günlüğe de eklenir.</span></div><div id="kd-s" class="sub" role="status"></div>
+   <span class="sub" style="flex:1 1 320px">Açık arşivde kendi kendine çalışır, bir şey seçmezsiniz. Arşivden 5 çekimi okuyup RAPORLAR klasörüne kopyalar, kopyaları denetler ve siler. Ağ yavaşsa ya da klasöre yazılamıyorsa burada görünür. Raporlar yazılamadığında ya da program ağda takıldığında kullanın.</span></div><div id="kd-s" class="sub" role="status"></div>
+   <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn tehlike" onclick="onbSil()">Önbelleği sil</button>
+   <span class="sub" style="flex:1 1 320px">Bu bilgisayarda saklanan görüntüleri siler, yer açar. Analiz sonuçları kalır. Normalde gerekmez; yer sınırı Üretim bölümünde.</span></div>
    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select id="ya-k" style="max-width:340px"><option value="">Tüm arşiv</option></select>
    <select id="ya-m"><option value="tam">Tam tarama</option><option value="hizli">Hızlı tarama</option></select><button class="btn tehlike" onclick="yenidenAnaliz(this)">Yeniden analiz et</button>
    <span class="sub">Seçilen kısım önbellekten değil baştan analiz edilir, raporu yeniden üretilir. Normalde gerekmez.</span></div></details></div>`}</div>`;gunDurum(true);onbBoyut()}
@@ -1385,8 +1387,10 @@ async function onbDeg(el){const v=+el.value;if(!(v>=0.5&&v<=500)){toast('Önbell
 async function edgeDurum(){const x=await J('api/edge').catch(()=>null),e=$('#edge-d');if(!x||!e)return;
  e.textContent=x.kalmis?`${x.kalmis} kalmış Edge var (≈${gbYaz(x.kalmis_mb/1000)} bellek).`:'Kalmış Edge yok.'+(x.kullanimda?` ${x.kullanimda} tanesi süren üretimde kullanılıyor.`:'')}
 async function edgeKapat(b){b.disabled=true;try{const x=await J('api/edge',{});toast(x.kalmis?`${x.kalmis} kalmış Edge kapatıldı (≈${gbYaz(x.kalmis_mb/1000)} bellek)`+(x.kapanan<x.kalmis_surec?'. Windows’un tamamlaması bir dakikayı bulabilir':''):'Kapatılacak kalmış Edge yok',6000)}finally{b.disabled=false}edgeDurum();setTimeout(edgeDurum,45000)}
-async function klasorDene(b){const S=[],yaz=()=>{const e=$('#kd-s');if(e)e.innerHTML=S.map(x=>`<div style="${x.includes('HATA')?'color:#c62828;font-weight:600':''}">${esc(x)}</div>`).join('')},ist=async o=>{const x=await J('api/klasor-deneme',o);S.pop();if(x.hata)S.push('HATA: '+x.hata);else S.push(...x.satir);yaz();return x};
- b.disabled=true;try{S.push('Klasör seçme penceresi açılıyor…');yaz();const k=await ist({adim:'klasor'});if(!k.secilen)return;S.push('Dosya seçme penceresi açılıyor…');yaz();const d=await ist({adim:'dosya'});if(!d.secilen)return;S.push('Klasöre yazma deneniyor…');yaz();await ist({adim:'yaz',klasor:k.secilen,dosya:d.secilen})}catch(e){S.push('HATA: '+e.message);yaz()}finally{b.disabled=false}}
+async function klasorDene(b){const e=$('#kd-s'),yaz=S=>{e.innerHTML=S.map((x,i)=>`<div style="${/HATA|silinemedi/.test(x)?'color:var(--acil-yazi);font-weight:600':i?'':'color:var(--basari-yazi);font-weight:600'}">${esc(x)}</div>`).join('')};
+ b.disabled=true;e.textContent='Deneniyor…';try{const x=await J('api/klasor-deneme',{});yaz(x.hata?['HATA: '+x.hata]:x.satir)}catch(ex){yaz(['HATA: '+ex.message])}finally{b.disabled=false}}
+async function onbSil(){const x=await J('api/onbellek').catch(()=>null);if(!await dlg({baslik:'Önbellek silinsin mi?',metin:`Büyük olasılıkla gerek yok. Bu bilgisayardaki ${x?gbYaz(x.gorsel_gb)+' ':''}görüntü silinir; gerektikçe çekim dosyalarından yeniden çıkarılır, bu yüzden sayfalar ve ilk raporlar bir süre yavaşlar.`,not:'Analiz sonuçları, notlar, raporlar ve arşiv silinmez. Çekimleri baştan analiz etmek için “Yeniden analiz et”i kullanın.',tamam:'Yine de sil',iptalYazi:'Vazgeç',tehlike:true}))return;
+ const r=await J('api/onbellek-sil',{});toast(r.hata||`${r.n.toLocaleString('tr')} görüntü silindi (${gbYaz(r.gb)})`,6000);onbBoyut()}
 function ynHTML(L){return L.map(v=>`<div class="ay-nb" style="margin-top:6px"><b>${esc(v.surum)}</b>${v.tarih?` <span class="sub">${esc(v.tarih)}</span>`:''}${v.maddeler.map(m=>`<span>• ${esc(m)}</span>`).join('')}</div>`).join('')}
 async function gunYap(){const b=$('#gun');b.innerHTML='<span class="sub">Güncelleniyor…</span>';let x;try{x=await J('api/guncelle',{})}catch(e){x={hata:'Güncellenemedi: '+(e instanceof TypeError?'programın sunucusuna ulaşılamadı':e.message)}}
  if(x.hata){b.innerHTML=`<b style="color:#c62828">${esc(x.hata)}</b><button class="btn" onclick="gunDurum(true)">Geri</button>`;return}

@@ -31,7 +31,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, klasor_listesi, rapor_dosya  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -456,18 +456,6 @@ def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bi
         except PermissionError:
             time.sleep(0.2)
     return False
-
-
-def yaz_atomik(yol, metin):   # önce geçici ad, sonra tek hamlede asıl ad: okuyan yarım dosya görmez
-    tmp = yol.with_name(yol.name + '.yaziliyor')
-    tmp.write_text(metin, encoding='utf-8')
-    for i in range(40):   # o an başka süreç (arayüz, öteki işçi, başka bilgisayar) okuyorsa Windows reddeder: kısa aralıkla yeniden
-        try:
-            os.replace(tmp, yol); return
-        except PermissionError:
-            if i == 39:
-                raise
-            time.sleep(0.25 + 0.05 * i)
 
 
 def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin klasör ağaçları)

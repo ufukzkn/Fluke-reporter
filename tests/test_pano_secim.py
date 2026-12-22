@@ -1,4 +1,5 @@
 """pano_secim / ortak_kayit: seçimlerin ve analizlerin iki bilgisayar arasında paylaşımı. Çalıştırma: python -X utf8 tests/test_pano_secim.py"""
+import os
 import json
 import subprocess
 import sys
@@ -145,6 +146,33 @@ class Test(unittest.TestCase):
         from PIL import Image
         b = io.BytesIO(); Image.fromarray(np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype='uint8')).save(b, 'JPEG'); b = b.getvalue()
         self.assertEqual(tp.eksik_foto(b), 0); self.assertLess(tp.eksik_foto(b[:-20]), 2); self.assertAlmostEqual(tp.eksik_foto(b[:len(b) // 2]), 50, delta=6)
+
+
+
+class Dosya(unittest.TestCase):
+    def test_yaz_atomik(self):
+        import rapor_index as ri, tempfile, pathlib
+        with tempfile.TemporaryDirectory() as t:
+            f = pathlib.Path(t) / 'a.json'
+            ri.yaz_atomik(f, 'ğ1'); ri.yaz_atomik(f, b'2'); self.assertEqual(f.read_bytes(), b'2')
+            with open(f, 'rb'):   # başkasında açık: eskisi kalır, geçici dosya kalmaz
+                if os.name == 'nt':
+                    with self.assertRaises(PermissionError):
+                        ri.yaz_atomik(f, 'yeni', 2)
+            self.assertEqual([x.name for x in pathlib.Path(t).iterdir()], ['a.json'])
+
+    def test_onbellek_sil_analize_dokunmaz(self):
+        import arayuz, rapor_index as ri, tempfile, pathlib
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t:
+            d = pathlib.Path(t) / 'ab' / 'abc'; d.mkdir(parents=True)
+            for n in ('v.jpg', 't.jpg', 'analiz.json', 'analiz_hizli.json'):
+                (d / n).write_bytes(b'x' * 10)
+            st = mock.Mock(); st._is_suruyor.return_value = False
+            with mock.patch.object(ri, 'CACHE', pathlib.Path(t)), mock.patch.object(arayuz, 'yavas_kaydet'):
+                r = arayuz.State.onbellek_sil(st); self.assertEqual(r['n'], 2)
+                self.assertEqual(sorted(x.name for x in d.iterdir()), ['analiz.json', 'analiz_hizli.json'])
+                st._is_suruyor.return_value = True; self.assertIn('hata', arayuz.State.onbellek_sil(st))
 
 
 if __name__ == '__main__':

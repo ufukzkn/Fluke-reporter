@@ -410,9 +410,9 @@ def deneme(klasor, dosyalar):
     import rapor_index
     import toplu_rapor as tr
     ag = lambda p: 'ağda' if rapor_index._ag_yolu(p) else 'bu bilgisayarda'  # noqa: E731
-    d = Path(klasor) / f'_klasor_denemesi_{os.getpid()}'; out = [f'Klasör {ag(klasor)}, dosyalar {ag(dosyalar[0])}']; yazilan = []
+    d = Path(klasor) / f'_klasor_denemesi_{os.getpid()}'; out = [f'Denenen yer: {klasor} ({ag(klasor)})']; yazilan = []
     try:
-        t = time.time(); d.mkdir(); out.append(f'Klasör açma: tamam ({time.time() - t:.1f} sn)')
+        t = time.time(); d.mkdir(); out.append(f'Klasör açma izni: tamam ({time.time() - t:.1f} sn)')
         t = time.time(); top = 0
         for p in map(Path, dosyalar[:5]):
             if not tr.kopyala_atomik(p, d / p.name, ustune=False):
@@ -422,8 +422,8 @@ def deneme(klasor, dosyalar):
         out.append(f'Kopyalama: tamam ({len(yazilan)} dosya, {top / 1e6:.1f} MB, {sn:.1f} sn, {top / 1e6 / sn:.1f} MB/sn)')
         out.append('İçerik denetimi: ' + ('tamam' if all(_ozet(a) == _ozet(b) for a, b in zip(dosyalar, yazilan)) else 'HATA, kopya farklı'))
         out.append('Üstüne yazmama: ' + ('HATA, üstüne yazdı' if tr.kopyala_atomik(dosyalar[0], yazilan[0], ustune=False) else 'tamam'))
-        y = yazilan[0].with_name('tasindi.is2'); os.rename(yazilan[0], y); yazilan[0] = y; out.append('Taşıma: tamam')
-        out.append('QR okuma: ' + '; '.join(e or ('kod var' if q else 'QR yok') for q, e in map(qr_oku, yazilan)))
+        y = yazilan[0].with_name('tasindi.is2'); os.rename(yazilan[0], y); yazilan[0] = y; out.append('Ad değiştirme: tamam')
+        L = [qr_oku(p) for p in yazilan]; out.append(f'Karekod okuma: {sum(1 for q, e in L if q and not e)} / {len(L)} çekimde pano kodu okundu' + ''.join('; ' + e for _, e in L if e))
     except OSError as e:
         out.append(f'HATA: {e.strerror or e}')
     finally:   # yalnız bu denemenin yazdıkları
@@ -433,7 +433,7 @@ def deneme(klasor, dosyalar):
             except OSError:
                 pass
         try:
-            d.rmdir()
+            d.rmdir(); out.append('Geri silme: tamam, geride dosya kalmadı')
         except OSError:
             if d.exists():
                 out.append(f'Deneme klasörü silinemedi, elle silebilirsiniz: {d.name}')

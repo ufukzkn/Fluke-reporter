@@ -7,7 +7,6 @@ import hashlib
 import json
 import os
 import pathlib
-import platform
 import re
 import threading
 import time
@@ -22,8 +21,7 @@ _BELLEK = [None, {}]   # (dosya imzası, içerik)
 NOT_BASI = ('Excel adayları', 'Bu kod pano listesinde', 'Pano uygulamada seçildi', 'Kameranın okuduğu')   # bu modülün notları her seferinde yeniden yazılır; metinlerinde '; ' olmamalı (ayraç)
 
 
-def _pc():
-    return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
+_pc = rapor_index.pc_adi
 
 
 def _hepsi():
@@ -76,15 +74,7 @@ def _kilitli():
 
 
 def _yaz(d):
-    tmp = YEREL.with_name(f'{YEREL.name}.{os.getpid()}.yaziliyor')
-    tmp.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
-    for i in range(20):
-        try:
-            os.replace(tmp, YEREL); return
-        except PermissionError:
-            if i == 19:
-                raise
-            time.sleep(.1)
+    rapor_index.yaz_atomik(YEREL, json.dumps(d, ensure_ascii=False), 20)
 
 
 def etkin():

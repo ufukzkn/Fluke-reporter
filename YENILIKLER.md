@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.3 — 22.12.2026
+- Eleman envanterinde "Görünüm" menüsü geri geldi: fotoğraflı kartlar, gruba göre ağaç, elemana göre ağaç. Ağaç artık kartların altında değil, seçilince sayfanın başında açılır.
+- "Klasör denemesi" (Ayarlar › Bakım ve teşhis) kendi kendine çalışır: arşivden 5 çekim seçer, RAPORLAR klasörüne kopyalayıp denetler, geri siler ve sonucu tek satırda söyler.
+- "Önbelleği sil" düğmesi eklendi (Ayarlar › Bakım ve teşhis): bu bilgisayarda saklanan görüntüleri siler; analiz sonuçları kalır.
+
 ## 1.7.2 — 22.12.2026
 - Rapor üretilirken seçilen pano, raporda eski adla kalabiliyordu; artık rapor sonraki üretimde yenilenir.
 - Pano listesi Excel'i o an kaydedildiği ya da ağ koptuğu için okunamazsa pano adları boşalmaz; son bilinen liste kullanılır.

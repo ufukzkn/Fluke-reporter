@@ -33,11 +33,7 @@ def paylas(idx, sis, pc, yollar):
             return False
     except OSError:
         pass
-    f.parent.mkdir(parents=True, exist_ok=True); tmp = f.with_name(f'.{f.name}.{os.getpid()}.tmp')
-    try:
-        tmp.write_bytes(gzip.compress(veri, 6, mtime=0)); os.replace(tmp, f)
-    finally:
-        tmp.unlink(missing_ok=True)
+    f.parent.mkdir(parents=True, exist_ok=True); rapor_index.yaz_atomik(f, gzip.compress(veri, 6, mtime=0))
     im.write_text(oz, encoding='utf-8')
     return True
 
