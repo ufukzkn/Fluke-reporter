@@ -112,19 +112,19 @@ class Guncel(ortak.Gecici):
 class Adlar(unittest.TestCase):
     """Rapor klasörü ve dosya adları: değişirse aynı seçim yeni klasöre yazılır, eskisi arşivde sahipsiz kalır."""
     def test_konum_adi(self):
-        a = ('Üretim 4', '7- PRES VE KURUTMALAR BÖLGESİ', 'OCT-07005'); b = ('Üretim 4', '7- PRES VE KURUTMALAR BÖLGESİ', 'OCT-07006')
-        self.assertEqual(ri.konum_adi([a, a]), 'Üretim 4 - Pres ve Kurutmalar Bölgesi - OCT-07005')
-        self.assertEqual(ri.konum_adi([a, b]), 'Üretim 4 - Pres ve Kurutmalar Bölgesi - 2 pano')
+        a = ('Üretim 4', '7- DENEME VE ÖRNEKLER BÖLGESİ', 'OCT-09995'); b = ('Üretim 4', '7- DENEME VE ÖRNEKLER BÖLGESİ', 'OCT-09996')
+        self.assertEqual(ri.konum_adi([a, a]), 'Üretim 4 - Deneme ve Örnekler Bölgesi - OCT-09995')
+        self.assertEqual(ri.konum_adi([a, b]), 'Üretim 4 - Deneme ve Örnekler Bölgesi - 2 pano')
         self.assertEqual(ri.konum_adi([a, ('Üretim 4', '8- FIRIN', 'X')]), 'Üretim 4 - 2 alan - 2 pano')
         self.assertEqual(ri.konum_adi([a, ('Üretim 2', '', 'X')]), 'Üretim 2 + Üretim 4 - 2 pano')
         self.assertEqual(ri.konum_adi([(f'G{i}', '', 'X') for i in range(4)]), '4 grup - 4 pano')
-        self.assertEqual(ri.konum_adi([('ADP–Kompanzasyon', '—', 'U1-TR11ADP1')]), 'ADP–Kompanzasyon - U1-TR11ADP1')
+        self.assertEqual(ri.konum_adi([('ADP–Kompanzasyon', '—', 'U1-TR98ADP1')]), 'ADP–Kompanzasyon - U1-TR98ADP1')
         self.assertEqual(ri.konum_adi([('G', 'G', 'a/b:c')]), 'G - a-b-c')
 
     def test_baslik_ve_alan(self):
         for x, y in (('ISITMA VE İKLİMLENDİRME', 'Isıtma ve İklimlendirme'), ('VE İLE', 'Ve ile'), ('ÇİMENTO DA', 'Çimento da')):
             self.assertEqual(ri.tr_baslik(x), y)
-        for x, y in (('7- PRES VE KURUTMALAR BÖLGESİ', 'Pres ve Kurutmalar Bölgesi'), ('OCT-TR23', 'OCT-TR23'), ('06. Fırın', 'Fırın'), ('12', '12'), ('', ''), (None, '')):
+        for x, y in (('7- DENEME VE ÖRNEKLER BÖLGESİ', 'Deneme ve Örnekler Bölgesi'), ('OCT-TR99', 'OCT-TR99'), ('06. Fırın', 'Fırın'), ('12', '12'), ('', ''), (None, '')):
             self.assertEqual(ri.alan_adi(x), y)
 
     def test_dosya_adlari(self):

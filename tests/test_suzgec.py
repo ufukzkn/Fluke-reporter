@@ -11,13 +11,13 @@ A, Ö, İ, N = 'Acil', 'Öncelikli', 'İzle', 'Normal'
 U2, ADP = 'Üretim 2', 'ADP–Kompanzasyon'
 # (yol, sha, grup, alan, pano, ad, tarih, hiza, elemanlar/noktalar: (no, tür, eleman, tmax, dt, seviye, açıklama))
 VERI = [
-    ('04/06- PRES ARKASI BÖLGESİ/P1/1.IS2', 's1', U2, '06- PRES ARKASI BÖLGESİ', 'Ü2-1', 'FIRIN BANDI', '2026-07-01 10:00:00', 'kabul',
+    ('04/06- ÖRNEK ARKASI BÖLGESİ/P1/1.IS2', 's1', U2, '06- ÖRNEK ARKASI BÖLGESİ', 'Ü2-1', 'FIRIN BANDI', '2026-07-01 10:00:00', 'kabul',
      [(1, 'contactor', 'Kontaktör', 95, 60, A, '95 °C ≥ 90 °C sınırı'), (2, 'mcb', 'Otomat (MCB)', 35, 5, N, ''), (None, '_nokta', 'S2 · Kontaktör #1 yanı', 80, 50, Ö, 'x')]),
-    ('04/6- PRES ARKASI/P2/2.IS2', 's2', U2, '6- PRES ARKASI', 'Ü2-2', 'ŞALT', '2026-07-15 23:59:59', 'kabul',
+    ('04/6- ÖRNEK ARKASI/P2/2.IS2', 's2', U2, '6- ÖRNEK ARKASI', 'Ü2-2', 'ŞALT', '2026-07-15 23:59:59', 'kabul',
      [(1, 'mcb', 'Otomat (MCB)', 60, 30, İ, ''), (None, '_nokta', 'S1 · eleman alanı dışında', 97, 60, A, 'pano dışı olabilir'), (None, '_nokta', 'S3 · eleman tanınamadı', 76, 40, Ö, '')]),
     ('04/7- FIRIN/P3/3.IS2', 's3', U2, '7- FIRIN', 'Ü2-3', '', '2026-08-01 00:00:00', 'belirsiz', [(None, '_nokta', 'S1 · hizalama yok', 65, 30, İ, '')]),
-    ('02/OCT-TR23ADP1/4.IS2', 's4', ADP, '—', 'OCT-TR23ADP1', 'ANA', '2026-07-31 08:00:00', 'kabul', [(1, 'capacitor', 'Kondansatör', 70, 40, A, ''), (2, 'capacitor', 'Kondansatör', 30, 1, N, '')]),
-    ('02/U1-TR11ADP3/5.IS2', 's5', ADP, '—', 'U1-TR11ADP3', 'ANA', '', 'kabul', [(1, 'fan', 'Fan', 30, 1, N, '')]),
+    ('02/OCT-TR99ADP1/4.IS2', 's4', ADP, '—', 'OCT-TR99ADP1', 'ANA', '2026-07-31 08:00:00', 'kabul', [(1, 'capacitor', 'Kondansatör', 70, 40, A, ''), (2, 'capacitor', 'Kondansatör', 30, 1, N, '')]),
+    ('02/U1-TR98ADP3/5.IS2', 's5', ADP, '—', 'U1-TR98ADP3', 'ANA', '', 'kabul', [(1, 'fan', 'Fan', 30, 1, N, '')]),
     ('04/7- FIRIN/P3/3 (2).IS2', 's3', U2, '7- FIRIN', 'Ü2-3', '', '2026-08-01 00:00:00', 'belirsiz', None),   # aynı çekimin kopyası: bir kez sayılır
     ('04/7- FIRIN/P4/6.IS2', 's6', U2, '7- FIRIN', 'Ü2-4', '', '2026-08-02 00:00:00', '', None),               # analiz edilmemiş
 ]
@@ -53,13 +53,13 @@ class Ara(Sorgu):
 
     def test_sayi_tarih_metin_birlikte(self):
         self.assertEqual((self.n(tmin='76'), self.n(dtmin='50'), self.n(bas='2026-07-15', bit='2026-07-31'), self.n(bas='2026-08-01')), (4, 3, 5, 1))
-        self.assertEqual((self.n(q='fırın'), self.n(q='FIRIN', sev='b'), self.n(q='oct tr23'), self.n(q='OCT-TR23'), self.n(q='%')), (4, 3, 0, 2, 0))
+        self.assertEqual((self.n(q='fırın'), self.n(q='FIRIN', sev='b'), self.n(q='oct tr99'), self.n(q='OCT-TR99'), self.n(q='%')), (4, 3, 0, 2, 0))
         self.assertEqual((self.n(eleman='Kondansatör|Fan'), self.n(eleman='!Kondansatör|Fan'), self.n(eleman='Kondansatör', sev=A)), (3, 7, 1))
 
     def test_yer_suzgecleri(self):
-        self.assertEqual((self.n(grup=U2), self.n(grup=ADP), self.n(grup=ADP, alan='ÖÇT'), self.n(grup=ADP, alan='ÖÇT', alt='TR23'), self.n(grup=ADP, alan='Ü1', alt='TR23')), (7, 3, 2, 2, 0))
-        alan = {r['alan'] for r in self.v.ara({'grup': U2})}; self.assertEqual(len(alan), 2)   # "06- PRES ARKASI BÖLGESİ" ile "6- PRES ARKASI" tek alan
-        self.assertEqual(self.n(alan=next(a for a in alan if 'PRES' in a)), 6)
+        self.assertEqual((self.n(grup=U2), self.n(grup=ADP), self.n(grup=ADP, alan='ÖÇT'), self.n(grup=ADP, alan='ÖÇT', alt='TR99'), self.n(grup=ADP, alan='Ü1', alt='TR99')), (7, 3, 2, 2, 0))
+        alan = {r['alan'] for r in self.v.ara({'grup': U2})}; self.assertEqual(len(alan), 2)   # "06- ÖRNEK ARKASI BÖLGESİ" ile "6- ÖRNEK ARKASI" tek alan
+        self.assertEqual(self.n(alan=next(a for a in alan if 'ÖRNEK' in a)), 6)
 
     def test_elle_isaretler(self):
         db = self.v.idx.db
@@ -105,7 +105,7 @@ class Listeler(Sorgu):
         e = self.v.envanter(); self.assertEqual((sum(r[5] for r in e['satir']), sum(r[6] for r in e['satir']), e['cekim'], e['hizasiz']), (6, 3, 5, 1))
         for g, al, alt, pano, el, n, b in e['satir']:
             q = dict(yer='eleman', eleman=el, grup=g, alan=al, alt=alt, q=pano); self.assertEqual((self.n(**q), self.n(sev='b', **q)), (n, b))
-        self.assertEqual({r[3] for r in self.v.envanter('ana')['satir']}, {'OCT-TR23ADP1', 'U1-TR11ADP3'}); self.assertEqual(e['tur']['Fan'], 'fan')
+        self.assertEqual({r[3] for r in self.v.envanter('ana')['satir']}, {'OCT-TR99ADP1', 'U1-TR98ADP3'}); self.assertEqual(e['tur']['Fan'], 'fan')
 
     def c(self, **a):
         return sorted(r['sha'] for r in self.v.cekimler(a))
@@ -124,9 +124,9 @@ class Listeler(Sorgu):
 
 class Alanlar(unittest.TestCase):
     def test_alan_eslesmesi(self):
-        e = ao.alan_eslesmesi([('06- PRES ARKASI BÖLGESİ', 5), ('6- PRES ARKASI', 9), ('6- PRES HATTI', 3), ('10- PAKETLEMELER', 2), ('10- PAKETLEME BÖLGESİ', 1), ('—', 4), ('PRES', 1)])
-        self.assertEqual(e, {'06- PRES ARKASI BÖLGESİ': '6- PRES ARKASI', '6- PRES ARKASI': '6- PRES ARKASI', '6- PRES HATTI': '6- PRES HATTI', '10- PAKETLEMELER': '10- PAKETLEMELER',
-                             '10- PAKETLEME BÖLGESİ': '10- PAKETLEMELER', '—': '—', 'PRES': 'PRES'})
+        e = ao.alan_eslesmesi([('06- ÖRNEK ARKASI BÖLGESİ', 5), ('6- ÖRNEK ARKASI', 9), ('6- ÖRNEK HATTI', 3), ('10- DENEMELER', 2), ('10- DENEME BÖLGESİ', 1), ('—', 4), ('ÖRNEK', 1)])
+        self.assertEqual(e, {'06- ÖRNEK ARKASI BÖLGESİ': '6- ÖRNEK ARKASI', '6- ÖRNEK ARKASI': '6- ÖRNEK ARKASI', '6- ÖRNEK HATTI': '6- ÖRNEK HATTI', '10- DENEMELER': '10- DENEMELER',
+                             '10- DENEME BÖLGESİ': '10- DENEMELER', '—': '—', 'ÖRNEK': 'ÖRNEK'})
 
     def test_satir_siniri_arayuzle_ayni(self):
         self.assertIn(f'const SINIR={ao.SATIR_SINIR},', (ortak.KOK / 'arayuz.html').read_text(encoding='utf-8'))
