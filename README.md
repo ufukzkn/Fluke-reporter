@@ -1,13 +1,13 @@
-# Fluke Reporter
+# ThermalReporter
 
 Fluke IS2 dosyalarındaki gömülü görüntülerden yerel PDF ve Excel çıktısı üreten Python pilotu. Yüklenen orijinal çekimler üzerinde yazma yapmaz.
 
 ## En kolay kurulum: Kurulum sihirbazı (ortak klasördeki herkes için)
-Ortak klasörün en üstüne yalnız `Fluke_Reporter_Kurulum.cmd` dosyası konur; herkes ona çift tıklar. Yanında sihirbaz (`.ps1`) yoksa en güncelini GitHub'dan indirir (repo herkese açık olmalı); dosyanın kendisinin güncellenmesi gerekmez.
+Ortak klasörün en üstüne yalnız `ThermalReporter_Kurulum.cmd` dosyası konur; herkes ona çift tıklar. Yanında sihirbaz (`.ps1`) yoksa en güncelini GitHub'dan indirir (repo herkese açık olmalı); dosyanın kendisinin güncellenmesi gerekmez.
 
-- **Kurulum:** tek pencerede kurulum yeri (varsayılan `%LOCALAPPDATA%\Programs\FlukeReporter`, Gözat ile değiştirilir), arşiv klasörü (yanındaki `2026 KAYITLARI` önerilir), kısayollar ve "bitince aç" seçilir. git yoksa winget ile sessizce kurulur, olmazsa program zip olarak iner. Python ortamı `Kur.ps1` ile kurulur (ilk kurulumda 5–20 dk). Windows Ayarlar > Uygulamalar listesine eklenir.
+- **Kurulum:** tek pencerede kurulum yeri (varsayılan `%LOCALAPPDATA%\Programs\ThermalReporter`, Gözat ile değiştirilir), arşiv klasörü (yanındaki `2026 KAYITLARI` önerilir), kısayollar ve "bitince aç" seçilir. git yoksa winget ile sessizce kurulur, olmazsa program zip olarak iner. Python ortamı `Kur.ps1` ile kurulur (ilk kurulumda 5–20 dk). Windows Ayarlar > Uygulamalar listesine eklenir.
 - **Güncelleme:** programdaki Güncelle düğmesi, `tools\Guncelle.cmd` ya da kurulum dosyasını yeniden çalıştırmak. Kurulum dosyası var olan kurulumu bulur ve günceller; açık programı kapatmayı sorar, süren toplu üretimde güncellemez. Ayarlar ve önbellek korunur.
-- **Kaldırma:** `Fluke_Reporter_Kaldir.cmd` ya da Windows Ayarlar > Uygulamalar > Fluke Reporter. Ortak klasördeki kayıtlar ve raporlar silinmez; ayarlar ve analiz önbelleği istenirse saklanır. Yalnız sihirbazla kurulmuş klasörü kaldırır.
+- **Kaldırma:** `ThermalReporter_Kaldir.cmd` ya da Windows Ayarlar > Uygulamalar > ThermalReporter. Ortak klasördeki kayıtlar ve raporlar silinmez; ayarlar ve analiz önbelleği istenirse saklanır. Yalnız sihirbazla kurulmuş klasörü kaldırır.
 
 Her adım ve tahmini süresi ekranda görünür. Program açıkken çıktı klasöründeki `_kurulumlar\` klasörüne bilgisayar, kullanıcı, program sürümü ve "şu an açık" bilgisi yazılır (yalnız bilgi; hiçbir işi engellemez).
 
@@ -23,7 +23,7 @@ cd Fluke-reporter
 .\Kur.cmd
 ```
 
-**Sonra programı açmak için:** `Fluke-reporter` klasöründeki **Fluke Reporter** kısayoluna çift tıkla. Kurulum sırasında "Masaüstüne de kısayol konsun mu?" sorusuna E dersen masaüstünde de olur. `Arayuz.cmd` de aynı şeyi açar. Bundan sonra her şey uygulamanın içinden yapılır; başka bir dosya çalıştırmak gerekmez.
+**Sonra programı açmak için:** `Fluke-reporter` klasöründeki **ThermalReporter** kısayoluna çift tıkla. Kurulum sırasında "Masaüstüne de kısayol konsun mu?" sorusuna E dersen masaüstünde de olur. `Arayuz.cmd` de aynı şeyi açar. Bundan sonra her şey uygulamanın içinden yapılır; başka bir dosya çalıştırmak gerekmez.
 
 İlk açılışta: **Ayarlar** sekmesinden 2026 görüntü klasörünü seç, sonra **Toplu rapor** sekmesinden **Üret**'e bas.
 
@@ -34,7 +34,7 @@ cd Fluke-reporter
   2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.
   3. **torch:** kuruluysa atlar; değilse NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümünü kurar.
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
-  5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "Fluke Reporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
+  5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "ThermalReporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
 - **Program takılırsa / güncelleme sonrası eski gibi davranırsa:** klasördeki `Temiz_Baslat.cmd`'ye çift tıkla (açık arayüzü kapatır, günceller, yeniden açar).
 - **Güncellemek:** uygulamada **Ayarlar → Program güncellemesi → Güncelle**, ardından **Yeniden başlat**. (Elle: klasörde `git pull`.) Paket listesi değiştiyse uygulama söyler; o zaman `.\Kur.cmd`'yi bir kez çalıştır.

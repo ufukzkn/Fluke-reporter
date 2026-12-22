@@ -1,7 +1,40 @@
-# Fluke Reporter — Yenilikler
+# ThermalReporter — Yenilikler
 
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
+
+## 1.5.4 — 22.12.2026
+- Elle eklenen eleman artık gerçekten çekime eklenir: yerini çizip türünü seçin; yakınındaki sıcak nokta hemen ona bağlanır, Bulgu listesi'nde türüyle çıkar. Raporu eskiyen klasör Toparla'da sayılır.
+- Pano dışı şüphesi artık yalnız not: hiçbir bulgunun seviyesi düşmez. Ana sayfada kaç Acil'in pano dışı olabileceği ayrıca yazar.
+
+## 1.5.3 — 22.12.2026
+- Tanınan elemanların dışında kalan sıcak noktalar raporda ayrı başlıkta: "pano dışı ya da tanınmayan bir eleman olabilir, fotoğrafla kontrol edin". Bulgular'daki Pano dışı olabilir filtresi hepsini bulur.
+- Raporlar bu kural için bir kez yeniden üretilir; çekim analizleri korunur.
+
+## 1.5.2 — 22.12.2026
+- Ad her yerde ThermalReporter: masaüstü ve Başlat menüsü kısayolları, kurulum ve kaldırma pencereleri, Windows Uygulamalar listesi. Eski kısayollar ilk açılışta kendiliğinden yenilenir; ayarlar, önbellek ve raporlar yerinde kalır.
+- Kurulum dosyasının yeni adı ThermalReporter_Kurulum.cmd; ortak klasördeki eski dosya da çalışmaya devam eder.
+
+## 1.5.1 — 22.12.2026
+- Not kaydı ağı beklemez: not hemen kaydedilir, ortak klasöre arkada gönderilir; ağ yoksa program açıkken dakikada bir yeniden denenir.
+- Bulgu listesi'nde Elle işaret filtresi: yalnız işaretlediğiniz bulgular (ör. yanlış alarmlar). İşaretli satırlarda etiketi görünür.
+- Notlar sekmesinde Kategori, Eleman türü ve metin filtresi: ör. eklediğiniz eksik sigortalar.
+- "Pano dışı olabilir" denen sıcak noktalar Bulgu listesi ve Çekimler'de filtrelenebilir.
+- Nasıl kullanılır: sorun işaretleme, notlar ve nerede aranacakları anlatıldı.
+- Programın GitHub adresi ileride değişirse güncelleme yeni adresten kendiliğinden sürer.
+
+## 1.5.0 — 21.12.2026
+- Programın adı ThermalReporter. Ana sayfa bulgu özetidir: üstteki ThermalReporter yazısına tıklayınca açılır (ayrı Özet sekmesi kalktı).
+- Toplu rapor sekmesinin yeni adı Arşiv raporu; menüde ilk sırada. Bulgular sekmesi Raporlar'ın sağına geçti.
+- Arşive yeni çekim gelip raporu güncel olmayan klasör varsa üstte uyarı çıkar ve Arşiv raporu'na yönlendirir: bir tur Hızlı + Tam tarama çalıştırın.
+- Notlar ortak rapor klasörüne de yazılır; aynı arşivi kullanan bütün bilgisayarlarda görünür (ağ yoksa ulaşınca gönderilir).
+- Çekim incelemede bulgu satırlarına (S1, S2…) hızlı işaret: yanlış alarm, pano dışı, yansıma, sıcaklık şüpheli. Yeni not kategorileri: Pano dışı, Yansıma, Görüntü sorunu, Yanlış pano.
+- Bulgular › Çekimler'de Görüntü sorunu filtresine yeni seçenekler (fotoğraf başka anda, hizalanamadı, bulanık fotoğraf…) ve elle işaretlenen not kategorileri.
+- Düzeltme: aynı anda iki istek gelince (ör. arama kutusuna yazarken) programın bütünüyle donması; ara sıra gelen veritabanı hataları.
+- Notlar'ın kendi sekmesi var (Bulgular › Notlar, açık not sayısıyla). Çekim sayfasında işaretlenen satır belli olur ve not oradan da çözüldü yapılabilir.
+- Düzeltme: program açıkken ikinci kez açılınca iki kopya çalışıp iş listesini bozabiliyordu; bir veritabanı kilidinden sonra not kaydedilemeyebiliyordu.
+- Ana sayfadaki sayılar üretim, eşik değişikliği ve tek çekim analizinden sonra kendiliğinden yenilenir.
+- Sadeleştirme: Raporlar › Üretilmiş raporlar ile ana sayfadaki pano listesi kalktı (işlevleri Arşiv raporu, Raporlar ve Bulgular'da).
 
 ## 1.4.0 — 21.12.2026
 - Özet: sayfanın başında grup › alan ağacı. Her satırda Acil / Öncelikli / İzle sayıları; satıra tıklayınca açılır, sayıya tıklayınca o kapsam ve seviyedeki bulgular listelenir (ör. Üretim 2 › 07- Pres ve Kurutmalar › Acil). ADP–Kompanzasyon pano kodlarından fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafoya (TR11…) ayrılır.

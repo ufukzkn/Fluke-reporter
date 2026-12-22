@@ -135,7 +135,7 @@ def listele(kok, turler):
                 j['eylemler'] = ['terk'] if not terk and j['yas'] > TERK_SN else []
             j['bende'] = pc == ben
             isler.append(j)
-    surecler = []   # bu bilgisayarda kaydı olmayan (ya da kaydına bağlanamayan) Fluke Reporter süreçleri
+    surecler = []   # bu bilgisayarda kaydı olmayan (ya da kaydına bağlanamayan) ThermalReporter süreçleri
     for p in psutil.process_iter(['name']):   # yalnız ad: ppid / başlangıç zamanı her süreçte istenirse 10 sn sürüyor
         if p.pid in bilinen:
             continue

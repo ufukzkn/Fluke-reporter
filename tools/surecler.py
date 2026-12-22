@@ -1,4 +1,4 @@
-"""Fluke Reporter süreçlerini gösterir ya da toplu üretimi durdurur (hata ayıklama için).
+"""ThermalReporter süreçlerini gösterir ya da toplu üretimi durdurur (hata ayıklama için).
 
   python tools/surecler.py            -> yalnız listeler, hiçbir şeyi kapatmaz
   python tools/surecler.py durdur     -> toplu üretim süreçlerini (toplu_rapor, fluke_rapor ve açtıkları Edge) onay alıp durdurur,
@@ -50,7 +50,7 @@ def ozet(c):
 
 def listele(ss):
     if not ss:
-        print('Çalışan Fluke Reporter süreci yok.')
+        print('Çalışan ThermalReporter süreci yok.')
         return
     print(f'{"Tür":20s} {"PID":>7s}  {"Başlangıç":16s} {"Süre":>8s}  Ayrıntı')
     for t, p, c in sorted(ss, key=lambda x: (x[0], x[1].info['create_time'])):

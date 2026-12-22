@@ -1,26 +1,4 @@
 @echo off
-rem ================================================================
-rem  FLUKE REPORTER KURULUM / GUNCELLEME
-rem  Cift tiklayin. Program bu bilgisayarin kendi diskine kurulur;
-rem  kuruluysa guncellenir. Hicbir seyi silmez: ayarlariniz ve
-rem  raporlariniz korunur. Bu dosya ortak klasorde tek basina durabilir:
-rem  yaninda sihirbaz (Fluke_Reporter_Kurulum.ps1) yoksa en guncelini
-rem  GitHub'dan indirir. Bu dosyanin kendisinin guncellenmesi gerekmez.
-rem ================================================================
-chcp 65001 >nul
-set "SIHIRBAZ=%~dp0Fluke_Reporter_Kurulum.ps1"
-if exist "%SIHIRBAZ%" goto calistir
-set "SIHIRBAZ=%TEMP%\Fluke_Reporter_Kurulum.ps1"
-echo Kurulum sihirbazi indiriliyor...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/ufukzkn/Fluke-reporter/main/Fluke_Reporter_Kurulum.ps1' -OutFile $env:SIHIRBAZ"
-if errorlevel 1 (
-  echo.
-  echo Sihirbaz indirilemedi: internet ya da GitHub erisimi olmayabilir.
-  echo Internet baglantisini kontrol edip yeniden deneyin.
-  pause
-  exit /b 1
-)
-:calistir
-powershell -NoProfile -ExecutionPolicy Bypass -File "%SIHIRBAZ%" -Kaynak "%~dp0." %*
-if errorlevel 1 (echo. & echo Kurulum tamamlanamadi; yukaridaki mesaja bakin.)
-pause
+rem Programin eski adi. Asil dosya: ThermalReporter_Kurulum.cmd (yeni kurulumlarda onu kullanin).
+call "%~dp0ThermalReporter_Kurulum.cmd" %*
+exit /b %errorlevel%

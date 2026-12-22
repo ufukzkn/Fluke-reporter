@@ -1,4 +1,4 @@
-"""Fluke Reporter teşhis aracı: program bu bilgisayarda / bu konumda neden yavaş ya da neden açılmıyor?
+"""ThermalReporter teşhis aracı: program bu bilgisayarda / bu konumda neden yavaş ya da neden açılmıyor?
 
 Ölçer ve tek bir günlük dosyasına yazar (teshis/teshis_<PC>_<tarih>.txt):
   1. Ortam: konum (yerel / ağ), Python, sanal ortam, işlemci, bellek, boş disk, WebView2, antivirüs durumu
@@ -407,7 +407,7 @@ def kurulum_araclari():
 
 
 def yerel_kurulum():
-    for k in (pathlib.Path(os.environ.get('USERPROFILE', 'C:\\')) / 'FlukeReporter',):
+    for k in (pathlib.Path(os.environ.get('USERPROFILE', 'C:\\')) / 'FlukeReporter', *(pathlib.Path(os.environ.get('LOCALAPPDATA', 'C:\\')) / 'Programs' / a for a in ('ThermalReporter', 'FlukeReporter'))):
         py = k / '.venv-ml' / 'Scripts' / 'python.exe'
         if (k / 'arayuz.py').exists() and py.exists():
             return k, py
@@ -417,7 +417,7 @@ def yerel_kurulum():
 def ikinci():
     global TOPLAM
     TOPLAM = 7
-    yaz('FLUKE REPORTER TEŞHİS 2 (ilk teşhiste ölçülemeyenler)')
+    yaz('THERMALREPORTER TEŞHİS 2 (ilk teşhiste ölçülemeyenler)')
     yaz('Günlük:', LOG)
     yaz('Not: evden VPN ile bağlıysanız ağ hızları ofistekinden düşük çıkar; günlük bunu bağdaştırıcı listesinden ayırt eder.')
     t0 = time.time()
@@ -432,7 +432,7 @@ def ikinci():
         adimlar += [(paketler, (yerel_py, yerel_k, f'Yerel kurulumda paket yükleme süreleri ({yerel_k})')),
                     (arayuz_dene, (yerel_py, yerel_k, 'Yerel kurulumdan arayüz başlatma denemesi'))]
     else:
-        adimlar += [(lambda: (adim('Yerel kurulum', 'anında'), yaz('  Yerel kurulum yok (%USERPROFILE%\\FlukeReporter). Fluke_Reporter_Kurulum.cmd çalıştırıldıktan sonra bu teşhis tekrarlanırsa yerel açılış hızı da ölçülür.')), ()),
+        adimlar += [(lambda: (adim('Yerel kurulum', 'anında'), yaz('  Yerel kurulum yok (%USERPROFILE%\\FlukeReporter). ThermalReporter_Kurulum.cmd çalıştırıldıktan sonra bu teşhis tekrarlanırsa yerel açılış hızı da ölçülür.')), ()),
                     (arayuz_dene, (None, None, 'Bu klasörden arayüz başlatma denemesi (pencere artık açılıyor mu?)'))]
     for f, arg in adimlar:
         try:
@@ -477,7 +477,7 @@ def kopya():
     import threading
     global TOPLAM
     TOPLAM = 6
-    yaz('FLUKE REPORTER TEŞHİS 3 (arşivi yerel diske geçici kopyalama süresi)')
+    yaz('THERMALREPORTER TEŞHİS 3 (arşivi yerel diske geçici kopyalama süresi)')
     yaz('Günlük:', LOG)
     t0 = time.time()
     ortam()
@@ -582,7 +582,7 @@ def tamdemo():
     import tempfile
     global TOPLAM
     TOPLAM = 9
-    yaz('FLUKE REPORTER TEŞHİS 4 (1-2 klasörde ağdan ve yerel kopyadan üretim süresi)')
+    yaz('THERMALREPORTER TEŞHİS 4 (1-2 klasörde ağdan ve yerel kopyadan üretim süresi)')
     yaz('Günlük:', LOG)
     t0 = time.time()
     ortam()
@@ -702,6 +702,10 @@ def gonder(dosya):
         print('git bulunamadı; günlüğü elle gönderin:', dosya); return
     print('\nGitHub\'a gönderiliyor (dal: teshis, yalnız bu günlük)...', flush=True)
     # Günlükler her zaman ÖZEL geliştirme reposuna gider (kurulum herkese açık dağıtım reposundan yapılmış olsa da)
+    if str(KOK) not in sys.path:
+        sys.path.insert(0, str(KOK))
+    import depo
+    GITHUB = depo.calisan(git) or depo.ADRESLER[0]   # deponun adı değişmiş olabilir
     REF = 'refs/fluke_teshis/teshis'
     git('fetch', '-q', GITHUB, f'+refs/heads/teshis:{REF}')
     var = git('rev-parse', '-q', '--verify', REF)[0] == 0
@@ -729,7 +733,7 @@ def gonder(dosya):
 
 
 def main():
-    yaz('FLUKE REPORTER TEŞHİS', '(hızlı kip)' if HIZLI else '')
+    yaz('THERMALREPORTER TEŞHİS', '(hızlı kip)' if HIZLI else '')
     yaz('Günlük:', LOG)
     t0 = time.time()
     a, cikti = ortam()

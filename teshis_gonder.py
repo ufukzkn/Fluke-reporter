@@ -13,8 +13,9 @@ import shutil
 import subprocess
 import tempfile
 
+import depo
+
 KOK = pathlib.Path(__file__).resolve().parent
-GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'
 NW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
@@ -29,6 +30,7 @@ def gonder(dosya, klasor='teshis'):
     dosya = pathlib.Path(dosya)
     if shutil.which('git') is None:
         return False, 'git bulunamadı'
+    GITHUB = depo.calisan(_git) or depo.ADRESLER[0]   # deponun adı değişmiş olabilir
     ref = 'refs/fluke_teshis/teshis'
     if _git('fetch', '-q', GITHUB, f'+refs/heads/teshis:{ref}')[0] != 0 and \
             _git('ls-remote', '--exit-code', GITHUB, 'refs/heads/teshis')[0] == 2:

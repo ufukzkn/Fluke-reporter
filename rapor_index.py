@@ -1,4 +1,4 @@
-"""Fluke Reporter — analiz önbelleği ve SQLite indeksi (05.12.2026).
+"""ThermalReporter — analiz önbelleği ve SQLite indeksi (05.12.2026).
 
 Kurgu ("bir kez analiz et, çok kez raporla"):
   - dosya   : arşivdeki her IS2 → (boyut, değişme zamanı) ile tanınır; SHA-256, pano kimliği/adı, tarih.
@@ -13,6 +13,7 @@ Kritiklik analizde değil rapor anında hesaplanır; eşik tablosu değişince I
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
@@ -48,7 +49,7 @@ OUT = pathlib.Path(_yerel) if _yerel else (
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
 ANALIZ_SURUM = 'a8-2026-12-19'   # a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r7-2026-12-19'   # r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+RAPOR_SURUM = 'r9-2026-12-22'   # r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -290,7 +291,13 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
     except Exception:  # noqa: BLE001
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
-        and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None)
+        and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
+        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar))
+
+
+def _elle_kapsam(kok, yollar):
+    import elle   # elle, bu modülü içe aktarır (döngü olmasın diye burada)
+    return elle.kapsam(kok, yollar)
 
 
 SCHEMA = """
@@ -486,10 +493,70 @@ def ortak_analiz():
     return _ORTAK
 
 
+class _SiraliBaglanti(sqlite3.Connection):
+    """Arayüzde tek bağlantıyı bütün istek iş parçacıkları kullanıyor; aynı sorgu aynı anda iki kez çalışınca hazır ifade
+    paylaşılıp "bad parameter or other API misuse" veriyordu (22.12.2026). Çağrılar sıraya girer."""
+    def __init__(self, *a, **k):
+        import threading
+        self.kilit = threading.RLock(); self.derinlik = 0; super().__init__(*a, **k)
+
+    def execute(self, *a):
+        with self.kilit:
+            return super().execute(*a)
+
+    def executemany(self, *a):
+        with self.kilit:
+            return super().executemany(*a)
+
+    def executescript(self, *a):
+        with self.kilit:
+            return super().executescript(*a)
+
+    def commit(self):
+        with self.kilit:
+            super().commit()
+
+    @contextlib.contextmanager
+    def islem(self, bekle=60, kip='IMMEDIATE'):
+        """Yazma işlemi: ya hepsi yazılır ya hiçbiri. Hata olursa geri alınır; eskiden "database is locked" sonrası işlem açık
+        kalıyor, program kapanana dek ne not yazılabiliyor ne yeni veri görünüyordu (22.12.2026). Başka süreç yazarken bağlantı
+        kilidi bırakılarak beklenir: aramalar ve sayfalar o sırada çalışır."""
+        son = time.time() + bekle
+        while True:
+            self.kilit.acquire()
+            if self.derinlik:   # iç içe: dıştaki işlem yazar
+                break
+            try:
+                super().execute('PRAGMA busy_timeout=100')
+                try:
+                    super().execute('BEGIN ' + kip)
+                finally:
+                    super().execute('PRAGMA busy_timeout=60000')
+                break
+            except sqlite3.OperationalError as ex:
+                self.kilit.release()
+                if 'locked' not in str(ex) and 'busy' not in str(ex) or time.time() > son:
+                    raise
+                time.sleep(.05 + random.random() * .05)
+            except BaseException:
+                self.kilit.release(); raise
+        self.derinlik += 1
+        try:
+            yield self
+            if self.derinlik == 1:
+                super().commit()
+        except BaseException:
+            if self.derinlik == 1:
+                super().rollback()
+            raise
+        finally:
+            self.derinlik -= 1; self.kilit.release()
+
+
 class Index:
     def __init__(self, path=DB):
         OUT.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False)
+        self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False, factory=_SiraliBaglanti)
         self.db.row_factory = sqlite3.Row
         for dene in range(120):   # ilk açılışta paralel birimler aynı anda WAL'a geçirip tablo kurar; WAL geçişi zaman aşımını beklemez
             try:
@@ -502,7 +569,8 @@ class Index:
                 time.sleep(0.25 + random.random() * 0.25)
 
     def q(self, sql, args=()):
-        return [dict(r) for r in self.db.execute(sql, args)]
+        with self.db.kilit:
+            return [dict(r) for r in self.db.execute(sql, args)]
 
     # -- dosyalar
     def file(self, yol, boyut, mtime):
@@ -510,10 +578,10 @@ class Index:
         return dict(r) if r else None
 
     def put_file(self, yol, boyut, mtime, info):
-        self.db.execute('REPLACE INTO dosya VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
-                        (yol, boyut, mtime, info['digest'], info['group'], info['section'], info['panel'], info['title'],
-                         str(info['date'] or ''), info['asset'], info['match'], info['note']))
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('REPLACE INTO dosya VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (yol, boyut, mtime, info['digest'], info['group'], info['section'], info['panel'], info['title'],
+                             str(info['date'] or ''), info['asset'], info['match'], info['note']))
 
     # -- analizler
     ortaktan = 0   # bu süreçte ortak analiz arşivinden alınan çekim sayısı (rapor satırında gösterilir)
@@ -568,28 +636,29 @@ class Index:
             (d / 'analiz_hizli.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
             return
         (d / 'analiz.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
-        self.db.execute('REPLACE INTO analiz VALUES(?,?,?,?,?,?,?,?,?)',
-                        (sha, key, time.strftime('%Y-%m-%d %H:%M'), an['align'], int(an['suspect']), an['tmin'], an['tmax'],
-                         len(an['dets']), ' | '.join(an['notes'])))
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('REPLACE INTO analiz VALUES(?,?,?,?,?,?,?,?,?)',
+                            (sha, key, time.strftime('%Y-%m-%d %H:%M'), an['align'], int(an['suspect']), an['tmin'], an['tmax'],
+                             len(an['dets']), ' | '.join(an['notes'])))
 
     def put_measurements(self, sha, rows):
-        self.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
-        self.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
+            self.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
 
     # -- raporlar
     def put_report(self, ad, kapsam, shas, counts):
-        self.db.execute('REPLACE INTO rapor VALUES(?,?,?,?,?,?,?)', (ad, kapsam, time.strftime('%Y-%m-%d %H:%M'), len(shas),
-                                                                      counts.get('Acil', 0), counts.get('Öncelikli', 0), counts.get('İzle', 0)))
-        self.db.execute('DELETE FROM rapor_oge WHERE rapor=?', (ad,))
-        self.db.executemany('INSERT INTO rapor_oge VALUES(?,?)', [(ad, s) for s in shas])
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('REPLACE INTO rapor VALUES(?,?,?,?,?,?,?)', (ad, kapsam, time.strftime('%Y-%m-%d %H:%M'), len(shas),
+                                                                          counts.get('Acil', 0), counts.get('Öncelikli', 0), counts.get('İzle', 0)))
+            self.db.execute('DELETE FROM rapor_oge WHERE rapor=?', (ad,))
+            self.db.executemany('INSERT INTO rapor_oge VALUES(?,?)', [(ad, s) for s in shas])
 
     # -- notlar
     def add_note(self, sha, etiket, metin):
-        self.db.execute('INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,?)', (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M')))
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,?)', (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M')))
 
     def set_note(self, nid, durum):
-        self.db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid)); self.db.commit()
+        with self.db.islem():
+            self.db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid))

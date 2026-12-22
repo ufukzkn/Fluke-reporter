@@ -1,4 +1,4 @@
-# Fluke Reporter — tüm ajanlar için ortak kurallar (Claude, Codex, Antigravity/Gemini)
+# ThermalReporter — tüm ajanlar için ortak kurallar (Claude, Codex, Antigravity/Gemini)
 
 Bu dosyayı okuyan her ajan önce `CLAUDE.md` ve `docs/devir_notu.md` dosyalarını okur; oradaki kurallar herkes için geçerlidir.
 Kullanıcıyla Türkçe konuşulur.

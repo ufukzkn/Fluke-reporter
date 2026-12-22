@@ -1,5 +1,5 @@
 @echo off
-rem Fluke Reporter teshis 2: ilk teshiste olculemeyenler (arsiv tarama hizi, RAPORLAR yapisi, git/GitHub/winget/pip erisimi, yerel kurulum ile acilis).
+rem ThermalReporter teshis 2: ilk teshiste olculemeyenler (arsiv tarama hizi, RAPORLAR yapisi, git/GitHub/winget/pip erisimi, yerel kurulum ile acilis).
 rem Sonuc: teshis\teshis2_<PC>_<tarih>.txt; bitince SORMADAN GitHub'da ayri "teshis" dalina gonderilir (program degismez). VPN ile de calisir.
 rem Toplam sure: 5-25 dk (VPN ile arsiv taramasi uzun surebilir). Kaynak dosyalara yazmaz; deneme dosyalarini siler.
 chcp 65001 >nul

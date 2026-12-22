@@ -1,4 +1,4 @@
-"""Fluke Reporter — yerel arayüz (prototip, 05.12.2026).
+"""ThermalReporter — yerel arayüz (prototip, 05.12.2026).
 
 Tarayıcıda çalışan küçük yerel uygulama (yalnız bu bilgisayar, 127.0.0.1); ek kütüphane gerekmez.
 Veri kaynağı rapor_index (SQLite + analiz önbelleği): her çekim bir kez analiz edilir, raporlar/arama/inceleme indeksten gelir.
@@ -22,6 +22,8 @@ import pathlib
 import platform
 import re
 import shutil
+import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -38,6 +40,7 @@ import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
 import toplu_rapor as tr  # noqa: E402
 import cpu_sinir  # noqa: E402
+import depo  # noqa: E402
 
 
 def _git_yolu_ekle():
@@ -64,51 +67,63 @@ from urllib.parse import quote  # noqa: E402
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
 PY = sys.executable
 # olcum'da elemana bağlanamayan sıcak nokta (eleman metni: "S1 · eleman tanınamadı" vb.)
+PANO_DISI = "(o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%')"   # bulgu notunda pano dışı olabileceği yazan noktalar
 BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman alanı dışında' OR o.eleman LIKE '%hizalama yok' "
                "OR o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')")
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
 # ADP–Kompanzasyon'da alan klasörü yok (panolar doğrudan grubun altında); alt yapı pano kodunda: OCT-TR23ADP1, U1-TR11ADP3 →
 # fabrika (ÖÇT, Ü1, Ü2, Ü3) ve trafo (TR23, TR11). Özet ağacı ve Bulgular filtresi bunları alan / alt alan gibi kullanır (21.12.2026).
 ALANQ = ("(CASE WHEN d.grup LIKE 'ADP%' THEN (CASE upper(substr(d.pano,1,instr(d.pano,'-')-1)) WHEN 'OCT' THEN 'ÖÇT' WHEN 'U1' THEN 'Ü1' "
-         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE alan_kanon(d.alan) END)")
+         "WHEN 'U2' THEN 'Ü2' WHEN 'U3' THEN 'Ü3' WHEN 'U4' THEN 'Ü4' ELSE '—' END) ELSE COALESCE((SELECT kanon FROM alan_esle WHERE ham=d.alan), d.alan) END)")
 ALTQ = ("(CASE WHEN d.grup LIKE 'ADP%' AND instr(upper(d.pano),'ADP')>instr(d.pano,'-')+1 "
         "THEN upper(substr(d.pano,instr(d.pano,'-')+1,instr(upper(d.pano),'ADP')-instr(d.pano,'-')-1)) ELSE '' END)")
 
-# Aynı alanın farklı yazımları tek alan sayılır: "06- PRES ARKASI ... BÖLGESİ" = "6- PRES ARKASI ...",
-# "10- PAKETLEMELER BÖLGESİ" = "10- PAKETLEME BÖLGESİ". Anahtar: baştaki numara (0'sız) + ilk kelimenin kökü
-# (çoğul -LER/-LAR atılır). Gösterilen ad, o anahtarın arşivde en çok geçen yazımı (baştaki 0 atılmış).
-_ALAN_RE = re.compile(r'^\s*0*(\d+)\s*[-–.]\s*(\S*)')
-def _alan_anahtar(a):
+# Aynı alanın farklı yazımları tek alan sayılır: "06- PRES ARKASI … BÖLGESİ" = "6- PRES ARKASI …", "10- PAKETLEMELER" =
+# "10- PAKETLEME". Koşul: aynı numara (baştaki 0 sayılmaz) VE adın tamamı aynı ("BÖLGESİ" ile çoğul eki sayılmaz; küçük yazım
+# farkı kabul). Yalnız ilk kelimeye bakılmaz: "6- PRES ARKASI" ile "6- PRES HATTI" ayrı kalır. Ad: arşivde en çok geçen yazım.
+# Eşleme SQLite'ta geçici tabloda (alan_esle) durur. Python'dan SQL fonksiyonu (create_function) KULLANILMAZ: bağlantı iş
+# parçacıkları arasında paylaşılıyor; iki istek aynı anda gelince SQLite kilidi ile GIL birbirini bekliyor, program donuyordu (22.12.2026).
+_ALAN_RE = re.compile(r'^\s*0*(\d+)\s*[-–.]\s*(.*)$')
+
+
+def _alan_parca(a):
     m = _ALAN_RE.match(a or '')
     if not m:
-        return (a or '').strip().upper()
-    k = m.group(2).upper().replace('İ', 'I')
-    return m.group(1) + '|' + re.sub(r'(LER|LAR)$', '', k)
-def _alan_gor(a):
-    return re.sub(r'^\s*0+(\d)', r'\1', a or '')
+        return None, (a or '').strip()
+    k = [re.sub(r'(LER|LAR)$', '', x) for x in m.group(2).upper().replace('İ', 'I').split()]
+    return m.group(1), ' '.join(x for x in k if x not in ('BÖLGESI', 'BOLGESI'))
+
+
+def alan_eslesmesi(satirlar):
+    """[(alan, dosya sayısı)] → {ham yazım: gösterilen ad}"""
+    import difflib
+    kume = []   # [numara, ad, [(sayı, ham)]]
+    for a, n in sorted(satirlar, key=lambda r: (-r[1], r[0] or '')):
+        no, ad = _alan_parca(a)
+        k = next((k for k in kume if k[0] == no and (k[1] == ad or (no and difflib.SequenceMatcher(None, k[1], ad).ratio() >= .88))), None)
+        if k is None:
+            k = [no, ad, []]; kume.append(k)
+        k[2].append((n, a))
+    return {a: re.sub(r'^\s*0+(\d)', r'\1', L[0][1] or '') for _, _, L in kume for _, a in L}
+
+
 class _AlanKanon:
     def __init__(self):
-        self.esle = {}; self.imza = None; self.kilit = threading.Lock()
+        self.imza = None; self.kilit = threading.Lock()
+
     def tazele(self, db):
-        """dosya tablosundaki alan yazımlarından eşleme kurar; tablo değişmediyse bir şey yapmaz."""
-        try:
-            imza = db.execute('SELECT COUNT(*), COUNT(DISTINCT alan) FROM dosya').fetchone()[:]
-            if imza == self.imza:
+        """dosya tablosundaki yazımlar değiştiyse eşleme tablosunu yeniden kurar."""
+        with self.kilit:
+            with db.kilit:
+                satir = [(r[0], r[1]) for r in db.execute('SELECT alan, COUNT(*) FROM dosya WHERE alan IS NOT NULL GROUP BY alan ORDER BY alan').fetchall()]
+            if satir == self.imza:
                 return
-            say = {}
-            for a, n in db.execute('SELECT alan, COUNT(*) FROM dosya GROUP BY alan'):
-                say.setdefault(_alan_anahtar(a), []).append((n, a or ''))
-            esle = {}
-            for L in say.values():
-                tem = _alan_gor(max(L)[1])
-                for _, a in L:
-                    esle[a] = tem
-            with self.kilit:
-                self.esle, self.imza = esle, imza
-        except Exception:
-            pass
-    def __call__(self, a):
-        return self.esle.get(a or '', a)
+            with db.islem(kip='DEFERRED'):   # yalnız geçici tablo: ana veritabanının yazma kilidi beklenmez
+                db.execute('CREATE TEMP TABLE IF NOT EXISTS alan_esle(ham TEXT PRIMARY KEY, kanon TEXT)')
+                db.executemany('INSERT OR REPLACE INTO alan_esle VALUES(?,?)', list(alan_eslesmesi(satir).items()))
+            self.imza = satir
+
+
 ALAN_KANON = _AlanKanon()
 
 ISLER_F = OUT / '_isler.json'
@@ -131,6 +146,13 @@ def is_parcaciklari():
 _OLCUM_KILIT = threading.Lock()
 
 
+def elle_uygula(idx, kok, an, sha, L):
+    """Elle eklenen elemanları analize katar (elle.py); IS2'nin arşivdeki ilk bulunan kopyası okunur."""
+    import elle
+    yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if (pathlib.Path(kok) / r['yol']).exists()), '')
+    return elle.uygula(an, sha, L, yol)
+
+
 def olcum_tazele(zorla=False):
     """Özet ve Bulgular'ın saydığı olcum tablosunu güncel eşik ve sınıflama koduyla yeniden yazar (21.12.2026).
     Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
@@ -146,7 +168,7 @@ def olcum_tazele(zorla=False):
                 return None
         except OSError:
             pass
-        t0 = time.time(); fr = _fr(); idx = Index(); n = 0
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; import elle; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
             try:
                 an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
@@ -154,10 +176,14 @@ def olcum_tazele(zorla=False):
                 continue
             if an.get('align') == 'atlandi':
                 continue
-            fr.classify(an); rows = fr.measurement_rows(an); n += 1
-            idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
-            idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
-        idx.db.commit(); idx.db.close()
+            if sha in E:
+                elle_uygula(idx, kok, an, sha, E[sha])
+            fr.classify(an); yeni.append((sha, fr.measurement_rows(an))); n += 1
+        with idx.db.islem():   # hesap bitince tek kısa işlem: eskiden yazma kilidi bütün hesap boyunca tutuluyor, not kaydı bekliyordu
+            for sha, rows in yeni:
+                idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
+                idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
+        idx.db.close()
         f.write_text(imza, encoding='utf-8')
         yavas_kaydet(f'OLCUM {n} çekim güncel eşiklerle yeniden sınıflandı ({time.time() - t0:.0f} s)')
         return n
@@ -243,7 +269,144 @@ def yavas_kaydet(satir):
         pass
 SIRA_F = OUT / '_toplu_sira.json'   # toplu iş sırası (kalıcı); ortak klasördeki _sira/<bilgisayar>.json kopyası başkalarına bilgi içindir
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
-ETIKETLER = ['Hizalama yanlış', 'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Sıcaklık şüpheli', 'Yanlış alarm', 'Kaçırılan sıcak nokta', 'Diğer']
+ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Yansıma (parlak yüzey)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
+             'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Hizalama yanlış', 'Görüntü sorunu (bulanık / karanlık / açı)',
+             'Yanlış pano / klasör', 'Diğer']
+
+
+# ---- Notlar ortak klasörde de tutulur (1.5.0): <rapor kökü>/_sistem/notlar/<bilgisayar>.jsonl
+# Her bilgisayar yalnız kendi dosyasına ekler (iki bilgisayar aynı dosyaya yazmaz); okurken hepsi birleştirilir.
+# Satır: {"tip":"not","uid",...} ya da {"tip":"durum","uid","durum"}. Yerel veritabanı önbellektir; ağ yoksa not yerelde
+# kalır (paylasildi=0) ve ortak klasöre ulaşılınca gönderilir.
+class NotOrtak:
+    def __init__(self, st):
+        self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.olay = {}; self.son = 0.0
+        import uuid
+        db = st.idx.db; var = {r['name'] for r in st.idx.q('PRAGMA table_info(notlar)')}
+        for ad, tur in (('uid', 'TEXT'), ('pc', 'TEXT'), ('paylasildi', 'INTEGER DEFAULT 0'), ('durum_bekler', 'TEXT')):   # durum_bekler: gönderilememiş durum değişikliğinin zamanı
+            if ad not in var:
+                db.execute(f'ALTER TABLE notlar ADD COLUMN {ad} {tur}')
+        eksik = st.idx.q('SELECT id FROM notlar WHERE uid IS NULL')
+        if eksik:
+            with db.islem():
+                db.executemany('UPDATE notlar SET uid=?, pc=? WHERE id=? AND uid IS NULL', [(uuid.uuid4().hex[:16], self.pc(), r['id']) for r in eksik])
+
+    @staticmethod
+    def pc():
+        return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
+
+    def dizin(self):
+        return self.st.cikti_kok() / '_sistem' / 'notlar'
+
+    def dosya(self):
+        return self.dizin() / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl')
+
+    def _ekle_satir(self, satirlar):
+        if not self.st.cikti_kok().parent.is_dir():   # arşiv / rapor kökü yok (seçilmemiş ya da ağ kopuk): yerelde kalsın
+            raise OSError('rapor klasörüne ulaşılamıyor')
+        d = self.dizin(); d.mkdir(parents=True, exist_ok=True)
+        f = self.dosya()
+        with open(f, 'ab+') as h:   # yarım kalmış son satır varsa (yazarken ağ koptu) yeni not ona yapışmasın
+            h.seek(0, 2); bas = b''
+            if h.tell():
+                h.seek(-1, 2); bas = b'' if h.read(1) == b'\n' else b'\n'
+            h.write(bas + ''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in satirlar).encode('utf-8'))
+
+    def ekle(self, sha, etiket, metin):
+        import uuid
+        uid = uuid.uuid4().hex[:16]; db = self.st.idx.db
+        with db.islem():
+            db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)',
+                       (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M'), uid, self.pc()))
+        self.esitle_bekle(.5)   # ortak klasör hızlıysa hemen; yavaşsa arkada sürer, kayıt beklemez
+        return uid
+
+    def durum(self, nid, durum):
+        db = self.st.idx.db
+        with db.islem():
+            db.execute('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', (durum, time.strftime('%Y-%m-%d %H:%M:%S'), nid))
+        self.esitle_bekle(.5)
+
+    def surekli(self, ara=60):
+        """Program açıkken arka planda: bekleyen not varsa dakikada bir gönderir, yoksa 5 dakikada bir diğer bilgisayarların
+        notlarını alır. Ağ koptuysa ya da yavaşsa kullanıcının hiçbir şey yapması gerekmez."""
+        tur = 0
+        while True:
+            time.sleep(ara); tur += 1
+            try:
+                bekler = self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=0 OR durum_bekler IS NOT NULL LIMIT 1')
+                if bekler or tur % 5 == 0:
+                    self.esitle(True)
+                self.st.elle_esitle()   # başka bilgisayarda eklenen elemanlar burada da işlensin (değişiklik yoksa hiçbir şey yapmaz)
+            except Exception as ex:  # noqa: BLE001
+                yavas_kaydet(f'NOT arka plan eşitleme hatası: {type(ex).__name__}: {ex}')
+
+    def esitle_bekle(self, sn, zorla=True):
+        """Eşitlemeyi arka planda başlatır, en çok sn saniye bekler: yavaş ya da kopuk ağ sayfayı ve kaydı bekletmesin."""
+        t = threading.Thread(target=self.esitle, args=(zorla,), daemon=True); t.start(); t.join(sn)
+
+    def esitle(self, zorla=False):
+        """Gönderilmemiş yerel notları ve durum değişikliklerini ortak dosyaya yazar, diğer bilgisayarlarınkini yerel veritabanına
+        alır. En çok 20 sn'de bir ağa bakar (zorla: hemen). Ağ yoksa yerelde bekler, sonraki eşitlemede yeniden denenir."""
+        if not zorla and time.time() - self.son < 20:
+            return
+        if not self.kilit.acquire(timeout=30 if zorla else 0):
+            return
+        try:
+            self.son = time.time(); db = self.st.idx.db
+            if self.st.cikti_kok().parent.is_dir() and not self.dosya().exists():   # rapor klasörü değişti: bu bilgisayarın notları yenisine de yazılsın
+                if self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=1 AND pc=? LIMIT 1', (self.pc(),)):
+                    with db.islem():
+                        db.execute('UPDATE notlar SET paylasildi=0 WHERE pc=?', (self.pc(),))
+            gon = self.st.idx.q('SELECT id, uid, sha, etiket, metin, olusma, pc, durum, durum_bekler, paylasildi FROM notlar '
+                             'WHERE uid IS NOT NULL AND (paylasildi=0 OR durum_bekler IS NOT NULL)')
+            if gon:
+                L = [{'tip': 'not', **{k: r[k] for k in ('uid', 'sha', 'etiket', 'metin', 'olusma', 'pc')}} for r in gon if not r['paylasildi']]
+                L += [{'tip': 'durum', 'uid': r['uid'], 'durum': r['durum'], 'zaman': r['durum_bekler'] or r['olusma'], 'pc': self.pc()}
+                      for r in gon if r['durum_bekler'] or (r['durum'] or 'açık') != 'açık']
+                self._ekle_satir(L)
+                with db.islem():
+                    db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(r['id'],) for r in gon])
+                    db.executemany('UPDATE notlar SET durum_bekler=NULL WHERE id=? AND durum_bekler=?', [(r['id'], r['durum_bekler']) for r in gon if r['durum_bekler']])
+            d = self.dizin()
+            if not d.is_dir():
+                return
+            yeni = {}; okundu = {}
+            for f in sorted(d.glob('*.jsonl')):
+                try:
+                    st_ = f.stat(); imza = (st_.st_size, st_.st_mtime)
+                    if self.okunan.get(str(f)) == imza:
+                        continue
+                    satirlar = f.read_text(encoding='utf-8', errors='replace').split('\n')   # splitlines olmaz: nottaki U+2028 / U+0085 satırı bölüyordu
+                except OSError:
+                    continue
+                for sat in satirlar:
+                    try:
+                        x = json.loads(sat)
+                    except ValueError:
+                        continue
+                    if not isinstance(x, dict) or not x.get('uid'):
+                        continue
+                    if x.get('tip') == 'not' and x.get('sha'):
+                        yeni[x['uid']] = x
+                    elif x.get('tip') == 'durum':   # durum, notun kendisinden önce okunmuş olabilir: bellekte tutulur
+                        o = (str(x.get('zaman') or ''), str(x.get('durum') or 'çözüldü'))
+                        self.olay[x['uid']] = max(o, self.olay.get(x['uid'], o), key=lambda t: t[0])
+                okundu[str(f)] = imza
+            if not okundu:
+                return
+            yerel = {r['uid']: r for r in self.st.idx.q('SELECT uid, durum, durum_bekler FROM notlar WHERE uid IS NOT NULL')}
+            with db.islem():
+                db.executemany('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,1)',
+                               [(x['sha'], x.get('etiket') or 'Diğer', x.get('metin') or '', x.get('olusma') or '', u, x.get('pc') or '') for u, x in yeni.items() if u not in yerel])
+                db.executemany('UPDATE notlar SET durum=? WHERE uid=? AND durum_bekler IS NULL', [(dd, u) for u, (_, dd) in self.olay.items()])
+            self.okunan.update(okundu)
+        except OSError:   # ağ yok / klasöre yazılamıyor: yerelde bekler
+            pass
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'{time.strftime("%Y-%m-%d %H:%M:%S")} NOT eşitleme hatası: {type(ex).__name__}: {ex}')
+        finally:
+            self.kilit.release()
 
 
 AYAR_F = AYAR   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
@@ -313,7 +476,7 @@ def _git(*a, zaman=90):
 
 
 DEPO_KAPALI = ('Açık depo bulunamadı: uygulama final sürümünde. Yeni sürümler ortak klasördeki sürüm paketiyle gelir '
-               '(paketin içindeki Fluke_Reporter_Kurulum.cmd; ayarlar ve önbellek korunur).')
+               '(paketin içindeki ThermalReporter_Kurulum.cmd; ayarlar ve önbellek korunur).')
 
 
 def _depo_kapali(e):   # GitHub deposu private yapıldı / kaldırıldı: oturumsuz erişim bu hatalardan birini verir
@@ -384,22 +547,38 @@ def program_surumu():
 KURULUM_ACILIS = time.time()
 
 
-def kisayol_duzelt():
-    """Eski kurulumların kısayolu .venv-ml içindeki pythonw.exe'yi gösteriyordu ("Dosya konumunu aç" Python klasörüne gidiyordu):
-    bu programa ait masaüstü / Başlat menüsü kısayolları ana klasördeki "Fluke Reporter.cmd"ye çevrilir. Bir kez çalışır."""
-    if os.name != 'nt' or not (ROOT / 'Fluke Reporter.cmd').exists() or ayar_oku().get('kisayol_cmd') == str(ROOT):
+def kisayol_duzelt(masaustu='', programlar='', kayit='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FlukeReporter'):
+    """Programın adı ThermalReporter oldu (1.5.2). Bu kuruluma ait eski adlı masaüstü / Başlat menüsü kısayolları yeni adla
+    yeniden yazılır, Windows Uygulamalar listesindeki ad da değişir. Başka kurulumun kısayoluna dokunulmaz; yeni kısayol
+    yazılamazsa eskisi kalır ("Fluke Reporter.cmd" duruyor, çalışmaya devam eder). Bir kez çalışır."""
+    if os.name != 'nt' or not (ROOT / 'ThermalReporter.cmd').exists() or \
+            (ayar_oku().get('kisayol_ad') == str(ROOT) and not (ROOT / 'Fluke Reporter.lnk').exists()):   # Kur.ps1 hâlâ eski adla koyuyor (o dosya değişince güncelleme paket kurulumu başlatır)
         return
     ps = r"""
-$w = New-Object -ComObject WScript.Shell; $eski = '%s'; $yeni = '%s'
-$yer = @([Environment]::GetFolderPath('Desktop'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Fluke Reporter'))
-foreach ($d in $yer) { $l = Join-Path $d 'Fluke Reporter.lnk'
-  if (Test-Path $l) { $s = $w.CreateShortcut($l); if ($s.TargetPath -ieq $eski) { $s.TargetPath = $yeni; $s.Arguments = ''; $s.WindowStyle = 7; $s.Save() } } }
-""" % (str(ROOT / '.venv-ml' / 'Scripts' / 'pythonw.exe').replace("'", "''"), str(ROOT / 'Fluke Reporter.cmd').replace("'", "''"))
+$ErrorActionPreference = 'Stop'; $kok = $env:TR_KOK.TrimEnd('\'); $w = New-Object -ComObject WScript.Shell
+$m = $(if ($env:TR_MASAUSTU) { $env:TR_MASAUSTU } else { [Environment]::GetFolderPath('Desktop') })
+$p = $(if ($env:TR_PROGRAMLAR) { $env:TR_PROGRAMLAR } else { [Environment]::GetFolderPath('Programs') })
+foreach ($x in @(@($m, $m), @((Join-Path $p 'Fluke Reporter'), (Join-Path $p 'ThermalReporter')), @($kok, $kok))) {
+  $l = Join-Path $x[0] 'Fluke Reporter.lnk'
+  if (Test-Path -LiteralPath $l) { $e = $w.CreateShortcut($l)
+    if ($e.WorkingDirectory.TrimEnd('\') -ieq $kok) {
+      New-Item -ItemType Directory -Force $x[1] | Out-Null; $y = Join-Path $x[1] 'ThermalReporter.lnk'; $s = $w.CreateShortcut($y)
+      $s.TargetPath = Join-Path $kok 'ThermalReporter.cmd'; $s.WindowStyle = 7; $s.WorkingDirectory = $kok; $s.IconLocation = $e.IconLocation; $s.Save()
+      if (Test-Path -LiteralPath $y) { Remove-Item -LiteralPath $l -Force } } }
+  if ($x[0] -ne $x[1] -and (Test-Path -LiteralPath $x[0]) -and -not (Get-ChildItem -LiteralPath $x[0] -Force)) { Remove-Item -LiteralPath $x[0] -Force } }
+$rk = $env:TR_KAYIT
+if ((Test-Path $rk) -and ("$((Get-ItemProperty $rk).InstallLocation)".TrimEnd('\') -ieq $kok)) {
+  Set-ItemProperty $rk DisplayName 'ThermalReporter'; Set-ItemProperty $rk Publisher 'ThermalReporter'
+  Set-ItemProperty $rk UninstallString ('"' + (Join-Path $kok 'ThermalReporter_Kaldir.cmd') + '"') }
+"""
     try:
         r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], capture_output=True, timeout=60,
+                           env=dict(os.environ, TR_KOK=str(ROOT), TR_MASAUSTU=str(masaustu), TR_PROGRAMLAR=str(programlar), TR_KAYIT=kayit),
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if r.returncode == 0:
-            ayar_yaz(kisayol_cmd=str(ROOT))
+            ayar_yaz(kisayol_ad=str(ROOT))
+        else:
+            yavas_kaydet(f'KISAYOL yeni ada geçirilemedi: {r.stderr.decode("cp850", "replace").strip()[:300]}')
     except (OSError, subprocess.SubprocessError):
         pass
 
@@ -456,20 +635,23 @@ def guncelleme_durum(getir):
     if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
         p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
         return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca ortak klasördeki yeni paketin içindeki '
-                         '"Fluke_Reporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
+                         '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:
             k = json.loads((ROOT / 'kurulum_bilgisi.json').read_text(encoding='utf-8')).get('kaynak', '')
         except Exception:  # noqa: BLE001
             k = ''
         if k:
-            return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "Fluke_Reporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
+            return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "ThermalReporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
         return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı. Kurmak için Başlat menüsünde "cmd" açıp şunu yazın '
                          '(yönetici izni gerekmez, yalnız bu kullanıcıya kurar): winget install --id Git.Git -e --source winget --scope user '
                          '— sonra programı kapatıp açın.' if not shutil.which('git') else
                 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
+        if k and _depo_kapali(e) and (y := depo.origin_duzelt(_git)):   # deponun adı değişmiş: yeni adresten sürer
+            yavas_kaydet(f'GUNCELLEME depo adresi değişti: {y}')
+            k, _, e = _git('fetch', '-q', 'origin')
         if k:
             return {'bilgi': DEPO_KAPALI, 'numara': surum_no()} if _depo_kapali(e) else {'hata': _git_hata(e)}
     k, dal, e = _git('rev-parse', '--abbrev-ref', 'HEAD')
@@ -658,7 +840,7 @@ def kilit_bilgi(d):   # programın ESKİ sürümünün _kilit.json'u (paylaşım
 class State:
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
-        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); self.idx.db.create_function('alan_kanon', 1, ALAN_KANON, deterministic=True); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.lock = threading.Lock(); self._isler_yukle()
+        self.root = arsiv if self.secili else ROOT / '__klasor_secilmedi__'; self.idx = Index(); ALAN_KANON.tazele(self.idx.db); self._tg = {}; self.notort = NotOrtak(self); self.lock = threading.Lock(); self._isler_yukle()
         self.toplu_p = {}; self.toplu_t0 = {}; self.kuyruk_hata = ''
         # Açılış: son taramanın sonucu diskten hemen gelir, güncel tarama arka planda (ağ klasörü yavaşken ekran beklemesin)
         self._rth = None; self._tth = None; self._tl = threading.Lock(); self._toplu_son = None
@@ -828,6 +1010,12 @@ class State:
             pass
 
     # -- sorgular
+    # Not hangi bulgu satırına ait: hızlı işaret düğmeleri metne satırın adıyla başlar ("S1 · Klemens #5 yanı (128 °C, …", "Kontaktör #3 (…",
+    # eleman listesinden "#3 Kontaktör: …")
+    NOT_SATIR = ("n.sha=o.sha AND n.durum='açık' AND (instr(n.metin, CASE WHEN o.tur='_nokta' THEN o.eleman ELSE o.eleman||' #'||o.no END || ' (')=1 "
+                 "OR (o.no IS NOT NULL AND instr(n.metin, '#'||o.no||' '||o.eleman||':')=1) "
+                 "OR (n.etiket LIKE 'Eksik eleman%' AND o.aciklama LIKE '%eleman elle eklendi%' AND instr(n.metin, 'tür: '||o.eleman||' (')>0))")
+
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
         w, v = ['1=1'], []
@@ -839,13 +1027,17 @@ class State:
         yer = {'eleman': "o.tur!='_nokta'",   # bulgu nerede: elemanın kendisi mi, elemana bağlanan nokta mı, bağlanamayan nokta mı
                'bagli': "o.tur='_nokta' AND (o.eleman LIKE '% içinde' OR o.eleman LIKE '% yanı' OR o.eleman LIKE '% altında' OR o.eleman LIKE '% üstünde')",
                'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
-               'disari': "o.tur='_nokta' AND o.eleman LIKE '%eleman alanı dışında'",
                'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
-               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')"}.get(a.get('yer', ''))
+               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')",
+               'pano_disi': PANO_DISI}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')
         if a.get('dtmin'):
             w.append('o.dt>=?'); v.append(float(a['dtmin']))
+        if a.get('isaret'):   # elle işaretlenen bulgular: 'var' = herhangi biri, yoksa not kategorisi
+            w.append(f"EXISTS(SELECT 1 FROM notlar n WHERE {self.NOT_SATIR}" + ('' if a['isaret'] == 'var' else ' AND n.etiket=?') + ')')
+            if a['isaret'] != 'var':
+                v.append(a['isaret'])
         s = a.get('sev', '')
         if s == 'b':
             w.append("o.sev!='Normal'")
@@ -859,7 +1051,8 @@ class State:
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
         if a.get('q'):
             w.append("(d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)"); v += [f"%{a['q']}%"] * 4
-        sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih FROM olcum o "
+        sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
+               f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 3000")
         return self.idx.q(sql, v)
@@ -872,7 +1065,11 @@ class State:
             w.append('a.supheli=1')
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
-        if a.get('uyari'):
+        if a.get('uyari', '').startswith('not:'):
+            w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık' AND n.etiket=?)"); v.append(a['uyari'][4:])
+        elif a.get('uyari') == 'pano_disi':   # programın kendi bulduğu: bulgu notunda "pano dışı olabilir" yazar
+            w.append("EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")")
+        elif a.get('uyari'):
             w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
         tani = {   # çekim bazında eleman tanıma: bulguların elemana bağlanıp bağlanamadığı (olcum: tur='_nokta' ve eleman metni)
             'yok': "(a.eleman=0 OR a.hiza!='kabul')",
@@ -895,7 +1092,7 @@ class State:
             one = []
         onesql = ('(CASE a.sha ' + ' '.join(f'WHEN ? THEN {len(one) - k}' for k in range(len(one))) + ' ELSE 0 END)') if one else '0'   # dosyadaki sırayla
         v = one + v
-        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, alan_kanon(d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
+        sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, COALESCE((SELECT kanon FROM alan_esle WHERE ham=d.alan), d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
@@ -914,16 +1111,69 @@ class State:
         # en sıcak Acil'ler: çekim başına bir satır (en sıcak bulgusu)
         top = self.idx.q(f"SELECT o.sha, MAX(o.tmax) tmax, o.eleman, o.aciklama, d.grup, d.pano, d.ad, d.yol, "
                          f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil') n FROM olcum o {J} "
-                         "WHERE o.sev='Acil' GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")
+                         f"WHERE o.sev='Acil' AND NOT {PANO_DISI} GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")   # pano dışı olabilecekler kartta ayrıca sayılır
+        for sv, x in say.items():
+            x['disi'] = self.idx.q(f"SELECT COUNT(*) n FROM olcum o {J} WHERE o.sev=? AND {PANO_DISI}", (sv,))[0]['n']
         # grup → alan (ADP: fabrika) → trafo ağacı: her düğümde Acil / Öncelikli / İzle bulgu sayısı ve pano sayısı
         agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
                           f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac,
                 'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n']}
 
+    def analiz_oku(self, sha):
+        """Önbellekteki analiz + elle eklenen elemanlar."""
+        import elle
+        an = self.idx.load_analysis(sha); L = elle.hepsi().get(sha) if an else None
+        return elle_uygula(self.idx, self.root, an, sha, L) if L else an
+
+    def elle_isle(self, sha, metin=''):
+        """Elle eklenen eleman kaydedildi ya da kaldırıldı: o çekimin bulguları hemen yeniden yazılır (~0,1 sn; model çalışmaz).
+        Döner: kullanıcıya gösterilecek kısa sonuç."""
+        import elle
+        fr = _fr(); an = self.analiz_oku(sha); L = elle.hepsi().get(sha)
+        if not an or an.get('align') == 'atlandi':
+            return 'çekim henüz analiz edilmemiş; analiz edilince eklenecek' if L else ''
+        fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an))
+        with self._elle_kilit:
+            s = self._elle_oku(); s.pop(sha, None)
+            if L:
+                s[sha] = elle.anahtar(L)
+            self._elle_f().write_text(json.dumps(s), encoding='utf-8')
+        if not L:
+            return ''
+        ks = [i for i, d in enumerate(an['dets']) if d.get('elle')]; e = elle.ayikla(metin)
+        if metin and e is None:
+            return ''   # yalnız not: türü ya da yeri yok
+        k = ks[L.index(e)] if e in L and len(ks) == len(L) else ks[-1] if ks else None
+        if k is None:
+            return 'çekim dosyasına ulaşılamadı; ulaşılınca eklenecek'
+        d = an['dets'][k]; ad = f"{d['ad']} #{k + 1} eklendi"
+        if 'tmax' not in d:
+            return ad + '; bu çekimde fotoğraf termale hizalanamadığı için sıcaklığı okunamadı'
+        n = sum(1 for p in an['spots'] if p.get('sev') and k in (p.get('owner'), p.get('near')))
+        return f"{ad} · {d['tmax']:.0f} °C · " + (f'{n} sıcak nokta bu elemana bağlandı' if n else 'yakınında eşik üstü sıcak nokta yok')
+
+    _elle_kilit = threading.RLock()
+
+    def _elle_f(self):
+        return OUT / '_elle.json'
+
+    def _elle_oku(self):
+        try:
+            return json.loads(self._elle_f().read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
+
+    def elle_esitle(self):
+        """Başka bilgisayarda eklenen / kaldırılan elemanlar: yalnız değişen çekimler işlenir."""
+        import elle
+        E = {s: elle.anahtar(L) for s, L in elle.hepsi().items()}; son = self._elle_oku()
+        for sha in [s for s in set(E) | set(son) if E.get(s) != son.get(s)]:
+            self.elle_isle(sha)
+
     def incele(self, sha):
         fr = _fr()
-        an = self.idx.load_analysis(sha); self._gorsel_hazir(sha)
+        an = self.analiz_oku(sha); self._gorsel_hazir(sha)
         if not an:
             return None
         fr.classify(an); fr.foto_notu(an, sha)
@@ -937,6 +1187,7 @@ class State:
         except Exception:  # noqa: BLE001
             pass
         d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
+        self.notort.esitle_bekle(.7, zorla=False)   # başka bilgisayarlarda alınan notlar da görünsün
         return {'an': an, 'dosya': d, 'turler': {k: v for k, v in fr.TR.items() if not k.endswith('_row') and k != 'unknown'}, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
                 'etiketler': ETIKETLER, 'kamera_doymus': fr.kamera_doymus(an, sha)}
@@ -953,7 +1204,7 @@ class State:
             if sha and sha in seen:
                 continue
             seen.add(sha)
-            an = self.idx.load_analysis(sha) if sha else None
+            an = self.analiz_oku(sha) if sha else None
             rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an)}
             if an:
                 self._gorsel_hazir(sha)
@@ -980,7 +1231,7 @@ class State:
 
     def rimg(self, sha, t):
         """Rapor görseli (sade, güncel eşiklerle)."""
-        fr = _fr(); an = self.idx.load_analysis(sha)
+        fr = _fr(); an = self.analiz_oku(sha)
         if not an:
             return None
         fr.classify(an); v, th, _ = fr.draw_images(an, sha)
@@ -1039,7 +1290,7 @@ class State:
 
     def dimg(self, sha, t):
         fr = _fr(); self._gorsel_hazir(sha)
-        an = self.idx.load_analysis(sha); d = self.idx.q('SELECT yol FROM dosya WHERE sha=? LIMIT 1', (sha,))
+        an = self.analiz_oku(sha); d = self.idx.q('SELECT yol FROM dosya WHERE sha=? LIMIT 1', (sha,))
         if not an:
             return None
         fr.classify(an)
@@ -1679,6 +1930,12 @@ class State:
         # son bilinen toplu durum yeter (yalnız hata listesi okunur); her seferinde baştan hesap ağda dakikalar sürüyordu (19.12.2026)
         m = next((x for x in (self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else self.toplu_durum())['modlar']
                   if x['mod'] == mod), {})
+        if mod == 'tam':   # elle eleman eklenen çekimin klasörü: rapor bir kez yenilensin
+            try:
+                for b in tr.elle_eskiyen(tr.dizin_oku(hedef)):
+                    yeniden.setdefault(b, 'elle')
+            except OSError:
+                pass
         for h in m.get('hatalar') or []:   # okunabilir çekimi olmayan klasör yeniden üretilerek düzelmez (veri sorunu): Toparla'ya girmez
             if 'Okunabilir IS2' not in h.get('mesaj', ''):
                 yeniden.setdefault(h['birim'].replace('\\', '/'), 'hata')
@@ -1737,7 +1994,7 @@ class State:
                 return '\n'.join(pathlib.Path(f).read_text(encoding='utf-8', errors='replace').splitlines()[-n:])
             except OSError as e:
                 return f'(okunamadı: {e})'
-        bol = [f'Fluke Reporter günlük paketi · {time.strftime("%d.%m.%Y %H:%M:%S")} · sürüm {surum_no()}',
+        bol = [f'ThermalReporter günlük paketi · {time.strftime("%d.%m.%Y %H:%M:%S")} · sürüm {surum_no()}',
                f'arşiv ağda: {_ag_yolu_(self.root)} · çıktı ayrı klasör: {self.cikti_kok() != self.root / "RAPORLAR"}']
         T = self._toplu_son or {}
         for mod, ad in self.TOPLU.items():
@@ -1842,8 +2099,8 @@ class State:
         yavas_kaydet(f'BAKIM yeniden analiz ({mod}) kapsam={kapsam or "tüm arşiv"}: {len(shas)} çekim · yerel {yerel} · ortak {ortak} silindi')
         x = self.toplu_baslat(mod, kapsam, True, cihaz)
         if x.get('hata'):
-            return {'hata': f'Analizler silindi ({len(shas)} çekim) ama üretim başlatılamadı: {x["hata"]} Toplu rapor sekmesinden başlatın.'}
-        return {'ok': True, 'mesaj': f'{len(shas)} çekim yeniden analiz edilecek; {self.TOPLU[mod]} başladı (Toplu rapor sekmesinde izleyebilirsiniz).'}
+            return {'hata': f'Analizler silindi ({len(shas)} çekim) ama üretim başlatılamadı: {x["hata"]} Arşiv raporu sekmesinden başlatın.'}
+        return {'ok': True, 'mesaj': f'{len(shas)} çekim yeniden analiz edilecek; {self.TOPLU[mod]} başladı (Arşiv raporu sekmesinde izleyebilirsiniz).'}
 
     def gunluk_gonder(self):
         import teshis_gonder
@@ -2226,7 +2483,7 @@ class State:
                  'h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:26px 0 4px}.s{color:#626a77;margin:0 0 10px}'
                  'table{border-collapse:collapse;width:100%}th,td{border:1px solid #d5d9e0;padding:5px 8px}th{background:#f5f6f8;text-align:left}'
                  '.c{text-align:center;font-variant-numeric:tabular-nums}a{color:#1a5fb4;text-decoration:none}a:hover{text-decoration:underline}'
-                 '</style></head><body><h1>Termal raporlar — ana liste</h1><p class="s">Fluke Reporter › Raporlar sekmesinde üretilen raporlar. '
+                 '</style></head><body><h1>Termal raporlar — ana liste</h1><p class="s">ThermalReporter › Raporlar sekmesinde üretilen raporlar. '
                  'Bu sayfa her rapor üretilince kendiliğinden güncellenir; klasörle birlikte taşınırsa bağlantılar çalışmaya devam eder.</p>'
                  + govde + '</body></html>')
         f = kok / self.ANA_LISTE
@@ -2427,6 +2684,7 @@ def make_handler(st):
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
+                st.notort.esitle_bekle(1)
                 return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
@@ -2672,10 +2930,19 @@ def make_handler(st):
                 st.sistem_denetle(); return self.js(st.sistem)
             if self.path == '/api/not':
                 if body.get('id'):
-                    st.idx.set_note(int(body['id']), body.get('durum', 'çözüldü'))
+                    n = st.idx.q('SELECT sha, etiket FROM notlar WHERE id=?', (int(body['id']),))
+                    st.notort.durum(int(body['id']), body.get('durum', 'çözüldü'))
+                    sha, etiket = (n[0]['sha'], n[0]['etiket']) if n else ('', '')
                 else:
-                    st.idx.add_note(body['sha'], body.get('etiket', 'Diğer'), body.get('metin', ''))
-                return self.js({'ok': True})
+                    sha, etiket = body['sha'], body.get('etiket', 'Diğer')
+                    st.notort.ekle(sha, etiket, body.get('metin', ''))
+                sonuc = ''
+                if sha and etiket.startswith('Eksik eleman'):
+                    try:
+                        sonuc = st.elle_isle(sha, body.get('metin', ''))
+                    except Exception as ex:  # noqa: BLE001   not kaydedildi; bağlama arka planda yeniden denenir
+                        yavas_kaydet(f'ELLE işlenemedi {sha[:12]}: {type(ex).__name__}: {ex}')
+                return self.js({'ok': True, 'sonuc': sonuc})
             if self.path == '/api/yenile':   # arka planda tarama sürüyorsa ikincisi başlatılmaz, o beklenir (ağda iki tarama üst üste biniyordu)
                 st.refresh_arka(); th = st._rth
                 if th:
@@ -2765,7 +3032,7 @@ def webview_pencere(url, ikon=None, st=None):
             if not str(adres).startswith(kok):   # dış bağlantı: varsayılan tarayıcı
                 import webbrowser
                 webbrowser.open(adres); return
-            webview.create_window(baslik or 'Fluke Reporter', adres, width=1200, height=900, text_select=True, zoomable=True)
+            webview.create_window(baslik or 'ThermalReporter', adres, width=1200, height=900, text_select=True, zoomable=True)
     # açılış: pencere sayfa çizilene dek gizli kalır (WebView2'nin ilk boş/siyah karesi görünmesin); 8 sn içinde
     # yüklenmezse yine de gösterilir. Arka plan Windows uygulama temasına göre (açık/koyu).
     acik = True
@@ -2777,7 +3044,7 @@ def webview_pencere(url, ikon=None, st=None):
         except OSError:
             pass
     pbg = PALET_BG.get(ayar_oku().get('palet'), PALET_BG['mevcut'])
-    w = webview.create_window('Fluke Reporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
+    w = webview.create_window('ThermalReporter', url, width=1440, height=920, min_size=(900, 600), text_select=True, zoomable=True,
                               js_api=Api(), background_color=pbg[0] if acik else pbg[1], hidden=True)
     global ANA_PENCERE
     ANA_PENCERE = w   # klasör seçme penceresi bunu kullanır (tkinter'den hızlı)
@@ -2795,7 +3062,7 @@ def webview_pencere(url, ikon=None, st=None):
             return int(w.native.Handle.ToInt64())
         except Exception:  # noqa: BLE001
             import ctypes
-            return ctypes.windll.user32.FindWindowW(None, 'Fluke Reporter')
+            return ctypes.windll.user32.FindWindowW(None, 'ThermalReporter')
 
     def kapaniyor():   # iş sürerken kapatma: sor (iş arka planda sürer ama bitişi görülmez)
         if st is None or os.name != 'nt':
@@ -2807,7 +3074,7 @@ def webview_pencere(url, ikon=None, st=None):
         ad = '\n'.join('• ' + kod_okunur(str(j.get('kapsam', ''))) for j in c[:5])
         m = (f'{len(c)} iş çalışıyor:\n{ad}\n\nPencereyi kapatırsanız iş arka planda sürer, ama bittiğinde bildirim gelmez. '
              'Bilgisayar kapanırsa iş yarım kalır (sonra "Devam et" ile sürdürülür).\n\nYine de kapatılsın mı?')
-        return ctypes.windll.user32.MessageBoxW(hwnd(), m, 'Fluke Reporter', 0x4 | 0x30 | 0x100) == 6   # Evet/Hayır, uyarı, varsayılan Hayır
+        return ctypes.windll.user32.MessageBoxW(hwnd(), m, 'ThermalReporter', 0x4 | 0x30 | 0x100) == 6   # Evet/Hayır, uyarı, varsayılan Hayır
     w.events.closing += kapaniyor
 
     def izle():   # iş bitince pencere önde değilse görev çubuğu simgesi yanıp söner
@@ -2833,6 +3100,33 @@ def webview_pencere(url, ikon=None, st=None):
     return True
 
 
+class Sunucu(ThreadingHTTPServer):
+    """Kapıyı (port) tek başına tutar. Windows'ta SO_REUSEADDR aynı kapıya ikinci sunucunun bağlanmasına izin veriyordu: program
+    ikinci kez açılınca iki kopya çalışıyor, iş listesini birbirinin üstüne yazıyordu (22.12.2026)."""
+    allow_reuse_address = os.name != 'nt'
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def sunucu_ac(port, bekle=10):
+    """Sunucu; program zaten çalışıyorsa None. Kapı dolu ama yanıt veren yoksa (yeni kapanan kopyanın bağlantıları) biraz bekler."""
+    son = time.time() + bekle
+    while True:
+        try:
+            return Sunucu(('127.0.0.1', port), None)
+        except OSError:
+            try:
+                socket.create_connection(('127.0.0.1', port), timeout=2).close()
+                return None
+            except OSError:
+                if time.time() > son:
+                    raise
+            time.sleep(.3)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--arsiv', default=ayar_oku().get('arsiv') or '', help='termal görüntü klasörü (verilmezse Ayarlar\'da seçilen; tahmin edilmez)')
@@ -2842,9 +3136,8 @@ def main():
     ap.add_argument('--edge', action='store_true', help='yerel pencere (pywebview) yerine Edge uygulama penceresi')
     a = ap.parse_args()
     url = f'http://127.0.0.1:{a.port}/'
-    try:
-        srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)
-    except OSError:   # zaten çalışıyor: yalnız pencereyi aç
+    srv = sunucu_ac(a.port)
+    if srv is None:   # zaten çalışıyor: yalnız pencereyi aç
         if not a.tarayici_acma:
             if a.tarayici:
                 webbrowser.open(url)
@@ -2864,8 +3157,10 @@ def main():
         PENCERE_HAZIR.set()
     threading.Thread(target=_on_yukle, daemon=True).start()
     threading.Thread(target=kurulum_kaydi, args=(st,), daemon=True).start()
-    threading.Thread(target=kisayol_duzelt, daemon=True).start()
-    print('Fluke Reporter arayüzü:', url, flush=True)
+    if not a.tarayici_acma:   # yalnız sunucu kipi (deneme) kullanıcının kısayollarına dokunmaz
+        threading.Thread(target=kisayol_duzelt, daemon=True).start()
+    threading.Thread(target=st.notort.surekli, daemon=True, name='notlar').start()
+    print('ThermalReporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return
     if a.tarayici:

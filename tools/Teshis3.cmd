@@ -1,5 +1,5 @@
 @echo off
-rem Fluke Reporter teshis 3: arsivi yerel diske gecici kopyalama suresi (ilk kopya, esitleme, agdan/yerelden okuma).
+rem ThermalReporter teshis 3: arsivi yerel diske gecici kopyalama suresi (ilk kopya, esitleme, agdan/yerelden okuma).
 rem Sonuc: teshis\teshis3_<PC>_<tarih>.txt; bitince SORMADAN GitHub'da ayri "teshis" dalina gonderilir (program degismez). VPN ile de calisir.
 rem Toplam sure: 3-25 dk. Kaynak arsive yazmaz (yalniz okur); kopya %USERPROFILE%\FlukeReporter_gecici_arsiv icine, sonunda silinsin mi diye sorar.
 chcp 65001 >nul
