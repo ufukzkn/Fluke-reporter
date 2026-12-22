@@ -150,7 +150,9 @@ class Kilit(Ortak):
     def test_eski_surum_kilidi(self):
         k = yaz(tr.sis(self.h) / '_kilit.json', {'pc': 'BASKA', 'pid': 7}); self.assertFalse(tr.eski_kilit(k)['bende']); self.assertIn('hata', tr.eski_durdur(k)); self.assertTrue(k.exists())
         yaz(k, {'pc': platform.node(), 'pid': 999999999}); self.assertIsNone(tr.eski_kilit(k)); self.assertFalse(k.exists())
-        self.assertIsNone(tr.eski_surec(os.getpid()))   # bu numara toplu üretim değil: durdurulmaz
+        import psutil
+        for cmd, var in ((['python', 'baska.py'], False), (['python', r'C:\p\toplu_rapor.py', '--tam'], True)):   # numara toplu üretim değilse durdurulmaz
+            self.yama(psutil, 'Process', lambda n: mock.Mock(cmdline=lambda: cmd, is_running=lambda: True, create_time=lambda: 5)); self.assertEqual(bool(tr.eski_surec(7)), var); self.assertIsNone(tr.eski_surec(7, 5000))
 
     def test_saat_farki(self):   # bilgisayarın saati 1 saat ileri: başkasının taze kilidi bayat sayılmaz
         k = yaz(tr.sis(self.h) / 'k.json', {'pc': 'BASKA'}); g = time.time; self.yama(tr.time, 'time', lambda: g() + 3600); self.assertIsNotNone(tr.kilit_oku(k))

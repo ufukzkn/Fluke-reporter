@@ -80,7 +80,7 @@ class Edge(ortak.Gecici):
         (self.t / 'R.html').write_text('<h1>ü', encoding='utf-8'); y = []; self.yama(edge_pdf, 'edge_yolu', lambda: 'x'); self.yama(edge_pdf, 'yazdir', lambda h, p, bekle: (y.append('kalici'), ilk())); self.yama(edge_pdf, 'yazdir_tek', lambda h, p, bekle: (y.append('tek'), (tek, ''))[1]); import contextlib; import io; s = io.StringIO()
         with contextlib.redirect_stdout(s):
             try:
-                fr.make_pdf(self.t, 'R')
+                self.oldu = fr.make_pdf(self.t, 'R')
             finally:
                 self.assertFalse((self.t / '_yazdir.html').exists())
         return y, s.getvalue()
@@ -88,7 +88,7 @@ class Edge(ortak.Gecici):
     def test_yedek_yol(self):
         def hata():
             raise edge_pdf.CDPHata('koptu')
-        self.assertEqual(self.yaz(lambda: None, True), (['kalici'], '')); y, s = self.yaz(hata, True); self.assertEqual(y, ['kalici', 'tek']); self.assertNotIn('UYARI', s); self.assertIn('UYARI', self.yaz(hata, False)[1])
+        self.assertEqual(self.yaz(lambda: None, True), (['kalici'], '')); self.assertIs(self.oldu, True); y, s = self.yaz(hata, True); self.assertIs(self.oldu, True); self.assertEqual(y, ['kalici', 'tek']); self.assertNotIn('UYARI', s); self.assertIn('UYARI', self.yaz(hata, False)[1]); self.assertIs(self.oldu, False)
 
     def test_duraklat_yedek_yola_gecmez(self):
         def dur():

@@ -170,7 +170,7 @@ class Gecici(unittest.TestCase):
 
     def _kapat_acik(self):
         for x in set(threading.enumerate()) - self._isler:   # çalışan iş parçacığının veritabanı altından kapatılırsa Python çöker
-            if getattr(getattr(x, '_target', None), '__name__', '') not in ('iptal_izle', 'nabiz', 'gozcu'):   # bunlar süreç boyu döner
+            if getattr(getattr(x, '_target', None), '__name__', '') not in ('_worker', 'iptal_izle', 'nabiz', 'gozcu'):   # bunlar süreç boyu döner ya da bekler
                 x.join(20)
                 if x.is_alive():
                     return

@@ -31,7 +31,7 @@ class Uretim(ortak.Gecici):
     def pdf_yaz(self, out, base):
         """Sahte PDF: boyutu çekim sayısıyla artar (self.mb: çekim başına MB)."""
         n = (out / f'{base}.html').read_text(encoding='utf-8').count('class="card shot') or len(list((out / 'img').glob('*_v.jpg')))
-        self.pdfler.append(base); (out / f'{base}.pdf').write_bytes(b'%PDF' + b'0' * int(n * self.mb * 1e6))
+        self.pdfler.append(base); (out / f'{base}.pdf').write_bytes(b'%PDF' + b'0' * int(n * self.mb * 1e6)); return True
 
     def uret(self, *ek, kaynak=None, cikti=True):
         s = io.StringIO()
@@ -103,7 +103,7 @@ class Hizli(Uretim):
         once = self.iz(); self.assertRaises(SystemExit, self.uret, '--pdfsiz', '--excelsiz'); self.assertEqual(self.iz(), once)
 
     def test_pdf_cikmazsa_guncel_sayilmaz(self):
-        self.yama(fr, 'make_pdf', lambda *a: None); self.uret(); self.yama(fr, 'make_pdf', self.pdf_yaz); self.assertNotIn('Rapor güncel', self.uret()); self.assertIn(AD + '.pdf', self.adlar())
+        self.yama(fr, 'make_pdf', lambda *a: False); self.uret(); self.assertEqual(self.j()['meta']['imza'], ''); self.yama(fr, 'make_pdf', self.pdf_yaz); self.assertNotIn('Rapor güncel', self.uret()); self.assertIn(AD + '.pdf', self.adlar())
 
     def test_esik_degisimi(self):
         self.uret(); self.esik(_genel=[60, 96, 99]); y = self.uret(); self.assertNotIn('Rapor güncel', y); self.assertIn('0 yeni analiz, 3 önbellekten', y)
@@ -112,7 +112,7 @@ class Hizli(Uretim):
 
     def test_uretim_surerken_esik_degisirse_rapor_eski_sayilir(self):
         def pdf(o, b):
-            self.pdf_yaz(o, b); self.esik(_genel=[60, 96, 99])
+            self.esik(_genel=[60, 96, 99]); return self.pdf_yaz(o, b)
         self.yama(fr, 'make_pdf', pdf); self.uret(); self.assertFalse(ri.guncel_mi(self.r, self.j()['meta']['kaynak_yollar'], 'hizli', kok=self.a))
 
     def test_arsiv_yoksa_rapora_dokunulmaz(self):
@@ -206,10 +206,12 @@ class Parcali(Uretim):
 
 
 class Yenile(Uretim):
-    """Eşik değişince raporun önbellekten yenilenmesi: kayıtlı bütün seçimler korunur, yeni çekim varsa rapora dokunulmaz."""
+    """Eşik değişince raporun önbellekten yenilenmesi: kayıtlı bütün seçimler korunur; klasör değişmişse kayıtlı çekimlerle yenilenir, güncel sayılmaz."""
     def yenile(self):
-        with contextlib.redirect_stdout(io.StringIO()):
+        s = io.StringIO(); fr.ESIK = ri.esik_yukle()   # programda ayrı süreçte çalışır: eşik açılışta okunur
+        with contextlib.redirect_stdout(s):
             fr.rerender(self.r)
+        return s.getvalue()
 
     def test_secimler_korunur(self):
         self.mb = 1; self.uret('--kapsam', 'K', '--ad', 'Benim', '--ad-ek= (1)', '--excelsiz', '--max-mb', '1.5'); once = self.j()['meta']; self.esik(_genel=[60, 96, 99]); self.yenile(); m = self.j()['meta']
@@ -220,10 +222,16 @@ class Yenile(Uretim):
     def test_yalniz_excel_kalir(self):
         self.uret('--pdfsiz', '--limit', '1'); self.esik(_genel=[60, 96, 99]); self.yenile(); self.assertEqual((len(self.j()['shots']), len(list(self.r.glob('*.pdf'))), len(list(self.r.glob('*.xlsx')))), (1, 0, 1))
 
-    def test_yeni_cekim_ya_da_arsiv_yoksa_dokunmaz(self):
-        self.uret(); self.esik(_genel=[60, 96, 99]); f = ortak.is2_yap(self.a / P2 / 'IR_90010.IS2', 30, ((50, 50, 99),), ek='y'); once = self.iz()
-        self.assertRaises(SystemExit, self.yenile); self.assertEqual(self.iz(), once); f.unlink()
-        os.rename(self.a / P1.split('/')[0], self.t / 'gitti'); self.assertRaises(SystemExit, self.yenile); self.assertEqual(self.iz(), once)
+    def test_yeni_cekim_ya_da_arsiv_yoksa_kayitli_cekimlerle(self):
+        self.uret(); kaynak = self.j()['kaynaklar']
+
+        def denetle(sinir, beklenen):
+            self.esik(_genel=[60, sinir, 99]); self.assertIn(ri.KAYITTAN, self.yenile()); d = self.j(); self.assertEqual((d['kaynaklar'], d['meta']['imza']), (kaynak, '')); self.assertEqual(self.bulgular()[0][1], [(beklenen, 95.0)])
+            self.assertFalse(ri.guncel_mi(self.r, d['meta']['kaynak_yollar'], 'hizli', kok=self.a)); self.assertIn(AD + '.pdf', self.adlar())
+        f = ortak.is2_yap(self.a / P2 / 'IR_90010.IS2', 30, ((50, 50, 99),), ek='y'); denetle(96, 'İzle'); f.unlink()
+        os.rename(self.a / P1, self.t / 'pano'); denetle(94, 'Öncelikli'); os.rename(self.a, self.t / 'gitti'); denetle(97, 'İzle')
+        (ri.cache_dir(self.j()['shots'][0]['sha']) / 'analiz_hizli.json').unlink(); once = self.iz()
+        self.esik(_genel=[60, 94, 99]); self.assertRaises(SystemExit, self.yenile); self.assertEqual(self.iz(), once)   # analiz de yoksa rapora dokunulmaz
 
     def test_bilinmeyen_model_ve_eski_bicim(self):
         self.uret(); d = self.j(); d['meta']['model_anahtari'] = 'B_yok'; (self.r / 'rapor.json').write_text(json.dumps(d), encoding='utf-8'); self.assertRaises(SystemExit, self.yenile)
