@@ -590,7 +590,7 @@ async function panolar(){$('#main').innerHTML=`<h1>Pano listeleri</h1><p class="
  <div class="filters"><label style="flex:1 1 220px;max-width:340px">Pano / bölge<input id="pq" type="search" placeholder="kod, ad ya da bölge"></label><label>Grup<select id="pg">${opts(uniq(D.durum.map(p=>p.grup)),'Tümü')}</select></label>
  <label>Göster<select id="pc"><option value="">Bütün panolar</option><option value="var">Çekimi olanlar</option><option value="yok">Hiç çekimi olmayanlar</option><option value="cift">Aynı kodu paylaşan panolar</option></select></label>
  <button class="btn ghost" id="ptm" hidden onclick="suzSifirla(PLD,plCiz)">${IC.kapat}Filtreleri temizle</button></div><div id="pl"><p class="empty">Yükleniyor…</p></div>`;
- suzYukle('panolar',PLD);$('#pq').oninput=$('#pg').onchange=$('#pc').onchange=plCiz;window._PL=null;const x=await J('api/panolar');if(!$('#pl'))return;
+ suzYukle('panolar',PLD);$('#pq').oninput=$('#pg').onchange=$('#pc').onchange=plCiz;window._PL=null;let x;try{x=await J('api/panolar')}catch(e){if($('#pl'))$('#pl').innerHTML=yukHata(e,'panolar');return}if(!$('#pl'))return;
  if(x.hata||!x.satir.length)return $('#pl').innerHTML=`<p class="empty">${esc(x.hata||'Arşivde pano listesi (01-PANO LİSTELERİ) bulunamadı.')}</p>`;window._PL=x.satir;plCiz()}
 const trDuz=s=>String(s).toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');   // fırın = FIRIN = firin, Ü2 = U2
 function plCiz(){if(!window._PL||!$('#pl'))return;$('#ptm').hidden=!suzVar(PLD);suzKaydet('panolar',PLD);const q=trDuz($('#pq').value.trim()),g=$('#pg').value,c=$('#pc').value;
