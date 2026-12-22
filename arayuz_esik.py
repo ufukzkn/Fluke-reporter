@@ -82,7 +82,7 @@ class EsikIslemleri:
         self.refresh()
         return (f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).'
                 + (f' {kayittan} raporun klasörü değişmiş ya da arşive ulaşılamıyor: bunlar içindeki çekimlerle yenilendi; son hâli için Rapor üret ile yeniden üretin.' if kayittan else '')
-                + (f' {kalan} rapor yenilenemedi, eski eşiklerle duruyor; Raporlar sayfasından yeniden üretin.' if kalan else ''))
+                + (f' {kalan} rapor yenilenemedi, eski eşiklerle duruyor. PDF ya da Excel dosyası açıksa kapatıp Raporlar sayfasından yeniden üretin.' if kalan else ''))
 
     @staticmethod
     def _esik_varsayilan():

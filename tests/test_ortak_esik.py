@@ -236,7 +236,21 @@ class Tarama173(unittest.TestCase):
             (out / 'rapor.json').unlink(); raise PermissionError('Excel açık')
         with tempfile.TemporaryDirectory() as t:
             self.assertRaises(PermissionError, self._yenile, t, 'x', 'x', 'x', None, None, acik)
-            self.assertEqual(json.loads((pathlib.Path(t) / 'r' / 'rapor.json').read_text(encoding='utf-8'))['meta']['imza'], 'eski')
+            d = json.loads((pathlib.Path(t) / 'r' / 'rapor.json').read_text(encoding='utf-8'))
+            self.assertEqual((d['meta']['imza'], d['kaynaklar']), ('', ['a/x.IS2']))   # HTML yazılmış olabilir: güncel sayılmaz
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows dosya kilidi')
+    def test_acik_pdf_varken_yenileme_rapora_dokunmaz(self):
+        import ctypes
+        k = ctypes.WinDLL('kernel32'); k.CreateFileW.restype = ctypes.c_void_p
+        with tempfile.TemporaryDirectory() as t:
+            p = pathlib.Path(t) / 'r' / 'a.pdf'; p.parent.mkdir(); p.write_bytes(b'x')
+            h = k.CreateFileW(str(p), 0x80000000, 1, None, 3, 0, None)   # yalnız okuma paylaşımı: PDF okuyucu gibi
+            try:
+                self.assertRaisesRegex(SystemExit, 'açık', self._yenile, t, 'x', 'x', 'x')
+            finally:
+                k.CloseHandle(ctypes.c_void_p(h))
+            self.assertEqual(self._yenile(t, 'x', 'x', 'x')[0].call_count, 1)
 
     def test_zip_yalniz_biten_parcalamayi_alir(self):
         import arayuz, io, zipfile

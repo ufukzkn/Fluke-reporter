@@ -1251,9 +1251,11 @@ def build(out, items, meta, idx):
     else:
         (out / f'{base}.xlsx').unlink(missing_ok=True)   # istenmeyen biçimin eski (bayat) kopyası kalmasın
     if PDF:
-        t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); make_pdf(out, base); sure['pdf'] = time.time() - t
+        t = time.time(); duraklat_bak('PDF'); print('ASAMA PDF', flush=True); pdf_oldu = make_pdf(out, base); sure['pdf'] = time.time() - t
     else:
         (out / f'{base}.pdf').unlink(missing_ok=True)
+    if PDF and not pdf_oldu:   # yerinde eski PDF duruyor olabilir (dosya açıktı): rapor güncel sayılmasın, sonraki üretim yeniden denesin
+        meta['imza'] = ''
     for f in out.iterdir():   # önceki üretimin (eski adlı) çıktıları: yeni rapor yazıldıktan SONRA (yarıda kesilen üretim eskisini götürmesin)
         if f.suffix in ('.pdf', '.xlsx', '.html') and f.stem != base and not f.name.startswith('_'):
             f.unlink(missing_ok=True)
@@ -1413,6 +1415,8 @@ def main(argv=None):
         parcalara_bol(out, items, meta, idx, a.max_mb)
     if diag:
         (out / 'tani.json').write_text(json.dumps(diag, ensure_ascii=False, indent=1), encoding='utf-8')
+    else:
+        (out / 'tani.json').unlink(missing_ok=True)   # önceki üretimin sorunları
     if not a.onbellekten:   # eşik yenilemesi kullanıcının son ürettiği raporu değiştirmez
         son_rapor(out)
     print(f'{len(shots)} çekim ({yeni} yeni analiz, {len(items) - yeni - ortaktan} önbellekten, {ortaktan} ortak arşivden; '
@@ -1493,26 +1497,40 @@ def guncel_cikis(out, son=True):
 
 def make_pdf(out, base):
     """<ad>.html → <ad>.pdf. Önce kalıcı görünmez Edge; olmazsa her PDF için ayrı açılan Edge (ikisi de edge_pdf).
-    Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır."""
+    Başlıklardan PDF yer imleri (kenar çubuğu) üretilir. Edge yoksa atlanır. Döner: PDF yazıldı mı."""
     import edge_pdf
     if not edge_pdf.edge_yolu():
-        print('Edge bulunamadı; PDF atlandı (HTML tarayıcıdan PDF olarak yazdırılabilir).'); return
+        print('Edge bulunamadı; PDF atlandı (HTML tarayıcıdan PDF olarak yazdırılabilir).'); return False
     tmp = out / '_yazdir.html'; pdf = (out / f'{base}.pdf').resolve(); bekle = lambda: duraklat_bak('PDF')  # noqa: E731
     tmp.write_text((out / f'{base}.html').read_text(encoding='utf-8'), encoding='utf-8')
     try:
         if os.environ.get('FLUKE_PDF_ESKI') != '1':
             try:
                 edge_pdf.yazdir(tmp, pdf, bekle=bekle)
-                return
+                return True
             except Duraklatildi:
                 raise
             except Exception as e:  # noqa: BLE001
                 print(f'Kalıcı Edge ile PDF olmadı ({e}); eski yolla deneniyor.', flush=True)
         oldu, cikti = edge_pdf.yazdir_tek(tmp, pdf, bekle=bekle)
         if not oldu:
-            print('UYARI: PDF üretilemedi; HTML raporu tarayıcıdan PDF olarak yazdırılabilir.', cikti)
+            print('UYARI PDF yazılamadı. PDF açıksa kapatıp yeniden üretin.', flush=True); print(cikti)
+        return oldu
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def acik_ciktilar(out):
+    """Raporun başka programda açık olduğu için üstüne yazılamayan PDF/Excel dosyaları (adları)."""
+    acik = []
+    for f in sorted(pathlib.Path(out).iterdir()):
+        if f.suffix.lower() in ('.pdf', '.xlsx') and not f.name.startswith(('~$', '_')):
+            try:
+                with open(f, 'r+b'):
+                    pass
+            except OSError:
+                acik.append(f.name)
+    return acik
 
 
 def rerender(out):
@@ -1520,6 +1538,8 @@ def rerender(out):
     main'dir; ayrı kopyası yeni çekimi atlayıp raporu yine de güncel damgalıyordu (22.12.2026). Yeni ya da yeniden analiz isteyen çekim
     varsa ya da arşiv eksikse (ağ kapalı, pano taşınmış) rapor kayıtlı çekimleriyle yenilenir ve "güncel değil" görünür."""
     out = pathlib.Path(out).resolve(); ham = (out / 'rapor.json').read_text(encoding='utf-8'); d = json.loads(ham); m = d['meta']
+    if acik := acik_ciktilar(out):   # yarısı yeni yarısı eski rapor kalmasın
+        raise SystemExit(f'Dosya başka programda açık ({", ".join(acik)}); rapor değiştirilmedi.')
     kaynak = m.get('kaynak_yollar') or d.get('kaynaklar')
     if not kaynak:
         raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
@@ -1553,7 +1573,7 @@ def rerender(out):
             _kayittan_yenile(out, d, anahtar + (f'|limit{limit}' if limit else ''), kok, kaynak, parca_mb, pdf or not excel, excel or not pdf, str(e).replace('; rapor değiştirilmedi', ''))
     except BaseException:
         if not (out / 'rapor.json').exists():   # yazarken durdu (ör. Excel dosyası açık): kayıt kalsın ki sonra yine yenilenebilsin
-            (out / 'rapor.json').write_text(ham, encoding='utf-8')
+            (out / 'rapor.json').write_text(json.dumps({**d, 'meta': {**m, 'imza': ''}}, ensure_ascii=False), encoding='utf-8')   # HTML yenilenmiş olabilir: güncel sayılmasın
         raise
 
 

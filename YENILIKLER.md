@@ -13,6 +13,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Güncelle, tek modelle de 3 modelle de üretilmiş raporu güncel sayar. Hepsini seçili modelle baştan üretmek için "güncel olsa da yeniden üret" işaretlenir.
 - Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
 - Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
+- Eşik kaydederken raporun PDF ya da Excel dosyası açıksa rapora dokunulmaz ve size söylenir. Önceden PDF eski eşikle kalıp rapor güncel görünebiliyordu.
+- Notlar'daki süzgeçler ve Pano listeleri'nde açık olan sekme de Geri dönünce korunur.
 - Eşik kaydetmek, Rapor.cmd'nin açtığı "son rapor"u değiştirmez.
 - Zip'e PDF parçaları yalnız parçalama tamamlandıysa eklenir; seçtiğiniz klasöre kopyalamada da böyle.
 
