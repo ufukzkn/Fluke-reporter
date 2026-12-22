@@ -604,6 +604,10 @@ class _SiraliBaglanti(sqlite3.Connection):
         with self.kilit:
             super().commit()
 
+    def close(self):   # başka iş parçacığı sorgu çalıştırırken kapatılırsa süreç çöküyor (22.12.2026, testte görüldü)
+        with self.kilit:
+            super().close()
+
     @contextlib.contextmanager
     def islem(self, bekle=60, kip='IMMEDIATE'):
         """Yazma işlemi: ya hepsi yazılır ya hiçbiri. Hata olursa geri alınır; eskiden "database is locked" sonrası işlem açık

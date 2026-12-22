@@ -58,10 +58,13 @@ class TopluUretim:
             except Exception:  # noqa: BLE001
                 pass
             pr = self.toplu_p.get(mod)
-            benim = pr is not None and pr.poll() is None
+            benim = r['calisiyor'] = pr is not None and pr.poll() is None   # klasör okunamasa da bilinir: iş ikinci kez başlatılmasın
             try:
                 g = tr.sis(d) / '_uretim_gunlugu.txt'
-                sat = g.read_text(encoding='utf-8').strip().splitlines()
+                try:
+                    sat = g.read_text(encoding='utf-8').strip().splitlines()
+                except FileNotFoundError:   # bu klasöre ilk üretim: günlük henüz yazılmadı
+                    sat = []
                 bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
                 # yerel kopya BASLA'dan önce yazılır: son çalıştırma kopyanın ilk satırından başlar (kopyada kaldıysa BASLA hiç yoktur)
                 kb = max((i for i, x in enumerate(sat) if ' KOPYA ' in x and ' çekim, ' in x), default=None)

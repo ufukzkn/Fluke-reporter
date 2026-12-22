@@ -14,6 +14,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
 - Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
 - Eşik kaydederken raporun PDF ya da Excel dosyası açıksa rapora dokunulmaz ve size söylenir. Önceden PDF eski eşikle kalıp rapor güncel görünebiliyordu.
+- İlk Arşiv raporu üretiminde başlat düğmesine iki kez basılırsa iş ikinci kez başlamaz.
+- İş yönetimi'nde “terk edilmiş say” denen bilgisayarın tuttuğu klasörler beklemeden devralınır.
 - Notlar'daki süzgeçler ve Pano listeleri'nde açık olan sekme de Geri dönünce korunur.
 - Eşik kaydetmek, Rapor.cmd'nin açtığı "son rapor"u değiştirmez.
 - Zip'e PDF parçaları yalnız parçalama tamamlandıysa eklenir; seçtiğiniz klasöre kopyalamada da böyle.
