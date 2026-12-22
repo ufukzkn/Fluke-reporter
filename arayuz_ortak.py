@@ -138,6 +138,12 @@ def coklu_kosul(deger, kosul):
     return ('NOT ' if deger[0] == '!' else '') + f'({s})', [y for _, v in K for y in v]
 
 
+def tarih_kosulu(a):
+    """Çekim tarihi aralığı (yyyy-aa-gg, iki uç dahil): a['bas'], a['bit'] → (koşullar, değerler)."""
+    L = [(f'substr(d.tarih,1,10){i}?', a[k]) for k, i in (('bas', '>='), ('bit', '<=')) if a.get(k)]
+    return [k for k, _ in L], [x for _, x in L]
+
+
 SATIR_SINIR = 30000   # Bulgu listesi ve Çekimler en çok bu kadar satır döndürür; arayüz (arayuz.html SINIR) dolunca söyler
 
 

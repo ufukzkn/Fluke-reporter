@@ -7,7 +7,7 @@ import subprocess
 import termal_pilot as tp
 import threading
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, _fr, elle_uygula,
-    coklu_kosul, metin_kosulu, yavas_kaydet)
+    coklu_kosul, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
 
@@ -55,6 +55,7 @@ class VeriSorgu:
             w.append('o.sev=?'); v.append(s[1:])
         if a.get('tmin'):
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
+        k, d = tarih_kosulu(a); w += k; v += d
         k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'o.aciklama', 'd.yol'))
         if k:
             w.append(k); v += d
@@ -107,6 +108,7 @@ class VeriSorgu:
             w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
         elif a.get('sev') == 'yok':   # hiç bulgusu (İzle ve üstü) olmayan çekim
             w.append(f"COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),9)>2")
+        k, d = tarih_kosulu(a); w += k; v += d
         k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'd.yol'))
         if k:
             w.append(k); v += d
@@ -143,7 +145,8 @@ class VeriSorgu:
         agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
                           f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac,
-                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n']}
+                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n'],
+                'pano_analiz': self.idx.q("SELECT COUNT(*) n FROM (SELECT DISTINCT d.grup, d.pano FROM dosya d JOIN analiz a ON a.sha=d.sha)")[0]['n']}
 
     def analiz_oku(self, sha):
         """Önbellekteki analiz + elle eklenen elemanlar."""

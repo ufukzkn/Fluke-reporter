@@ -119,6 +119,14 @@ class Denetim177(unittest.TestCase):
         self.assertEqual([say(q) for q in ('u2', 'Ü2', 'degirmen', 'DEĞİRMEN', 'firin', 'fırın', 'oct', 'Şalt', '%', '09002 FIRIN')], [2, 2, 1, 1, 1, 1, 1, 1, 1, 0])
         self.assertEqual(ao.metin_kosulu('  ', ('a',)), (None, []))
 
+    def test_hizalama_ayari_raporu_eskitmez(self):
+        import rapor_index as ri
+        self.assertEqual(ri.imza([], 'A', esik=b''), ri.imza([], 'A|hassas', esik=b'')); self.assertNotEqual(ri.imza([], 'A', esik=b''), ri.imza([], 'B', esik=b''))
+
+    def test_tarih_araligi(self):
+        import arayuz_ortak as ao
+        self.assertEqual(ao.tarih_kosulu({}), ([], [])); self.assertEqual(ao.tarih_kosulu({'bas': '2026-07-01', 'bit': '2026-07-31'})[1], ['2026-07-01', '2026-07-31'])
+
     def test_coklu_secim(self):
         import sqlite3
         import arayuz_ortak as ao

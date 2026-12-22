@@ -156,8 +156,9 @@ class TopluUretim:
                 'birimler': self.toplu_birimler()}
 
     def _arsiv_var(self):   # ağ yanıt vermezse 1,5 sn sonra son bilinen durum; hiç bilinmiyorsa en çok 10 sn beklenir
+        # os.path.isdir: Path.is_dir ağ hatalarında (WinError 59, 64, 121, 1231) False dönmüyor, hata fırlatıyor
         k = ('arsiv', str(self.root))
-        return bool(AG_BEKLEME.al(k, self.root.is_dir, 1.5 if AG_BEKLEME.biliniyor(k) else 10)[0])
+        return bool(AG_BEKLEME.al(k, lambda: os.path.isdir(self.root), 1.5 if AG_BEKLEME.biliniyor(k) else 10)[0])
 
     def is_listesi(self):
         """İş yönetimi listesi; ortak klasör yavaşsa son bilinen liste ve kaç saniyelik olduğu."""
@@ -263,7 +264,7 @@ class TopluUretim:
             if fark:
                 yeni = len(fark['yeni'])
             out.append({'ne': ne, 'fark': {k: [y[len(rel) + 1:] if y.startswith(rel + '/') else y for y in v[:40]] for k, v in fark.items() if v} if fark else None,
-                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'bicim',
+                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'elle' if rel in elle_e else 'bicim',
                         'cekim': n, 'yeni': yeni, 'anahtar': f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}"})
         r = {'birimler': out, 'toplam': len(by), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
         self._eks[mod] = (anahtar, r)

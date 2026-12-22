@@ -377,6 +377,7 @@ class RaporIsleri:
                 r['kalan'] = int((r['toplam'] - r['yapilan']) * (h[-1][0] - h[0][0]) / (h[-1][1] - h[0][1]))
         r['durum'] = durum; r['devam_edebilir'] = durum in ('duraklatildi', 'yarim', 'hata')   # İptal: iş kapanır, Devam et yok
         r['dosya'] = {b: rapor_dosya(OUT / j['rapor'], '.' + b).exists() for b in ('pdf', 'xlsx')} if durum in ('bitti', 'guncel') and not bol else {}
+        r['zip'] = ','.join(b for b, k in (('pdf', 'pdf'), ('xlsx', 'excel')) if r['dosya'].get(b) and j.get(k, True))   # paket: yalnız bu işte seçilen biçimler
         r['hazir'] = any(r['dosya'].values())
         r['bol'] = bol
         if bol:
