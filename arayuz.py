@@ -31,7 +31,7 @@ import time
 import toplu_rapor as tr
 import webbrowser
 import zipfile
-from arayuz_esik import esik_dogrula
+from arayuz_esik import EsikIslemleri
 from arayuz_guncelle import guncelle, guncelleme_durum, kisayol_duzelt, kurulum_kaydi, kurulumlar, yeniden_baslat
 from arayuz_notlar import NotOrtak
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, DURUM_ONB, ETIKETLER, PALET_BG, PENCERE_HAZIR, PY, ROOT, SIRA_F, TOPLU_ONB,
@@ -46,7 +46,7 @@ from arayuz_toplu import TopluUretim
 from arayuz_veri import VeriSorgu
 
 
-class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim):
+class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     """Programın durumu ve arşiv taraması. İşler görevine göre ayrı sınıflardadır (arayuz_*.py)."""
     def __init__(self, arsiv):
         self.secili = bool(str(arsiv)) and str(arsiv) != '.'   # kullanıcı bir klasör seçti mi (tahmin yok)
@@ -433,12 +433,10 @@ def make_handler(st):
                 return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor, 'tarama': st.tarama_bilgi()})
             if p == '/api/ara':
                 return self.js(st.ara(a))
-            if p == '/api/esik/ortak':   # öteki bilgisayarın kaydettiği eşikler farklı mı
-                import ortak_esik
-                try:
-                    return self.js({**ortak_esik.durum(st._sis()), '_tr': _fr().TR})
-                except (OSError, ValueError) as ex:
-                    return self.js({'fark': [], 'sorun': str(ex)})
+            if p == '/api/esik/ortak':   # ortak klasördeki eşiklerle eşit mi
+                return self.js({**st.esik_durum(), '_tr': _fr().TR})
+            if p == '/api/esik/tablolar':
+                return self.js(st.esik_tablolar())
             if p == '/api/liste':
                 return self.js(st.liste_sayfa(a.get('g', '')))
             if p == '/api/panolar':
@@ -791,47 +789,13 @@ def make_handler(st):
                 yavas_kaydet(f"ARAYÜZ meşgul {body.get('sn')} sn · bekleyen: {body.get('bekleyen')}\n" + is_parcaciklari())
                 return self.js({'ok': True})
             if self.path == '/api/esik':
-                yeni, hata = esik_dogrula(body)
-                if hata:
-                    return self.js({'hata': hata})
-                import ortak_esik
-                eski = ortak_esik.yerel(); sis = st._sis(); o = None; ulasilamadi = False
-                try:   # öteki bilgisayarın değişikliği görülmeden üstüne yazılmasın
-                    o = ortak_esik.oku(sis)
-                    if o and ortak_esik.farklar(eski, o['degerler']) and body.get('_ortak') != ortak_esik.imza(o['degerler']):
-                        return self.js({'hata': 'Ortak klasördeki eşikler bu bilgisayardakinden farklı. Önce sayfanın başındaki “Karşılaştır” düğmesiyle hangisinin geçerli olacağını seçin.', 'ortak_farkli': True})
-                except (OSError, ValueError) as ex:
-                    ulasilamadi = isinstance(ex, OSError); yavas_kaydet(f'EŞİK ortak kayıt okunamadı: {ex}')
-
-                def paylas():
-                    if o and o['degerler'] == yeni or not o and yeni == eski:
-                        return ''
-                    try:
-                        if ulasilamadi:   # ortaktaki değişiklik görülmeden üstüne yazılmaz
-                            raise OSError('ortak kayıt okunamamıştı')
-                        ortak_esik.yaz(sis, yeni); return ''
-                    except OSError as ex:
-                        yavas_kaydet(f'EŞİK paylaşılamadı: {ex}')
-                        return ' Ortak klasöre yazılamadı: öteki bilgisayarlar bu değişikliği görmez. Bağlantı gelince program ikisini karşılaştırıp size sorar.'
-                if yeni == eski:   # değer değişmediyse dosyaya yazılmaz, raporlar yeniden üretilmez
-                    return self.js({'mesaj': 'Bu bilgisayardaki değerler değişmedi; raporlar yeniden üretilmedi.' + paylas()})
-                varsay = rapor_index.esik_degerleri(json.loads(rapor_index.ESIK_VARSAYILAN.read_text(encoding='utf-8')))
-                if yeni == varsay:
-                    rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
-                else:
-                    rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
-                paylasim = paylas()
-                n = kalan = 0
-                for r in st.idx.q('SELECT ad FROM rapor'):
-                    if (OUT / r['ad'] / 'rapor.json').exists():
-                        p = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--yeniden', str(OUT / r['ad'])], cwd=ROOT, capture_output=True)
-                        if p.returncode:
-                            kalan += 1; yavas_kaydet(f"EŞİK rapor yenilenemedi {r['ad']}: " + p.stderr.decode('utf-8', 'replace').strip()[-300:])
-                        else:
-                            n += 1
-                olcum_tazele(zorla=True)   # Özet/Bulgular sayıları da yeni eşiklerle (yalnız raporlardaki çekimler değil)
-                st.refresh()
-                return self.js({'mesaj': f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).' + (f' {kalan} rapor yenilenemedi, eski eşiklerle duruyor; Raporlar sayfasından yeniden üretin.' if kalan else '') + paylasim})
+                return self.js(st.esik_kaydet(body))
+            if self.path == '/api/esik/esitle':   # {yon: al|gonder, imza}: ortak klasörle tek tıkla eşitle
+                return self.js(st.esik_esitle(str(body.get('yon', '')), str(body.get('imza', ''))))
+            if self.path == '/api/esik/kendi':    # fark bilinerek bu bilgisayarın eşikleriyle devam
+                return self.js(st.esik_kendi())
+            if self.path == '/api/esik/tablo':    # {islem: kaydet|uygula|sil, ad}: adlandırılmış özel tablolar
+                return self.js(st.esik_tablo(str(body.get('islem', '')), str(body.get('ad', '')), bool(body.get('uzerine'))))
             self.send(404, '{"hata":"yok"}')
     return H
 

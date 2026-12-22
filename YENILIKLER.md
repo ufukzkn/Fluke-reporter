@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.6 — 22.12.2026
+
+- Eşikler sayfasında ortak klasörle eşit olup olmadığınız en üstte yazar. Tek tıkla ortaktakileri alabilir ya da kendinizinkileri ortağa gönderebilirsiniz.
+- Eşitlemek zorunlu değil: "Kendi eşiğimle devam et" deyince program sizin değerlerinizle çalışır, rapor başlatırken eşit olmadığınızı hatırlatır.
+- Eşikler adla saklanabilir ("Kayıtlı tablolar"); istediğiniz zaman birinden ötekine geçebilirsiniz. Ortaktakileri alırken önceki değerleriniz kendiliğinden saklanır.
+- Değişen eşikler yalnız bu bilgisayara da kaydedilebilir.
+
 ## 1.7.5 — 22.12.2026
 
 - Pano listeleri Excel gibi: her liste ayrı sayfa, satırlar bölgelerine göre, yanlarında karekodları. Karekoda tıklayınca büyür.

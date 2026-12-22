@@ -130,6 +130,7 @@ def is2_bilgi(yollar):
 # dosyada (Git dışı). Önceden kayıt doğrudan varsayılan dosyaya yazılıyordu: program "yerel değişiklik var" diye güncellenmiyordu.
 ESIK_VARSAYILAN = ROOT / 'config' / 'esik_tablosu.json'
 ESIK_KULLANICI = ROOT / 'config' / 'esik_kullanici.json'
+ESIK_TABLOLAR = ROOT / 'config' / 'esik_tablolari.json'   # kullanıcının adlandırıp sakladığı tablolar (yalnız bu bilgisayar)
 ESIK_SEVIYE = ('izle', 'oncelikli', 'acil')
 
 
