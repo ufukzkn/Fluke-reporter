@@ -22,6 +22,7 @@ import pathlib
 import platform
 import re
 import shutil
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -111,11 +112,13 @@ class _AlanKanon:
     def tazele(self, db):
         """dosya tablosundaki yazımlar değiştiyse eşleme tablosunu yeniden kurar."""
         with self.kilit:
-            satir = [(r[0], r[1]) for r in db.execute('SELECT alan, COUNT(*) FROM dosya WHERE alan IS NOT NULL GROUP BY alan ORDER BY alan').fetchall()]
+            with db.kilit:
+                satir = [(r[0], r[1]) for r in db.execute('SELECT alan, COUNT(*) FROM dosya WHERE alan IS NOT NULL GROUP BY alan ORDER BY alan').fetchall()]
             if satir == self.imza:
                 return
-            db.execute('CREATE TEMP TABLE IF NOT EXISTS alan_esle(ham TEXT PRIMARY KEY, kanon TEXT)')
-            db.executemany('INSERT OR REPLACE INTO alan_esle VALUES(?,?)', list(alan_eslesmesi(satir).items())); db.commit()
+            with db.islem(kip='DEFERRED'):   # yalnız geçici tablo: ana veritabanının yazma kilidi beklenmez
+                db.execute('CREATE TEMP TABLE IF NOT EXISTS alan_esle(ham TEXT PRIMARY KEY, kanon TEXT)')
+                db.executemany('INSERT OR REPLACE INTO alan_esle VALUES(?,?)', list(alan_eslesmesi(satir).items()))
             self.imza = satir
 
 
@@ -156,7 +159,7 @@ def olcum_tazele(zorla=False):
                 return None
         except OSError:
             pass
-        t0 = time.time(); fr = _fr(); idx = Index(); n = 0
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
             try:
                 an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
@@ -164,10 +167,12 @@ def olcum_tazele(zorla=False):
                 continue
             if an.get('align') == 'atlandi':
                 continue
-            fr.classify(an); rows = fr.measurement_rows(an); n += 1
-            idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
-            idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
-        idx.db.commit(); idx.db.close()
+            fr.classify(an); yeni.append((sha, fr.measurement_rows(an))); n += 1
+        with idx.db.islem():   # hesap bitince tek kısa işlem: eskiden yazma kilidi bütün hesap boyunca tutuluyor, not kaydı bekliyordu
+            for sha, rows in yeni:
+                idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
+                idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
+        idx.db.close()
         f.write_text(imza, encoding='utf-8')
         yavas_kaydet(f'OLCUM {n} çekim güncel eşiklerle yeniden sınıflandı ({time.time() - t0:.0f} s)')
         return n
@@ -266,13 +271,14 @@ class NotOrtak:
     def __init__(self, st):
         self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.olay = {}; self.son = 0.0
         import uuid
-        db = st.idx.db; var = {r[1] for r in db.execute('PRAGMA table_info(notlar)').fetchall()}
+        db = st.idx.db; var = {r['name'] for r in st.idx.q('PRAGMA table_info(notlar)')}
         for ad, tur in (('uid', 'TEXT'), ('pc', 'TEXT'), ('paylasildi', 'INTEGER DEFAULT 0'), ('durum_bekler', 'TEXT')):   # durum_bekler: gönderilememiş durum değişikliğinin zamanı
             if ad not in var:
                 db.execute(f'ALTER TABLE notlar ADD COLUMN {ad} {tur}')
-        for (i,) in db.execute('SELECT id FROM notlar WHERE uid IS NULL').fetchall():
-            db.execute('UPDATE notlar SET uid=?, pc=? WHERE id=?', (uuid.uuid4().hex[:16], self.pc(), i))
-        db.commit()
+        eksik = st.idx.q('SELECT id FROM notlar WHERE uid IS NULL')
+        if eksik:
+            with db.islem():
+                db.executemany('UPDATE notlar SET uid=?, pc=? WHERE id=? AND uid IS NULL', [(uuid.uuid4().hex[:16], self.pc(), r['id']) for r in eksik])
 
     @staticmethod
     def pc():
@@ -281,11 +287,14 @@ class NotOrtak:
     def dizin(self):
         return self.st.cikti_kok() / '_sistem' / 'notlar'
 
+    def dosya(self):
+        return self.dizin() / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl')
+
     def _ekle_satir(self, satirlar):
         if not self.st.cikti_kok().parent.is_dir():   # arşiv / rapor kökü yok (seçilmemiş ya da ağ kopuk): yerelde kalsın
             raise OSError('rapor klasörüne ulaşılamıyor')
         d = self.dizin(); d.mkdir(parents=True, exist_ok=True)
-        f = d / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl')
+        f = self.dosya()
         with open(f, 'ab+') as h:   # yarım kalmış son satır varsa (yazarken ağ koptu) yeni not ona yapışmasın
             h.seek(0, 2); bas = b''
             if h.tell():
@@ -295,14 +304,16 @@ class NotOrtak:
     def ekle(self, sha, etiket, metin):
         import uuid
         uid = uuid.uuid4().hex[:16]; db = self.st.idx.db
-        db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)',
-                   (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M'), uid, self.pc()))
-        db.commit(); self.esitle_bekle(3)
+        with db.islem():
+            db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)',
+                       (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M'), uid, self.pc()))
+        self.esitle_bekle(3)
         return uid
 
     def durum(self, nid, durum):
         db = self.st.idx.db
-        db.execute('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', (durum, time.strftime('%Y-%m-%d %H:%M:%S'), nid)); db.commit()
+        with db.islem():
+            db.execute('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', (durum, time.strftime('%Y-%m-%d %H:%M:%S'), nid))
         self.esitle_bekle(3)
 
     def esitle_bekle(self, sn, zorla=True):
@@ -318,16 +329,20 @@ class NotOrtak:
             return
         try:
             self.son = time.time(); db = self.st.idx.db
-            gon = db.execute('SELECT id, uid, sha, etiket, metin, olusma, pc, durum, durum_bekler, paylasildi FROM notlar '
-                             'WHERE uid IS NOT NULL AND (paylasildi=0 OR durum_bekler IS NOT NULL)').fetchall()
+            if self.st.cikti_kok().parent.is_dir() and not self.dosya().exists():   # rapor klasörü değişti: bu bilgisayarın notları yenisine de yazılsın
+                if self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=1 AND pc=? LIMIT 1', (self.pc(),)):
+                    with db.islem():
+                        db.execute('UPDATE notlar SET paylasildi=0 WHERE pc=?', (self.pc(),))
+            gon = self.st.idx.q('SELECT id, uid, sha, etiket, metin, olusma, pc, durum, durum_bekler, paylasildi FROM notlar '
+                             'WHERE uid IS NOT NULL AND (paylasildi=0 OR durum_bekler IS NOT NULL)')
             if gon:
                 L = [{'tip': 'not', **{k: r[k] for k in ('uid', 'sha', 'etiket', 'metin', 'olusma', 'pc')}} for r in gon if not r['paylasildi']]
                 L += [{'tip': 'durum', 'uid': r['uid'], 'durum': r['durum'], 'zaman': r['durum_bekler'] or r['olusma'], 'pc': self.pc()}
                       for r in gon if r['durum_bekler'] or (r['durum'] or 'açık') != 'açık']
                 self._ekle_satir(L)
-                db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(r['id'],) for r in gon])
-                db.executemany('UPDATE notlar SET durum_bekler=NULL WHERE id=? AND durum_bekler=?', [(r['id'], r['durum_bekler']) for r in gon if r['durum_bekler']])
-                db.commit()
+                with db.islem():
+                    db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(r['id'],) for r in gon])
+                    db.executemany('UPDATE notlar SET durum_bekler=NULL WHERE id=? AND durum_bekler=?', [(r['id'], r['durum_bekler']) for r in gon if r['durum_bekler']])
             d = self.dizin()
             if not d.is_dir():
                 return
@@ -337,7 +352,7 @@ class NotOrtak:
                     st_ = f.stat(); imza = (st_.st_size, st_.st_mtime)
                     if self.okunan.get(str(f)) == imza:
                         continue
-                    satirlar = f.read_text(encoding='utf-8', errors='replace').splitlines()
+                    satirlar = f.read_text(encoding='utf-8', errors='replace').split('\n')   # splitlines olmaz: nottaki U+2028 / U+0085 satırı bölüyordu
                 except OSError:
                     continue
                 for sat in satirlar:
@@ -355,11 +370,12 @@ class NotOrtak:
                 okundu[str(f)] = imza
             if not okundu:
                 return
-            yerel = {r['uid']: r for r in db.execute('SELECT uid, durum, durum_bekler FROM notlar WHERE uid IS NOT NULL').fetchall()}
-            db.executemany('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,1)',
-                           [(x['sha'], x.get('etiket') or 'Diğer', x.get('metin') or '', x.get('olusma') or '', u, x.get('pc') or '') for u, x in yeni.items() if u not in yerel])
-            db.executemany('UPDATE notlar SET durum=? WHERE uid=? AND durum_bekler IS NULL', [(dd, u) for u, (_, dd) in self.olay.items()])
-            db.commit(); self.okunan.update(okundu)
+            yerel = {r['uid']: r for r in self.st.idx.q('SELECT uid, durum, durum_bekler FROM notlar WHERE uid IS NOT NULL')}
+            with db.islem():
+                db.executemany('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,1)',
+                               [(x['sha'], x.get('etiket') or 'Diğer', x.get('metin') or '', x.get('olusma') or '', u, x.get('pc') or '') for u, x in yeni.items() if u not in yerel])
+                db.executemany('UPDATE notlar SET durum=? WHERE uid=? AND durum_bekler IS NULL', [(dd, u) for u, (_, dd) in self.olay.items()])
+            self.okunan.update(okundu)
         except OSError:   # ağ yok / klasöre yazılamıyor: yerelde bekler
             pass
         except Exception as ex:  # noqa: BLE001
@@ -2959,6 +2975,33 @@ def webview_pencere(url, ikon=None, st=None):
     return True
 
 
+class Sunucu(ThreadingHTTPServer):
+    """Kapıyı (port) tek başına tutar. Windows'ta SO_REUSEADDR aynı kapıya ikinci sunucunun bağlanmasına izin veriyordu: program
+    ikinci kez açılınca iki kopya çalışıyor, iş listesini birbirinin üstüne yazıyordu (22.12.2026)."""
+    allow_reuse_address = os.name != 'nt'
+
+    def server_bind(self):
+        if os.name == 'nt':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def sunucu_ac(port, bekle=10):
+    """Sunucu; program zaten çalışıyorsa None. Kapı dolu ama yanıt veren yoksa (yeni kapanan kopyanın bağlantıları) biraz bekler."""
+    son = time.time() + bekle
+    while True:
+        try:
+            return Sunucu(('127.0.0.1', port), None)
+        except OSError:
+            try:
+                socket.create_connection(('127.0.0.1', port), timeout=2).close()
+                return None
+            except OSError:
+                if time.time() > son:
+                    raise
+            time.sleep(.3)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--arsiv', default=ayar_oku().get('arsiv') or '', help='termal görüntü klasörü (verilmezse Ayarlar\'da seçilen; tahmin edilmez)')
@@ -2968,9 +3011,8 @@ def main():
     ap.add_argument('--edge', action='store_true', help='yerel pencere (pywebview) yerine Edge uygulama penceresi')
     a = ap.parse_args()
     url = f'http://127.0.0.1:{a.port}/'
-    try:
-        srv = ThreadingHTTPServer(('127.0.0.1', a.port), None)
-    except OSError:   # zaten çalışıyor: yalnız pencereyi aç
+    srv = sunucu_ac(a.port)
+    if srv is None:   # zaten çalışıyor: yalnız pencereyi aç
         if not a.tarayici_acma:
             if a.tarayici:
                 webbrowser.open(url)

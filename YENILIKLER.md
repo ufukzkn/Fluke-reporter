@@ -11,6 +11,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Çekim incelemede bulgu satırlarına (S1, S2…) hızlı işaret: yanlış alarm, pano dışı, yansıma, sıcaklık şüpheli. Yeni not kategorileri: Pano dışı, Yansıma, Görüntü sorunu, Yanlış pano.
 - Bulgular › Çekimler'de Görüntü sorunu filtresine yeni seçenekler (fotoğraf başka anda, hizalanamadı, bulanık fotoğraf…) ve elle işaretlenen not kategorileri.
 - Düzeltme: aynı anda iki istek gelince (ör. arama kutusuna yazarken) programın bütünüyle donması; ara sıra gelen veritabanı hataları.
+- Notlar'ın kendi sekmesi var (Bulgular › Notlar, açık not sayısıyla). Çekim sayfasında işaretlenen satır belli olur ve not oradan da çözüldü yapılabilir.
+- Düzeltme: program açıkken ikinci kez açılınca iki kopya çalışıp iş listesini bozabiliyordu; bir veritabanı kilidinden sonra not kaydedilemeyebiliyordu.
 - Ana sayfadaki sayılar üretim, eşik değişikliği ve tek çekim analizinden sonra kendiliğinden yenilenir.
 - Sadeleştirme: Raporlar › Üretilmiş raporlar ile ana sayfadaki pano listesi kalktı (işlevleri Arşiv raporu, Raporlar ve Bulgular'da).
 

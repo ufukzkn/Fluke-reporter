@@ -13,6 +13,7 @@ Kritiklik analizde değil rapor anında hesaplanır; eşik tablosu değişince I
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
@@ -491,7 +492,7 @@ class _SiraliBaglanti(sqlite3.Connection):
     paylaşılıp "bad parameter or other API misuse" veriyordu (22.12.2026). Çağrılar sıraya girer."""
     def __init__(self, *a, **k):
         import threading
-        self.kilit = threading.RLock(); super().__init__(*a, **k)
+        self.kilit = threading.RLock(); self.derinlik = 0; super().__init__(*a, **k)
 
     def execute(self, *a):
         with self.kilit:
@@ -508,6 +509,42 @@ class _SiraliBaglanti(sqlite3.Connection):
     def commit(self):
         with self.kilit:
             super().commit()
+
+    @contextlib.contextmanager
+    def islem(self, bekle=60, kip='IMMEDIATE'):
+        """Yazma işlemi: ya hepsi yazılır ya hiçbiri. Hata olursa geri alınır; eskiden "database is locked" sonrası işlem açık
+        kalıyor, program kapanana dek ne not yazılabiliyor ne yeni veri görünüyordu (22.12.2026). Başka süreç yazarken bağlantı
+        kilidi bırakılarak beklenir: aramalar ve sayfalar o sırada çalışır."""
+        son = time.time() + bekle
+        while True:
+            self.kilit.acquire()
+            if self.derinlik:   # iç içe: dıştaki işlem yazar
+                break
+            try:
+                super().execute('PRAGMA busy_timeout=100')
+                try:
+                    super().execute('BEGIN ' + kip)
+                finally:
+                    super().execute('PRAGMA busy_timeout=60000')
+                break
+            except sqlite3.OperationalError as ex:
+                self.kilit.release()
+                if 'locked' not in str(ex) and 'busy' not in str(ex) or time.time() > son:
+                    raise
+                time.sleep(.05 + random.random() * .05)
+            except BaseException:
+                self.kilit.release(); raise
+        self.derinlik += 1
+        try:
+            yield self
+            if self.derinlik == 1:
+                super().commit()
+        except BaseException:
+            if self.derinlik == 1:
+                super().rollback()
+            raise
+        finally:
+            self.derinlik -= 1; self.kilit.release()
 
 
 class Index:
@@ -535,10 +572,10 @@ class Index:
         return dict(r) if r else None
 
     def put_file(self, yol, boyut, mtime, info):
-        self.db.execute('REPLACE INTO dosya VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
-                        (yol, boyut, mtime, info['digest'], info['group'], info['section'], info['panel'], info['title'],
-                         str(info['date'] or ''), info['asset'], info['match'], info['note']))
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('REPLACE INTO dosya VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (yol, boyut, mtime, info['digest'], info['group'], info['section'], info['panel'], info['title'],
+                             str(info['date'] or ''), info['asset'], info['match'], info['note']))
 
     # -- analizler
     ortaktan = 0   # bu süreçte ortak analiz arşivinden alınan çekim sayısı (rapor satırında gösterilir)
@@ -593,28 +630,29 @@ class Index:
             (d / 'analiz_hizli.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
             return
         (d / 'analiz.json').write_text(json.dumps(an, ensure_ascii=False, default=str), encoding='utf-8')
-        self.db.execute('REPLACE INTO analiz VALUES(?,?,?,?,?,?,?,?,?)',
-                        (sha, key, time.strftime('%Y-%m-%d %H:%M'), an['align'], int(an['suspect']), an['tmin'], an['tmax'],
-                         len(an['dets']), ' | '.join(an['notes'])))
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('REPLACE INTO analiz VALUES(?,?,?,?,?,?,?,?,?)',
+                            (sha, key, time.strftime('%Y-%m-%d %H:%M'), an['align'], int(an['suspect']), an['tmin'], an['tmax'],
+                             len(an['dets']), ' | '.join(an['notes'])))
 
     def put_measurements(self, sha, rows):
-        self.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
-        self.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
+            self.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
 
     # -- raporlar
     def put_report(self, ad, kapsam, shas, counts):
-        self.db.execute('REPLACE INTO rapor VALUES(?,?,?,?,?,?,?)', (ad, kapsam, time.strftime('%Y-%m-%d %H:%M'), len(shas),
-                                                                      counts.get('Acil', 0), counts.get('Öncelikli', 0), counts.get('İzle', 0)))
-        self.db.execute('DELETE FROM rapor_oge WHERE rapor=?', (ad,))
-        self.db.executemany('INSERT INTO rapor_oge VALUES(?,?)', [(ad, s) for s in shas])
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('REPLACE INTO rapor VALUES(?,?,?,?,?,?,?)', (ad, kapsam, time.strftime('%Y-%m-%d %H:%M'), len(shas),
+                                                                          counts.get('Acil', 0), counts.get('Öncelikli', 0), counts.get('İzle', 0)))
+            self.db.execute('DELETE FROM rapor_oge WHERE rapor=?', (ad,))
+            self.db.executemany('INSERT INTO rapor_oge VALUES(?,?)', [(ad, s) for s in shas])
 
     # -- notlar
     def add_note(self, sha, etiket, metin):
-        self.db.execute('INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,?)', (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M')))
-        self.db.commit()
+        with self.db.islem():
+            self.db.execute('INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,?)', (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M')))
 
     def set_note(self, nid, durum):
-        self.db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid)); self.db.commit()
+        with self.db.islem():
+            self.db.execute('UPDATE notlar SET durum=? WHERE id=?', (durum, nid))
