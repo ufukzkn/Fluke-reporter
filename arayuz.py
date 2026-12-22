@@ -633,8 +633,6 @@ def make_handler(st):
                     ayar_yaz(oto_onay=bool(body['oto_onay'])); st._temiz = False; return self.js({'ok': True})
                 if 'kopya_sakla' in body:   # ağdaki arşivin yerel kopyası iş bitince saklansın mı (varsayılan: silinir)
                     ayar_yaz(kopya_sakla=bool(body['kopya_sakla'])); st._temiz = False; return self.js({'ok': True})
-                if 'hizalama' in body:   # tam taramada fotoğraf–termal hizalaması: hizli (varsayılan) | hassas (fluke_rapor ayardan okur)
-                    ayar_yaz(hizalama='hassas' if body['hizalama'] == 'hassas' else 'hizli'); return self.js({'ok': True})
                 if 'palet' in body:   # arayüz renk paleti: mevcut (varsayılan) | notr | sicak | orman | kum
                     ayar_yaz(palet=body['palet'] if body['palet'] in PALET_BG else 'mevcut'); return self.js({'ok': True})
                 if 'excel' in body or 'pdf' in body or 'max_mb' in body:   # toplu üretimin biçimleri ve PDF parça sınırı

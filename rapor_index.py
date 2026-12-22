@@ -185,7 +185,7 @@ def imza(yollar, model_anahtari, kok=None, esik=None):
     Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez.
     esik: üretimin başında okunan eşik baytları (üretim sürerken eşik değişirse rapor eski sayılsın)."""
     import hashlib
-    h = hashlib.sha256(model_anahtari.replace('|hassas', '').encode())   # hizalama ayarını değiştirmek hazır raporu eskitmez (kullanıcı kararı, 22.12.2026)
+    h = hashlib.sha256(model_anahtari.encode())
     h.update(esik_baytlari() if esik is None else esik); h.update(SURUM_IMZASI)
     kaynak_ozetle(h, yollar, kok)
     return h.hexdigest()[:20]
