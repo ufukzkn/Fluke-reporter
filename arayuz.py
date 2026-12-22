@@ -40,6 +40,7 @@ import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
 import toplu_rapor as tr  # noqa: E402
 import cpu_sinir  # noqa: E402
+import depo  # noqa: E402
 
 
 def _git_yolu_ekle():
@@ -66,6 +67,7 @@ from urllib.parse import quote  # noqa: E402
 ESIK_F = ROOT / 'config' / 'esik_tablosu.json'
 PY = sys.executable
 # olcum'da elemana bağlanamayan sıcak nokta (eleman metni: "S1 · eleman tanınamadı" vb.)
+PANO_DISI = "(o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%')"   # bulgu notunda pano dışı olabileceği yazan noktalar
 BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman alanı dışında' OR o.eleman LIKE '%hizalama yok' "
                "OR o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')")
 SEVQ = "CASE sev WHEN 'Acil' THEN 0 WHEN 'Öncelikli' THEN 1 WHEN 'İzle' THEN 2 ELSE 3 END"
@@ -307,14 +309,27 @@ class NotOrtak:
         with db.islem():
             db.execute('INSERT INTO notlar(sha, etiket, metin, olusma, uid, pc, paylasildi) VALUES(?,?,?,?,?,?,0)',
                        (sha, etiket, metin, time.strftime('%Y-%m-%d %H:%M'), uid, self.pc()))
-        self.esitle_bekle(3)
+        self.esitle_bekle(.5)   # ortak klasör hızlıysa hemen; yavaşsa arkada sürer, kayıt beklemez
         return uid
 
     def durum(self, nid, durum):
         db = self.st.idx.db
         with db.islem():
             db.execute('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', (durum, time.strftime('%Y-%m-%d %H:%M:%S'), nid))
-        self.esitle_bekle(3)
+        self.esitle_bekle(.5)
+
+    def surekli(self, ara=60):
+        """Program açıkken arka planda: bekleyen not varsa dakikada bir gönderir, yoksa 5 dakikada bir diğer bilgisayarların
+        notlarını alır. Ağ koptuysa ya da yavaşsa kullanıcının hiçbir şey yapması gerekmez."""
+        tur = 0
+        while True:
+            time.sleep(ara); tur += 1
+            try:
+                bekler = self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=0 OR durum_bekler IS NOT NULL LIMIT 1')
+                if bekler or tur % 5 == 0:
+                    self.esitle(True)
+            except Exception as ex:  # noqa: BLE001
+                yavas_kaydet(f'NOT arka plan eşitleme hatası: {type(ex).__name__}: {ex}')
 
     def esitle_bekle(self, sn, zorla=True):
         """Eşitlemeyi arka planda başlatır, en çok sn saniye bekler: yavaş ya da kopuk ağ sayfayı ve kaydı bekletmesin."""
@@ -608,6 +623,9 @@ def guncelleme_durum(getir):
                 'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
+        if k and _depo_kapali(e) and (y := depo.origin_duzelt(_git)):   # deponun adı değişmiş: yeni adresten sürer
+            yavas_kaydet(f'GUNCELLEME depo adresi değişti: {y}')
+            k, _, e = _git('fetch', '-q', 'origin')
         if k:
             return {'bilgi': DEPO_KAPALI, 'numara': surum_no()} if _depo_kapali(e) else {'hata': _git_hata(e)}
     k, dal, e = _git('rev-parse', '--abbrev-ref', 'HEAD')
@@ -966,6 +984,11 @@ class State:
             pass
 
     # -- sorgular
+    # Not hangi bulgu satırına ait: hızlı işaret düğmeleri metne satırın adıyla başlar ("S1 · Klemens #5 yanı (128 °C, …", "Kontaktör #3 (…",
+    # eleman listesinden "#3 Kontaktör: …")
+    NOT_SATIR = ("n.sha=o.sha AND n.durum='açık' AND (instr(n.metin, CASE WHEN o.tur='_nokta' THEN o.eleman ELSE o.eleman||' #'||o.no END || ' (')=1 "
+                 "OR (o.no IS NOT NULL AND instr(n.metin, '#'||o.no||' '||o.eleman||':')=1))")
+
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
         w, v = ['1=1'], []
@@ -977,13 +1000,17 @@ class State:
         yer = {'eleman': "o.tur!='_nokta'",   # bulgu nerede: elemanın kendisi mi, elemana bağlanan nokta mı, bağlanamayan nokta mı
                'bagli': "o.tur='_nokta' AND (o.eleman LIKE '% içinde' OR o.eleman LIKE '% yanı' OR o.eleman LIKE '% altında' OR o.eleman LIKE '% üstünde')",
                'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
-               'disari': "o.tur='_nokta' AND o.eleman LIKE '%eleman alanı dışında'",
                'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
-               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')"}.get(a.get('yer', ''))
+               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')",
+               'pano_disi': PANO_DISI}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')
         if a.get('dtmin'):
             w.append('o.dt>=?'); v.append(float(a['dtmin']))
+        if a.get('isaret'):   # elle işaretlenen bulgular: 'var' = herhangi biri, yoksa not kategorisi
+            w.append(f"EXISTS(SELECT 1 FROM notlar n WHERE {self.NOT_SATIR}" + ('' if a['isaret'] == 'var' else ' AND n.etiket=?') + ')')
+            if a['isaret'] != 'var':
+                v.append(a['isaret'])
         s = a.get('sev', '')
         if s == 'b':
             w.append("o.sev!='Normal'")
@@ -997,7 +1024,8 @@ class State:
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
         if a.get('q'):
             w.append("(d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)"); v += [f"%{a['q']}%"] * 4
-        sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih FROM olcum o "
+        sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
+               f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 3000")
         return self.idx.q(sql, v)
@@ -1012,6 +1040,8 @@ class State:
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
         if a.get('uyari', '').startswith('not:'):
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık' AND n.etiket=?)"); v.append(a['uyari'][4:])
+        elif a.get('uyari') == 'pano_disi':   # programın kendi bulduğu: bulgu notunda "pano dışı olabilir" yazar
+            w.append("EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")")
         elif a.get('uyari'):
             w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
         tani = {   # çekim bazında eleman tanıma: bulguların elemana bağlanıp bağlanamadığı (olcum: tur='_nokta' ve eleman metni)
@@ -2568,7 +2598,7 @@ def make_handler(st):
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
-                st.notort.esitle_bekle(3)
+                st.notort.esitle_bekle(1)
                 return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
@@ -3033,6 +3063,7 @@ def main():
     threading.Thread(target=_on_yukle, daemon=True).start()
     threading.Thread(target=kurulum_kaydi, args=(st,), daemon=True).start()
     threading.Thread(target=kisayol_duzelt, daemon=True).start()
+    threading.Thread(target=st.notort.surekli, daemon=True, name='notlar').start()
     print('ThermalReporter arayüzü:', url, flush=True)
     if a.tarayici_acma:
         srv.serve_forever(); return

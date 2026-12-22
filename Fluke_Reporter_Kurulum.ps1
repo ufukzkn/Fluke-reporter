@@ -11,7 +11,12 @@ $MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weigh
 # Kaynak: başlatıcının (Fluke_Reporter_Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
 $kaynak = if ($Kaynak) { $Kaynak.TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-$ZIP = 'https://github.com/ufukzkn/Fluke-reporter/archive/refs/heads/main.zip'
+# Deponun adı değişirse yeni adres de denenir (depo.py ile aynı liste)
+foreach ($d in @('Fluke-reporter', 'ThermalReporter')) {
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        [void](Invoke-WebRequest -UseBasicParsing -Method Head -TimeoutSec 15 "https://github.com/ufukzkn/$d"); $GITHUB = "https://github.com/ufukzkn/$d.git"; break } catch { }
+}
+$ZIP = $GITHUB -replace '\.git$', '/archive/refs/heads/main.zip'
 $kaynakProgram = Test-Path (Join-Path $kaynak 'arayuz.py')   # eski düzen: programın tam kopyası ortak klasörde
 $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never'   # git şifre sormasın / pencere açmasın (takılıp kalmasın)
 $sayac = 0
@@ -184,6 +189,7 @@ Adim "Program dosyaları" "git ile 10 sn - 2 dk; kopyalamayla ağ hızına göre
 $yontem = ''
 if ($git -and (Test-Path (Join-Path $Hedef '.git'))) {
     Bilgi "git ile güncelleniyor..."
+    if ((git -C $Hedef remote get-url origin) -match '^https://github\.com/ufukzkn/(Fluke-reporter|ThermalReporter)(\.git)?$') { git -C $Hedef remote set-url origin $GITHUB }
     git -C $Hedef pull --ff-only
     if ($LASTEXITCODE -eq 0) { $yontem = 'git (güncellendi)' } else { Uyari "git güncellemesi olmadı (GitHub erişimi/oturumu yok olabilir); dosyalar bu klasörden kopyalanacak." }
 } elseif ($git -and -not (Get-ChildItem $Hedef -Force | Where-Object { $_.Name -notin @('ciktilar') } | Select-Object -First 1)) {

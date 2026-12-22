@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.5.1 — 22.12.2026
+- Not kaydı ağı beklemez: not hemen kaydedilir, ortak klasöre arkada gönderilir; ağ yoksa program açıkken dakikada bir yeniden denenir.
+- Bulgu listesi'nde Elle işaret filtresi: yalnız işaretlediğiniz bulgular (ör. yanlış alarmlar). İşaretli satırlarda etiketi görünür.
+- Notlar sekmesinde Kategori, Eleman türü ve metin filtresi: ör. eklediğiniz eksik sigortalar.
+- "Pano dışı olabilir" denen sıcak noktalar Bulgu listesi ve Çekimler'de filtrelenebilir.
+- Nasıl kullanılır: sorun işaretleme, notlar ve nerede aranacakları anlatıldı.
+- Programın GitHub adresi ileride değişirse güncelleme yeni adresten kendiliğinden sürer.
+
 ## 1.5.0 — 21.12.2026
 - Programın adı ThermalReporter. Ana sayfa bulgu özetidir: üstteki ThermalReporter yazısına tıklayınca açılır (ayrı Özet sekmesi kalktı).
 - Toplu rapor sekmesinin yeni adı Arşiv raporu; menüde ilk sırada. Bulgular sekmesi Raporlar'ın sağına geçti.

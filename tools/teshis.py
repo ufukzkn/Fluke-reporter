@@ -702,6 +702,10 @@ def gonder(dosya):
         print('git bulunamadı; günlüğü elle gönderin:', dosya); return
     print('\nGitHub\'a gönderiliyor (dal: teshis, yalnız bu günlük)...', flush=True)
     # Günlükler her zaman ÖZEL geliştirme reposuna gider (kurulum herkese açık dağıtım reposundan yapılmış olsa da)
+    if str(KOK) not in sys.path:
+        sys.path.insert(0, str(KOK))
+    import depo
+    GITHUB = depo.calisan(git) or depo.ADRESLER[0]   # deponun adı değişmiş olabilir
     REF = 'refs/fluke_teshis/teshis'
     git('fetch', '-q', GITHUB, f'+refs/heads/teshis:{REF}')
     var = git('rev-parse', '-q', '--verify', REF)[0] == 0

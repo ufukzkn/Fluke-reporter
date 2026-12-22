@@ -12,7 +12,7 @@ set "SIHIRBAZ=%~dp0Fluke_Reporter_Kurulum.ps1"
 if exist "%SIHIRBAZ%" goto calistir
 set "SIHIRBAZ=%TEMP%\Fluke_Reporter_Kurulum.ps1"
 echo Kurulum sihirbazi indiriliyor...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/ufukzkn/Fluke-reporter/main/Fluke_Reporter_Kurulum.ps1' -OutFile $env:SIHIRBAZ"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $ProgressPreference='SilentlyContinue'; foreach ($d in 'Fluke-reporter','ThermalReporter') { try { Invoke-WebRequest -UseBasicParsing ('https://raw.githubusercontent.com/ufukzkn/' + $d + '/main/Fluke_Reporter_Kurulum.ps1') -OutFile $env:SIHIRBAZ -ErrorAction Stop; exit 0 } catch { } }; exit 1"
 if errorlevel 1 (
   echo.
   echo Sihirbaz indirilemedi: internet ya da GitHub erisimi olmayabilir.
