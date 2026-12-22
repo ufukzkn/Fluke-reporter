@@ -28,6 +28,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import webbrowser
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,6 +37,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
+import pano_klasorle  # noqa: E402
 import termal_pilot as tp  # noqa: E402
 from toplu_rapor import pid_canli  # noqa: E402
 import toplu_rapor as tr  # noqa: E402
@@ -125,6 +127,25 @@ class _AlanKanon:
 
 
 ALAN_KANON = _AlanKanon()
+
+
+def _katla(x):
+    """SQL ifadesi: Türkçe büyük/küçük harf farkını kaldırır (SQLite'ın lower() ve LIKE'ı yalnız İngilizce harfleri bilir: "fırın"
+    yazınca "FIRIN" bulunmuyordu). I, İ, ı ve i aynı sayılır. Python işlevi bilerek yok, nedeni yukarıda (alan_esle notu)."""
+    for a, b in zip('İıÜÖŞĞÇ', 'iiüöşğç'):
+        x = f"replace({x},'{a}','{b}')"
+    return f'lower({x})'
+
+
+def metin_kosulu(metin, kolonlar):
+    """Arama kutusu → (SQL koşulu, değerler); boşsa (None, []). % ve _ joker değil, düz karakterdir."""
+    m = ' '.join(unicodedata.normalize('NFC', metin or '').replace('\u200b', '').replace('\ufeff', '').split())   # sekme, satır sonu, bölünmez boşluk da
+    if not m:
+        return None, []
+    return '(' + ' OR '.join(f"instr({_katla(k)}, {_katla('?')})>0" for k in kolonlar) + ')', [m] * len(kolonlar)
+
+
+SATIR_SINIR = 30000   # Bulgu listesi ve Çekimler en çok bu kadar satır döndürür; arayüz (arayuz.html SINIR) dolunca söyler
 
 ISLER_F = OUT / '_isler.json'
 DURUM_ONB = OUT / '_durum_onbellek.json'   # son arşiv taramasının sonucu: açılışta hemen gösterilir
@@ -225,14 +246,24 @@ def edge_temizle(neden):
     return d
 
 
-def edge_bekci(ara=600):
-    """Açılışta ve 10 dakikada bir: önceki sürümden, çökmeden ya da iptalden kalan Edge'ler birikmesin."""
+def edge_bekci(ara=600, bitis=90, bak=15):
+    """Açılışta, 10 dakikada bir ve her rapor üretiminden `bitis` sn sonra (biten, iptal edilen ya da çöken). Bekleme, Edge'in kendi
+    kapanması (15-40 sn) için; art arda biten klasörlerde süre baştan sayılır, temizlik son bitenden sonra bir kez çalışır."""
+    import edge_temizlik
+    once, is_sonu, tur = set(), None, 0.0
     while True:
         try:
-            edge_temizle('kendiliğinden')
+            simdi = edge_temizlik.uretenler(); t = time.monotonic()
+            if once - simdi:
+                is_sonu = t + bitis
+            once = simdi
+            if is_sonu and t >= is_sonu:
+                edge_temizle('rapor bitti'); is_sonu, tur = None, t + ara
+            elif t >= tur:
+                edge_temizle('kendiliğinden'); tur = t + ara
         except Exception as ex:  # noqa: BLE001
-            yavas_kaydet(f'EDGE temizliği yapılamadı: {type(ex).__name__}: {ex}')
-        time.sleep(ara)
+            yavas_kaydet(f'EDGE temizliği yapılamadı: {type(ex).__name__}: {ex}'); tur = time.monotonic() + ara
+        time.sleep(bak)
 
 
 def onbellek_bakim(guncel, ortak=None, gun=30, sinir=None, zorla=False):
@@ -859,6 +890,22 @@ def klasor_penceresi(baslik, baslangic):
     return None if r.returncode else (r.stdout or '').strip()
 
 
+def is2_penceresi(baslik, baslangic):
+    """IS2 dosyası seçme penceresi (birden çok): seçilen yollar, vazgeçilirse [], açılamazsa None."""
+    if ANA_PENCERE is not None:
+        try:
+            import webview
+            tur = webview.FileDialog.OPEN if hasattr(webview, 'FileDialog') else webview.OPEN_DIALOG
+            r = ANA_PENCERE.create_file_dialog(tur, directory=str(baslangic), allow_multiple=True, file_types=('Fluke IS2 (*.is2)',))
+            return [str(x) for x in r or []]
+        except Exception:  # noqa: BLE001
+            pass   # yedek: tkinter
+    kod = ('import tkinter as t, tkinter.filedialog as f, sys; r = t.Tk(); r.withdraw(); r.attributes("-topmost", 1); '
+           'print(*f.askopenfilenames(title=sys.argv[2], initialdir=sys.argv[1], filetypes=[("Fluke IS2", "*.is2")]), sep=chr(10))')
+    r = subprocess.run([PY, '-X', 'utf8', '-c', kod, str(baslangic), baslik], capture_output=True, text=True, encoding='utf-8')
+    return None if r.returncode else [x for x in (r.stdout or '').splitlines() if x.strip()]
+
+
 def calisanlar(d):   # bu çıktı klasöründe şu an toplu üretim yapan bilgisayarlar (15 dk yenilenmeyen kayıt bayat)
     out = []
     for f in (tr.sis(d) / '_calisanlar').glob('*.json') if (tr.sis(d) / '_calisanlar').is_dir() else []:
@@ -1091,13 +1138,27 @@ class State:
             w.append('o.sev=?'); v.append(s[1:])
         if a.get('tmin'):
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
-        if a.get('q'):
-            w.append("(d.pano LIKE ? OR d.ad LIKE ? OR o.aciklama LIKE ? OR d.yol LIKE ?)"); v += [f"%{a['q']}%"] * 4
+        k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'o.aciklama', 'd.yol'))
+        if k:
+            w.append(k); v += d
         sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
-               f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT 3000")
+               f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT {SATIR_SINIR}")   # envanterdeki toplamlar da eksiksiz listelensin
         return self.idx.q(sql, v)
+
+    def envanter(self, metin=''):
+        """Bulgular › Eleman envanteri: pano ve eleman türü başına adet. Sayılar Bulgu listesi'ndeki 'Elemanın kendisi' satırlarıdır
+        (aynı koşullar), böylece sayıya tıklayınca aynı sayıda satır gelir."""
+        ALAN_KANON.tazele(self.idx.db)
+        w, v = "o.tur!='_nokta'", []
+        k, d = metin_kosulu(metin, ('d.pano', 'd.ad', 'o.aciklama', 'd.yol'))
+        if k:
+            w += f' AND {k}'; v = d
+        r = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, d.pano, o.eleman, o.tur, COUNT(*) n, SUM(o.sev!='Normal') b FROM olcum o "
+                       f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {w} GROUP BY 1, 2, 3, 4, 5, 6", v)
+        a = self.idx.q("SELECT COUNT(*) n, SUM(hiza!='kabul') h FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]
+        return {'satir': [[x['grup'], x['alan'], x['alt'] or '', x['pano'], x['eleman'], x['n'], x['b']] for x in r], 'tur': {x['eleman']: x['tur'] for x in r}, 'cekim': a['n'], 'hizasiz': a['h'] or 0}
 
     def cekimler(self, a):
         w, v = ['1=1'], []
@@ -1125,8 +1186,9 @@ class State:
             w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
         elif a.get('sev') == 'yok':   # hiç bulgusu (İzle ve üstü) olmayan çekim
             w.append(f"COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),9)>2")
-        if a.get('q'):
-            w.append('(d.pano LIKE ? OR d.ad LIKE ? OR d.yol LIKE ?)'); v += [f"%{a['q']}%"] * 3
+        k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'd.yol'))
+        if k:
+            w.append(k); v += d
         # öne çıkanlar (ör. sunum örnekleri): ciktilar/_one_cikan.txt, satır başına bir sha; listede en üstte, ★ ile
         try:
             one = [x.strip() for x in (OUT / '_one_cikan.txt').read_text(encoding='utf-8').split() if x.strip()]
@@ -1138,7 +1200,7 @@ class State:
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
-               f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT 3000")
+               f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT {SATIR_SINIR}")
         return self.idx.q(sql, v)
 
     def ozet(self):
@@ -2604,6 +2666,142 @@ class State:
         ayar_yaz(cikti=None if p == self.root / 'RAPORLAR' else str(p))
         return {'ok': True, 'cikti': str(p)}
 
+    # -- pano listeleri ve klasörleme
+    def klas(self):
+        with self.lock:
+            if not hasattr(self, '_klas'):
+                self._klas = pano_klasorle.Is(); self._klas.hedef = ayar_oku().get('klasorle_hedef') or ''
+        if not self._klas.mesgul():
+            self._klas.liste_kok = str(self.root)
+        return self._klas
+
+    def panolar(self):
+        if not self.root.is_dir():
+            return {'satir': [], 'hata': 'Arşiv klasörü seçilmedi ya da ulaşılamıyor.'}
+        L = pano_klasorle.Listeler(self.root, OUT / '_pano_listeleri_ekran.json')
+        dur = {p.get('anahtar'): p for p in self.status}; out = []
+        for t, (g, adlar) in L.kod.items():
+            p = dur.get(f'{g}|{t}') or {}; b = L.bolge(t)
+            out.append({'kod': pano_klasorle.kod_yaz(t), 'ad': adlar, 'grup': tp.GROUPS[g], 'bolge': b,
+                        'bolge_ad': f'{b} · {rapor_index.tr_baslik(pano_klasorle.BOLGE[b])}' if b else '',
+                        'cekim': p.get('cekim', 0), 'pano': p.get('kod') if p.get('cekim') else ''})
+        return {'satir': out, 'sorun': L.sorun}
+
+    def klasorle(self, b):
+        """Klasörleme sayfasının işlemleri; kaynak dosyalar yalnız okunur."""
+        k = self.klas(); a = b.get('islem'); bas = self.root if self.root.is_dir() else pathlib.Path.home()
+        plan = {'arsiv': self.root if self.root.is_dir() else None, 'onbellek': OUT / '_pano_listeleri_ekran.json'}
+        if a in ('klasor', 'dosya', 'hedef'):
+            if k.mesgul():
+                raise ValueError('Klasörleme sürüyor; önce durdurun.')
+            if b.get('yol'):
+                y = [str(b['yol']).strip().strip('"')]
+            elif a == 'dosya':
+                y = is2_penceresi('Klasörlenecek IS2 dosyalarını seçin (Ctrl ile birden çok)', bas)
+            else:
+                y = klasor_penceresi('Çıktı klasörünü seçin' if a == 'hedef' else 'IS2 dosyalarının bulunduğu klasörü seçin',
+                                     k.hedef if a == 'hedef' and k.hedef and pathlib.Path(k.hedef).is_dir() else bas)
+                y = None if y is None else [y] if y else []
+            if y is None:
+                return {'hata': 'Seçme penceresi açılamadı; "Yolu yaz…" ile yapıştırın.'}
+            if not y:
+                return {'iptal': True}
+            y = [os.path.abspath(x) for x in y]
+            if a == 'hedef':
+                if not pathlib.Path(y[0]).is_dir():
+                    return {'hata': 'Klasör bulunamadı: ' + y[0]}
+                k.degis(hedef=y[0]); ayar_yaz(klasorle_hedef=y[0])
+            else:
+                yok = [x for x in y if not (pathlib.Path(x).is_dir() or (pathlib.Path(x).is_file() and x.lower().endswith('.is2')))]
+                if yok:
+                    return {'hata': 'Klasör ya da IS2 dosyası bulunamadı: ' + yok[0]}
+                k.degis(kaynak=list(dict.fromkeys(k.kaynak + y)))
+        elif a == 'cikar':
+            k.degis(kaynak=[x for x in k.kaynak if x != b['yol']] if b.get('yol') else [])
+        elif a == 'alt':
+            k.degis(alt=bool(b.get('alt')))
+        elif a == 'onizle':
+            k.onizle(**plan)
+        elif a == 'elle':
+            if not str(b.get('kod', '')).strip():
+                return {'hata': 'Pano kodunu yazın.'}
+            k.elle_yaz([int(n) for n in b.get('no') or []], str(b['kod']).strip()[:60], **plan)
+        elif a in ('yerlestir', 'geri'):   # kopyalandıktan sonra karar verilemeyenler klasöründe duranlar
+            if k.mesgul():
+                raise ValueError('Klasörleme sürüyor; önce bitmesini bekleyin.')
+            if a == 'geri':
+                n = pano_klasorle.geri_al(k.son); yavas_kaydet(f'KARARSIZ geri alındı: {n} dosya'); k.son = []; r = {'ok': True, 'n': n}
+            else:
+                if not str(b.get('kod', '')).strip():
+                    return {'hata': 'Pano kodunu yazın.'}
+                sec = set(b.get('yol') or []); og = [o for o in k.bek if o['yol'] in sec and not o['bozuk']]
+                if not og:
+                    return {'hata': 'Seçili çekim yok.'}
+                r = pano_klasorle.yerlestir(og, str(b['kod']).strip()[:60], self.liste(), plan['arsiv']); k.son = r['tasinan']
+                yavas_kaydet(f"KARARSIZ yerleştirildi: {len(r['tasinan'])} dosya → {r['yer']}" + (f" · {len(r['hata'])} hata" if r['hata'] else ''))
+            if self.root.is_dir() and any(pathlib.Path(o['kok']) == self.root for o in k.bek):
+                threading.Thread(target=self.refresh, daemon=True).start()
+            return r
+        elif a == 'kopyala':
+            def bitince(s):
+                yavas_kaydet(f"KLASÖRLEME bitti: {s['kopya']} dosya kopyalandı, {len(s['hata'])} hata → {k.hedef}")
+                h = pathlib.Path(k.hedef)
+                if s['kopya'] and self.root.is_dir() and (h == self.root or h.is_relative_to(self.root) or self.root.is_relative_to(h)):
+                    self.refresh()   # açık arşive eklendi: ekran güncellensin
+            k.kopyala(bitince)
+        elif a == 'durdur':
+            k.durdur()
+        elif a == 'ac':
+            h = pathlib.Path(k.hedef) / (pano_klasorle.KARAR if b.get('karar') else '')
+            if b.get('karar') and k.bek and not h.is_dir():
+                h = pathlib.Path(k.bek[0]['kok']) / pano_klasorle.KARAR
+            if not k.hedef and not b.get('karar') or not h.is_dir():
+                return {'hata': 'Klasör bulunamadı.'}
+            os.startfile(str(h))
+        else:
+            return {'hata': 'bilinmeyen işlem'}
+        return {'ok': True}
+
+    def klasor_deneme(self, b):
+        """Ayarlar › Bakım ve teşhis › Klasör denemesi: seçme pencereleri ve (ağdaki) klasöre yazma gerçekten çalışıyor mu."""
+        bas = self.root if self.root.is_dir() else pathlib.Path.home(); a = b.get('adim')
+        if a in ('klasor', 'dosya'):
+            t = time.time()
+            y = klasor_penceresi('Deneme için bir klasör seçin (ağdaki klasör olabilir)', bas) if a == 'klasor' else is2_penceresi('Deneme için birkaç IS2 dosyası seçin', bas)
+            ad = 'Klasör' if a == 'klasor' else 'Dosya'
+            s = f"{ad} seçme penceresi: " + ('HATA, açılamadı' if y is None else 'vazgeçildi' if not y else 'tamam' + (f' ({len(y)} dosya)' if a == 'dosya' else '')) + ('' if ANA_PENCERE is not None else ' · tarayıcı kipi')
+            yavas_kaydet(f'KLASÖR DENEMESİ {s} · {time.time() - t:.0f} sn')
+            return {'satir': [s], 'secilen': y or None}
+        d, ds = str(b.get('klasor') or ''), [str(x) for x in b.get('dosya') or [] if str(x).lower().endswith('.is2')]
+        if not pathlib.Path(d).is_dir() or not ds:
+            return {'hata': 'Klasör ya da IS2 dosyası seçilmedi.'}
+        r = pano_klasorle.deneme(d, ds)
+        for x in r:
+            yavas_kaydet('KLASÖR DENEMESİ ' + x)
+        return {'satir': r}
+
+    def liste(self):
+        return pano_klasorle.Listeler(self.root, OUT / '_pano_listeleri_ekran.json')
+
+    def bekleyenler(self):
+        """Karar verilemeyenler klasöründe duran çekimler: çıktı klasöründe ve açık arşivde."""
+        k = self.klas()
+        kok = {os.path.normcase(str(x)): str(x) for x in (k.hedef, self.root) if x and (pathlib.Path(x) / pano_klasorle.KARAR).is_dir()}
+        k.bek = pano_klasorle.bekleyen(kok.values(), self.liste()) if kok else []
+        return {'oge': k.bek, 'geri': len(k.son)}
+
+    def klasorle_foto(self, i, bek=False):   # karar verilemeyen çekimin görünür fotoğrafı (yoksa termal önizleme)
+        k = self.klas(); L = k.bek if bek else (k.plan or {}).get('oge') or []
+        if not 0 <= i < len(L):
+            return None
+        try:
+            with zipfile.ZipFile(L[i]['yol']) as z:
+                n = [x for x in z.namelist() if x.lower().endswith(('.jpg', '.jpeg'))]
+                n = [x for x in n if x.lower().startswith('images/main/')] or n
+                return tp.read_image(z, max(n, key=lambda x: z.getinfo(x).file_size))[0] if n else None
+        except Exception:  # noqa: BLE001
+            return None
+
     def arsiv_degis(self, yol, sec):
         if sec:
             yol = klasor_penceresi('Termal görüntülerin (IS2) bulunduğu klasörü seçin', self.root if self.root.is_dir() else pathlib.Path.home())
@@ -2700,6 +2898,17 @@ def make_handler(st):
                 return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor, 'tarama': st.tarama_bilgi()})
             if p == '/api/ara':
                 return self.js(st.ara(a))
+            if p == '/api/panolar':
+                return self.js(st.panolar())
+            if p == '/api/klasorle':
+                return self.js(st.klas().durum())
+            if p == '/api/klasorle/bekleyen':
+                return self.js(st.bekleyenler())
+            if p == '/api/klasorle/foto':
+                b = st.klasorle_foto(int(a.get('i', -1)), a.get('b') == '1')
+                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'no-store'}) if b else self.send(404, '{"hata":"yok"}')
+            if p == '/api/envanter':
+                return self.js(st.envanter(a.get('q', '')))
             if p == '/api/secenek':
                 ALAN_KANON.tazele(st.idx.db)
                 q = st.idx.q
@@ -2727,6 +2936,13 @@ def make_handler(st):
             if p == '/api/cimg':
                 b = st.cimg(a.get('sha', ''), a.get('t', 'v'), a.get('ayd') == '1')
                 return self.send(200, b, 'image/jpeg', {'Cache-Control': 'max-age=600'}) if b else self.send(404, '{"hata":"yok"}')
+            if p == '/api/ornek':   # eleman envanteri kartlarının örnek fotoğrafları
+                import ornek_foto
+                return self.js(ornek_foto.durum(st.idx, lambda s: st.cimg(s, 'v'), st.root))
+            if p == '/api/ornek/foto':
+                import ornek_foto
+                f = ornek_foto.D / f"{re.sub('[^a-z_]', '', a.get('tur', ''))}_{int(a.get('i', 0))}.jpg"
+                return self.send(200, f.read_bytes(), 'image/jpeg') if f.is_file() else self.send(404, '{"hata":"yok"}')
             if p == '/api/dimg':
                 b = st.dimg(a.get('sha', ''), a.get('t', 'v'))
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
@@ -2888,6 +3104,13 @@ def make_handler(st):
                 if body.get('tek'):   # Raporlar sekmesinin (toplu olmayan) çıktı klasörü
                     return self.js(st.tek_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan'))))
                 return self.js(st.cikti_degis(body.get('yol'), bool(body.get('sec')), bool(body.get('varsayilan')), body.get('yapi')))
+            if self.path == '/api/klasor-deneme':
+                return self.js(st.klasor_deneme(body))
+            if self.path == '/api/klasorle':
+                try:
+                    return self.js(st.klasorle(body))
+                except ValueError as ex:
+                    return self.js({'hata': str(ex)})
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
             if self.path == '/api/toplu/toparla':   # {mod, plan:true} → yapılacaklar; {mod} → uygula (arayüz onay aldıktan sonra)

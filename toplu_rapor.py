@@ -471,18 +471,36 @@ def yaz_atomik(yol, metin):   # önce geçici ad, sonra tek hamlede asıl ad: ok
 
 
 def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin klasör ağaçları)
-    s = str(pathlib.Path(p).resolve())
-    return '\\\\?\\' + s if os.name == 'nt' and len(s) > 240 and not s.startswith('\\\\') else s
+    try:
+        s = str(pathlib.Path(p).resolve())
+    except OSError:   # ağdaki 260 karakterden uzun yolu Windows çözemiyor (WinError 58)
+        s = os.path.abspath(p)
+    if os.name != 'nt' or len(s) <= 240 or s.startswith('\\\\?\\'):
+        return s
+    return '\\\\?\\UNC\\' + s[2:] if s.startswith('\\\\') else '\\\\?\\' + s   # ağ yolu \\sunucu\pay → \\?\UNC\sunucu\pay
 
 
 KOPYA_NEDEN = threading.local()
 
 
-def kopyala_atomik(kaynak, hedef_dosya):
+def kopyala_atomik(kaynak, hedef_dosya, ustune=True, deneme=12):
     """Ortak klasöre önce geçici adla kopyalar, sonra yerine koyar. Ağ kısa süre koparsa (VPN) ≈2 dk boyunca yeniden dener.
-    Başarısızsa False; nedeni KOPYA_NEDEN.metin."""
+    Başarısızsa False; nedeni KOPYA_NEDEN.metin. ustune=False: hedefte aynı adlı dosya varsa dokunmaz, False döner."""
     tmp = uzun(hedef_dosya.with_name(hedef_dosya.name + '.yaziliyor'))
-    for i in range(12):
+    if not ustune:   # IS2 klasörleme: tek deneme; ağ kopmasını çağıran bekler (binlerce dosyada her biri 2 dk beklemesin)
+        try:
+            shutil.copy2(uzun(kaynak), tmp)
+            if os.path.getsize(tmp) != os.path.getsize(uzun(kaynak)):
+                raise OSError('kopya eksik')
+            os.rename(tmp, uzun(hedef_dosya)); return True   # Windows'ta hedef varsa hata verir
+        except OSError as e:
+            KOPYA_NEDEN.metin = 'hedefte bu adla yeni bir dosya var; yeniden önizleyin' if isinstance(e, FileExistsError) else e.strerror or str(e)
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            return False
+    for i in range(deneme):
         try:
             shutil.copy2(kaynak, tmp); break
         except OSError as e:

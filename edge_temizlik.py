@@ -26,6 +26,21 @@ def sahip_yaz(prof):
         pass
 
 
+def uretenler():
+    """Şu an çalışan rapor süreçleri (tek rapor ve arşiv raporu): {(pid, başlangıç)}."""
+    import psutil
+    out = set()
+    for p in psutil.process_iter(['name', 'create_time']):
+        if (p.info['name'] or '').lower().startswith('python'):
+            try:
+                c = ' '.join(p.cmdline())
+            except (psutil.Error, OSError):
+                continue
+            if any(k in c for k in URETEN):
+                out.add((p.pid, p.info['create_time']))
+    return out
+
+
 def _sahip_canli(prof, baslangic, uretenler):
     import psutil
     try:

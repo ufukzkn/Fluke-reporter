@@ -3,6 +3,33 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.0 — 22.12.2026
+- Eleman envanteri'ne fotoğraflı kartlar geldi: her eleman türü için örnek fotoğraflar, sayılar ve bulunduğu bütün alanlar. Ağaç altında olduğu gibi duruyor (gruba ya da elemana göre).
+- Panosuna karar verilemeyen çekimler kopyalandıktan sonra da programdan yerleştirilir: IS2 klasörle sayfasında fotoğrafa bakıp panoyu yazın, çekim o panonun klasörüne taşınır. Geri alınabilir.
+- Sonuç sayısı artık filtrelerin hemen altında yazar: Bulgu listesi, Çekimler, Eleman envanteri, Notlar, Pano listesi ve klasör aramaları.
+- Bulgu listesi'nde "Bulgusu olmayanları da göster" düğmesi eleman türü seçmeden de görünür.
+- Aramaya yapıştırılan metnin başındaki, sonundaki ve arasındaki fazla boşluklar sayılmaz (bütün aramalarda).
+- IS2 klasörle ağdaki klasörde daha hızlı ve dayanıklı: ağ kısa süre koparsa bekler, daha önce kopyalananları baştan okumaz, çok uzun yollara yazabilir.
+- Kameranın bozuk kaydettiği ölçüm satırı düzeltildiyse çekim sayfasında açıkça yazar; Çekimler'de Görüntü sorunu filtresinden bulunur.
+- Ayarlar › Bakım ve teşhis'e Klasör denemesi eklendi: seçme pencerelerini ve ağdaki klasöre yazmayı dener.
+
+## 1.6.1 — 22.12.2026
+- Bulgu listesi, Çekimler ve Eleman envanteri araması büyük/küçük harfe takılmaz: "fırın" yazınca FIRIN da bulunur; baştaki ve sondaki boşluklar sayılmaz.
+- Yavaş bağlantıda geç gelen yanıt başka bir sayfanın ya da yeni aramanın üstüne yazılmaz.
+- Arşiv raporu üretim sürerken baştan çizilmez: titreme gitti, işlemci yüzdesi yazılırken kutu kapanmaz, açılan listeler açık kalır.
+- Sayfa yüklenemezse boş ekran ya da "bulunamadı" yerine neden ve Yeniden dene düğmesi çıkar.
+- Çekimler listesi de artık 3.000 satırda kesilmez; 30.000 satırı aşan liste bunu sayfa sayacında yazar.
+
+## 1.6.0 — 22.12.2026
+- Pano listeleri sekmesi eklendi: Excel'lerdeki bütün panolar tek listede; hiç çekimi olmayanlar ve aynı kodu paylaşan panolar süzülebilir.
+- IS2 klasörle: dağınık IS2 dosyalarını QR kodlarına göre grup / bölge / pano klasörlerine kopyalar. Klasör, alt klasörleriyle birlikte ya da tek tek dosya seçilebilir; önce önizleme gösterir. Kaynak dosyalara dokunmaz, var olan dosyanın üstüne yazmaz.
+- Panosuna karar verilemeyen çekimler "00-KARAR VERİLEMEYENLER" klasöründe toplanır ve nedeniyle birlikte uyarılır; isterseniz kopyalamadan önce pano kodunu elle yazabilirsiniz.
+
+## 1.5.6 — 22.12.2026
+- Bulgular'a Eleman envanteri sekmesi eklendi: hangi grupta ve alanda hangi elemandan kaç tane olduğunu ağaç olarak gösterir, sayıya tıklayınca liste açılır.
+- Bulgu listesi'nde eleman türü seçilince bulgusu olmayanlar da tek düğmeyle gösterilir; liste artık 3.000 satırda kesilmez.
+- Kalan Edge temizliği her rapor üretiminden 1–2 dakika sonra da çalışır.
+
 ## 1.5.5 — 22.12.2026
 - PDF için açılan görünmez Edge'lerden geride kalanlar açılışta ve 10 dakikada bir kendiliğinden kapatılır. Elle kapatmak için: Ayarlar › Bakım ve teşhis › Kalan Edge'leri kapat ya da tools\Kalan_Edge_Kapat.cmd.
 - İşlemci kullanımı: %80 ve %30 eklendi, istediğiniz yüzde elle yazılabilir; Bulgular'dan rapor üretirken de seçilir.
