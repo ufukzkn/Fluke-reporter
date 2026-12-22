@@ -2976,14 +2976,23 @@ class State:
 
     def klasor_deneme(self):
         """Ayarlar › Bakım ve teşhis › Klasör denemesi: açık arşivden kendi seçtiği 5 çekimle okuma, yazma, silme gerçekten çalışıyor mu.
-        Arşivin RAPORLAR klasöründe (tarama oraya bakmaz) geçici bir alt klasör açar ve geri siler; IS2'lere dokunmaz."""
+        Raporların yazıldığı klasörde geçici bir alt klasör açar ve geri siler; IS2'lere dokunmaz."""
         if not self.secili or not self.root.is_dir():
             return {'hata': 'Arşiv klasörüne ulaşılamıyor: ' + str(self.root)}
         t = time.time(); yol = [c[0] for c in getattr(self, '_cek', [])]
         if not yol:
             return {'hata': 'Arşiv henüz taranmadı; tarama bitince yeniden deneyin.'}
-        yer = self.root / 'RAPORLAR'; yer = yer if yer.is_dir() else self.cikti_kok()
+        yer = self.cikti_kok(); yeni = not yer.exists()   # raporların gerçekten yazıldığı klasör
+        try:
+            yer.mkdir(exist_ok=True)
+        except OSError as e:
+            return {'hata': f'Rapor klasörü açılamadı ({yer}): {e.strerror or e}'}
         r = pano_klasorle.deneme(yer, [str(self.root / yol[i * (len(yol) - 1) // 4]) for i in range(5)] if len(yol) > 4 else [str(self.root / y) for y in yol])
+        if yeni:
+            try:
+                yer.rmdir()
+            except OSError:
+                pass
         iyi = not any('HATA' in x or 'silinemedi' in x for x in r)
         r.insert(0, f'Sonuç: {"sorun yok, okuma ve yazma çalışıyor" if iyi else "HATA var, kırmızı satıra bakın"} ({time.time() - t:.0f} sn)')
         for x in r:
@@ -2994,6 +3003,8 @@ class State:
         """Ayarlar › Bakım › Önbelleği sil: bu bilgisayardaki bütün görüntüler. Analiz sonuçları kalır (yeniden analiz ayrı düğme)."""
         if self._is_suruyor():
             return {'hata': 'Rapor üretimi sürüyor; bitince yeniden deneyin.'}
+        if not self.secili or not self.root.is_dir():
+            return {'hata': 'Arşive ulaşılamıyor. Görüntüler arşivdeki çekimlerden yeniden çıkarıldığı için şimdi silinmedi; bağlantı gelince deneyin.'}
         from rapor_index import CACHE
         n = b = 0
         for f in CACHE.glob('*/*/*.jpg'):
@@ -3506,14 +3517,17 @@ def make_handler(st):
                 else:
                     rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
                 paylasim = paylas()
-                n = 0
+                n = kalan = 0
                 for r in st.idx.q('SELECT ad FROM rapor'):
                     if (OUT / r['ad'] / 'rapor.json').exists():
-                        subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--yeniden', str(OUT / r['ad'])], cwd=ROOT, capture_output=True)
-                        n += 1
+                        p = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--yeniden', str(OUT / r['ad'])], cwd=ROOT, capture_output=True)
+                        if p.returncode:
+                            kalan += 1; yavas_kaydet(f"EŞİK rapor yenilenemedi {r['ad']}: " + p.stderr.decode('utf-8', 'replace').strip()[-300:])
+                        else:
+                            n += 1
                 olcum_tazele(zorla=True)   # Özet/Bulgular sayıları da yeni eşiklerle (yalnız raporlardaki çekimler değil)
                 st.refresh()
-                return self.js({'mesaj': f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).' + paylasim})
+                return self.js({'mesaj': f'Kaydedildi; {n} rapor yeni eşiklerle yeniden üretildi (PDF/Excel/HTML, IS2 okunmadan).' + (f' {kalan} rapor yenilenemedi, eski eşiklerle duruyor; Raporlar sayfasından yeniden üretin.' if kalan else '') + paylasim})
             self.send(404, '{"hata":"yok"}')
     return H
 

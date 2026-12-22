@@ -579,7 +579,7 @@ def parca_imza(root, uyeler):
 def ad_degisen(x, im):
     """Kayıttaki rapora göre değişen ad parçaları: 'liste' (pano listesi) ve/veya 'secim' (uygulamada seçilen pano)."""
     e = x.get('im') or {}; out = []
-    if e.get('liste') and im['liste'] and e['liste'] != im['liste']:   # eski kayıtta / liste okunamayınca bilinmez: değişmiş sayılmaz
+    if 'liste' in e and im['liste'] and e['liste'] != im['liste']:   # eski kayıtta yok ya da liste şimdi okunamıyor: değişmiş sayılmaz; kayıtta boş: üretilirken okunamamıştı
         out.append('liste')
     if e.get('secim', '') != im['secim']:
         out.append('secim')

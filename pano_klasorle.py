@@ -423,7 +423,7 @@ def deneme(klasor, dosyalar):
         out.append('İçerik denetimi: ' + ('tamam' if all(_ozet(a) == _ozet(b) for a, b in zip(dosyalar, yazilan)) else 'HATA, kopya farklı'))
         out.append('Üstüne yazmama: ' + ('HATA, üstüne yazdı' if tr.kopyala_atomik(dosyalar[0], yazilan[0], ustune=False) else 'tamam'))
         y = yazilan[0].with_name('tasindi.is2'); os.rename(yazilan[0], y); yazilan[0] = y; out.append('Ad değiştirme: tamam')
-        L = [qr_oku(p) for p in yazilan]; out.append(f'Karekod okuma: {sum(1 for q, e in L if q and not e)} / {len(L)} çekimde pano kodu okundu' + ''.join('; ' + e for _, e in L if e))
+        L = [qr_oku(p) for p in yazilan]; out.append(f'Karekod okuma: {sum(1 for q, e in L if q and not e)} / {len(L)} çekimde pano kodu okundu' ); out += [f'HATA çekim dosyası: {Path(p).name}: {e}' for p, (_, e) in zip(dosyalar, L) if e]
     except OSError as e:
         out.append(f'HATA: {e.strerror or e}')
     finally:   # yalnız bu denemenin yazdıkları

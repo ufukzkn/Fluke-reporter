@@ -52,5 +52,43 @@ class Saat(unittest.TestCase):
             self.assertEqual(pc('dogru', 0, 'YENI'), 'YENI'); self.assertEqual(pc('ileri', 600, None), 'YENI')
 
 
+class Tarama173(unittest.TestCase):
+    """1.7.3 hata taramasında bulunanlar."""
+
+    def test_yeniden_goruntu_yoksa_rapora_dokunmaz(self):
+        import fluke_rapor as fr
+        with tempfile.TemporaryDirectory() as t:
+            out = pathlib.Path(t); ham = json.dumps({'kaynaklar': ['a/b.IS2'], 'meta': {'kok': t}}); (out / 'rapor.json').write_text(ham, encoding='utf-8')
+            idx = mock.Mock(); idx.q.return_value = [{'sha': 'ff' * 32, 'yol': 'a/b.IS2'}]
+            with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build') as b, mock.patch.object(fr, 'cache_dir', return_value=out / 'yok'):
+                self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()
+                with mock.patch.object(fr, 'gorsel_tamamla') as g:
+                    fr.rerender(t); g.assert_called_once(); b.assert_called_once()
+            self.assertEqual((out / 'rapor.json').read_text(encoding='utf-8'), ham)
+
+    def _arsiv(self, k):
+        from openpyxl import Workbook
+        d = k / '01-PANO LİSTELERİ'; d.mkdir(parents=True)
+        for ad, kod in (('Ü2 PANO KODLARI', 'Ü2-07001'), ('Ü4 PANO KODLARI', 'OCT-07001')):
+            w = Workbook(); w.active.append(['PANO ADI', 'PANO KISA KOD']); w.active.append(['PRES', kod]); w.save(d / f'{ad}.xlsx')
+        return d
+
+    def test_liste_onbellegi(self):
+        import shutil
+        import termal_pilot as tp
+        with tempfile.TemporaryDirectory() as t:
+            k = pathlib.Path(t); d = self._arsiv(k / 'asil'); o = k / 'o.json'; shutil.copytree(k / 'asil', k / 'kopya', copy_function=shutil.copy2)
+            tam = tp.load_catalogues(k / 'asil', [], onbellek=o); self.assertEqual(len(tam), 2)
+            x = json.loads(o.read_text(encoding='utf-8')); x.pop('surum'); x['books'].popitem(); o.write_text(json.dumps(x), encoding='utf-8')
+            self.assertEqual(len(tp.load_catalogues(k / 'asil', [], onbellek=o)), 2)   # eski sürümün eksik kaydı bir kez yeniden okunur
+            tp.load_catalogues(k / 'kopya', [], onbellek=o); (d / 'Ü4 PANO KODLARI.xlsx').write_bytes(b'bozuk')
+            self.assertEqual(len(tp.load_catalogues(k / 'asil', [], onbellek=o)), 2)   # son yazan yerel kopyaydı; yedek yine kullanılır
+
+    def test_liste_okunamadan_uretilen_rapor_eski(self):
+        with mock.patch.object(ps, 'kapsam', return_value={'liste': 'x', 'secim': ''}):
+            self.assertFalse(ri._adlar_ayni({'liste': '', 'secim': ''}, 'k', [])); self.assertTrue(ri._adlar_ayni({}, 'k', [])); self.assertTrue(ri._adlar_ayni({'liste': 'x'}, 'k', []))
+        self.assertEqual(tr.ad_degisen({'im': {'liste': ''}}, {'liste': 'x', 'secim': ''}), ['liste']); self.assertEqual(tr.ad_degisen({'im': {}}, {'liste': 'x', 'secim': ''}), [])
+
+
 if __name__ == '__main__':
     unittest.main()

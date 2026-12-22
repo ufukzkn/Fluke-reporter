@@ -147,7 +147,7 @@ def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
         try:
             dirs = [p for p in liste_koku(root).iterdir() if p.is_dir() and p.name.startswith('01')]
             imza = sorted([str(f), f.stat().st_size, f.stat().st_mtime] for d in dirs for f in d.glob('*.xlsx'))
-            if o.get('kok') == str(root) and o.get('imza') == imza:
+            if o.get('surum') == 2 and o.get('kok') == str(root) and o.get('imza') == imza:   # surum: 1.7.2 öncesi eksik liste yazabiliyordu
                 return {k: ac(b) for k, b in o['books'].items()}
         except Exception:  # noqa: BLE001
             imza = None
@@ -155,17 +155,24 @@ def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
     okunamayan = [token(Path(d['yol']).stem) for d in diagnostics[n:] if d['durum'] == LISTE_OKUNAMADI]
     if okunamayan:
         try:
-            if liste_koku(Path(o['kok'])) == liste_koku(root):
+            if liste_koku(Path(o['kok'])) == liste_koku(root) or _ayni_listeler(o.get('imza'), root, okunamayan):
                 books.update({k: ac(o['books'][k]) for k in okunamayan if k not in books and k in o['books']})
         except (KeyError, OSError, TypeError):
             pass
     elif onbellek and imza is not None:
         try:
-            Path(onbellek).write_text(json.dumps({'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
+            Path(onbellek).write_text(json.dumps({'surum': 2, 'kok': str(root), 'imza': imza, 'books': {k: {t: sorted(v) for t, v in b.items()} for k, b in books.items()}},
                                                  ensure_ascii=False), encoding='utf-8')
         except Exception:  # noqa: BLE001
             pass
     return books
+
+
+def _ayni_listeler(imza, root, haric):
+    """Önbellek arşivin yerel kopyasından yazılmış olabilir (yol farklı): okunabilen Excel'lerin ad ve boyutları aynıysa aynı listelerdir."""
+    f = {(Path(p).name, b) for p, b, _ in imza or () if token(Path(p).stem) not in haric}
+    g = {(x.name, x.stat().st_size) for d in liste_koku(root).iterdir() if d.is_dir() and d.name.startswith('01') for x in d.glob('*.xlsx') if token(x.stem) not in haric}
+    return bool(f) and f == g
 
 
 def _load_catalogues(root, diagnostics):

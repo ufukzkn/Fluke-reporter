@@ -304,7 +304,7 @@ def _adlar_ayni(eski, kok, yollar):
         return True
     import pano_secim
     y = pano_secim.kapsam(kok, yollar); e = eski or {}
-    return e.get('secim', '') == y['secim'] and (not e.get('liste') or not y['liste'] or e['liste'] == y['liste'])
+    return e.get('secim', '') == y['secim'] and ('liste' not in e or not y['liste'] or e['liste'] == y['liste'])   # boş: üretilirken liste okunamamıştı, adlar eksik olabilir
 
 
 def _elle_kapsam(kok, yollar):

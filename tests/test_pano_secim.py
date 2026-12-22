@@ -168,11 +168,11 @@ class Dosya(unittest.TestCase):
             d = pathlib.Path(t) / 'ab' / 'abc'; d.mkdir(parents=True)
             for n in ('v.jpg', 't.jpg', 'analiz.json', 'analiz_hizli.json'):
                 (d / n).write_bytes(b'x' * 10)
-            st = mock.Mock(); st._is_suruyor.return_value = False
+            st = mock.Mock(); st._is_suruyor.return_value = False; st.secili = True; st.root = pathlib.Path(t)
             with mock.patch.object(ri, 'CACHE', pathlib.Path(t)), mock.patch.object(arayuz, 'yavas_kaydet'):
                 r = arayuz.State.onbellek_sil(st); self.assertEqual(r['n'], 2)
                 self.assertEqual(sorted(x.name for x in d.iterdir()), ['analiz.json', 'analiz_hizli.json'])
-                st._is_suruyor.return_value = True; self.assertIn('hata', arayuz.State.onbellek_sil(st))
+                st.root = pathlib.Path(t) / 'yok'; self.assertIn('hata', arayuz.State.onbellek_sil(st)); st._is_suruyor.return_value = True; self.assertIn('hata', arayuz.State.onbellek_sil(st))
 
 
 if __name__ == '__main__':

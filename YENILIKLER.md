@@ -8,6 +8,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Pano listeleri sayfasından Excel açılabilir ya da Excel'lerin klasörüne gidilebilir.
 - Eleman envanteri her açılışta fotoğraflı kartlarla başlar; ağaç görünümleri yanındaki düğmelerdedir. "Toplam" satırı sayfayı sağa taşırmaz.
 - Saati yanlış olan bir bilgisayarda yapılan pano seçimi, sonradan yapılan doğru seçimin yerine geçmez.
+- Eşik değişince yenilenemeyen raporlar bozulmaz, eski haliyle kalır ve sayısı söylenir. Silinmiş görüntüler gerekirse çekim dosyasından geri çıkarılır.
+- Pano listesi Excel'i okunamadığı için adsız çıkan raporlar, liste okunabilince kendiliğinden yenilenecekler arasına girer.
 
 ## 1.7.3 — 22.12.2026
 - Eleman envanterinde "Görünüm" menüsü geri geldi: fotoğraflı kartlar, gruba göre ağaç, elemana göre ağaç. Ağaç artık kartların altında değil, seçilince sayfanın başında açılır.

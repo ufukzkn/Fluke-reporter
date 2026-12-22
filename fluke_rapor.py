@@ -1629,7 +1629,8 @@ def _make_pdf_tek(out, base):
 
 
 def rerender(out):
-    """Raporu önbellekteki analizlerden güncel eşiklerle yeniden üretir (IS2 okunmaz)."""
+    """Raporu önbellekteki analizlerden güncel eşiklerle yeniden üretir (IS2 yalnız önbellekten silinmiş görüntüler için okunur).
+    Görüntüler tamamlanamıyorsa rapora hiç dokunulmaz: build eski rapor.json'u baştan siliyor."""
     out = pathlib.Path(out).resolve(); d = json.loads((out / 'rapor.json').read_text(encoding='utf-8'))
     idx = Index(); items = []
     for yol in d.get('kaynaklar', []):
@@ -1640,6 +1641,11 @@ def rerender(out):
     if not items:
         raise SystemExit('Bu rapor eski biçimde (önbellek yok); kaynak klasörle yeniden üretin.')
     m = d['meta']
+    for row, _ in items:
+        try:
+            gorsel_tamamla(row['sha'], pathlib.Path(m.get('kok') or '.') / row['yol'])
+        except Exception as e:  # noqa: BLE001
+            raise SystemExit(f"Çekim görüntüsü hazırlanamadı ({row['yol']}: {e}); rapor değiştirilmedi.") from e
     if m.get('kaynak_yollar'):
         m['imza'] = imza(m['kaynak_yollar'], m.get('model_anahtari', ''), pathlib.Path(m['kok']) if m.get('kok') else None)
     build(out, items, m, idx)
