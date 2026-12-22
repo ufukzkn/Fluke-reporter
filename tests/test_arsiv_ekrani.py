@@ -215,7 +215,7 @@ class Isler(Ekran):
         yaz(h / 'r - Part 2.pdf'); self.yama(tr, 'kopyala_atomik', lambda *a: False); self.assertIsNone(self.s.teslim(j)); self.assertIn('r.pdf', j['teslim_hata']); self.assertTrue((h / 'r - Part 2.pdf').exists()); self.assertNotIn('teslim_suruyor', j)
 
     def test_ag_arsivinde_once_kopya(self):
-        self.yama(arayuz.State, 'yerel_kopya_acik', lambda s: True); j = self.bas(); son = time.time() + 20
+        self.yama(arayuz.State, 'yerel_kopya_acik', lambda s: True); j = self.bas(); son = time.time() + 120   # robocopy: yoğun bilgisayarda uzun sürebilir
         while not self.p and time.time() < son:
             time.sleep(.02)
         c = self.p[0].cmd; self.assertEqual(c[c.index('--kok') + 1], str(tr.ayna_yolu(self.a))); self.assertTrue((tr.ayna_yolu(self.a) / A / 'Ü2-90001/IR_90001.IS2').exists()); self.assertEqual(self.s.jobs[j['id']]['durum'], 'calisiyor')

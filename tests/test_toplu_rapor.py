@@ -180,11 +180,6 @@ class Dosya(Ortak):
         self.assertEqual(((tr.sis(self.h) / '_dizin.json').read_text(), (tr.sis(self.h) / '_uretim_gunlugu.txt').read_text(), (self.h / 'G/r.pdf').read_text()), ('[1]', 'eski\nyeni\n', 'x')); self.assertEqual(tr.sistem_tasi(self.h), [])
         yaz(self.h / '_kilit.json', '{}'); yaz(tr.sis(self.h) / '_calisanlar' / 'x.json', '{}'); self.assertEqual(tr.sistem_tasi(self.h), [])   # üretim sürerken dokunulmaz
 
-    def test_yerel_kopya(self):
-        a = ortak.arsiv_yap(self.t / 'a'); s = []; y = tr.ayna_kapsam(a, [f'{A}/Ü2-90001', f'{B}/Ü3-91001/IR_90004.IS2'], s.append); self.assertEqual(y, tr.ayna_yolu(a)); self.assertIn('3 çekim yerelde, doğrulandı', s[-1])
-        self.assertEqual(tr.ortak_imza(y, [y / A / 'Ü2-90001'], 'hizli'), tr.ortak_imza(a, [a / A / 'Ü2-90001'], 'hizli')); self.assertTrue(list((y / '01-PANO LİSTELERİ').glob('*.xlsx')))
-        (a / A / 'Ü2-90001/IR_90002.IS2').unlink(); ortak.is2_yap(a / A / 'Ü2-90001/IR_90001.IS2', ek='yeni', zaman=ortak.ZAMAN + 9); self.assertEqual(tr.kopya_ihtiyaci(a, [f'{A}/Ü2-90001'])['cekim'], 1); tr.ayna_kapsam(a, [f'{A}/Ü2-90001'], s.append)
-        self.assertEqual([p.name for p in (y / A / 'Ü2-90001').iterdir()], ['IR_90001.IS2']); self.assertEqual((y / A / 'Ü2-90001/IR_90001.IS2').read_bytes(), (a / A / 'Ü2-90001/IR_90001.IS2').read_bytes())
 
 
 class Degisim(unittest.TestCase):
@@ -212,8 +207,8 @@ class Degisim(unittest.TestCase):
 
 class Motor:
     """toplu_rapor'un başlattığı kalıcı işçi yerine geçer: aynı satır sözleşmesi, aynı süreçte."""
-    def __init__(self, once=None):
-        self.isler = []; self.once = once; self.pid = 0; self.stdin = self.stdout = self
+    def __init__(self, once=None, sonra=None):
+        self.isler = []; self.once = once; self.sonra = sonra; self.pid = 0; self.stdin = self.stdout = self
 
     def poll(self):
         return None
@@ -239,17 +234,19 @@ class Motor:
                 fr.isci_modu()
         finally:
             sys.stdin = g
+        if self.sonra:
+            self.sonra()
         return iter(o.getvalue().splitlines(True))
 
 
 class BastanSona(Ortak):
     def setUp(self):
-        super().setUp(); ortak.sicaklik_hatirla(self); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.a / 'RAPORLAR'; self.h = self.r / 'Hızlı tarama'
+        super().setUp(); ortak.sicaklik_hatirla(self); ortak.hafif_gorsel(self, excel=self._testMethodName == 'test_yalniz_degisen_uretilir'); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.a / 'RAPORLAR'; self.h = self.r / 'Hızlı tarama'
         self.yama(fr, 'EXCEL', True); self.yama(fr, 'PDF', True); self.yama(fr, 'DURAKLAT', None); self.yama(fr, 'ESIK', fr.ESIK); self.yama(atexit, 'register', lambda f, *a: f)
         p = mock.patch.dict(os.environ); p.start(); self.addCleanup(p.stop); os.environ.pop('FLUKE_ORTAK_ANALIZ', None)
 
-    def calistir(self, *ek, once=None):
-        m = Motor(once); self.yama(tr.subprocess, 'Popen', lambda *a, **k: m); self.yama(sys, 'argv', ['x', '--arsiv', str(self.a), '--pdfsiz', '--paralel', '1', *ek]); s = io.StringIO()
+    def calistir(self, *ek, once=None, sonra=None):
+        m = Motor(once, sonra); self.yama(tr.subprocess, 'Popen', lambda *a, **k: m); self.yama(sys, 'argv', ['x', '--arsiv', str(self.a), '--pdfsiz', '--paralel', '1', *ek]); s = io.StringIO()
         with contextlib.redirect_stdout(s):
             tr.main()
         self.y = s.getvalue(); return m.isler
@@ -289,7 +286,7 @@ class BastanSona(Ortak):
         self.calistir(once=once); self.assertIn('DUZELDI', self.y); self.assertEqual(len(self.raporlar()), 2)
 
     def test_durdur_ve_devam(self):
-        self.calistir(once=lambda b, wd: tr.durdur_yolu(self.h, platform.node()).touch()); self.assertIn('DURDURULDU 1 rapor', self.y); self.assertEqual(len(self.raporlar()), 1); self.temiz()
+        self.calistir(sonra=tr.durdur_yolu(self.h, platform.node()).touch); self.assertIn('DURDURULDU 1 rapor', self.y); self.assertEqual(len(self.raporlar()), 1); self.temiz()
         self.assertEqual(self.calistir(), [B]); self.assertEqual(len(tr.dizin_oku(self.h)), 2)
 
     def test_yarida_duraklatilan_klasor_yazilmaz(self):

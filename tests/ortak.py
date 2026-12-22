@@ -6,8 +6,10 @@ import io
 import json
 import os
 import pathlib
+import sqlite3
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from unittest import mock
@@ -85,6 +87,21 @@ def sicaklik_hatirla(test):
 _COZULEN = {}
 
 
+def hafif_gorsel(test, excel=False):
+    """Rapor görselleri 8×8, Excel tek satır: içeriği denenmeyen testlerde çizim ve dosya beklenmesin
+    (virüs tarayıcısı yeni yazılan her dosyanın ilk okunuşunu ≈0,1 sn geciktiriyor)."""
+    import fluke_rapor
+    from PIL import Image
+    im = Image.new('RGB', (8, 8), 'red')
+
+    def ciz(an, sha, d, ad):
+        for u in 'vt':
+            im.save(d / f'{ad}_{u}.jpg')
+        return im
+    test.yama(fluke_rapor, 'draw', ciz); test.yama(fluke_rapor, '_src', lambda out, ad, gomulu: ad)
+    excel or test.yama(fluke_rapor, 'render_xlsx', lambda out, shots, ad: (out / f'{ad}.xlsx').write_bytes(b'x'))
+
+
 def liste_yaz(yol, satirlar):
     wb = Workbook(); ws = wb.active; ws.title = 'PANOLAR'; ws.append(['PANO ADI', 'PANO KISA KODU'])
     for kod, ad in satirlar:
@@ -139,8 +156,27 @@ def yonlendir(yeni):
 class Gecici(unittest.TestCase):
     """Her test kendi geçici klasöründe (self.t); programın yazdığı her şey self.t/ciktilar altına gider."""
     def setUp(self):
-        t = tempfile.TemporaryDirectory(prefix='fluke_test_', ignore_cleanup_errors=True); self.addCleanup(t.cleanup)
+        t = tempfile.TemporaryDirectory(prefix='fluke_test_', ignore_cleanup_errors=True); self.addCleanup(t.cleanup); self.addCleanup(self._kapat_acik); self._acik = []; self._isler = set(threading.enumerate())
+        self.yama(sqlite3, 'connect', self._izle(sqlite3.connect))   # açık veritabanı ve günlük, Windows'ta klasörün silinmesini engeller
+        for m in ('toplu_rapor', 'arayuz_isler', 'arayuz_toplu'):
+            if m in sys.modules:
+                self.yama(sys.modules[m], 'open', self._izle(open), create=True)
         self.t = pathlib.Path(t.name).resolve(); y = yonlendir(self.t / 'ciktilar'); self.out = y.__enter__(); self.addCleanup(y.__exit__, None, None, None)
+
+    def _izle(self, asil):
+        def ac(*a, **k):
+            f = asil(*a, **k); self._acik.append(f); return f
+        return ac
+
+    def _kapat_acik(self):
+        for x in set(threading.enumerate()) - self._isler:   # çalışan iş parçacığının veritabanı altından kapatılırsa Python çöker
+            if getattr(getattr(x, '_target', None), '__name__', '') not in ('iptal_izle', 'nabiz', 'gozcu'):   # bunlar süreç boyu döner
+                x.join(20)
+                if x.is_alive():
+                    return
+        for f in self._acik:
+            with contextlib.suppress(Exception):
+                f.close()
 
     def yama(self, hedef, ad, *a, **k):
         p = mock.patch.object(hedef, ad, *a, **k); m = p.start(); self.addCleanup(p.stop); return m

@@ -1,5 +1,5 @@
 """Rapor üretimi baştan sona (fluke_rapor.main / rerender) uydurma arşivle. Gerçek IS2 okuma, analiz, HTML ve Excel çalışır;
-yalnız Edge'in PDF yazması ve model yerine sahtesi konur (gerçek PDF: tests/agir_edge.py)."""
+yalnız Edge'in PDF yazması ve model yerine sahtesi konur (gerçek PDF: tests/agir.py)."""
 import contextlib
 import hashlib
 import io
@@ -21,9 +21,10 @@ P1, P2, P3 = list(ortak.PANOLAR)
 
 class Uretim(ortak.Gecici):
     TUR = ['--hizli']
+    GORSEL = ('test_icerik', 'test_excel_ve_html_raporla_ayni', 'test_eleman_bulgusu_ve_indeks', 'test_esik_degisimi')   # gerçek çizim ve Excel'le
 
     def setUp(self):
-        super().setUp(); ortak.sicaklik_hatirla(self); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.out / 'Rapor'; self.pdfler = []; self.mb = 0
+        super().setUp(); ortak.sicaklik_hatirla(self); self._testMethodName in self.GORSEL or ortak.hafif_gorsel(self); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.out / 'Rapor'; self.pdfler = []; self.mb = 0
         self.yama(fr, 'make_pdf', self.pdf_yaz); self.yama(fr, 'EXCEL', True); self.yama(fr, 'PDF', True); self.yama(fr, 'DURAKLAT', None); self.yama(fr, 'ESIK', fr.ESIK)
         self.kaynak = [P1.split('/')[0]]
 

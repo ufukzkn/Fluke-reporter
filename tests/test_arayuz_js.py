@@ -23,11 +23,29 @@ def tanim(ad):
     return '\n'.join(L[i:son])
 
 
+DONGU = """require('readline').createInterface({input:process.stdin}).on('line',s=>{let r;const{derle,kod}=JSON.parse(s);
+try{r=derle?(new(require('vm').Script)(kod),{d:1}):{d:new Function(kod)()}}catch(e){r={hata:String(e.stack).slice(0,800)}}console.log(JSON.stringify(r))})"""
+
+
 @unittest.skipUnless(NODE, 'node kurulu değil')
-class Saf(unittest.TestCase):
+class Node(unittest.TestCase):
+    """Tek node süreci: süreç açmak pahalı, her deneme satır satır aynı sürece gider."""
+    @classmethod
+    def setUpClass(cls):
+        cls.n = subprocess.Popen([NODE, '-e', DONGU], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf-8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)); cls.addClassCleanup(cls.kapat)
+
+    @classmethod
+    def kapat(cls):
+        cls.n.kill(); cls.n.stdin.close(); cls.n.stdout.close(); cls.n.wait(30)
+
+    def calistir(self, kod, derle=False):
+        self.n.stdin.write(json.dumps({'kod': kod, 'derle': derle}) + '\n'); self.n.stdin.flush(); r = json.loads(self.n.stdout.readline()); self.assertNotIn('hata', r); return r['d']
+
+
+class Saf(Node):
     def js(self, *ifade, on=''):
-        kod = "'use strict';" + '\n'.join(map(tanim, SIRA)) + f"\nconst V={{}},$=k=>V[k];const _PLK={{T1:{{ad:['x','y'],cekim:2,bolge_ad:'Fırın'}}}};{on}\nconsole.log(JSON.stringify([{','.join(ifade)}]))"
-        r = subprocess.run([NODE, '-'], input=kod, capture_output=True, text=True, encoding='utf-8', timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)); self.assertEqual(r.returncode, 0, r.stderr[-800:]); return json.loads(r.stdout)
+        kod = "'use strict';" + '\n'.join(map(tanim, SIRA)) + f"\nconst V={{}},$=k=>V[k];const _PLK={{T1:{{ad:['x','y'],cekim:2,bolge_ad:'Fırın'}}}};{on}\nreturn [{','.join(ifade)}]"
+        return self.calistir(kod)
 
     def test_tarih_ve_sure(self):
         self.assertEqual(self.js("gunTr('2026-07-01 10:05:09')", "gunTr('2026-07-01')", "gunTr('01.07.2026')", 'gunTr(null)'), ['01.07.2026 10:05', '01.07.2026', '01.07.2026', ''])
@@ -61,12 +79,11 @@ class Saf(unittest.TestCase):
         r = "{kod:'Ü2-1',t:'T1',ad:'Ad'}"; b = "{kod:'',t:'T9',ad:'Ad'}"; self.assertEqual(self.js(*[f"plUy({q!r},{c!r})({x})" for x, q, c in ((r, 'firin', ''), (r, 'u2-1', 'var'), (r, '', 'yok'), (r, '', 'cift'), (b, '', 'yok'), (b, '', 'eksik'), (b, 'zzz', ''))]), [True, True, False, True, True, True, False])
 
 
-class Sozlesme(unittest.TestCase):
+class Sozlesme(Node):
     def test_betik_derlenir(self):
-        if not NODE:
-            self.skipTest('node kurulu değil')
         for i, k in enumerate(re.findall(r'<script>(.*?)</script>', HTML, re.S)):
-            r = subprocess.run([NODE, '--check', '-'], input=k, capture_output=True, text=True, encoding='utf-8', timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)); self.assertEqual(r.returncode, 0, (i, r.stderr[-500:]))
+            with self.subTest(i):
+                self.calistir(k, True)
 
     def test_dugmelerin_islevi_var(self):   # onclick="x()" yazılmış ama x kalmamış
         ad = set(re.findall(r'on(?:click|change|input|toggle|submit|keydown)="(?:return |if\([^"]*?\))?([A-Za-z_]\w*)\(', HTML)) - {'if', 'fetch', 'event', 'setTimeout'}; self.assertGreater(len(ad), 40)
