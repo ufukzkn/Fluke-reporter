@@ -168,17 +168,24 @@ def esik_baytlari():
         return b
 
 
+def kaynak_ozetle(h, yollar, kok=None):
+    """IS2 dosyalarını (yol, boyut, zaman) özete ekler; dosya sayısını döndürür. kok verilirse yol arşive göre göreli: ağdaki
+    arşivden ya da yerel kopyasından üretilen rapor aynı imzayı taşır. Biçim değişirse bütün raporlar eski sayılır."""
+    bilgi = is2_bilgi(yollar)
+    for f in sorted(bilgi):
+        b, m = bilgi[f]
+        y = f.relative_to(kok).as_posix() if kok and f.is_relative_to(kok) else f.as_posix()
+        h.update(f'{y}|{b}|{m:.0f};'.encode())
+    return len(bilgi)
+
+
 def imza(yollar, model_anahtari, kok=None):
     """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
     Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
     import hashlib
     h = hashlib.sha256(model_anahtari.encode())
     h.update(esik_baytlari()); h.update(SURUM_IMZASI)
-    bilgi = is2_bilgi(yollar)
-    for f in sorted(bilgi):
-        b, m = bilgi[f]   # kok verilirse yol arşive göre göreli: ağdaki arşivden ya da yerel kopyasından üretilen rapor aynı imzayı taşır
-        y = f.relative_to(kok).as_posix() if kok and f.is_relative_to(kok) else f.as_posix()
-        h.update(f'{y}|{b}|{m:.0f};'.encode())
+    kaynak_ozetle(h, yollar, kok)
     return h.hexdigest()[:20]
 
 

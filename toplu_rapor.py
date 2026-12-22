@@ -31,7 +31,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, kaynak_ozetle, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -81,6 +81,42 @@ def kopya_ihtiyaci(root, kapsamlar, mod='hizli'):
     return {'kopyalanacak': eksik, 'toplam': toplam, 'cekim': len(kaynak), 'gerekli': eksik + rapor + pay, 'bos': bos, 'ayna': str(ayna)}
 
 
+def agaci_kapat(p):
+    """Süreci alt süreçleriyle zorla kapatır, en çok 10 sn bekler (p: psutil.Process). Döner: alt süreç sayısı."""
+    import psutil
+    cocuk = p.children(recursive=True)
+    for x in cocuk + [p]:
+        try:
+            x.kill()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(cocuk + [p], timeout=10)
+    return len(cocuk)
+
+
+def _robocopy(kay, hed, desen, ek, kayit=None, dene=3, ara=5):
+    """Klasörü robocopy ile eşitler; dönüş kodu 8 ve üstü hatadır. kayit: süreç bu listeye eklenir (durdurunca kapatılır)."""
+    r = subprocess.Popen(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', f'/R:{dene}', f'/W:{ara}',
+                          '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    if kayit is not None:
+        kayit.append(r)
+    return r.wait()
+
+
+def _liste_isleri(lk, root, ayna):
+    """Pano listesi klasörlerinin (01-PANO LİSTELERİ) yerel kopyaya eşitleme işleri."""
+    return [(d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']) for d in lk.iterdir()
+            if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper()]
+
+
+def _kopya_farki(root, ayna, kapsamlar):
+    """Kaynak ve yerel kopyadaki IS2'ler ile yerelde eksik ya da boyutu/zamanı (2 sn'den çok) farklı olanlar."""
+    kaynak = is2_bilgi([root / k for k in kapsamlar]); yer = is2_bilgi([ayna / k for k in kapsamlar])
+    farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
+    return kaynak, yer, farkli
+
+
 def ayna_kapsam(root, kapsamlar, yaz=print, deneme_sayisi=3):
     """Raporlar sekmesindeki tek rapor işleri için: yalnız seçilen klasörlerin (ya da tek IS2 dosyalarının) çekimlerini ve
     pano listelerini yerel kopyaya eşitler, boyut ve zamanla doğrular. Döner: kopyanın kökü; olmazsa None (ağdan okunmaz)."""
@@ -94,21 +130,16 @@ def ayna_kapsam(root, kapsamlar, yaz=print, deneme_sayisi=3):
         else:
             isler.append((s, ayna / k, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', '_*', '.*']))
     if lk == root or lk.is_relative_to(root):
-        for d in lk.iterdir():
-            if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper():
-                isler.append((d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']))
+        isler += _liste_isleri(lk, root, ayna)
     t = time.time()
     for deneme in range(1, deneme_sayisi + 1):
         hata = ''
         for kay, hed, desen, ek in isler:
             hed.mkdir(parents=True, exist_ok=True)
-            r = subprocess.run(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:3', '/W:5',
-                                '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-            if r.returncode >= 8:
-                hata = f'{kay} kopyalanamadı (robocopy {r.returncode})'; break
+            if (r := _robocopy(kay, hed, desen, ek)) >= 8:
+                hata = f'{kay} kopyalanamadı (robocopy {r})'; break
         if not hata:
-            kaynak = is2_bilgi([root / k for k in kapsamlar]); yer = is2_bilgi([ayna / k for k in kapsamlar])
-            farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
+            kaynak, _, farkli = _kopya_farki(root, ayna, kapsamlar)
             if not farkli:
                 yaz(f'KOPYA tamam: {len(kaynak)} çekim yerelde, doğrulandı · {time.time() - t:.0f} sn'); return ayna
             hata = f'kopya doğrulanamadı ({len(farkli)} farklı dosya)'
@@ -129,14 +160,9 @@ def ayna_esitle(root, haric=()):
     if not (lk == root or lk.is_relative_to(root)):
         return None
     isler = [(root, ayna, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', *map(str, haric), '_*', '.*'])]
-    for d in lk.iterdir():
-        if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper():
-            isler.append((d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']))
-    for kay, hed, desen, ek in isler:
-        r = subprocess.run(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:2', '/W:2',
-                            '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        if r.returncode >= 8:
-            return None
+    isler += _liste_isleri(lk, root, ayna)
+    if any(_robocopy(*x, dene=2, ara=2) >= 8 for x in isler):
+        return None
     return ayna
 
 
@@ -158,9 +184,7 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
     islerler = []
     for k in kapsamlar:
         islerler.append((root / k, ayna / k, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', str(hedef.parent), '_*', '.*']))
-    for d in lk.iterdir():   # pano listeleri (adlandırma için)
-        if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper():
-            islerler.append((d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']))
+    islerler += _liste_isleri(lk, root, ayna)   # adlandırma için
     bitti = threading.Event()
 
     def izle():   # ilerleme: arayüzdeki çubuk için kayıt dosyasına 3 sn'de bir, günlüğe 15 sn'de bir
@@ -180,18 +204,10 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
     def kopyala():
         for kay, hed, desen, ek in islerler:
             hed.mkdir(parents=True, exist_ok=True)
-            r = subprocess.Popen(['robocopy', str(kay), str(hed), *desen, *ek, '/COPY:DAT', '/DCOPY:T', '/MT:8', '/R:3', '/W:5',
-                                  '/NP', '/NFL', '/NDL', '/NJH', '/NJS'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-            ALT_SURECLER.append(r)
-            if r.wait() >= 8:
-                return False, f'{kay} kopyalanamadı (robocopy {r.returncode})'
+            if (r := _robocopy(kay, hed, desen, ek, ALT_SURECLER)) >= 8:
+                return False, f'{kay} kopyalanamadı (robocopy {r})'
         # doğrulama: her IS2 yerelde aynı boyut ve zamanla var mı (kopyalama sırasında arşive eklenen/değişen dosya da yakalanır)
-        kaynak = {}
-        for k in kapsamlar:
-            kaynak.update(is2_bilgi([root / k]))
-        yer = is2_bilgi([ayna / k for k in kapsamlar])
-        farkli = [f for f, (b, m) in kaynak.items() if (x := yer.get(ayna / f.relative_to(root))) is None or x[0] != b or abs(x[1] - m) > 2]
+        kaynak, yer, farkli = _kopya_farki(root, ayna, kapsamlar)
         if farkli or len(yer) != len(kaynak):
             return False, f'kopya doğrulanamadı ({len(farkli)} farklı dosya, yerel {len(yer)} / ağ {len(kaynak)})'
         return True, f'{len(yer)} çekim'
@@ -434,13 +450,7 @@ def eski_durdur(kf):
     if p is not None:
         import psutil
         try:
-            pp = psutil.Process(p.pid); cocuk = pp.children(recursive=True)
-            for x in cocuk + [pp]:
-                try:
-                    x.kill()
-                except psutil.Error:
-                    pass
-            psutil.wait_procs(cocuk + [pp], timeout=10)
+            agaci_kapat(psutil.Process(p.pid))
         except psutil.Error:
             pass
     sil(kf)
@@ -520,9 +530,7 @@ def ortak_imza(root, uyeler, anahtar):
     import hashlib
     h = hashlib.sha256(anahtar.encode())
     h.update(esik_baytlari()); h.update(SURUM_IMZASI)   # kod değil sürüm (rapor_index.py)
-    bilgi = is2_bilgi(uyeler); dosyalar = sorted(bilgi)   # boyut/zaman klasör listesinden (dosya başına ağ isteği yok)
-    for f in dosyalar:
-        b, m = bilgi[f]; h.update(f'{f.relative_to(root).as_posix()}|{b}|{m:.0f};'.encode())
+    kaynak_ozetle(h, uyeler, root)
     return h.hexdigest()[:20]
 
 
@@ -531,10 +539,8 @@ def kaynak_imza(root, uyeler):
     klasör" ile "yalnız program güncellendiği için eskiyen klasörü" bununla ayırır."""
     import hashlib
     h = hashlib.sha256()
-    bilgi = is2_bilgi(uyeler); dosyalar = sorted(bilgi)   # boyut/zaman klasör listesinden (dosya başına ağ isteği yok)
-    for f in dosyalar:
-        b, m = bilgi[f]; h.update(f'{f.relative_to(root).as_posix()}|{b}|{m:.0f};'.encode())
-    return h.hexdigest()[:20], len(dosyalar)
+    n = kaynak_ozetle(h, uyeler, root)
+    return h.hexdigest()[:20], n
 
 
 SINIR_PAYI = 1.15   # bölüm boyutu önceden tahminle bölünür, ≈%7 fazla çıkabiliyor: sınırın %15'ine kadar aşım yok sayılır

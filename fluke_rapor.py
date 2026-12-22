@@ -321,21 +321,40 @@ def hizalama_ayari():
 HASSAS = False   # hassas hizalama (tam önizleme araması); ayarlardan ya da --hassas-hizalama ile
 
 
+def is2_fotograflari(path):
+    """IS2 içindeki (görünür fotoğraf, kamera ekranı) JPEG baytları."""
+    z = zipfile.ZipFile(path); names = z.namelist()
+    main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
+    return z.read(main), z.read(next(n for n in names if n.startswith('Thumbnails/')))
+
+
+def _isi_haritasi(T, lo, aralik):   # sıcaklıklar → renkli görüntü
+    return Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - lo) / aralik * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB))
+
+
+def olcumden_ekran(T):
+    """Kamera ekranı tek renkse onun yerine geçen, ölçümden çizilmiş termal (640×480)."""
+    return _isi_haritasi(T, np.percentile(T, 1), max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6)).resize((640, 480))
+
+
+def temel_gorseller(vis, thumb, T):
+    """Önbellekteki temel görseller ({'v','k','t'}) ve termal renk aralığı (alt, üst)."""
+    lo, hi = float(np.percentile(T, 1)), float(max(np.percentile(T, 99.8), np.percentile(T, 1) + 5)); W, H = vis.size
+    return {'v': vis.resize((880, round(880 * H / W))), 'k': thumb, 't': _isi_haritasi(T, lo, hi - lo)}, lo, hi
+
+
 def hazirla(path, hizli=False, hassas=None):
     """Analizin GPU gerektirmeyen ağır kısmı (IS2 okuma, sıcaklık, hizalama ~4 s işlemci). İşçi süreçte çalışabilir.
     hizli: hizalama atlanır (modelsiz genel tarama; yalnız termal sıcak noktalar ve genel kural).
     hassas: önizleme tanığı tam aramayla (yavaş); verilmezse HASSAS. Varsayılan kaba-ince arama (thermal_alignment.COARSE)."""
-    z = zipfile.ZipFile(path); names = z.namelist()
-    main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
-    vis_b = z.read(main); thumb_b = z.read(next(n for n in names if n.startswith('Thumbnails/')))
+    vis_b, thumb_b = is2_fotograflari(path)
     T, info = is2_temp.temperature(str(path))
     thumb = Image.open(io.BytesIO(thumb_b)).convert('RGB'); doymus = ekran_doymus(thumb)
     if doymus:
         # Kamera Manuel aralıkta kalmış, sahne aralık dışında: ekran tek renk ve hizalamanın önizleme tanığı çalışamaz.
         # Kamera ekranı IR karesinin tamamını birebir gösterir (6 çekimde ölçek 1,00, kayma 0 px), bu yüzden yerine
         # ölçümden çizilen termal konur; ekran yazıları (Fluke logosu vb.) olmadığından eşleşme yalnız daha temiz olur.
-        thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
-                                                               .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
+        thumb = olcumden_ekran(T)
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
     return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T, hassas=HASSAS if hassas is None else hassas))
 
@@ -343,17 +362,11 @@ def hazirla(path, hizli=False, hassas=None):
 def gorsel_uret(path):
     """Önbellekteki temel görselleri ({'v','k','t'}) modelsiz, yalnız IS2'den üretir; analyze() ile aynı yöntem (ortak analiz
     arşivinden gelen ya da görüntüleri temizlenmiş çekimler için). ~0,5 s/çekim (sıcaklık çözümü)."""
-    z = zipfile.ZipFile(path); names = z.namelist()
-    main = max((n for n in names if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
-    vis = Image.open(io.BytesIO(z.read(main))).convert('RGB'); W, H = vis.size
-    thumb = Image.open(io.BytesIO(z.read(next(n for n in names if n.startswith('Thumbnails/'))))).convert('RGB')
+    vis, thumb = (Image.open(io.BytesIO(b)).convert('RGB') for b in is2_fotograflari(path))
     T, _ = is2_temp.temperature(str(path))
     if ekran_doymus(thumb):   # hazirla() ile aynı: kamera ekranı tek renkse ölçümden çizilen termal
-        thumb = Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - np.percentile(T, 1)) / max(np.percentile(T, 99.8) - np.percentile(T, 1), 1e-6) * 255, 0, 255)
-                                                               .astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB)).resize((640, 480))
-    lo, hi = float(np.percentile(T, 1)), float(max(np.percentile(T, 99.8), np.percentile(T, 1) + 5))
-    th = cv2.applyColorMap(np.clip((T - lo) / (hi - lo) * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
-    return {'v': vis.resize((880, round(880 * H / W))), 'k': thumb, 't': Image.fromarray(cv2.cvtColor(th, cv2.COLOR_BGR2RGB))}
+        thumb = olcumden_ekran(T)
+    return temel_gorseller(vis, thumb, T)[0]
 
 
 def gorsel_kaydet(cd, imgs):
@@ -453,10 +466,7 @@ def analyze(path, det, hazir=None):
                      'O satır komşusuyla değiştirildi; kamera ekranındaki uç değerler bu bozukluktan kaynaklanıyor olabilir.')
     if float(T.max()) >= 154.9:
         notes.append('En sıcak nokta kameranın ölçüm üst sınırında (155 °C); gerçek sıcaklık daha yüksek olabilir.')
-    lo, hi = float(np.percentile(T, 1)), float(max(np.percentile(T, 99.8), np.percentile(T, 1) + 5))
-    th = cv2.applyColorMap(np.clip((T - lo) / (hi - lo) * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
-    imgs = {'v': vis.resize((880, round(880 * H / W))), 'k': thumb,
-            't': Image.fromarray(cv2.cvtColor(th, cv2.COLOR_BGR2RGB))}
+    imgs, lo, hi = temel_gorseller(vis, thumb, T)
     dr = al.get('direct') or {}
     an = dict(surum=ANALIZ_SURUM, W=W, H=H, med=round(med, 1), amb=round(amb, 1), tmax=round(float(T.max()), 1), tmin=round(float(T.min()), 1),
               lo=lo, hi=hi, align=al['status'], align_reason=al['reason'], affine=al['affine'], aday_affine=cand,
