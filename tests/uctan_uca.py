@@ -1,6 +1,7 @@
 """Düğmelerin yaptığı işler, geçici bir kopyada baştan sona (hızlı tarama; model gerekmez, ≈1 dk).
 Programın kopyası, küçük bir arşiv ve çıktılar geçici klasördedir; gerçek arşive, ayarlara ve raporlara dokunulmaz.
-Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py ["<arşiv>"]"""
+Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py [--tam] ["<arşiv>"]
+--tam: yalnız modelli tam tarama; sonuç bu bilgisayarın önbelleğindeki analizlerle bayt bayt karşılaştırılır."""
 import json
 import os
 import pathlib
@@ -53,11 +54,14 @@ def bekle(kosul, sure=60, ne=''):
 
 
 def main():
-    arsiv = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else KOK.parent / '2026 KAYITLARI').resolve()
+    tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if x != '--tam']
+    arsiv = pathlib.Path(A[0] if A else KOK.parent / '2026 KAYITLARI').resolve()
     t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')); hata = []; p = None
     gunluk = open(t / 'sunucu.txt', 'wb')
     try:
         k, a, Y = hazirla(t, arsiv); R = a / 'RAPORLAR'
+        if tam:
+            m = pathlib.Path('models/runs/A_v12_tum/weights/best.pt'); (k / m).parent.mkdir(parents=True); shutil.copy2(KOK / m, k / m)
         p = subprocess.Popen([sys.executable, '-X', 'utf8', str(k / 'arayuz.py'), '--port', str(KAPI), '--tarayici-acma'], cwd=k, stdout=gunluk, stderr=gunluk)
 
         def acik():
@@ -169,8 +173,21 @@ def main():
                                                                else next((arsiv / Y[1]).glob('*.IS2')), a / Y[0] / 'IR_YENI.IS2')
             iste('/api/yenile', {}); e = bekle(lambda: (x := iste('/api/toplu/eksik?mod=hizli')).get('birimler') and x, 30, 'yeni çekimin görülmesi'); assert len(e['birimler']) == 1, e
 
+        def tam_tarama():
+            r = iste('/api/toplu/baslat', {'mod': 'tam', 'kapsam': []}); assert not r.get('hata'), r
+            bekle(lambda: list((R / 'Tam tarama').rglob('*.pdf')) and not any(m.get('calisiyor') for m in iste('/api/toplu')['modlar']), 160, 'tam tarama')
+            C = iste('/api/cekimler'); assert C, 'çekim listesi boş'; ayni = 0; farkli = []
+            sys.path.insert(0, str(KOK)); import rapor_index as ri
+            for c in C:
+                x = next((k / 'ciktilar').rglob(c['sha'] + '/analiz.json')); z = ri.cache_dir(c['sha']) / 'analiz.json'
+                if z.exists():
+                    ayni += x.read_bytes() == z.read_bytes(); farkli += [c['sha'][:8]] if x.read_bytes() != z.read_bytes() else []
+            assert ayni and not farkli, (ayni, farkli); assert iste('/api/incele?sha=' + C[0]['sha'])
+            bekle(lambda: (x := iste('/api/toplu/eksik?mod=tam')).get('birimler') == [] and not x.get('hesaplaniyor'), 30, 'güncel görünme')
+            return f"{len(C)} çekim, {len(list((R / 'Tam tarama').rglob('*.pdf')))} PDF; {ayni} analiz öncekiyle birebir aynı"
+
         bekle(acik, 60, 'açılış')
-        for ad, f in (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),
+        for ad, f in (('Tam tarama', tam_tarama),) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),
                       ('Klasör başına ayrı rapor', bolunmus), ('Arşiv raporu (hızlı)', toplu), ('Yeni çekim gelince yalnız o klasör eskir', yeni_cekim),
                       ('Arşiv raporunu iptal, İş yönetimi', toplu_durdur), ('Toparla', toparla),
                       ('Eşikler', esikler), ('İşçi açıkken eşik değişmesi', esik_isci), ('Notlar', notlar), ('IS2 klasörle: önizle, kopyala', klasorle),
