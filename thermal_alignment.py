@@ -63,8 +63,8 @@ def _coarse_window(visible_edges, scale, pad_x, pad_y, f):
 
 # Kaba-ince arama (15.12.2026, oturum hizalama-hafif; varsayılan): önce 1/4 çözünürlükte her 2. ölçek, sonra en iyi 3 ölçek ±1
 # komşusuyla tam çözünürlükte ±5 px pencerede. Tam aramadan ~6 kat hızlı. Tüm arşivde (2.945 çekim) 8 çekimde hizalama kararı
-# değişti (3 kabul→belirsiz, 4 belirsiz→kabul, 1 belirsiz→uyumsuz; çok tepeli zayıf önizleme eşleşmeleri). Ayarlardaki
-# "Hassas hizalama" tam aramayı kullanır (tam=True).
+# değişti (3 kabul→belirsiz, 4 belirsiz→kabul, 1 belirsiz→uyumsuz; çok tepeli zayıf önizleme eşleşmeleri). Tam arama yalnız
+# eski pilot yolunda (tam=True); Ayarlar'daki "Hassas" seçeneği 1.7.10'da kaldırıldı (kullanıcı kararı).
 COARSE = dict(f=4, adim=2, K=3, komsu=1, R=5)
 
 
@@ -269,7 +269,7 @@ def _affine_768(fit=None, ref=None, direct=None):
 VARSAYILAN = {'m2': True, 'tn': 'p2p98', 'vis': True}
 
 
-def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None, erken=True, hassas=False):
+def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20, margin=.04, fb_margin=.02, opt=None, erken=True):
     """Hizalama kararı. Dönüşüm her zaman doğrudan IR eşlemesinden (direct_to_ir) gelir; ölçeği gerçek
     ayak izine göre bulur. Önizleme yöntemi (fit_preview + refine_to_ir) kameranın 800 px varsayımını
     taşıdığı için kenarlarda sistematik ~%6 ölçek hatası yapar; bu yüzden yalnız bağımsız tanık olarak,
@@ -278,8 +278,7 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20,
     (ikinci tepeden ≥ margin yüksek). Aksi 'belirsiz': elemana sıcaklık yazılmaz, yalnız statik kural.
     erken (15.12.2026): doğrudan eşleşme güçlü ve tekilse karar her durumda 'kabul' ve dönüşüm doğrudan eşlemeden geldiği
     için önizleme tanığı (fit_preview, işlemcide ~2,5 s) hiç hesaplanmaz; fit/ref/disagreement None kalır (yalnız tanılama).
-    Tüm arşivde (2.945 çekim) 1.640 çekimde devreye girdi, karar/dönüşüm/bulgu farkı 0. erken=False: eski davranış.
-    hassas: önizleme tanığı tam aramayla (yavaş, eski davranış); varsayılan kaba-ince arama."""
+    Tüm arşivde (2.945 çekim) 1.640 çekimde devreye girdi, karar/dönüşüm/bulgu farkı 0. erken=False: eski davranış."""
     if opt is None:
         opt = VARSAYILAN
     cands = {}
@@ -289,7 +288,7 @@ def align(visible, preview, temperature, agree_px=25, min_score=.10, strong=.20,
     if erken and direct['score'] >= strong and direct['score'] - direct['second'] >= margin:
         out.update(status='kabul', affine=B, reason='doğrudan eşleşme güçlü ve tekil')
         return out
-    fit = fit_preview(visible, preview, tam=hassas)
+    fit = fit_preview(visible, preview)
     ref = refine_to_ir(visible, temperature, fit) if fit else None
     out.update(fit=fit, ref=ref)
     if fit and ref:

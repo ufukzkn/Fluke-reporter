@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.10 — 22.12.2026
+
+- Ayarlar'daki Hizalama (Hızlı / Hassas) seçeneği kaldırıldı; her zaman hızlı yöntem kullanılır. 2.945 çekimin yalnız 8'inde sonuç farklıydı.
+
 ## 1.7.9 — 22.12.2026
 
 - Bulgu listesi ve Çekimler'de çekim tarihine göre süzme (başlangıç – bitiş).

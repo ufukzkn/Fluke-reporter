@@ -18,7 +18,7 @@ def model_anahtari(hizli, ensemble):
     """Rapor ve analiz anahtarındaki model bölümü; fluke_rapor.main ile aynı metin olmalı."""
     if hizli:
         return 'hizli'
-    return ('A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum') + ('|hassas' if ayar_oku().get('hizalama') == 'hassas' else '')
+    return 'A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum'
 
 
 class RaporIsleri:
