@@ -1302,7 +1302,8 @@ def main(argv=None):
                     'parçalarına da bölünür (tam PDF kalır). 0: bölme yok (varsayılan)')
     ap.add_argument('--yalniz-analiz', action='store_true', help='rapor üretme; çekimleri analiz edip önbelleğe yaz (arayüzde "Analiz et ve incele")')
     a = ap.parse_args(argv)
-    global HASSAS
+    global HASSAS, ESIK   # kalıcı işçi birçok raporu yazar: eşik arada değişmiş olabilir. Önce baytlar: arada değişirse rapor eski sayılır
+    esik_b = _ri.esik_baytlari(); ESIK = _ri.esik_yukle()
     HASSAS = not a.hizli and (a.hassas_hizalama or hizalama_ayari() == 'hassas')
     sources = list(a.kaynak)
     if a.liste:
@@ -1403,7 +1404,7 @@ def main(argv=None):
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
-    meta['imza'] = imza(sources, mkey, root); meta['kok'] = str(root); meta['adlar'] = adlar
+    meta['imza'] = imza(sources, mkey, root, esik_b); meta['kok'] = str(root); meta['adlar'] = adlar
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
         raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')

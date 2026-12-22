@@ -79,8 +79,6 @@ class VeriSorgu:
         w, v = ['1=1'], []
         if a.get('hiza'):
             w.append('a.hiza=?'); v.append(a['hiza'])
-        if a.get('supheli') == '1':
-            w.append('a.supheli=1')
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
         if a.get('uyari', '').startswith('not:'):

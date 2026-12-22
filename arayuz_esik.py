@@ -43,7 +43,7 @@ def esik_dogrula(body):
 class EsikIslemleri:
     """Eşikler sayfasının işleri. State bunu miras alır.
     Bir bilgisayar ya ortak klasörle eşittir ya da bilerek kendi eşiğini kullanır (ayar: esik_kendi). Kendi eşiğini kullanırken
-    ortak klasöre eşik yazmaz; öteki bilgisayarlar etkilenmez."""
+    ortak klasöre eşik yazmaz; arşiv raporları ise ortaktır, onun eşikleriyle yazılır."""
     _esik_kilit = threading.RLock()
 
     def esik_durum(self):
@@ -99,18 +99,16 @@ class EsikIslemleri:
                     return {'hata': 'Ortak klasördeki eşikler bu bilgisayardakinden farklı. Önce eşitleyin ya da yalnız bu bilgisayara kaydedin.', 'ortak_farkli': True}
             except (OSError, ValueError) as ex:
                 ulasilamadi = isinstance(ex, OSError); yavas_kaydet(f'EŞİK ortak kayıt okunamadı: {ex}')
-            ayar_yaz(esik_kendi=False)
-            mesaj = self._esik_uygula(yeni)
-            if o and o['degerler'] == yeni or not o and yeni == eski:
-                return {'mesaj': mesaj}
-            try:
-                if ulasilamadi:   # ortaktaki değişiklik görülmeden üstüne yazılmaz
-                    raise OSError('ortak kayıt okunamamıştı')
-                ortak_esik.yaz(sis, yeni)
-            except OSError as ex:
-                yavas_kaydet(f'EŞİK paylaşılamadı: {ex}')
-                mesaj += ' Ortak klasöre yazılamadı: öteki bilgisayarlar bu değişikliği görmez. Bağlantı gelince program ikisini karşılaştırıp size sorar.'
-            return {'mesaj': mesaj}
+            ayar_yaz(esik_kendi=False); ek = ''
+            if not (o and o['degerler'] == yeni or not o and yeni == eski):
+                try:   # raporlardan önce: yenileme uzun sürerse arada başka bilgisayarın kaydettiği değer ezilmesin
+                    if ulasilamadi:   # ortaktaki değişiklik görülmeden üstüne yazılmaz
+                        raise OSError('ortak kayıt okunamamıştı')
+                    ortak_esik.yaz(sis, yeni)
+                except OSError as ex:
+                    yavas_kaydet(f'EŞİK paylaşılamadı: {ex}')
+                    ek = ' Ortak klasöre yazılamadı: öteki bilgisayarlar bu değişikliği görmez. Bağlantı gelince program ikisini karşılaştırıp size sorar.'
+            return {'mesaj': self._esik_uygula(yeni) + ek}
 
     def esik_esitle(self, yon, imza):
         """Tek tıkla eşitle. al: ortaktakiler bu bilgisayara; gonder: bu bilgisayarınkiler ortağa. imza: ekranda görülen ortak değerler."""

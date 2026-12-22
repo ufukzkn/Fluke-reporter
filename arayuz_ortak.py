@@ -109,10 +109,13 @@ class _AlanKanon:
 ALAN_KANON = _AlanKanon()
 
 
+_DUZ = tuple(zip('İıÜÖŞĞÇüöşğçÂÎÛâîû', 'iiuosgcuosgcaiuaiu'))
+
+
 def _katla(x):
-    """SQL ifadesi: Türkçe büyük/küçük harf farkını kaldırır (SQLite'ın lower() ve LIKE'ı yalnız İngilizce harfleri bilir: "fırın"
-    yazınca "FIRIN" bulunmuyordu). I, İ, ı ve i aynı sayılır. Python işlevi bilerek yok, nedeni yukarıda (alan_esle notu)."""
-    for a, b in zip('İıÜÖŞĞÇ', 'iiüöşğç'):
+    """SQL ifadesi: Türkçe harf ve büyük/küçük farkını kaldırır, tarayıcıdaki trDuz gibi: fırın = FIRIN = firin, Ü2 = U2
+    (22.12.2026: "öçt" 1.884 yerine 12 bulgu getiriyordu). Python işlevi bilerek yok, nedeni yukarıda (alan_esle notu)."""
+    for a, b in _DUZ:
         x = f"replace({x},'{a}','{b}')"
     return f'lower({x})'
 
@@ -122,7 +125,8 @@ def metin_kosulu(metin, kolonlar):
     m = ' '.join(unicodedata.normalize('NFC', metin or '').replace('\u200b', '').replace('\ufeff', '').split())   # sekme, satır sonu, bölünmez boşluk da
     if not m:
         return None, []
-    return '(' + ' OR '.join(f"instr({_katla(k)}, {_katla('?')})>0" for k in kolonlar) + ')', [m] * len(kolonlar)
+    # sütunlar tek metinde birleşir (dört ayrı katlama 3 kat yavaştı); aranan metinde satır sonu olmadığından sütunlar karışmaz
+    return f"instr({_katla('||char(10)||'.join(f"ifnull({k},'')" for k in kolonlar))},?)>0", [m.translate(str.maketrans(dict(_DUZ))).lower()]
 
 
 SATIR_SINIR = 30000   # Bulgu listesi ve Çekimler en çok bu kadar satır döndürür; arayüz (arayuz.html SINIR) dolunca söyler
@@ -390,6 +394,38 @@ def ayar_yaz(**kw):
         d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True)
         rapor_index.yaz_atomik(AYAR_F, json.dumps(d, ensure_ascii=False, indent=1), 5)
 
+
+class SonBilinen:
+    """Ağı bekleten hesabı arka planda yapar: `bekle` sn'de biterse yeni sonuç, bitmezse son bilinen sonuç döner. VPN kopunca
+    tek istek 127 sn sürüyor, tarayıcının bağlantıları dolup düğmeler çalışmaz görünüyordu (22.12.2026 günlüğü)."""
+    def __init__(self):
+        self._kilit = threading.Lock(); self._is = {}; self._son = {}
+
+    def biliniyor(self, anahtar):
+        return anahtar in self._son
+
+    def al(self, anahtar, hesap, bekle):
+        """(sonuç ya da None, yaş sn, yeni mi). Hesap hata verirse hata çağırana geçer."""
+        with self._kilit:
+            k = self._is.get(anahtar)
+            if k is None or not k['th'].is_alive():
+                k = {'hata': None}
+
+                def calis(k=k):
+                    try:
+                        r = hesap(); self._son[anahtar] = (r, time.time())
+                    except Exception as e:  # noqa: BLE001  — çağırana aktarılır
+                        k['hata'] = e
+                k['th'] = threading.Thread(target=calis, daemon=True, name='son bilinen'); self._is[anahtar] = k; k['th'].start()
+        k['th'].join(bekle)
+        yeni = not k['th'].is_alive()
+        if yeni and k['hata']:
+            raise k['hata']
+        r, t = self._son.get(anahtar, (None, None))
+        return r, (time.time() - t if t else None), yeni
+
+
+AG_BEKLEME = SonBilinen()
 
 ANA_PENCERE = None   # pywebview ana penceresi (uygulama kendi penceresinde açıldıysa)
 

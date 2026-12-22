@@ -1,5 +1,6 @@
 """Arşiv raporu: klasör başına üretim, iş sırası, yerel kopya, çıktı klasörü ve ana liste."""
 import cpu_sinir
+import elle
 import json
 import os
 import pano_secim
@@ -12,7 +13,7 @@ import threading
 import time
 import toplu_rapor as tr
 from arayuz_guncelle import BASLANGIC_KODU, _kod_imzasi, surum_no
-from arayuz_ortak import (PALET_BG, PY, ROOT, SIRA_F, YAVAS_LOG, _ag_yolu_, ayar_oku, ayar_yaz, calisanlar, is_parcaciklari,
+from arayuz_ortak import (AG_BEKLEME, PALET_BG, PY, ROOT, SIRA_F, YAVAS_LOG, _ag_yolu_, ayar_oku, ayar_yaz, calisanlar, is_parcaciklari,
     kilit_bilgi, klasor_penceresi, onbellek_bakim, onbellek_gb, yavas_kaydet)
 from rapor_index import OUT, rapor_dosya
 from toplu_rapor import pid_canli
@@ -154,9 +155,19 @@ class TopluUretim:
                 'diger_sira': self.diger_siralar(),
                 'birimler': self.toplu_birimler()}
 
+    def _arsiv_var(self):   # ağ yanıt vermezse 1,5 sn sonra son bilinen durum; hiç bilinmiyorsa en çok 10 sn beklenir
+        k = ('arsiv', str(self.root))
+        return bool(AG_BEKLEME.al(k, self.root.is_dir, 1.5 if AG_BEKLEME.biliniyor(k) else 10)[0])
+
+    def is_listesi(self):
+        """İş yönetimi listesi; ortak klasör yavaşsa son bilinen liste ve kaç saniyelik olduğu."""
+        import is_yonetimi
+        kok = self.cikti_kok(); r, yas, yeni = AG_BEKLEME.al(('isyon', str(kok)), lambda: is_yonetimi.listele(kok, self.TOPLU), 4)
+        return {**r, 'eski_sn': None if yeni else round(yas)} if r else {'bekliyor': True}
+
     def ayar_ozeti(self):   # Ayarlar sayfasının ihtiyacı: hızlı (rapor klasörleri taranmaz); toplu durumunun da parçası
         a = ayar_oku()
-        return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self.root.is_dir(), 'arsiv_secili': self.secili,
+        return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self._arsiv_var(), 'arsiv_secili': self.secili,
                 'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,
                 'ensemble_var': all((ROOT / w).exists() for w in ('models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt')),   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')),
@@ -204,14 +215,12 @@ class TopluUretim:
         hedef = self.cikti_kok() / self.TOPLU[mod]; df = tr.sis(hedef) / '_dizin.json'
         a = ayar_oku(); bicim = [b for b, on in (('.pdf', a.get('pdf', True) is not False), ('.xlsx', bool(a.get('excel')))) if on]
         anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), len(a.get('gizli_uyari', [])), str(self.root), str(hedef), _kod_imzasi(),
-                   pano_secim.YEREL.stat().st_mtime if pano_secim.YEREL.exists() else 0)
+                   pano_secim.YEREL.stat().st_mtime if pano_secim.YEREL.exists() else 0, mod != 'hizli' and repr(sorted(elle.hepsi().items())))
         self._eks = getattr(self, '_eks', {})
         if self._eks.get(mod, (None,))[0] == anahtar:
             return self._eks[mod][1]
-        try:
-            dz = json.loads(df.read_text(encoding='utf-8'))
-        except Exception:  # noqa: BLE001
-            dz = []
+        dz = tr.dizin_oku(hedef)   # okunamazsa OSError: son bilinen liste kalır, bütün klasörler "hiç üretilmemiş" görünmez
+        elle_e = set() if mod == 'hizli' else tr.elle_eskiyen(dz)   # üretimdeki ölçüt (uretilecekler)
         by = {}
         for x in dz:
             by.setdefault(tr.birim_of(x), []).append(x)
@@ -231,7 +240,7 @@ class TopluUretim:
             eksik = [x for x in bicim if not all((hedef / e['yol']).with_suffix(x).exists() for e in es)]
             buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15))) \
                 and f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}" not in set(a.get('gizli_uyari', []))   # kullanıcı kapattıysa gösterilmez
-            if oi_ok and not ad and not eksik and not buyuk and len(es) == es[0].get('bolumler', 1):
+            if oi_ok and not ad and not eksik and not buyuk and rel not in elle_e and len(es) == es[0].get('bolumler', 1):
                 continue
             if es[0].get('ki'):   # kaynak imzası olan kayıt: çekimler değişti mi kesin bilinir
                 degisti = es[0]['ki'] != ki; yeni = max(0, n - es[0].get('n_is2', n)) if degisti else 0
@@ -249,6 +258,7 @@ class TopluUretim:
                 ne += [t for k, t in (('esik', 'eşikler değişti'), ('surum', 'program sürümü değişti')) if e_im.get(k) != im[k]]
             elif not oi_ok and not degisti:
                 ne.append('eşikler ya da program sürümü değişti')
+            ne += ['elle eklenen eleman değişti'] if rel in elle_e else []
             ne += (['PDF/Excel eksik'] if eksik else []) + (['bölümü MB sınırını aşıyor'] if buyuk else [])
             if fark:
                 yeni = len(fark['yeni'])

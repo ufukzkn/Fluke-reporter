@@ -508,8 +508,7 @@ def make_handler(st):
             if p == '/api/toplu':   # klasör başına raporlar (toplu_rapor.py → <arşiv>/RAPORLAR/<mod>)
                 return self.js(st.toplu_durum_api())
             if p == '/api/isyon':   # İş yönetimi: çalışan / takılı / sahipsiz işler, süreçler, sıra, son eylemler
-                import is_yonetimi
-                return self.js(is_yonetimi.listele(st.cikti_kok(), st.TOPLU))
+                return self.js(st.is_listesi())
             if p == '/api/toplu/gunluk':   # ?mod=&birim= → o klasörün motor günlüğü (hatayı görmek için)
                 return self.js(st.toplu_gunluk(a.get('mod', ''), a.get('birim', '')))
             if p == '/api/toplu/eksik':   # ?mod=hizli|tam → güncel olmayan klasörler ve nedeni

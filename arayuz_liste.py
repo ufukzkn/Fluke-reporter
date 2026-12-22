@@ -30,7 +30,7 @@ class PanoListeleri:
             yavas_kaydet(f'PANO SEÇİMİ okuma yarıda kaldı: {ex}')
 
     def secim_liste(self):
-        """Pano seçimi sayfası: hangi çekimlerin panosu belirsiz, adaylar, çekim sırasında önceki / sonraki pano ve varsa tahmin."""
+        """Belirsizleri ayıkla sayfası: hangi çekimlerin panosu belirsiz, adaylar, çekim sırasında önceki / sonraki pano ve varsa tahmin."""
         if not hasattr(self, '_cek'):
             return {'hazir': False, 'gruplar': []}
         B = self._books; S = pano_secim.etkin(); R = {r['yol']: r for r in self.idx.q('SELECT yol, sha, tarih, pano, ad, kimlik FROM dosya')}

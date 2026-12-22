@@ -11,7 +11,14 @@ import threading
 import time
 import toplu_rapor as tr
 from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, yavas_kaydet
-from rapor_index import OUT, guncel_mi, klasor_sec, konum_adi, rapor_dosya
+from rapor_index import OUT, dosya_adi_temizle, guncel_mi, klasor_sec, konum_adi, rapor_dosya
+
+
+def model_anahtari(hizli, ensemble):
+    """Rapor ve analiz anahtarındaki model bölümü; fluke_rapor.main ile aynı metin olmalı."""
+    if hizli:
+        return 'hizli'
+    return ('A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum') + ('|hassas' if ayar_oku().get('hizalama') == 'hassas' else '')
 
 
 class RaporIsleri:
@@ -53,7 +60,7 @@ class RaporIsleri:
                 raise ValueError('geçersiz klasör: ' + y)
         kon = self._konumlar(yollar)
         tek_k = pathlib.PurePosixPath(str(yollar[0]).replace('\\', '/').strip('/')).name if len(yollar) == 1 else ''   # tek klasör seçildiyse onun adı (ör. 02-ADP-KOMPANZASYON)
-        ad = (kapsam or tek_k or (konum_adi(kon) if kon else 'Seçim')).replace('/', '-').replace('\\', '-').strip() or 'Seçim'
+        ad = dosya_adi_temizle(kapsam or tek_k or (konum_adi(kon) if kon else 'Seçim')) or 'Seçim'
         mod = 'hizli' if hizli else 'tam'
         ilk = (self.jobs.get(jid) or {}).get('basla_ilk') or (self.jobs.get(jid) or {}).get('basla') if jid else None   # Devam et
         jid = jid or str(int(time.time() * 1000))
@@ -84,15 +91,13 @@ class RaporIsleri:
         if analiz:   # yalnız analiz: rapor klasörü açılmaz, iş günlüğü ciktilar/_analiz altında
             out = OUT / '_analiz' / jid; name = '_analiz/' + jid; hizli = False
         else:
-            ad = ' '.join(''.join('-' if c in '\\/:*?"<>|' else ' ' if ord(c) < 32 else c for c in (ad or '')).split())[:80].strip(' .')   # önce kes, sonra kırp (Windows sondaki boşluğu/noktayı atar)
-            if ad.split('.')[0].upper() in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}:
-                ad += ' raporu'   # Windows'ta klasör adı olamaz
+            ad = dosya_adi_temizle(ad)
             kok_ad = (ad or (konum_adi(kon) if kon else 'Seçim')) + (' - hızlı tarama' if hizli else '')
             mesgul = {x['rapor'] for x in self.jobs.values() if x.get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor', 'duraklatildi', 'yarim')
                       and set(x.get('yollar') or []) != set(yollar)}   # aynı adlı klasörü başka seçimin süren/yarım işi tutuyor
             out = klasor_sec(kok_ad, abs_y, self.root, mesgul); name = out.name
             ek = name[len(kok_ad):]   # aynı adla başka seçim varsa klasöre eklenen " (abc123)": dosya adına da (PDF'ler tek yerde toplanınca çakışmasın)
-        mkey = 'hizli' if hizli else ('A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum')
+        mkey = model_anahtari(hizli, ensemble)
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'parca': parca, 'ad': ad, 'basla': time.time(), 'log': str(out / 'uretim.log')}
         mmb = self.bicim_ayar()['max_mb'] if parca and pdf and not analiz else 0
@@ -171,8 +176,7 @@ class RaporIsleri:
         shas = {r['sha'] for r in sat}; n = len(shas)   # aynı içerikli "(2)" kopyaları raporda bir kez
         hizli = hizli and not analiz; ensemble = ensemble and not hizli
         # analiz anahtarı fluke_rapor'daki gibi (22.12.2026): dosyanın varlığı yetmez, aynı model ve sürümle yapılmış olmalı
-        anahtar = ANALIZ_SURUM + '|' + ('hizli' if hizli else 'A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum') \
-            + ('|hassas' if not hizli and ayar_oku().get('hizalama') == 'hassas' else '')
+        anahtar = ANALIZ_SURUM + '|' + model_anahtari(hizli, ensemble)
         if hizli:
             hazir = {s for s in shas if (cache_dir(s) / 'analiz_hizli.json').exists()}
         else:

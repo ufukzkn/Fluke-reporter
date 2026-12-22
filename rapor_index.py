@@ -180,12 +180,13 @@ def kaynak_ozetle(h, yollar, kok=None):
     return len(bilgi)
 
 
-def imza(yollar, model_anahtari, kok=None):
+def imza(yollar, model_anahtari, kok=None, esik=None):
     """Rapor imzası: kaynaklardaki IS2 dosyaları (yol, boyut, zaman) + eşik tablosu + analiz/rapor sürümü + model.
-    Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez."""
+    Rapor klasöründeki rapor.json aynı imzayı taşıyorsa rapor günceldir, yeniden üretilmez.
+    esik: üretimin başında okunan eşik baytları (üretim sürerken eşik değişirse rapor eski sayılsın)."""
     import hashlib
     h = hashlib.sha256(model_anahtari.encode())
-    h.update(esik_baytlari()); h.update(SURUM_IMZASI)
+    h.update(esik_baytlari() if esik is None else esik); h.update(SURUM_IMZASI)
     kaynak_ozetle(h, yollar, kok)
     return h.hexdigest()[:20]
 
@@ -236,6 +237,14 @@ def kod_okunur(ad):
     if t.lower().startswith('http'):
         return 'QR bağlantısı (' + urllib.parse.urlparse(t).netloc.replace('www.', '') + ')'
     return t[:40]
+
+
+def dosya_adi_temizle(ad):
+    """Kullanıcının yazdığı ad → Windows'ta klasör adı olabilecek hâli (yasak karakterler, sondaki nokta, CON/NUL gibi adlar)."""
+    ad = ' '.join(''.join('-' if c in '\\/:*?"<>|' else ' ' if ord(c) < 32 else c for c in (ad or '')).split())[:80].strip(' .')   # önce kes, sonra kırp
+    if ad.split('.')[0].upper() in {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)), *(f'LPT{i}' for i in range(1, 10))}:
+        ad += ' raporu'
+    return ad
 
 
 def konum_adi(items):
