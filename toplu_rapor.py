@@ -382,6 +382,7 @@ def terk_yolu(hedef, pc, pid):   # İş yönetiminde "terk edilmiş say" işaret
 def kilit_al(kf, ek=None):
     """Aynı çıktı klasöründe aynı anda tek toplu üretim (ortak klasörde başka bilgisayar da olabilir)."""
     import platform
+    hedef = next((p.parent for p in kf.parents if p.name == SISTEM), kf.parent.parent)   # kilit _sistem'de ya da _sistem/_kilit'te
     ben = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
            'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time(), **(ek or {})}
     for _ in range(2):
@@ -389,7 +390,7 @@ def kilit_al(kf, ek=None):
             fd = os.open(kf, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
             k = kilit_oku(kf)
-            if k is None or (k.get('pc') and terk_yolu(kf.parent.parent, k['pc'], k.get('pid')).exists()):   # bayat ya da terk edilmiş sayılmış
+            if k is None or (k.get('pc') and terk_yolu(hedef, k['pc'], k.get('pid')).exists()):   # bayat ya da terk edilmiş sayılmış
                 kenara_al(kf); continue
             return k
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
