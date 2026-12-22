@@ -3,6 +3,16 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.0 — 22.12.2026
+- Eleman envanteri'ne fotoğraflı kartlar geldi: her eleman türü için örnek fotoğraflar, sayılar ve bulunduğu bütün alanlar. Ağaç altında olduğu gibi duruyor (gruba ya da elemana göre).
+- Panosuna karar verilemeyen çekimler kopyalandıktan sonra da programdan yerleştirilir: IS2 klasörle sayfasında fotoğrafa bakıp panoyu yazın, çekim o panonun klasörüne taşınır. Geri alınabilir.
+- Sonuç sayısı artık filtrelerin hemen altında yazar: Bulgu listesi, Çekimler, Eleman envanteri, Notlar, Pano listesi ve klasör aramaları.
+- Bulgu listesi'nde "Bulgusu olmayanları da göster" düğmesi eleman türü seçmeden de görünür.
+- Aramaya yapıştırılan metnin başındaki, sonundaki ve arasındaki fazla boşluklar sayılmaz (bütün aramalarda).
+- IS2 klasörle ağdaki klasörde daha hızlı ve dayanıklı: ağ kısa süre koparsa bekler, daha önce kopyalananları baştan okumaz, çok uzun yollara yazabilir.
+- Kameranın bozuk kaydettiği ölçüm satırı düzeltildiyse çekim sayfasında açıkça yazar; Çekimler'de Görüntü sorunu filtresinden bulunur.
+- Ayarlar › Bakım ve teşhis'e Klasör denemesi eklendi: seçme pencerelerini ve ağdaki klasöre yazmayı dener.
+
 ## 1.6.1 — 22.12.2026
 - Bulgu listesi, Çekimler ve Eleman envanteri araması büyük/küçük harfe takılmaz: "fırın" yazınca FIRIN da bulunur; baştaki ve sondaki boşluklar sayılmaz.
 - Yavaş bağlantıda geç gelen yanıt başka bir sayfanın ya da yeni aramanın üstüne yazılmaz.

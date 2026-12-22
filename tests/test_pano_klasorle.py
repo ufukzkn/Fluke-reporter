@@ -90,5 +90,53 @@ class Test(unittest.TestCase):
         r = pk.uygula(self.plan(), self.h, dur=lambda: True); self.assertEqual((r['kopya'], r['iptal']), (0, True))
 
 
+    def kararsiz(self):
+        is2(self.k / 'x' / 'IR_1.IS2', 'CODE_TYPE', b'1'); is2(self.k / 'x' / 'IR_2.IS2', 'CODE_TYPE', b'2'); is2(self.k / 'OCT-15001' / 'IR_3.IS2', 'Ü2-09002', b'3')
+        pk.uygula(self.plan(), self.h)
+        return pk.bekleyen([self.h], self.L)
+
+    def test_bekleyen_yerlestir_geri(self):
+        B = self.kararsiz(); self.assertEqual(len(B), 3); once = {Path(o['yol']).read_bytes() for o in B}
+        self.assertEqual([o['oneri'] for o in B if o['ad'] == 'IR_3.IS2'], [['Ü2-09002', 'OCT-15001']])
+        with self.assertRaises(ValueError):
+            pk.yerlestir(B, 'Ü2-09999', self.L)
+        with self.assertRaises(ValueError):
+            pk.yerlestir(B, 'Ü1-110020', self.L)   # bölgesi belirsiz
+        iki = [o for o in B if o['ad'] != 'IR_3.IS2']; r = pk.yerlestir(iki, 'u2-09002', self.L)
+        self.assertEqual((len(r['tasinan']), r['kod'], r['hata']), (2, 'Ü2-09002', []))
+        self.assertEqual([o['ad'] for o in pk.bekleyen([self.h], self.L)], ['IR_3.IS2'])
+        s = (self.h / pk.KARAR / 'NEDEN.txt').read_text(encoding='utf-8-sig'); self.assertIn('IR_3', s); self.assertNotIn('IR_1', s)
+        self.assertEqual(pk.geri_al(r['tasinan']), 2); B = pk.bekleyen([self.h], self.L)
+        self.assertEqual({Path(o['yol']).read_bytes() for o in B}, once)
+        pk.yerlestir(B, 'OCT-15001', self.L); self.assertFalse((self.h / pk.KARAR).exists())
+
+    def test_yerlestir_cakisma(self):
+        B = self.kararsiz(); y = self.h / '06-ÜRETİM 4' / '15- ARITMA BÖLGESİ' / 'OCT-15001'
+        is2(y / 'IR_1.IS2', 'x', b'baska'); ayni = next(o for o in B if o['ad'] == 'IR_2.IS2'); (y / 'eski.IS2').write_bytes(Path(ayni['yol']).read_bytes())
+        ilk = (y / 'IR_1.IS2').read_bytes(); r = pk.yerlestir([o for o in B if o['ad'] != 'IR_3.IS2'], 'OCT-15001', self.L)
+        self.assertEqual(r['ayni'], ['IR_2.IS2']); self.assertTrue(Path(ayni['yol']).exists())
+        self.assertEqual((y / 'IR_1.IS2').read_bytes(), ilk); self.assertTrue((y / 'IR_1 (2).IS2').exists())
+
+    def test_yeniden_kopyada_icerik_okunmaz(self):
+        is2(self.k / 'IR_1.IS2', 'Ü2-09002', b'1'); pk.uygula(self.plan(), self.h); eski = pk._ozet
+        try:
+            pk._ozet = lambda p: self.fail('dosya baştan okundu')
+            self.assertEqual([o['durum'] for o in self.plan()['oge']], ['var'])
+        finally:
+            pk._ozet = eski
+
+    def test_ag_kopmasi(self):
+        is2(self.k / 'IR_1.IS2', 'Ü2-09002', b'1'); P = self.plan(); eski = pk.AG_BEKLE; pk.AG_BEKLE = 0
+        self.k.rename(self.d / 'kopuk')   # kaynak kökü değil: yalnız dosya yok → o dosyanın hatası
+        try:
+            r = pk.uygula(P, self.h); self.assertEqual((r['kopya'], len(r['hata'])), (0, 1))
+        finally:
+            pk.AG_BEKLE = eski
+
+    def test_deneme_iz_birakmaz(self):
+        a = is2(self.k / 'IR_1.IS2', 'Ü2-09002', b'1'); r = pk.deneme(self.h, [str(a)])
+        self.assertFalse([x for x in r if 'HATA' in x], r); self.assertEqual(list(self.h.iterdir()), []); self.assertTrue(a.exists())
+
+
 if __name__ == '__main__':
     unittest.main()

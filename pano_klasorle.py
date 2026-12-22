@@ -10,9 +10,10 @@ import os
 import re
 import shutil
 import threading
+import time
 import unicodedata
 import zipfile
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import unquote_plus
 
@@ -26,6 +27,9 @@ BOLGE = {1: 'HAMMADDE SAHASI', 2: 'DEĞİRMENLER BÖLGESİ', 3: 'HAVUZLAR BÖLGE
          14: 'SIR HAZIRLAMA BÖLGESİ', 15: 'ARITMA BÖLGESİ', 16: 'TRAFO ODALARI VE DAĞITIM PANOLARI', 17: 'BİNALAR BÖLGESİ', 18: 'TOZEMME PANOLARI'}
 KOD = re.compile(r'(?<![A-Z0-9])(?:(?:OCT|FRIT|GES|U[1-4])[\s+_.-]*(?:TR[\s+_-]*\d{1,2}[\s+_-]*)?ADP[\s+_-]*\d{1,2}'
                  r'|(?:OCT|U[1-4])[\s+_-]*\d{1,2}[\s+_-]*\d{3,4})(?!\d)')
+
+
+AG_BEKLE = 120   # sn: kopyalama sırasında ağ koparsa bu kadar beklenir
 
 
 class Iptal(Exception):
@@ -116,8 +120,8 @@ def is2_bul(kaynaklar, alt=True, haric=None, dur=None):
     return out, hata
 
 
-def qr_oku(p):
-    """Dosyanın içindeki QR kaydı; (metin, hata)."""
+def qr_oku(p, deneme=3):
+    """Dosyanın içindeki QR kaydı; (metin, hata). Ağ anlık koparsa yeniden dener."""
     try:
         with zipfile.ZipFile(p) as z:
             if 'metadata.json' not in z.namelist():
@@ -128,6 +132,8 @@ def qr_oku(p):
     except zipfile.BadZipFile:
         return '', 'Dosya bozuk ya da yarım kopyalanmış'
     except (OSError, ValueError, KeyError) as e:
+        if isinstance(e, OSError) and not isinstance(e, PermissionError) and deneme > 1:
+            time.sleep(1); return qr_oku(p, deneme - 1)
         return '', f'Dosya okunamadı ({type(e).__name__})'
 
 
@@ -232,13 +238,13 @@ def planla(kaynaklar, hedef, L, arsiv=None, alt=True, elle=None, ilerleme=None, 
         else:
             t_ = t
         try:
-            boyut = p.stat().st_size
+            z = p.stat(); boyut, zaman = z.st_size, z.st_mtime
         except OSError:
-            boyut = 0
+            boyut = zaman = 0
         if not t_:   # kaynaktaki klasörü korunur: aynı panonun fotoğrafları bir arada kalsın
             yer = '/'.join([KARAR] + [_guvenli(unquote_plus(x)) for x in (kok.name,) + rel[-2:]])
-        oge.append({'yol': str(p), 'ad': p.name, 'boyut': boyut, 'qr': ' '.join(unquote_plus(qr).split())[:120], 'klasor': str(p.parent), 'kod': t_, 'kaynak': kay,
-                    'neden': neden, 'yer': yer, 'durum': 'kopya'})
+        oge.append({'yol': str(p), 'ad': p.name, 'boyut': boyut, 'zaman': zaman, 'qr': ' '.join(unquote_plus(qr).split())[:120], 'klasor': str(p.parent), 'kod': t_, 'kaynak': kay,
+                    'neden': neden, 'yer': yer, 'durum': 'kopya', 'bozuk': bool(bozuk), 'oneri': [] if t_ or bozuk else oneriler(L, qr, kl)})
     _cakisma(oge, hedef, dur)
     return {'oge': oge, 'hata': hata, 'boyut': sum(o['boyut'] for o in oge if o['durum'] == 'kopya')}
 
@@ -260,13 +266,14 @@ def _cakisma(oge, hedef, dur=None):
             try:
                 for e in os.scandir(hedef / y):
                     if e.is_file():
-                        icerik[y].setdefault(e.stat().st_size, []).append((e.path, True)); adlar[y].add(e.name.casefold())
+                        z = e.stat(); icerik[y].setdefault(z.st_size, []).append((e.path, True, z.st_mtime)); adlar[y].add(e.name.casefold())
             except OSError:
                 pass
         ayni = None
-        for p, eski in icerik[y].get(o['boyut'], []):
+        for p, eski, zaman in icerik[y].get(o['boyut'], []):
             try:
-                if ozet(p) == ozet(o['yol']):
+                # daha önce buradan kopyalanmış (ad, boyut ve çekim zamanı aynı): ağdan baştan okunmaz (robocopy ile aynı ölçüt)
+                if eski and os.path.basename(p).casefold() == o['ad'].casefold() and abs(zaman - o['zaman']) <= 2 or ozet(p) == ozet(o['yol']):
                     ayni = eski; break
             except OSError:
                 pass
@@ -275,7 +282,7 @@ def _cakisma(oge, hedef, dur=None):
         ad, n = o['ad'], 1
         while ad.casefold() in adlar[y]:
             n += 1; ad = f"{Path(o['ad']).stem} ({n}){Path(o['ad']).suffix}"
-        o['hedef_ad'] = ad; adlar[y].add(ad.casefold()); icerik[y].setdefault(o['boyut'], []).append((o['yol'], False))
+        o['hedef_ad'] = ad; adlar[y].add(ad.casefold()); icerik[y].setdefault(o['boyut'], []).append((o['yol'], False, o['zaman']))
 
 
 def uygula(plan, hedef, liste_kok=None, ilerleme=None, dur=None):
@@ -285,27 +292,54 @@ def uygula(plan, hedef, liste_kok=None, ilerleme=None, dur=None):
     bos = shutil.disk_usage(hedef).free
     if plan['boyut'] + 50_000_000 > bos:
         raise ValueError(f"Hedef diskte yer yetmiyor: {plan['boyut'] / 1e9:.1f} GB gerekiyor, {bos / 1e9:.1f} GB boş.")
-    kopya, hata, iptal = 0, [], False
-    for i, o in enumerate(isler):
-        if dur and dur():
-            iptal = True; break
-        h = hedef / o['yer'] / o['hedef_ad']; tmp = h.with_name(h.name + '.kopyalaniyor')
-        try:
-            h.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(o['yol'], tmp)
-            if tmp.stat().st_size != o['boyut']:
-                raise OSError('kopya eksik')
-            if h.exists():   # plandan sonra başka biri koymuş: üstüne yazılmaz
-                raise OSError('hedefte bu adla yeni bir dosya var; yeniden önizleyin')
-            os.rename(tmp, h); o['durum'] = 'tamam'; kopya += 1
-        except OSError as e:
-            hata.append([o['yol'], e.strerror or str(e)])
+    import rapor_index
+    import toplu_rapor as tr
+    kopya, hata, iptal, kokler = 0, [], False, {str(Path(o['yol']).anchor) for o in isler} | {str(hedef)}
+    agda = any(rapor_index._ag_yolu(k) for k in kokler)
+
+    def tek(o):
+        h = hedef / o['yer'] / o['hedef_ad']; son = 0
+        while True:
+            if dur and dur():
+                return None
             try:
-                tmp.unlink(missing_ok=True)
-            except OSError:
-                pass
-        if ilerleme:
-            ilerleme(i + 1, len(isler))
+                os.makedirs(tr.uzun(h.parent), exist_ok=True)
+                if tr.kopyala_atomik(o['yol'], h, ustune=False):
+                    return ''
+                neden = tr.KOPYA_NEDEN.metin
+            except OSError as e:
+                neden = e.strerror or str(e)
+            if all(os.path.isdir(k) for k in kokler):   # yerler ulaşılabilir: sorun bu dosyada (bir kez daha denenir)
+                if son:
+                    return neden
+                son = 1; time.sleep(1); continue
+            t = time.time()   # ağ koptu: en çok 2 dk beklenir
+            while not all(os.path.isdir(k) for k in kokler):
+                if dur and dur():
+                    return None
+                if time.time() - t > AG_BEKLE:
+                    raise ValueError('Ağ bağlantısı koptu (VPN). Kopyalananlar yerinde; bağlantı gelince yeniden önizleyip kalanları kopyalayın.')
+                time.sleep(2)
+
+    ex = ThreadPoolExecutor(4 if agda else 2); it = iter(isler); surer = {}; yapilan = 0
+    try:
+        while True:
+            while len(surer) < 8 and (o := next(it, None)):   # az az verilir: Durdur hemen işlesin
+                surer[ex.submit(tek, o)] = o
+            if not surer:
+                break
+            for f in wait(surer, return_when=FIRST_COMPLETED)[0]:
+                o = surer.pop(f); neden = f.result(); yapilan += 1
+                if neden is None:
+                    iptal = True
+                elif neden:
+                    hata.append([o['yol'], neden])
+                else:
+                    o['durum'] = 'tamam'; kopya += 1
+            if ilerleme:
+                ilerleme(yapilan, len(isler))
+    finally:
+        ex.shutdown(cancel_futures=True)
     bak = [o for o in plan['oge'] if not o['kod'] and o['durum'] in ('tamam', 'var')]
     if bak:
         s = ['Bu klasördeki çekimlerin hangi panoya ait olduğuna karar verilemedi. Lütfen tek tek bakın.', '']
@@ -317,6 +351,121 @@ def uygula(plan, hedef, liste_kok=None, ilerleme=None, dur=None):
             pass
         f.write_bytes('\r\n'.join(s).encode('utf-8-sig'))
     return {'kopya': kopya, 'hata': hata, 'iptal': iptal, 'liste': liste_kopyala(hedef, liste_kok) if liste_kok and not iptal else 0}
+
+
+def bekleyen(kokler, L, dur=None):
+    """Kopyalandıktan sonra KARAR klasöründe duran çekimler: [{kok, yol, ad, klasor, qr, neden, oneri}]. Hiçbir şey yazmaz."""
+    out = []
+    for kok in kokler:
+        k = Path(kok) / KARAR
+        dosyalar = is2_bul([k], dur=dur)[0] if k.is_dir() else []
+        with ThreadPoolExecutor(8) as ex:
+            for (p, _), (qr, bozuk) in zip(dosyalar, ex.map(lambda x: qr_oku(x[0]), dosyalar)):
+                kl = list(reversed(p.parent.relative_to(k).parts))
+                t, _n, neden = (None, '', bozuk) if bozuk else karar(L, qr, kl)
+                if t:
+                    neden = 'Kod artık pano listelerinde var' if L.bolge(t) is not None else f'{kod_yaz(t)} kodundan bölge net çıkmıyor'
+                out.append({'kok': str(kok), 'yol': str(p), 'ad': p.name, 'klasor': ' / '.join(reversed(kl)), 'neden': neden, 'bozuk': bool(bozuk),
+                            'qr': ' '.join(unquote_plus(qr).split())[:120], 'oneri': oneriler(L, qr, kl)})
+    return out
+
+
+def oneriler(L, qr, klasorler):
+    """Karar verilemeyen çekimde görülen, listede olan ve yeri belli kodlar (kullanıcıya düğme olarak sunulur)."""
+    t = [L.coz(x)[0] for x in [qr, *klasorler]]
+    return [kod_yaz(x) for x in dict.fromkeys(t) if x and L.bolge(x) is not None]
+
+
+def yerlestir(ogeler, kod, L, arsiv=None):
+    """KARAR klasöründeki çekimleri kullanıcının söylediği panonun klasörüne taşır (aynı kök içinde). Üstüne yazmaz.
+    Döner: {tasinan: [[eski, yeni]], ayni: [ad], yer}."""
+    import toplu_rapor as tr
+    t, yok = L.coz(kod)
+    if not t:
+        raise ValueError(f'Bu kod pano listelerinde yok: {yok or kod}')
+    r = {'tasinan': [], 'ayni': [], 'yer': '', 'kod': kod_yaz(t), 'hata': []}
+    for kok in dict.fromkeys(o['kok'] for o in ogeler):
+        yer = Duzen(L, kok, arsiv).yer(t)
+        if not yer:
+            raise ValueError(f'{kod_yaz(t)} kodundan bölge net çıkmıyor; dosyayı elle taşıyın.')
+        r['yer'] = yer; d = Path(kok) / yer; os.makedirs(tr.uzun(d), exist_ok=True)
+        for o in (o for o in ogeler if o['kok'] == kok):
+            p = Path(o['yol']); var = {x.name.casefold(): x for x in d.iterdir() if x.is_file()}
+            try:
+                b = p.stat().st_size
+                if any(x.stat().st_size == b and _ozet(x) == _ozet(p) for x in var.values()):
+                    r['ayni'].append(p.name); continue
+                ad, n = p.name, 1
+                while ad.casefold() in var:
+                    n += 1; ad = f'{p.stem} ({n}){p.suffix}'
+                os.rename(tr.uzun(p), tr.uzun(d / ad)); r['tasinan'].append([str(p), str(d / ad)])
+            except OSError as e:
+                r['hata'].append(f'{p.name}: {e.strerror or e}')
+        _karar_topla(Path(kok) / KARAR)
+    return r
+
+
+def deneme(klasor, dosyalar):
+    """Teşhis: seçilen klasöre birkaç IS2'yi klasörlemenin kopyalama işleviyle yazıp geri siler. Satır satır sonuç döner."""
+    import rapor_index
+    import toplu_rapor as tr
+    ag = lambda p: 'ağda' if rapor_index._ag_yolu(p) else 'bu bilgisayarda'  # noqa: E731
+    d = Path(klasor) / f'_klasor_denemesi_{os.getpid()}'; out = [f'Klasör {ag(klasor)}, dosyalar {ag(dosyalar[0])}']; yazilan = []
+    try:
+        t = time.time(); d.mkdir(); out.append(f'Klasör açma: tamam ({time.time() - t:.1f} sn)')
+        t = time.time(); top = 0
+        for p in map(Path, dosyalar[:5]):
+            if not tr.kopyala_atomik(p, d / p.name, ustune=False):
+                out.append('HATA kopyalama: ' + tr.KOPYA_NEDEN.metin); return out
+            yazilan.append(d / p.name); top += p.stat().st_size
+        sn = max(time.time() - t, .001)
+        out.append(f'Kopyalama: tamam ({len(yazilan)} dosya, {top / 1e6:.1f} MB, {sn:.1f} sn, {top / 1e6 / sn:.1f} MB/sn)')
+        out.append('İçerik denetimi: ' + ('tamam' if all(_ozet(a) == _ozet(b) for a, b in zip(dosyalar, yazilan)) else 'HATA, kopya farklı'))
+        out.append('Üstüne yazmama: ' + ('HATA, üstüne yazdı' if tr.kopyala_atomik(dosyalar[0], yazilan[0], ustune=False) else 'tamam'))
+        y = yazilan[0].with_name('tasindi.is2'); os.rename(yazilan[0], y); yazilan[0] = y; out.append('Taşıma: tamam')
+        out.append('QR okuma: ' + '; '.join(e or ('kod var' if q else 'QR yok') for q, e in map(qr_oku, yazilan)))
+    except OSError as e:
+        out.append(f'HATA: {e.strerror or e}')
+    finally:   # yalnız bu denemenin yazdıkları
+        for p in yazilan:
+            try:
+                p.unlink()
+            except OSError:
+                pass
+        try:
+            d.rmdir()
+        except OSError:
+            if d.exists():
+                out.append(f'Deneme klasörü silinemedi, elle silebilirsiniz: {d.name}')
+    return out
+
+
+def geri_al(tasinan):
+    """Son yerleştirmeyi geri alır (yalnız yeniden adlandırma)."""
+    n = 0
+    for eski, yeni in tasinan:
+        if Path(yeni).is_file() and not Path(eski).exists():
+            Path(eski).parent.mkdir(parents=True, exist_ok=True); os.rename(yeni, eski); n += 1
+    return n
+
+
+def _karar_topla(k):
+    """Boşalan alt klasörleri kaldırır; NEDEN.txt'den artık orada olmayanların satırını çıkarır, hiç çekim kalmadıysa siler."""
+    for d, _, _ in os.walk(k, topdown=False):
+        try:
+            os.rmdir(d)   # yalnız boşsa silinir
+        except OSError:
+            pass
+    f = k / 'NEDEN.txt'
+    try:
+        s = f.read_text(encoding='utf-8-sig').splitlines()
+        kal = [x for x in s[2:] if x and (k / x.split('  |  ')[0]).is_file()]
+        if kal:
+            f.write_bytes('\r\n'.join(s[:2] + kal).encode('utf-8-sig'))
+        elif not is2_bul([k])[0]:
+            f.unlink(); os.rmdir(k)
+    except OSError:
+        pass
 
 
 def liste_kopyala(hedef, liste_kok):
@@ -335,7 +484,7 @@ class Is:
     """Arayüzdeki klasörleme işi (aynı anda tek iş). asama: bos | plan | hazir | kopya | bitti."""
 
     def __init__(self):
-        self.kilit = threading.RLock(); self.kaynak = []; self.hedef = ''; self.alt = True; self.liste_kok = ''; self.adlar = {}
+        self.kilit = threading.RLock(); self.kaynak = []; self.hedef = ''; self.alt = True; self.bek = []; self.son = []; self.liste_kok = ''; self.adlar = {}
         self._bosalt()
 
     def _bosalt(self):
@@ -413,17 +562,17 @@ class Is:
     def durdur(self):
         self._dur = True
 
-    def elle_yaz(self, i, kod, **k):
-        """i. karar verilemeyen grubun (aynı neden ve QR; QR yoksa aynı klasör) panosunu kullanıcı belirler."""
+    def elle_yaz(self, no, kod, **k):
+        """Karar verilemeyen çekimlerin (plandaki sıra numaraları) panosunu kullanıcı belirler."""
         if self.asama != 'hazir':
             raise ValueError('Önce önizleyin.')
-        self.onizle(elle={self.plan['oge'][n]['yol']: kod for n in self.gruplar()[i]['no']}, **k)
+        self.onizle(elle={self.plan['oge'][n]['yol']: kod for n in no if not self.plan['oge'][n]['kod']}, **k)
 
     def gruplar(self):
         G = {}
         for n, o in enumerate(self.plan['oge']):
             if not o['kod']:
-                g = G.setdefault((o['neden'], o['qr'] or o['klasor']), {'yer': set(), 'klasor': unquote_plus(o['klasor']), 'neden': o['neden'], 'qr': o['qr'], 'no': []})
+                g = G.setdefault((o['neden'], o['qr'] or o['klasor']), {'yer': set(), 'klasor': unquote_plus(o['klasor']), 'neden': o['neden'], 'qr': o['qr'], 'no': [], 'oneri': o['oneri'], 'bozuk': o['bozuk']})
                 g['no'].append(n); g['yer'].add(o['klasor'])
         return [{**g, 'yer': len(g['yer'])} for g in G.values()]
 
