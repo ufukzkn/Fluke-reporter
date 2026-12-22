@@ -3,9 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.5.4 — 22.12.2026
+- Elle eklenen eleman artık gerçekten çekime eklenir: yerini çizip türünü seçin; yakınındaki sıcak nokta hemen ona bağlanır, Bulgu listesi'nde türüyle çıkar. Raporu eskiyen klasör Toparla'da sayılır.
+- Pano dışı şüphesi artık yalnız not: hiçbir bulgunun seviyesi düşmez. Ana sayfada kaç Acil'in pano dışı olabileceği ayrıca yazar.
+
 ## 1.5.3 — 22.12.2026
 - Tanınan elemanların dışında kalan sıcak noktalar raporda ayrı başlıkta: "pano dışı ya da tanınmayan bir eleman olabilir, fotoğrafla kontrol edin". Bulgular'daki Pano dışı olabilir filtresi hepsini bulur.
-- Pano dışı şüphesi yalnız Acil'i İzle'ye indirir; Öncelikli bulgular seviyesini korur (önceden bazı gerçek bulgular İzle görünüyordu).
 - Raporlar bu kural için bir kez yeniden üretilir; çekim analizleri korunur.
 
 ## 1.5.2 — 22.12.2026

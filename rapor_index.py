@@ -49,7 +49,7 @@ OUT = pathlib.Path(_yerel) if _yerel else (
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
 ANALIZ_SURUM = 'a8-2026-12-19'   # a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r8-2026-12-22'   # r8: pano dışı olabilecek noktalar ayrı başlıkta ve notlu, seviye yalnız Acil'de iner; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+RAPOR_SURUM = 'r9-2026-12-22'   # r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -291,7 +291,13 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
     except Exception:  # noqa: BLE001
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
-        and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None)
+        and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
+        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar))
+
+
+def _elle_kapsam(kok, yollar):
+    import elle   # elle, bu modülü içe aktarır (döngü olmasın diye burada)
+    return elle.kapsam(kok, yollar)
 
 
 SCHEMA = """

@@ -146,6 +146,13 @@ def is_parcaciklari():
 _OLCUM_KILIT = threading.Lock()
 
 
+def elle_uygula(idx, kok, an, sha, L):
+    """Elle eklenen elemanları analize katar (elle.py); IS2'nin arşivdeki ilk bulunan kopyası okunur."""
+    import elle
+    yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if (pathlib.Path(kok) / r['yol']).exists()), '')
+    return elle.uygula(an, sha, L, yol)
+
+
 def olcum_tazele(zorla=False):
     """Özet ve Bulgular'ın saydığı olcum tablosunu güncel eşik ve sınıflama koduyla yeniden yazar (21.12.2026).
     Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
@@ -161,7 +168,7 @@ def olcum_tazele(zorla=False):
                 return None
         except OSError:
             pass
-        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; import elle; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
             try:
                 an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
@@ -169,6 +176,8 @@ def olcum_tazele(zorla=False):
                 continue
             if an.get('align') == 'atlandi':
                 continue
+            if sha in E:
+                elle_uygula(idx, kok, an, sha, E[sha])
             fr.classify(an); yeni.append((sha, fr.measurement_rows(an))); n += 1
         with idx.db.islem():   # hesap bitince tek kısa işlem: eskiden yazma kilidi bütün hesap boyunca tutuluyor, not kaydı bekliyordu
             for sha, rows in yeni:
@@ -328,6 +337,7 @@ class NotOrtak:
                 bekler = self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=0 OR durum_bekler IS NOT NULL LIMIT 1')
                 if bekler or tur % 5 == 0:
                     self.esitle(True)
+                self.st.elle_esitle()   # başka bilgisayarda eklenen elemanlar burada da işlensin (değişiklik yoksa hiçbir şey yapmaz)
             except Exception as ex:  # noqa: BLE001
                 yavas_kaydet(f'NOT arka plan eşitleme hatası: {type(ex).__name__}: {ex}')
 
@@ -1003,7 +1013,8 @@ class State:
     # Not hangi bulgu satırına ait: hızlı işaret düğmeleri metne satırın adıyla başlar ("S1 · Klemens #5 yanı (128 °C, …", "Kontaktör #3 (…",
     # eleman listesinden "#3 Kontaktör: …")
     NOT_SATIR = ("n.sha=o.sha AND n.durum='açık' AND (instr(n.metin, CASE WHEN o.tur='_nokta' THEN o.eleman ELSE o.eleman||' #'||o.no END || ' (')=1 "
-                 "OR (o.no IS NOT NULL AND instr(n.metin, '#'||o.no||' '||o.eleman||':')=1))")
+                 "OR (o.no IS NOT NULL AND instr(n.metin, '#'||o.no||' '||o.eleman||':')=1) "
+                 "OR (n.etiket LIKE 'Eksik eleman%' AND o.aciklama LIKE '%eleman elle eklendi%' AND instr(n.metin, 'tür: '||o.eleman||' (')>0))")
 
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
@@ -1100,16 +1111,69 @@ class State:
         # en sıcak Acil'ler: çekim başına bir satır (en sıcak bulgusu)
         top = self.idx.q(f"SELECT o.sha, MAX(o.tmax) tmax, o.eleman, o.aciklama, d.grup, d.pano, d.ad, d.yol, "
                          f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil') n FROM olcum o {J} "
-                         "WHERE o.sev='Acil' GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")
+                         f"WHERE o.sev='Acil' AND NOT {PANO_DISI} GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")   # pano dışı olabilecekler kartta ayrıca sayılır
+        for sv, x in say.items():
+            x['disi'] = self.idx.q(f"SELECT COUNT(*) n FROM olcum o {J} WHERE o.sev=? AND {PANO_DISI}", (sv,))[0]['n']
         # grup → alan (ADP: fabrika) → trafo ağacı: her düğümde Acil / Öncelikli / İzle bulgu sayısı ve pano sayısı
         agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
                           f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac,
                 'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n']}
 
+    def analiz_oku(self, sha):
+        """Önbellekteki analiz + elle eklenen elemanlar."""
+        import elle
+        an = self.idx.load_analysis(sha); L = elle.hepsi().get(sha) if an else None
+        return elle_uygula(self.idx, self.root, an, sha, L) if L else an
+
+    def elle_isle(self, sha, metin=''):
+        """Elle eklenen eleman kaydedildi ya da kaldırıldı: o çekimin bulguları hemen yeniden yazılır (~0,1 sn; model çalışmaz).
+        Döner: kullanıcıya gösterilecek kısa sonuç."""
+        import elle
+        fr = _fr(); an = self.analiz_oku(sha); L = elle.hepsi().get(sha)
+        if not an or an.get('align') == 'atlandi':
+            return 'çekim henüz analiz edilmemiş; analiz edilince eklenecek' if L else ''
+        fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an))
+        with self._elle_kilit:
+            s = self._elle_oku(); s.pop(sha, None)
+            if L:
+                s[sha] = elle.anahtar(L)
+            self._elle_f().write_text(json.dumps(s), encoding='utf-8')
+        if not L:
+            return ''
+        ks = [i for i, d in enumerate(an['dets']) if d.get('elle')]; e = elle.ayikla(metin)
+        if metin and e is None:
+            return ''   # yalnız not: türü ya da yeri yok
+        k = ks[L.index(e)] if e in L and len(ks) == len(L) else ks[-1] if ks else None
+        if k is None:
+            return 'çekim dosyasına ulaşılamadı; ulaşılınca eklenecek'
+        d = an['dets'][k]; ad = f"{d['ad']} #{k + 1} eklendi"
+        if 'tmax' not in d:
+            return ad + '; bu çekimde fotoğraf termale hizalanamadığı için sıcaklığı okunamadı'
+        n = sum(1 for p in an['spots'] if p.get('sev') and k in (p.get('owner'), p.get('near')))
+        return f"{ad} · {d['tmax']:.0f} °C · " + (f'{n} sıcak nokta bu elemana bağlandı' if n else 'yakınında eşik üstü sıcak nokta yok')
+
+    _elle_kilit = threading.RLock()
+
+    def _elle_f(self):
+        return OUT / '_elle.json'
+
+    def _elle_oku(self):
+        try:
+            return json.loads(self._elle_f().read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return {}
+
+    def elle_esitle(self):
+        """Başka bilgisayarda eklenen / kaldırılan elemanlar: yalnız değişen çekimler işlenir."""
+        import elle
+        E = {s: elle.anahtar(L) for s, L in elle.hepsi().items()}; son = self._elle_oku()
+        for sha in [s for s in set(E) | set(son) if E.get(s) != son.get(s)]:
+            self.elle_isle(sha)
+
     def incele(self, sha):
         fr = _fr()
-        an = self.idx.load_analysis(sha); self._gorsel_hazir(sha)
+        an = self.analiz_oku(sha); self._gorsel_hazir(sha)
         if not an:
             return None
         fr.classify(an); fr.foto_notu(an, sha)
@@ -1140,7 +1204,7 @@ class State:
             if sha and sha in seen:
                 continue
             seen.add(sha)
-            an = self.idx.load_analysis(sha) if sha else None
+            an = self.analiz_oku(sha) if sha else None
             rec = {'yol': yol, 'dosya': pathlib.Path(yol).name, 'sha': sha, 'tarih': (d[0]['tarih'] or '')[:16] if d else '', 'analiz': bool(an)}
             if an:
                 self._gorsel_hazir(sha)
@@ -1167,7 +1231,7 @@ class State:
 
     def rimg(self, sha, t):
         """Rapor görseli (sade, güncel eşiklerle)."""
-        fr = _fr(); an = self.idx.load_analysis(sha)
+        fr = _fr(); an = self.analiz_oku(sha)
         if not an:
             return None
         fr.classify(an); v, th, _ = fr.draw_images(an, sha)
@@ -1226,7 +1290,7 @@ class State:
 
     def dimg(self, sha, t):
         fr = _fr(); self._gorsel_hazir(sha)
-        an = self.idx.load_analysis(sha); d = self.idx.q('SELECT yol FROM dosya WHERE sha=? LIMIT 1', (sha,))
+        an = self.analiz_oku(sha); d = self.idx.q('SELECT yol FROM dosya WHERE sha=? LIMIT 1', (sha,))
         if not an:
             return None
         fr.classify(an)
@@ -1866,6 +1930,12 @@ class State:
         # son bilinen toplu durum yeter (yalnız hata listesi okunur); her seferinde baştan hesap ağda dakikalar sürüyordu (19.12.2026)
         m = next((x for x in (self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else self.toplu_durum())['modlar']
                   if x['mod'] == mod), {})
+        if mod == 'tam':   # elle eleman eklenen çekimin klasörü: rapor bir kez yenilensin
+            try:
+                for b in tr.elle_eskiyen(tr.dizin_oku(hedef)):
+                    yeniden.setdefault(b, 'elle')
+            except OSError:
+                pass
         for h in m.get('hatalar') or []:   # okunabilir çekimi olmayan klasör yeniden üretilerek düzelmez (veri sorunu): Toparla'ya girmez
             if 'Okunabilir IS2' not in h.get('mesaj', ''):
                 yeniden.setdefault(h['birim'].replace('\\', '/'), 'hata')
@@ -2860,10 +2930,19 @@ def make_handler(st):
                 st.sistem_denetle(); return self.js(st.sistem)
             if self.path == '/api/not':
                 if body.get('id'):
+                    n = st.idx.q('SELECT sha, etiket FROM notlar WHERE id=?', (int(body['id']),))
                     st.notort.durum(int(body['id']), body.get('durum', 'çözüldü'))
+                    sha, etiket = (n[0]['sha'], n[0]['etiket']) if n else ('', '')
                 else:
-                    st.notort.ekle(body['sha'], body.get('etiket', 'Diğer'), body.get('metin', ''))
-                return self.js({'ok': True})
+                    sha, etiket = body['sha'], body.get('etiket', 'Diğer')
+                    st.notort.ekle(sha, etiket, body.get('metin', ''))
+                sonuc = ''
+                if sha and etiket.startswith('Eksik eleman'):
+                    try:
+                        sonuc = st.elle_isle(sha, body.get('metin', ''))
+                    except Exception as ex:  # noqa: BLE001   not kaydedildi; bağlama arka planda yeniden denenir
+                        yavas_kaydet(f'ELLE işlenemedi {sha[:12]}: {type(ex).__name__}: {ex}')
+                return self.js({'ok': True, 'sonuc': sonuc})
             if self.path == '/api/yenile':   # arka planda tarama sürüyorsa ikincisi başlatılmaz, o beklenir (ağda iki tarama üst üste biniyordu)
                 st.refresh_arka(); th = st._rth
                 if th:

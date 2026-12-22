@@ -610,8 +610,10 @@ def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
         dz = dizin_oku(hedef)
     except Exception:  # noqa: BLE001
         return list(bl)
+    elle_e = set() if anahtar == 'hizli' else elle_eskiyen(dz)
     return [(b, u) for b, u in bl
-            if not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz)]
+            if b.relative_to(root).as_posix() in elle_e
+            or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz)]
 
 
 SEV = ('Acil', 'Öncelikli', 'İzle')
@@ -660,6 +662,23 @@ def kopya_kapsami(root, kapsamlar, gerek):
         else:
             out += [p.relative_to(root).as_posix() for p in uy]
     return list(dict.fromkeys(out))
+
+
+def elle_eskiyen(dz):
+    """Elle eleman eklendiği (ya da notu kapatıldığı) için raporu eskiyen birimler. Kayıttaki 'elle' = rapora giren hâli."""
+    import elle
+    E = elle.hepsi(); kayit = {}
+    for x in dz:
+        kayit.setdefault(birim_of(x), {}).update(x.get('elle') or {})
+    if not E and not any(kayit.values()):
+        return set()
+    out = {b for b, k in kayit.items() if any(s not in E or elle.anahtar(E[s]) != a for s, a in k.items())}
+    for s, Y in elle.yollar().items():
+        for y in Y:
+            b = max((b for b in kayit if y.startswith(b + '/')), key=len, default=None)
+            if b is not None and kayit[b].get(s) != elle.anahtar(E.get(s, [])):
+                out.add(b)
+    return out
 
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
@@ -918,6 +937,8 @@ def main():
                     except Exception:  # noqa: BLE001
                         pass
             hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken, a.max_mb)
+            if hazir and mod == 'tam' and rel.as_posix() in elle_eskiyen(hazir):
+                hazir = None
             if hazir and a.zorla:   # teşhis: yeniden üretimde "hazır" sayıldıysa neden (hangi çalıştırmanın başlangıcı)
                 yaz(f'NOT {rel}: yeniden üretimde hazır sayıldı (en_erken {time.strftime("%H:%M:%S", time.localtime(en_erken))}, bu iş {time.strftime("%H:%M:%S", time.localtime(t0))})')
             if hazir:   # başka bilgisayarda (ya da önceki çalıştırmada) üretilmiş, kaynaklar değişmemiş
@@ -1005,7 +1026,7 @@ def main():
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
-                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
+                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
         # klasörün bütün bölümleri bitti: başkası devralmadıysa hepsi birlikte ortak klasöre (yarım klasör karışık kalmasın)
