@@ -144,3 +144,25 @@ class Gecici(unittest.TestCase):
 
     def yama(self, hedef, ad, *a, **k):
         p = mock.patch.object(hedef, ad, *a, **k); m = p.start(); self.addCleanup(p.stop); return m
+
+
+def durum_kur(test, arsiv, tara=False):
+    """arayuz.State, arka plan işleri (tarama, sıra, sistem denetimi) kapalı. tara=True: arşiv burada, eşzamanlı taranır."""
+    import arayuz
+    for ad in ('refresh_arka', '_kuyruk_isle', 'sistem_denetle'):
+        test.yama(arayuz.State, ad, lambda self: None)
+    s = arayuz.State(pathlib.Path(arsiv)); s._paket_tamam = True; test.addCleanup(s.idx.db.close)
+    if tara:
+        s.refresh()
+    return s
+
+
+class SahteSurec:
+    """subprocess.Popen yerine: komutu saklar, kod atanana dek çalışıyor görünür."""
+    pid = 0
+
+    def __init__(self, cmd, **k):
+        self.cmd, self.ek, self.kod = [str(x) for x in cmd], k, None
+
+    def poll(self):
+        return self.kod
