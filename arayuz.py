@@ -8,7 +8,7 @@ Sekmeler:
   İnceleme   — çekim bazlı hata ayıklama: tüm tespitler + güven, tepe noktaları, kamera ekranı, hizalama bindirmesi,
                ölçütler; sorun işaretleme (not) ve not kuyruğu.
   Rapor üret — fabrika/alan/pano çoklu seçim → tek PDF + Excel (önbellekteki çekimler saniyeler içinde).
-  Raporlar   — üretilmiş raporlar; PDF, Excel, HTML, paylaşım paketi (zip).
+  Raporlar   — üretilmiş raporlar; PDF, Excel, HTML, seçilen biçimlerin zip paketi.
   Eşikler    — cihaz bazlı eşik tablosu; kaydedince tüm raporlar yeniden sınıflanır (IS2 okunmaz).
 Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--arsiv "<2026 KAYITLARI>"] [--port 8770]
 """
@@ -368,13 +368,14 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
         return {'ok': True, 'arsiv': str(p), 'uyari': uyari}
 
-    def zip(self, rapor):
+    def zip(self, rapor, tur=''):
+        """Raporun seçilen biçimleri tek zip'te (tur: 'pdf,xlsx'); verilmezse üretilmiş PDF ve Excel."""
         d = (OUT / rapor).resolve()
         if not d.is_relative_to(OUT.resolve()) or not (d / 'rapor.json').exists():
             return None
         b = io.BytesIO()
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
-            for ext in ('.pdf', '.xlsx', '.html'):
+            for ext in [e for e in ('.pdf', '.xlsx') if not tur or e[1:] in tur.split(',')]:
                 f = rapor_dosya(d, ext)
                 if f.exists():
                     z.write(f, f'{rapor}/{f.name}')
@@ -520,7 +521,7 @@ def make_handler(st):
             if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
                 return self.js({**rapor_index.esik_yukle(), '_tr': _fr().TR})
             if p.startswith('/zip/'):
-                b = st.zip(p[5:])
+                b = st.zip(p[5:], a.get('tur', ''))
                 return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.dosya_yok()
             if p.startswith('/rapor/'):
                 f = (OUT / p[len('/rapor/'):]).resolve()

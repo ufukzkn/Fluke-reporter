@@ -7,7 +7,7 @@ import subprocess
 import termal_pilot as tp
 import threading
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, _fr, elle_uygula,
-    metin_kosulu, yavas_kaydet)
+    coklu_kosul, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
 
@@ -23,9 +23,11 @@ class VeriSorgu:
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
         w, v = ['1=1'], []
-        for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ), ('eleman', 'o.eleman')):
+        for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ)):
             if a.get(k):
                 w.append(f'{col}=?'); v.append(a[k])
+        if a.get('eleman'):
+            k, d = coklu_kosul(a['eleman'], lambda x: ('o.eleman=?', [x])); w.append(k); v += d
         if a.get('nokta') == '1':
             w.append("o.tur='_nokta'")
         yer = {'eleman': "o.tur!='_nokta'",   # bulgu nerede: elemanın kendisi mi, elemana bağlanan nokta mı, bağlanamayan nokta mı
@@ -53,6 +55,7 @@ class VeriSorgu:
             w.append('o.sev=?'); v.append(s[1:])
         if a.get('tmin'):
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
+        k, d = tarih_kosulu(a); w += k; v += d
         k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'o.aciklama', 'd.yol'))
         if k:
             w.append(k); v += d
@@ -75,20 +78,24 @@ class VeriSorgu:
         a = self.idx.q("SELECT COUNT(*) n, SUM(hiza!='kabul') h FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]
         return {'satir': [[x['grup'], x['alan'], x['alt'] or '', x['pano'], x['eleman'], x['n'], x['b']] for x in r], 'tur': {x['eleman']: x['tur'] for x in r}, 'cekim': a['n'], 'hizasiz': a['h'] or 0}
 
+    @staticmethod
+    def _uyari_kosulu(u):
+        if u.startswith('not:'):
+            return "EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık' AND n.etiket=?)", [u[4:]]
+        if u == 'pano_disi':   # programın kendi bulduğu: bulgu notunda "pano dışı olabilir" yazar
+            return "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")", []
+        if u == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
+            return "d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')", []
+        return 'a.notlar LIKE ?', [f'%{u}%']
+
     def cekimler(self, a):
         w, v = ['1=1'], []
         if a.get('hiza'):
             w.append('a.hiza=?'); v.append(a['hiza'])
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
-        if a.get('uyari', '').startswith('not:'):
-            w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık' AND n.etiket=?)"); v.append(a['uyari'][4:])
-        elif a.get('uyari') == 'pano_disi':   # programın kendi bulduğu: bulgu notunda "pano dışı olabilir" yazar
-            w.append("EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")")
-        elif a.get('uyari') == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
-            w.append("d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')")
-        elif a.get('uyari'):
-            w.append('a.notlar LIKE ?'); v.append(f"%{a['uyari']}%")
+        if a.get('uyari'):
+            k, d = coklu_kosul(a['uyari'], self._uyari_kosulu); w.append(k); v += d
         tani = {   # çekim bazında eleman tanıma: bulguların elemana bağlanıp bağlanamadığı (olcum: tur='_nokta' ve eleman metni)
             'yok': "(a.eleman=0 OR a.hiza!='kabul')",
             'hepsi': "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal') AND NOT EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND o.tur='_nokta' AND " + BAGLANAMADI + ")",
@@ -101,6 +108,7 @@ class VeriSorgu:
             w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
         elif a.get('sev') == 'yok':   # hiç bulgusu (İzle ve üstü) olmayan çekim
             w.append(f"COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),9)>2")
+        k, d = tarih_kosulu(a); w += k; v += d
         k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'd.yol'))
         if k:
             w.append(k); v += d
@@ -137,7 +145,8 @@ class VeriSorgu:
         agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
                           f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac,
-                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n']}
+                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n'],
+                'pano_analiz': self.idx.q("SELECT COUNT(*) n FROM (SELECT DISTINCT d.grup, d.pano FROM dosya d JOIN analiz a ON a.sha=d.sha)")[0]['n']}
 
     def analiz_oku(self, sha):
         """Önbellekteki analiz + elle eklenen elemanlar."""

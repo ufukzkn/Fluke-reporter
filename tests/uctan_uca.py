@@ -2,6 +2,7 @@
 Programın kopyası, küçük bir arşiv ve çıktılar geçici klasördedir; gerçek arşive, ayarlara ve raporlara dokunulmaz.
 Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py [--tam] ["<arşiv>"]
 --tam: yalnız modelli tam tarama; sonuç bu bilgisayarın önbelleğindeki analizlerle bayt bayt karşılaştırılır."""
+import io
 import json
 import os
 import pathlib
@@ -13,6 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
 KAPI = 8795
@@ -88,7 +90,9 @@ def main():
         def tek_rapor():
             j = is_bitsin(uret()['is']); assert j['durum'] in ('bitti', 'guncel'), j
             q = urllib.parse.quote(j['rapor'])
-            assert iste(f'/rapor/{q}/rapor.pdf')[:4] == b'%PDF' and iste(f'/rapor/{q}/rapor.xlsx')[:2] == b'PK' and iste(f'/zip/{q}')[:2] == b'PK'
+            assert iste(f'/rapor/{q}/rapor.pdf')[:4] == b'%PDF' and iste(f'/rapor/{q}/rapor.xlsx')[:2] == b'PK' 
+            ic = lambda t: sorted(x.rsplit('.', 1)[1] for x in zipfile.ZipFile(io.BytesIO(iste(f'/zip/{q}?tur={t}'))).namelist())
+            assert (ic('pdf'), ic('pdf,xlsx'), ic('')) == (['pdf'], ['pdf', 'xlsx'], ['pdf', 'xlsx']) and j['zip'] == 'pdf,xlsx', (ic('pdf'), j.get('zip'))
             assert any(x.get('ad') == j['rapor'] for x in iste('/api/raporlar')), 'Raporlar listesinde yok'
             return j['rapor']
 

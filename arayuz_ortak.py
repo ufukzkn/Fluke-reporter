@@ -129,6 +129,21 @@ def metin_kosulu(metin, kolonlar):
     return f"instr({_katla('||char(10)||'.join(f"ifnull({k},'')" for k in kolonlar))},?)>0", [m.translate(str.maketrans(dict(_DUZ))).lower()]
 
 
+def coklu_kosul(deger, kosul):
+    """Çoklu seçim kutusu (arayuz.html coklu): "a|b" bunlardan herhangi biri, "!a|b" hiçbiri → (SQL koşulu, değerler). kosul(x) tek değerin koşulu."""
+    K = [kosul(x) for x in deger.lstrip('!').split('|') if x]
+    if not K:
+        return '1=1', []
+    s = ' OR '.join(f'COALESCE({k}, 0)' for k, _ in K)
+    return ('NOT ' if deger[0] == '!' else '') + f'({s})', [y for _, v in K for y in v]
+
+
+def tarih_kosulu(a):
+    """Çekim tarihi aralığı (yyyy-aa-gg, iki uç dahil): a['bas'], a['bit'] → (koşullar, değerler)."""
+    L = [(f'substr(d.tarih,1,10){i}?', a[k]) for k, i in (('bas', '>='), ('bit', '<=')) if a.get(k)]
+    return [k for k, _ in L], [x for _, x in L]
+
+
 SATIR_SINIR = 30000   # Bulgu listesi ve Çekimler en çok bu kadar satır döndürür; arayüz (arayuz.html SINIR) dolunca söyler
 
 

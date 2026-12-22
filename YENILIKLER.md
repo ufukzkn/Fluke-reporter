@@ -3,6 +3,23 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.9 — 22.12.2026
+
+- Bulgu listesi ve Çekimler'de çekim tarihine göre süzme (başlangıç – bitiş).
+- Paket (zip) yalnız o raporda seçilen dosyaları içerir; ör. yalnız PDF seçildiyse yalnız PDF.
+- Hizalama ayarını (Hızlı / Hassas) değiştirmek hazır raporları eskimiş saydırmaz.
+- Ana sayfada analiz edilmiş çekim sayısının yanında pano sayısı da yazar.
+- Klasör yolu soran kutular programın kendi görünümünde.
+- Düzeltmeler: Pano listeleri'nde "sonraki bölge" listenin sonunda takılmıyor; ağ kopunca "arşive ulaşılamıyor" uyarısı kaybolmuyor; "Filtreleri temizle" hariç seçimini de sıfırlıyor.
+
+## 1.7.8 — 22.12.2026
+
+- Pano listeleri: bölgeler açılıp kapanır. İlki açık gelir; açık pano sayısı 50'yi geçince sonrakiler kapalı başlar.
+- Kaydırırken üstte kalan çubukta bulunduğunuz bölge yazar; oradan başka bölgeye geçilir ve o bölge açılır. ADP–Kompanzasyon da trafolara ayrıldı.
+- Pano kodu, pano adı ve çekim sayısı başlığa tıklanınca artan ya da azalan sıralanır. Çekim sayısı artık düğme gibi görünür.
+- Eleman türü süzgecinde birden çok eleman işaretlenebilir: yalnız seçilenler ya da seçilenler hariç. Eleman envanteri ve Bulgu listesi'nde.
+- Çekimler'deki "Görüntü sorunu" süzgeci de aynı şekilde çoklu seçilir.
+
 ## 1.7.7 — 22.12.2026
 
 - Pano listeleri: üstte Tümü, Üretim 1–4 ve ADP sayfaları. Birine tıklayınca liste Excel'deki gibi değişir; arama hepsindeki sayıyı gösterir.
