@@ -5,7 +5,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 
 ## 1.7.12 — 22.12.2026
 
-- Rapor üretimi artık Alt+Tab listesinde görüntüsüz "4 grup - 110 pano…" gibi satırlar bırakmaz. Önceden birikenler bilgisayar yeniden başlatılınca gider.
+- Rapor üretimi artık Alt+Tab listesinde görüntüsüz "4 grup - 110 pano…" gibi satırlar bırakmaz. Önceden birikenler de açılışta, her rapor sonunda ve Bakım'daki “Kalan Edge’leri kapat” ile kaldırılır.
 - Tablolardaki sayılar başlıklarıyla ortalı.
 - Eşik değişince tek raporlar kendi seçimleriyle (hızlı/tam, PDF/Excel, parçalar) yenilenir. Klasöre yeni çekim geldiyse rapor eksik hâliyle "güncel" sayılmaz.
 - Arşiv klasörüne ulaşılamıyor uyarısı program açıkken de çıkar, bağlantı gelince kendiliğinden kalkar.

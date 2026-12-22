@@ -129,20 +129,68 @@ def bul():
     return out
 
 
+_RAPOR_ADI = re.compile(r' - Termal (rapor|hızlı tarama) \d{4}-\d\d-\d\d')
+
+
+def sekme_kayitlari():
+    """Alt+Tab'da görüntüsüz duran eski rapor sekmelerinin Windows'taki (explorer.exe) kayıtları: [pencere]. Edge kapansa da kayıt
+    kalıyordu; 1.7.12'den beri yenisi oluşmaz (edge_pdf.SEKME_KAYDI). Kaydın hangi Edge'in olduğu bilinemez: kullanıcının Edge'i açıksa
+    yalnız rapor adı taşıyan ve o an öndeki sekme olmayanlar, açık değilse adsızlar da (boş sekme) eskidir."""
+    if os.name != 'nt':
+        return []
+    import ctypes
+    import psutil
+    from ctypes import wintypes
+    u = ctypes.WinDLL('user32'); kayit = []; edge = []
+
+    def metin(oku, h):
+        b = ctypes.create_unicode_buffer(300); oku(wintypes.HWND(h), b, 300); return b.value
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def bak(h, _):
+        if u.IsWindowVisible(wintypes.HWND(h)) and metin(u.GetClassNameW, h) == 'Chrome_WidgetWin_1':
+            pid = wintypes.DWORD(); u.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(pid))
+            try:
+                if psutil.Process(pid.value).name().lower() == 'msedge.exe':
+                    edge.append(metin(u.GetWindowTextW, h))
+            except psutil.Error:
+                pass
+        return True
+    u.EnumWindows(bak, 0)
+    u.FindWindowExW.restype = wintypes.HWND; h = None
+    while h := u.FindWindowExW(None, wintypes.HWND(h), 'Windows.Internal.Shell.TabProxyWindow', None):   # EnumWindows bu kabuk pencerelerini vermiyor
+        if u.IsWindowVisible(wintypes.HWND(h)):
+            kayit.append((h, metin(u.GetWindowTextW, h)))
+    return [h for h, ad in kayit if (_RAPOR_ADI.search(ad) and not any(ad in e for e in edge)) or (not ad and not edge)]
+
+
+def sekme_kayitlarini_sil():
+    """Kayıtlar Windows'un olduğundan yok edilemez; gizlenince Alt+Tab listesinden düşer. Döner: kaç kayıt."""
+    L = sekme_kayitlari()
+    if L:
+        import ctypes
+        from ctypes import wintypes
+        for h in L:
+            ctypes.windll.user32.ShowWindowAsync(wintypes.HWND(h), 0)   # SW_HIDE; beklemez
+    return len(L)
+
+
 def durum():
-    """{'kalmis': Edge sayısı, 'kalmis_surec', 'kalmis_mb', 'kullanimda'}"""
+    """{'kalmis': Edge sayısı, 'kalmis_surec', 'kalmis_mb', 'kullanimda', 'sekme': Alt+Tab'da kalan eski kayıt}"""
     L = bul(); k = [x for x in L if x['kalmis']]
-    return {'kalmis': len(k), 'kalmis_surec': sum(len(x['surecler']) for x in k), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k)}
+    return {'kalmis': len(k), 'kalmis_surec': sum(len(x['surecler']) for x in k), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k),
+            'sekme': len(sekme_kayitlari())}
 
 
 def temizle():
-    """Kalmış Edge'leri kapatır, geçici profil klasörlerini siler. Döner: durum() + 'kapanan' (kapanan süreç)."""
+    """Kalmış Edge'leri kapatır, geçici profil klasörlerini ve Alt+Tab'da kalan kayıtları siler. Döner: durum() + 'kapanan' (kapanan süreç)."""
     L = bul(); k = [x for x in L if x['kalmis']]; hedef = [p for x in k for p in x['surecler']]
     kapanan = oldur(hedef)
     profilleri_sil(haric={x['prof'] for x in L if not x['kalmis']})
     for x in k:
         shutil.rmtree(x['prof'], ignore_errors=True)
-    return {'kalmis': len(k), 'kalmis_surec': len(hedef), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k), 'kapanan': kapanan}
+    return {'kalmis': len(k), 'kalmis_surec': len(hedef), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k), 'kapanan': kapanan,
+            'sekme': sekme_kayitlarini_sil()}
 
 
 if __name__ == '__main__':
@@ -151,6 +199,8 @@ if __name__ == '__main__':
         print(f"{d['kalmis']} kalmış Edge kapatıldı ({d['kalmis_surec']} süreç, ≈{d['kalmis_mb']} MB bellek). Windows'un tamamlaması bir dakikayı bulabilir.")
     else:
         print('Programdan kalan açık Edge yok.')
+    if d['sekme']:
+        print(f"Alt+Tab listesinden {d['sekme']} eski rapor satırı kaldırıldı.")
     if d['kullanimda']:
         print(f"{d['kullanimda']} Edge şu an süren bir rapor işi tarafından kullanılıyor; dokunulmadı.")
     print('Kendi Edge pencerelerinize dokunulmadı.')

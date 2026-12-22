@@ -244,11 +244,11 @@ def onbellek_boyut():
 
 
 def edge_temizle(neden):
-    """Geride kalan görünmez Edge'leri kapatır; yalnız bir şey kapandıysa günlüğe yazar."""
+    """Geride kalan görünmez Edge'leri kapatır, Alt+Tab'daki eski rapor satırlarını kaldırır; yalnız bir şey kapandıysa günlüğe yazar."""
     import edge_temizlik
     d = edge_temizlik.temizle()
-    if d['kalmis']:
-        yavas_kaydet(f"EDGE temizliği ({neden}): {d['kalmis']} kalmış Edge, {d['kalmis_surec']} süreç kapatıldı, ≈{d['kalmis_mb']} MB; kullanımda {d['kullanimda']}")
+    if d['kalmis'] or d['sekme']:
+        yavas_kaydet(f"EDGE temizliği ({neden}): {d['kalmis']} kalmış Edge, {d['kalmis_surec']} süreç kapatıldı, ≈{d['kalmis_mb']} MB; kullanımda {d['kullanimda']}; Alt+Tab'dan {d['sekme']} eski kayıt kaldırıldı")
     return d
 
 
