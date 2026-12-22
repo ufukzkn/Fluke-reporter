@@ -182,11 +182,12 @@ class Tarama173(unittest.TestCase):
             out = pathlib.Path(t); (out / 'rapor.json').write_text(json.dumps({'kaynaklar': ['a/iyi.IS2'], 'meta': {'kok': t}}), encoding='utf-8')
             idx = mock.Mock(ortaktan=0); idx.q.return_value = []; idx.analysis.side_effect = lambda sha, k: {'align': 'kabul', 'dets': []} if sha == 'iyi' else None
             satir = [(mock.Mock(path=out / f'{a}.IS2'), {'sha': a, 'yol': f'a/{a}.IS2', 'pano': 'p'}) for a in ('bozuk', 'iyi')]
-            tani = lambda yol: (out / 'tani.json').write_text(json.dumps([{'durum': 'Analiz hatası', 'yol': yol}]), encoding='utf-8')
+            tani = lambda yol, sha='bozuk': (out / 'tani.json').write_text(json.dumps([{'durum': 'Analiz hatası', 'yol': yol, 'sha': sha}]), encoding='utf-8')
             with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[]) as b, mock.patch.object(fr, 'son_rapor') as s, \
                     mock.patch.object(fr, 'collect', return_value=(satir, [])), mock.patch.object(fr, 'gorsel_tamamla'), mock.patch.object(fr, 'analyze') as an:
                 self.assertRaises(SystemExit, fr.rerender, t)          # kayıtta yok: yeni çekimdir, rapora dokunulmaz
                 tani('a/iyi.IS2'); self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()
+                tani('a/bozuk.IS2', 'eskisi'); self.assertRaises(SystemExit, fr.rerender, t); b.assert_not_called()   # dosya sağlamıyla değiştirilmiş
                 tani('a/bozuk.IS2'); fr.rerender(t)
                 self.assertEqual([r['sha'] for r, _ in b.call_args[0][1]], ['iyi'])
                 an.assert_not_called(); s.assert_not_called()          # model çalışmaz; "son rapor" değişmez
@@ -203,13 +204,13 @@ class Tarama173(unittest.TestCase):
     def _yenile(self, t, kaynaklar, satirlar, analiz, meta=None, ayar=None, build=None):
         """rerender'i gerçek main ile, yazma ve arşiv okuma taklidiyle çalıştırır. Döner: (build çağrısı, main argümanları)."""
         import fluke_rapor as fr
-        out = pathlib.Path(t) / 'r'; out.mkdir(exist_ok=True); (out.parent / '_ayarlar.json').write_text(json.dumps(ayar or {}), encoding='utf-8')
+        out = pathlib.Path(t) / 'r'; out.mkdir(exist_ok=True); (pathlib.Path(t) / 'ayar.json').write_text(json.dumps(ayar or {}), encoding='utf-8')
         (out / 'rapor.json').write_text(json.dumps({'kaynaklar': [f'a/{x}.IS2' for x in kaynaklar], 'shots': [{'sha': x, 'source': f'a/{x}.IS2'} for x in kaynaklar],
                                                     'meta': {'kok': t, 'imza': 'eski', **(meta or {})}}), encoding='utf-8')
         idx = mock.Mock(ortaktan=0); idx.analysis.side_effect = lambda sha, k: {'align': 'kabul', 'dets': [], 'k': k} if sha in analiz else None
         idx.q.side_effect = lambda s, p: [{'sha': p[0][2:-4], 'yol': p[0], 'pano': 'p'}] if 'yol=?' in s else []
         satir = [(mock.Mock(path=out / f'{a}.IS2'), {'sha': a, 'yol': f'a/{a}.IS2', 'pano': 'p'}) for a in satirlar]
-        with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[], side_effect=build) as b, mock.patch.object(fr, 'OUT', out.parent), \
+        with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'build', return_value=[], side_effect=build) as b, mock.patch.object(ri, 'AYAR', pathlib.Path(t) / 'ayar.json'), \
                 mock.patch.object(fr, 'collect', return_value=(satir, [])), mock.patch.object(fr, 'gorsel_tamamla'), mock.patch.object(fr, 'main', wraps=fr.main) as g:
             fr.rerender(out)
         return b, g.call_args and g.call_args[0][0]
@@ -247,6 +248,10 @@ class Tarama173(unittest.TestCase):
             self.assertEqual(ic(), ['x.pdf'])
             (d / ri.PARCA_ISARET).write_text(json.dumps({'max_mb': 1, 'dosyalar': ['x - Part 1.pdf', 'x - Part 2.pdf']}), encoding='utf-8')
             self.assertEqual(ic(), ['x - Part 1.pdf', 'x - Part 2.pdf', 'x.pdf'])
+            (d / ri.PARCA_ISARET).unlink(); import arayuz_toplu; h = pathlib.Path(t) / 'hedef'; st = mock.Mock(); st.tek_kok.return_value = h   # seçilen klasöre kopya da aynı kuralla
+            with mock.patch.object(arayuz_toplu, 'OUT', pathlib.Path(t)), mock.patch.object(arayuz_toplu, 'ayar_oku', return_value={'tek_cikti': str(h)}):
+                arayuz_toplu.TopluUretim.teslim(st, {'rapor': 'r'})
+            self.assertEqual([f.name for f in (h / 'r').iterdir()], ['x.pdf'])
 
     def test_eski_modelli_rapor_eldeki_analizle_yenilenir(self):
         import fluke_rapor as fr

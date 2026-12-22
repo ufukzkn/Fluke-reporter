@@ -378,7 +378,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             for ext in [e for e in ('.pdf', '.xlsx') if not tur or e[1:] in tur.split(',')]:
                 f = rapor_dosya(d, ext)
                 # PDF parçalara bölündüyse parçalar da; yalnız parçalama bittiyse (yarıda kalan eksik parça verirdi)
-                for x in [f, *([d / p for p in (rapor_index.json_oku(d / rapor_index.PARCA_ISARET) or {}).get('dosyalar', [])] if ext == '.pdf' else [])]:
+                for x in [f, *(rapor_index.pdf_parcalari(d)[0] if ext == '.pdf' else [])]:
                     if x.exists():
                         z.write(x, f'{rapor}/{x.name}')
         return b.getvalue()

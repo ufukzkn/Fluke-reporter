@@ -14,7 +14,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
 - Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
 - Eşik kaydetmek, Rapor.cmd'nin açtığı "son rapor"u değiştirmez.
-- Zip'e PDF parçaları yalnız parçalama tamamlandıysa eklenir.
+- Zip'e PDF parçaları yalnız parçalama tamamlandıysa eklenir; seçtiğiniz klasöre kopyalamada da böyle.
 
 ## 1.7.12 — 22.12.2026
 

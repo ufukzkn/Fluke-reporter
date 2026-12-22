@@ -1340,8 +1340,8 @@ def main(argv=None):
             raise SystemExit(f'Rapordaki {len(kayip)} çekim arşivde bulunamadı.')
     if a.onbellekten:   # üretimde de analiz edilemeyip rapora girmemiş çekim yenilemeyi durdurmaz; tanı kaydında kalır
         eski = set((_ri.json_oku(out / 'rapor.json') or {}).get('kaynaklar') or [])
-        hatali = {x.get('yol') for x in _ri.json_oku(out / 'tani.json') or [] if x.get('durum') == 'Analiz hatası'} - eski
-        atla = {i for i in bekle if rows[i - 1][1]['yol'] in hatali}; bekle = [i for i in bekle if i not in atla]
+        hatali = {(x['yol'], x['sha']) for x in _ri.json_oku(out / 'tani.json') or [] if x.get('durum') == 'Analiz hatası' and x.get('sha') and x['yol'] not in eski}   # sha: dosya sağlamıyla değiştirildiyse yeni çekimdir
+        atla = {i for i in bekle if (rows[i - 1][1]['yol'], rows[i - 1][1]['sha']) in hatali}; bekle = [i for i in bekle if i not in atla]
     if a.onbellekten and (bekle or not rows):
         raise SystemExit(f'{len(bekle)} çekim yeni ya da yeniden analiz istiyor; rapor değiştirilmedi.' if rows else 'Çekimlere ulaşılamadı; rapor değiştirilmedi.')
     isci = max(1, min(a.isci, len(bekle)))
@@ -1366,7 +1366,7 @@ def main(argv=None):
             sys.exit(3)
         an = onb.pop(i); kay = 'önbellek'
         if i in atla:
-            diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'ayrıntı': 'önceki üretimde analiz edilemedi'}); continue
+            diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': 'önceki üretimde analiz edilemedi'}); continue
         if an is None:
             kay = 'yeni'
             if det is None and not a.hizli:
@@ -1379,7 +1379,7 @@ def main(argv=None):
                     doldur(i + 1)
                 an, imgs = analyze(cap.path, det, hz or (hazirla(cap.path, True) if a.hizli else None))
             except Exception as ex:  # noqa: BLE001
-                diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
+                diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': repr(ex)}); continue
             gorsel_kaydet(cache_dir(row['sha']), imgs)
             idx.put_analysis(row['sha'], key, an); yeni += 1
         else:
@@ -1529,7 +1529,7 @@ def rerender(out):
         idx = Index(); var = {r['anahtar'].removeprefix(ANALIZ_SURUM + '|') for s in d.get('shots', []) for r in idx.q('SELECT anahtar FROM analiz WHERE sha=?', (s['sha'],))}
         if anahtar not in var and tek in var:
             anahtar = tek
-    arsiv = (_ri.json_oku(OUT / '_ayarlar.json') or {}).get('arsiv'); kok = m.get('kok') or arsiv   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
+    arsiv = (_ri.json_oku(_ri.AYAR) or {}).get('arsiv'); kok = m.get('kok') or arsiv   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
     if arsiv and kok != arsiv and _ayna_mi(kok, arsiv):   # ağdaki arşivin yerel kopyasından üretilmiş; kopya iş bitince silinir
         kaynak = [str(pathlib.Path(arsiv) / pathlib.Path(k).relative_to(kok)) if pathlib.Path(k).is_relative_to(kok) else k for k in kaynak]; kok = arsiv
     tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
@@ -1579,7 +1579,7 @@ def _kayittan_yenile(out, d, mkey, kok, kaynak, parca_mb, pdf, excel, neden):
         items.append((r[0], an))
     if not items:
         raise SystemExit(f'{neden} Rapor değiştirilmedi.')
-    print(f'UYARI {neden} Rapor kayıtlı {len(items)} çekimiyle yenilendi, güncel sayılmayacak.', flush=True)
+    print(f'UYARI {neden} Rapor kayıtlı {len(items)} çekimiyle yenilendi, {_ri.KAYITTAN}.', flush=True)
     m = {**d['meta'], 'imza': '', 'kok': str(kok or ''), 'kaynak_yollar': kaynak, 'model_anahtari': mkey}
     if mkey.partition('|limit')[0] != (d['meta'].get('model_anahtari') or 'A_v12_tum').partition('|limit')[0]:
         m['model'] = mkey.partition('|limit')[0]

@@ -73,7 +73,7 @@ class EsikIslemleri:
                 if p.returncode:
                     kalan += 1; yavas_kaydet(f"EŞİK rapor yenilenemedi {r['ad']}: " + p.stderr.decode('utf-8', 'replace').strip()[-300:])
                 else:
-                    n += 1; kayittan += b'g\xc3\xbcncel say\xc4\xb1lmayacak' in p.stdout   # fluke_rapor._kayittan_yenile
+                    n += 1; kayittan += rapor_index.KAYITTAN.encode() in p.stdout
                     if ayar_oku().get('tek_cikti') and (self.tek_kok() / r['ad']).is_dir():   # seçilen klasördeki kopya eski eşikle kalmasın
                         j = {'rapor': r['ad']}; self.teslim(j)
                         if j.get('teslim_hata'):

@@ -856,9 +856,9 @@ class TopluUretim:
         src = OUT / j['rapor']; hedef = self.tek_kok() / j['rapor']
         try:
             hedef.mkdir(parents=True, exist_ok=True)
-            var = set()
+            var = set(); yarim = rapor_index.pdf_parcalari(src)[1]
             for f in src.iterdir():
-                if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx', '.html'):
+                if f.is_file() and f not in yarim and f.suffix.lower() in ('.pdf', '.xlsx', '.html'):
                     if not tr.kopyala_atomik(f, hedef / f.name):   # dosya açık ya da ağ yok: başarı sayılmasın
                         raise OSError(f'{f.name}: ' + getattr(tr.KOPYA_NEDEN, 'metin', 'kopyalanamadı').replace('ortak klasöre', 'seçtiğiniz klasöre').replace('kapatıp yeniden üretin', "kapatıp 'Yeniden kopyala'ya basın"))
                     var.add(f.name)
