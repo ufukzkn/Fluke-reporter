@@ -152,9 +152,9 @@ class Adresler(Taban):
         for u in ('/zip/yok', '/rapor/yok/rapor.pdf', '/rapor/../_ayarlar.json', '/rapor/..%2f..%2farsiv', '/rapor/Deneme/rapor.json'):
             s, r, d = self.ham(u); self.assertEqual((s, r.getheader('Content-Type')), (404, 'text/html; charset=utf-8'), u); self.assertIn('Raporlara dön', d.decode())
 
-    def test_yabanci_site_istek_atamaz(self):
+    def test_yabanci_site_istek_atamaz(self):   # gövdesiz: sunucu reddederken gövdeyi okumuyor, Windows o zaman bazen yanıt yerine bağlantıyı keser
         for h in ({'Host': 'kotu.example'}, {'Origin': 'https://kotu.example'}, {'Origin': 'http://127.0.0.1.kotu.example'}):
-            s, d = self.iste('/api/yeniden-baslat', {}, basliklar=h); self.assertEqual((s, list(d)), (403, ['hata']), h)
+            s, d = self.iste('/api/yeniden-baslat', b'', basliklar=h); self.assertEqual((s, list(d)), (403, ['hata']), h)
         self.assertEqual(self.cagri, []); self.assertEqual(self.iste('/api/olay', {}, basliklar={'Origin': f'http://localhost:{self.kapi}'})[0], 200); self.assertEqual(self.iste('/api/yeniden-analiz', {'mod': 'hizli'}), (403, {'hata': 'onaylanmadı'}))
 
     def test_beklenmeyen_hata(self):   # yanıtsız kalmaz, sunucu ayakta kalır

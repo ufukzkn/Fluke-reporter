@@ -64,6 +64,9 @@ class Birimler(Ortak):
     def test_kopya_kapsami(self):
         a = self.t / 'a'; b, p = a / '04' / 'B1', [a / '04' / 'B1' / 'P1']; self.assertEqual(tr.kopya_kapsami(a, ['04'], [(b, p)]), ['04/B1']); self.assertEqual(tr.kopya_kapsami(a, ['04/B1/P1'], [(b, p)]), ['04/B1/P1'])
 
+    def test_yalniz_degisen_kopyalanir(self):
+        a = self.t / 'a'; f, g = [ortak.is2_yap(x / 'P/IR_1.IS2') for x in (a, tr.ayna_yolu(a))]; n = f.stat().st_size; K = lambda: tr.kopya_ihtiyaci(a, ['P'])['kopyalanacak']; t = f.stat().st_mtime; os.utime(g, (t, t)); self.assertEqual(K(), 0); os.utime(g, (t - 9, t - 9)); self.assertEqual(K(), n); g.unlink(); self.assertEqual(K(), n)
+
     def test_sabit_adlar(self):   # değişirse kilitler, kayıtlar ve çalışma klasörleri bulunamaz
         self.assertEqual((tr.birim_ozeti('04/B1'), tr.birim_ozeti('04\\B1')), ('6d84d99dee5e',) * 2); self.assertEqual(tr.sis('x').name, '_sistem')
         self.assertEqual(tr.dokum_yolu(self.h, '04/B1'), self.h / '_sistem' / '_kaynak' / '6d84d99dee5e.json')
@@ -161,7 +164,7 @@ class Kilit(Ortak):
 class Dosya(Ortak):
     def test_kopyala_atomik(self):
         a, h = yaz(self.t / 'a.pdf', 'yeni'), self.h / 'b.pdf'; self.assertTrue(tr.kopyala_atomik(a, h)); yaz(h, 'eski'); self.assertFalse(tr.kopyala_atomik(a, h, ustune=False)); self.assertEqual(h.read_text(), 'eski')
-        self.assertTrue(tr.kopyala_atomik(a, h)); self.assertEqual(h.read_text(), 'yeni'); self.assertFalse(tr.kopyala_atomik(self.t / 'yok', h, deneme=2)); self.assertEqual((h.read_text(), [p.name for p in self.h.iterdir()]), ('yeni', ['b.pdf']))
+        os.utime(a, (ortak.ZAMAN,) * 2); self.assertTrue(tr.kopyala_atomik(a, h)); self.assertEqual(h.read_text(), 'yeni'); self.assertEqual(h.stat().st_mtime, ortak.ZAMAN); self.assertFalse(tr.kopyala_atomik(self.t / 'yok', h, deneme=2)); self.assertEqual((h.read_text(), [p.name for p in self.h.iterdir()]), ('yeni', ['b.pdf']))
         self.assertIn('yazılamadı', tr.KOPYA_NEDEN.metin)
 
     def test_acik_dosyanin_uzerine_yazilamaz(self):
@@ -292,7 +295,7 @@ class BastanSona(Ortak):
         self.assertEqual(self.calistir(), [B]); self.assertEqual(len(tr.dizin_oku(self.h)), 2)
 
     def test_yarida_duraklatilan_klasor_yazilmaz(self):
-        self.calistir(once=lambda b, wd: (wd / '_duraklat').touch() if b == A else None); self.assertIn(f'DURDU {pathlib.Path(A)}', self.y); self.assertEqual([x['birim'] for x in tr.dizin_oku(self.h)], [B])
+        self.calistir(once=lambda b, wd: (wd / '_duraklat').touch() if b == A else None); self.assertIn(f'DURDU {pathlib.Path(A)}', self.y); self.assertNotIn('HATA', self.y); self.assertEqual([x['birim'] for x in tr.dizin_oku(self.h)], [B])
 
     def test_baska_bilgisayar_uretiyor(self):
         self.calistir(B); k = yaz(tr.sis(self.h) / '_kilit' / (tr.birim_ozeti(A) + '.json'), {'pc': 'BASKA', 'pid': 1, 'kullanici': 'u'}); uyku = tr.time.sleep
@@ -308,6 +311,12 @@ class BastanSona(Ortak):
     def test_ortak_analiz_paylasilir(self):
         self.calistir(); self.assertEqual(len(list((tr.sis(self.r) / 'analiz_ortak').rglob('*.json'))), 4); import shutil; shutil.rmtree(ri.CACHE); i = ri.Index(); i.db.execute('DELETE FROM analiz'); i.db.commit(); i.db.close(); self.yama(ri, '_ORTAK', None)
         self.calistir('--zorla'); self.assertIn('ortak arşivden', self.y); self.assertNotIn('yeni analiz', self.y); self.assertEqual(sum(x['Acil'] for x in tr.dizin_oku(self.h)), 1)   # öteki bilgisayarın analizi yeniden hesaplanmaz
+
+    def test_yereldeki_analiz_ortaga_yuklenir(self):   # ortak depo silinmişse ya da analiz ondan önce yapılmışsa
+        self.calistir(B); o = tr.sis(self.r) / 'analiz_ortak'; import shutil; shutil.rmtree(o); self.yama(ri, '_ORTAK', None); self.calistir(B, '--zorla'); self.assertNotIn(' 1 yeni analiz', self.y); self.assertEqual(len(list(o.rglob('*.json'))), 1)
+
+    def test_dizin_sayfasi_istenince_yenilenir(self):
+        self.calistir(B); f = self.h / 'Dizin.html'; self.assertFalse(tr.dizin_tazele(self.h, 'hizli')); self.assertTrue(tr.dizin_tazele(self.h, 'hizli', zorla=True)); os.utime(f, (1, 1)); self.assertTrue(tr.dizin_tazele(self.h, 'hizli')); self.assertFalse(tr.dizin_tazele(self.t / 'yok', 'hizli'))
 
     def test_gecersiz_cagri(self):
         self.assertRaises(SystemExit, self.calistir, '--excelsiz'); self.yama(sys, 'argv', ['x', '--arsiv', '']); self.assertRaises(SystemExit, tr.main)

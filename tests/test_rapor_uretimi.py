@@ -79,7 +79,8 @@ class Hizli(Uretim):
         self.assertEqual([(r[0], r[1], r[2], r[5], r[8], r[9]) for r in B[1:]], [('Acil', 'Ü2-90001', 'Deneme panosu 001', 'IR_90001.IS2', 95, 65), ('Öncelikli', 'Ü2-90002', 'Deneme panosu 002', 'IR_90003.IS2', 80, 50)])
         self.assertEqual([(r[4], r[7], r[12], r[13]) for r in list(w['Çekimler'].values)[1:]], [('IR_90001.IS2', 95, 1, 'Acil'), ('IR_90002.IS2', 30, 0, 'Normal'), ('IR_90003.IS2', 80, 1, 'Öncelikli')])
         O = list(w['Özet'].values); self.assertEqual(O[1][0], '3 çekim · Acil: 1 · Öncelikli: 1'); self.assertEqual([(r[0], r[4], r[5], r[6], r[7], r[8]) for r in O[4:6]], [('Ü2-90001', 2, 1, None, None, 'Acil'), ('Ü2-90002', 1, None, 1, None, 'Öncelikli')])
-        self.assertEqual(len(w['Görseller']._images), 6); self.assertEqual(next(r for r in w['Eşik tablosu'].values if str(r[0]).startswith('Genel'))[1:4], tuple(fr.ESIK['siniflar']['_genel']['mutlak']))
+        self.assertEqual(len(w['Görseller']._images), 6); self.assertEqual([x.splitlines()[5].split(' — ')[0] for x in (str(r[0]) for r in w['Görseller'].values) if 'IR_9000' in x], ['Acil: S1 · sıcak nokta 95.0 °C', 'Bulgu yok', 'Öncelikli: S1 · sıcak nokta 80.0 °C'])
+        self.assertEqual(next(r for r in w['Eşik tablosu'].values if str(r[0]).startswith('Genel'))[1:4], tuple(fr.ESIK['siniflar']['_genel']['mutlak']))
         h = (self.r / (AD + '.html')).read_text(encoding='utf-8')
         for x in ('Ü2-90001', 'Ü2-90002', 'IR_90002.IS2', 'Acil bulgular (1 çekim)', '95.0 °C', f'<title>{AD}</title>'):
             self.assertIn(x, h)
@@ -121,6 +122,9 @@ class Hizli(Uretim):
             with self.assertRaises(SystemExit) as c:
                 self.uret(*ek)
             self.assertIn('rapor üretilmedi', str(c.exception)); self.assertEqual(self.iz(), once)
+
+    def test_grup_kaydi_eskiyse_yeniden_okunur(self):   # önce başka üst klasör seçilmişti: kayıttaki fabrika adı yanlış
+        self.uret(); i = ri.Index(); self.addCleanup(i.db.close); i.db.execute("UPDATE dosya SET grup='Yanlış'"); i.db.commit(); self.uret('--zorla'); self.assertEqual({x['group'] for x in self.j()['shots']}, {'Üretim 2'})
 
     def test_bozuk_is2_atlanir(self):
         (self.a / P1 / 'IR_90001.IS2').write_bytes(b'yarim'); self.uret(); self.assertEqual(len(self.j()['shots']), 2)

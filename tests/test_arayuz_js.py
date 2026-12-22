@@ -86,7 +86,7 @@ class Sozlesme(Node):
                 self.calistir(k, True)
 
     def test_dugmelerin_islevi_var(self):   # onclick="x()" yazılmış ama x kalmamış
-        ad = set(re.findall(r'on(?:click|change|input|toggle|submit|keydown)="(?:return |if\([^"]*?\))?([A-Za-z_]\w*)\(', HTML)) - {'if', 'fetch', 'event', 'setTimeout'}; self.assertGreater(len(ad), 40)
+        ad = {x for v in re.findall(r'\bon(?:click|change|input|toggle|submit|keydown)="([^"]*)"', HTML) for x in re.findall(r'(?<![.\w$])([A-Za-z_]\w*)\(', v)} - {'if', 'catch', 'fetch', 'setTimeout', 'encodeURIComponent', 'String', 'Number', 'confirm', 'scrollTo', 'open'}; self.assertGreater(len(ad), 40)
         self.assertEqual(sorted(a for a in ad if not re.search(rf'(function {a}\b|(?:const|let|var|,)\s*{a}\s*=|window\.{a}\s*=)', HTML)), [])
 
 

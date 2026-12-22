@@ -187,8 +187,7 @@ class OrtakAnalizTest(ortak.Gecici):
     AN = {'surum': 'a1', 'align': 'kabul', 'dets': [], 'peaks': []}
 
     def test_ilk_yazan_kalir(self):
-        A, B = ri.OrtakAnaliz(self.t / 'o'), ri.OrtakAnaliz(self.t / 'o'); B.hazirla('a1|M', None)
-        A.yaz('s1', 'a1|M', {**self.AN, 'k': 1}); A.bekle(); B.yaz('s1', 'a1|M', {**self.AN, 'k': 2}); B.bekle()
+        A, B = ri.OrtakAnaliz(self.t / 'o'), ri.OrtakAnaliz(self.t / 'o'); B.hazirla('a1|M', None); A.yaz('s1', 'a1|M', {**self.AN, 'k': 1}); A.bekle(); A.yaz('s1', 'a1|M', {**self.AN, 'k': 3}); self.assertEqual(len(A._isler), 0); A.bekle(); B.yaz('s1', 'a1|M', {**self.AN, 'k': 2}); B.bekle()
         C = ri.OrtakAnaliz(self.t / 'o'); self.assertEqual(C.oku('s1', 'a1|M')['k'], 1); self.assertIsNone(C.oku('s2', 'a1|M')); self.assertIsNone(C.oku('s1', 'a1|M|hizli'))
         self.assertEqual([p.name for p in C.klasor('a1|M').glob('*.tmp')], [])
 

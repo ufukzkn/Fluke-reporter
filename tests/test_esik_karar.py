@@ -125,9 +125,10 @@ class Bulgular(Tablolu):
     def test_siralama_ve_sinir(self):
         an, B = self.b([], [nokta(50 + 90 * i, 300 + 100 * (i % 2), 61 + i) for i in range(8)] + [nokta(400, 100, 99), nokta(500, 100, 76)])
         self.assertEqual((len(an['spots']), [x[0] for x in B[:3]], B[0][3]), (8, ['Acil', 'Öncelikli', 'İzle'], 99))
+        B = self.b([eleman('mcb', [300, 0, 350, 50], 61), eleman('contactor', [0, 0, 50, 50], 99), eleman('contactor', [100, 0, 150, 50], 120)])[1]; self.assertEqual([x[3] for x in B], [120, 99, 61])   # elemanların sırası ne olursa olsun en kötü üstte
 
     def test_faz_karsilastirmasi(self):
-        pk = [(100, 100, 70), (150, 105, 50), (200, 95, 52), (600, 100, 90)]; self.assertEqual(fr.phase_ref(100, 100, pk), 51); self.assertIsNone(fr.phase_ref(600, 100, pk))
+        pk = [(100, 100, 70), (150, 105, 50), (200, 95, 52), (600, 100, 90)]; self.assertEqual(fr.phase_ref(100, 100, pk), 51); self.assertIsNone(fr.phase_ref(600, 100, pk)); self.assertIsNone(fr.phase_ref(100, 100, pk[:2]))   # tek komşu yetmez
         self.assertEqual(self.b([eleman('fan', [0, 0, 50, 50], 45)], [nokta(20, 20, 45, owner=0, dt_faz=30)])[1], [])   # tek gövdeli türde faz karşılaştırması yok
 
 

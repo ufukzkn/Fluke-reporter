@@ -7,6 +7,7 @@ import pathlib
 import platform
 import time
 import unittest
+from unittest import mock
 
 import ortak
 import arayuz  # noqa: F401  (yolları setUp'tan önce yüklü olsun)
@@ -67,7 +68,7 @@ class Guncellik(Ekran):
         self.dizin(self.kayit(A, **k), self.kayit(B)); r = self.neden(); self.assertLessEqual(set(r), {A}); return r.get(A) and (r[A]['neden'], r[A]['ne'])
 
     def test_yeni_ve_guncel(self):
-        r = self.neden(); self.assertEqual({k: (x['neden'], x['cekim'], x['yeni']) for k, x in r.items()}, {A: ('yeni', 3, 3), B: ('yeni', 1, 1)})
+        r = self.neden(); self.assertEqual({k: (x['neden'], x['cekim'], x['yeni']) for k, x in r.items()}, {A: ('yeni', 3, 3), B: ('yeni', 1, 1)}); self.assertEqual(r[A]['ne'], ['hiç üretilmemiş'])
         self.assertIsNone(self.tek()); self.s._eks = {}; self.assertEqual({k: v for k, v in self.s._toplu_eksik_hesap('hizli').items() if k != 'birimler'}, {'toplam': 2, 'tum': {A: 3, B: 1}})
 
     def test_degisti(self):
@@ -144,6 +145,9 @@ class Toplu(Ekran):
         self.assertTrue(art.exists()); self.assertTrue(self.s.toparla('hizli')['ok']); self.assertFalse(art.exists()); self.assertEqual([f.read_text() for f in (self.h / '_eski').rglob('*.pdf')], ['e'])   # silinmez, taşınır
         self.assertEqual((k.exists(), bas.exists(), len(list((tr.sis(self.h) / '_kapanan').iterdir()))), (False, True, 1)); self.assertTrue((self.h / A / 'r.pdf').exists() and (self.h / A / 'r.xlsx').exists()); self.assertEqual(self.p[0].cmd[4], B); self.assertNotIn('--zorla', self.p[0].cmd)
 
+    def test_toparla_eksik_bicim(self):
+        self.dizin(self.kayit(A), self.kayit(B)); (self.h / A / 'r.pdf').unlink(); self.assertEqual(self.s.toparla_plan('hizli')['yeniden'], [{'birim': A, 'neden': 'bicim'}])
+
     def test_cikti_klasoru(self):
         s = self.s; d = self.t / 'dis'; d.mkdir(); self.assertTrue(s.cikti_degis(str(d), 0, 0, '')['ok']); self.assertEqual(s.cikti_kok(), d); self.assertIn('hata', s.cikti_degis(str(self.a / A), 0, 0, '')); self.assertIn('hata', s.cikti_degis(str(self.a), 0, 0, '')); self.assertIn('hata', s.cikti_degis(str(d / 'yok'), 0, 0, ''))
         self.assertEqual(s.cikti_kok(), d); s.cikti_degis('', 0, 1, ''); self.assertEqual(s.cikti_kok(), self.a / 'RAPORLAR'); self.assertIn('hata', s.tek_degis(str(self.a / A), 0, 0)); s.tek_degis(str(d), 0, 0); self.assertEqual(s.tek_kok(), d); s.tek_degis('', 0, 1); self.assertEqual(s.tek_kok(), self.out)
@@ -152,6 +156,10 @@ class Toplu(Ekran):
         self.gunluk('BITTI 1 rapor'); self.oku(); s = self.s; S = {r['yol']: r['sha'] for r in s.idx.q('SELECT yol, sha FROM dosya')}; self.assertEqual(len(S), 4); H = [yaz(ri.cache_dir(x) / 'analiz_hizli.json', '{}') for x in S.values()]; T = [yaz(ri.cache_dir(x) / 'analiz.json', '{}') for x in S.values()]
         O = self.h.parent / '_sistem/analiz_ortak'; yaz(O / 'h/_anahtar.txt', 's|hizli'); yaz(O / 't/_anahtar.txt', 's|A_v12_tum'); b = next(v for k, v in S.items() if k.startswith(B)); oh, ot = yaz(O / 'h' / f'{b}.json', '{}'), yaz(O / 't' / f'{b}.json', '{}')
         self.assertTrue(s.yeniden_analiz('hizli', [B])['ok']); self.assertEqual((sum(f.exists() for f in H), all(f.exists() for f in T), oh.exists(), ot.exists()), (3, True, False, True)); self.assertLessEqual({B, '--zorla'}, set(self.p[0].cmd)); self.assertIn('hata', s.yeniden_analiz('hizli', []))   # çalışırken olmaz
+
+    def test_birden_cok_klasor_ve_klasor_gunlugu(self):
+        self.gunluk('BITTI 1 rapor'); self.s.toplu_baslat('hizli', [A, B], False, 'cpu'); c = self.p[0].cmd; self.assertEqual(c[4:6], [A, B])
+        yaz(self.out / '_toplu/hizli' / tr.birim_ozeti(A) / 'b2/uretim.log', 'son satır'); g = self.s.toplu_gunluk('hizli', A)['gunlukler']; self.assertEqual([(x['bolum'], x['metin']) for x in g], [('2', 'son satır')]); self.assertIn('hata', self.s.toplu_gunluk('hizli', B))
 
     def test_gunluk_gizleme(self):   # paket herkese açık depoya gider
         m = self.s.maskele(f'{self.a}\\x {BEN} \\\\sunucu1\\pay 10.1.2.3 C:\\Users\\birisi\\x {A}'); [self.assertNotIn(x, m) for x in (str(self.a), BEN, 'sunucu1', '10.1.2.3', 'birisi')]; self.assertIn(A, m)
@@ -174,7 +182,17 @@ class Isler(Ekran):
         self.assertEqual((o / 'kaynaklar.txt').read_text(encoding='utf-8'), f'{A}/Ü2-90001'); self.assertEqual(self.p[0].ek['cwd'], self.a); self.assertEqual(self.s.cakisan([A]), ['Deneme']); self.assertEqual(self.s.cakisan([B]), [])
         for y, k in ((['..'], {}), (['yok'], {}), ([A], {'pdf': False, 'excel': False})):
             self.assertRaises(ValueError, self.s.start, y, '', False, **k)
-        self.assertEqual(self.bas(ensemble=1) if False else len(self.p), 1); self.s.start([A], '', True); self.assertIn('--ensemble', self.p[1].cmd); self.assertNotIn('--hizli', self.p[1].cmd); a = self.s.start([A], '', False, analiz=True); self.assertEqual(self.s.jobs[a]['rapor'], '_analiz/' + a); self.assertIn('--yalniz-analiz', self.p[2].cmd)
+        self.assertEqual(len(self.p), 1); self.s.start([A], '', True); self.assertIn('--ensemble', self.p[1].cmd); self.assertNotIn('--hizli', self.p[1].cmd); a = self.s.start([A], '', False, analiz=True); self.assertEqual(self.s.jobs[a]['rapor'], '_analiz/' + a); self.assertIn('--yalniz-analiz', self.p[2].cmd)
+
+    def test_bicim_secimi(self):
+        self.bas(pdf=False, excel=True); self.bas(excel=True); self.assertEqual([[x in p.cmd for x in ('--pdfsiz', '--excelsiz')] for p in self.p], [[True, False], [False, False]])
+
+    def test_ag_arsivi_taninir(self):   # ağdaki arşivde önce yerel kopya; yerelde kopya yok
+        self.assertFalse(self.s.yerel_kopya_acik()); self.yama(self.s, 'root', pathlib.Path(r'\\sunucu\pay\arsiv')); self.assertTrue(self.s.yerel_kopya_acik()); self.assertTrue(ri._ag_yolu(r'\\sunucu\pay')); self.assertFalse(ri._ag_yolu(self.t))
+
+    def test_kalan_sure(self):
+        j = self.bas(); self.log(j, 'TOPLAM 10', '1/10 IR_1 Acil hiza=kabul kaynak=yeni'); h = self.s.hiz[j['id']]; h[0] = (h[0][0] - 60, 1)
+        self.assertAlmostEqual(self.log(j, 'TOPLAM 10', '4/10 IR_4 Acil hiza=kabul kaynak=yeni')['kalan'], 120, delta=30)   # 3 çekim 60 sn: kalan 6 çekim ≈120 sn
 
     def test_ilerleme_ve_bitis(self):
         j = self.bas(); r = self.log(j, 'TOPLAM 4', 'CIHAZ GPU', '1/4 IR_1 Acil hiza=kabul kaynak=yeni', '2/4 IR_2 Temiz hiza=uyumsuz kaynak=onbellek'); self.assertEqual([r[k] for k in ('durum', 'toplam', 'yapilan', 'yeni', 'onbellek', 'cihaz_ad', 'devam_edebilir')], ['calisiyor', 4, 2, 1, 1, 'GPU', False]); self.assertEqual(r['hiza'], {'kabul': 1, 'belirsiz': 0, 'uyumsuz': 1})
@@ -216,7 +234,7 @@ class Isler(Ekran):
 
     def test_ag_arsivinde_once_kopya(self):
         self.yama(arayuz.State, 'yerel_kopya_acik', lambda s: True); j = self.bas(); son = time.time() + 120   # robocopy: yoğun bilgisayarda uzun sürebilir
-        while not self.p and time.time() < son:
+        while self.s.jobs[j['id']]['durum'] == 'kopyalaniyor' and time.time() < son:
             time.sleep(.02)
         c = self.p[0].cmd; self.assertEqual(c[c.index('--kok') + 1], str(tr.ayna_yolu(self.a))); self.assertTrue((tr.ayna_yolu(self.a) / A / 'Ü2-90001/IR_90001.IS2').exists()); self.assertEqual(self.s.jobs[j['id']]['durum'], 'calisiyor')
 
@@ -249,6 +267,12 @@ class IsYonetimi(Ekran):
             self.assertIn('hata', self.E(*a), a)
         self.assertTrue(f1.exists() and f2.exists() and b.exists()); self.assertTrue(self.E('kapat', BEN, 9)['ok']); self.assertFalse(b.exists()); self.assertEqual(len(list((tr.sis(self.h) / '_kapanan').iterdir())), 1); self.assertTrue(self.E('terk', 'BASKA', 2)['ok']); self.assertTrue(tr.terk_yolu(self.h, 'BASKA', 2).exists()); self.assertEqual(self.L()['BASKA', 2][0], 'terk')
         t = time.time() + 60; os.utime(f2, (t, t)); self.assertEqual(self.L()['BASKA', 2][0], 'calisiyor'); self.assertFalse(tr.terk_yolu(self.h, 'BASKA', 2).exists())   # o bilgisayar geri döndü
+
+    def test_baska_bilgisayarin_isi_durdurulamaz(self):   # aynı süreç numarası burada da varsa bile
+        P = mock.Mock(pid=1, cmdline=lambda: ['python', 'toplu_rapor.py'], children=lambda recursive=True: []); self.yama(iy, 'surec_dogrula', lambda *a: P); K = self.yama(tr, 'agaci_kapat', mock.Mock(return_value=0)); self.is_('BASKA', 1); self.is_(BEN, 1)
+        for t in ('durdur', 'zorla'):
+            self.assertIn('hata', self.E(t, 'BASKA', 1))
+        K.assert_not_called(); self.assertTrue(self.E('durdur', BEN, 1)['ok']); self.assertTrue(tr.durdur_yolu(self.h, BEN).exists()); self.assertTrue(self.E('zorla', BEN, 1)['ok']); K.assert_called_once_with(P)
 
     def test_baska_surec_dogrulanmaz(self):
         self.assertIsNone(iy.surec_dogrula(os.getpid(), None)); self.assertIsNone(iy.surec_dogrula(999999999, None))

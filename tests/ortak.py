@@ -10,6 +10,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 from unittest import mock
@@ -153,11 +154,14 @@ def yonlendir(yeni):
             setattr(m, k, v)
 
 
+SUREKLI = ('_worker', 'iptal_izle', 'nabiz', 'gozcu', 'serve_forever')   # süreç boyu dönen ya da bekleyen iş parçacıkları
+
+
 class Gecici(unittest.TestCase):
     """Her test kendi geçici klasöründe (self.t); programın yazdığı her şey self.t/ciktilar altına gider."""
     def setUp(self):
-        t = tempfile.TemporaryDirectory(prefix='fluke_test_', ignore_cleanup_errors=True); self.addCleanup(t.cleanup); self.addCleanup(self._kapat_acik); self._acik = []; self._isler = set(threading.enumerate())
-        self.yama(sqlite3, 'connect', self._izle(sqlite3.connect))   # açık veritabanı ve günlük, Windows'ta klasörün silinmesini engeller
+        t = tempfile.TemporaryDirectory(prefix='fluke_test_', ignore_cleanup_errors=True); self.addCleanup(t.cleanup); self._acik = []; self._isler = set(threading.enumerate())
+        self.yama(sqlite3, 'connect', self._izle(sqlite3.connect))
         for m in ('toplu_rapor', 'arayuz_isler', 'arayuz_toplu'):
             if m in sys.modules:
                 self.yama(sys.modules[m], 'open', self._izle(open), create=True)
@@ -168,15 +172,17 @@ class Gecici(unittest.TestCase):
             f = asil(*a, **k); self._acik.append(f); return f
         return ac
 
-    def _kapat_acik(self):
-        for x in set(threading.enumerate()) - self._isler:   # çalışan iş parçacığının veritabanı altından kapatılırsa Python çöker
-            if getattr(getattr(x, '_target', None), '__name__', '') not in ('_worker', 'iptal_izle', 'nabiz', 'gozcu'):   # bunlar süreç boyu döner ya da bekler
-                x.join(20)
-                if x.is_alive():
-                    return
-        for f in self._acik:
+    def doCleanups(self):
+        """Önce programın arka plan işleri biter: yamalar kalkınca gerçek klasöre yazabilir, veritabanı altından kapanırsa Python çöker."""
+        if not hasattr(self, '_isler'):   # ortak kurulumu sınıf düzeyinde yapan testler (test_sunucu)
+            return super().doCleanups()
+        son = time.time() + 20; bitti = False
+        while time.time() < son and not (bitti := not (L := [x for x in set(threading.enumerate()) - self._isler if getattr(getattr(x, '_target', None), '__name__', '') not in SUREKLI])):
+            L[0].join(.5)
+        for f in self._acik if bitti else []:   # açık veritabanı ve günlük, Windows'ta klasörün silinmesini engeller
             with contextlib.suppress(Exception):
                 f.close()
+        return super().doCleanups()
 
     def yama(self, hedef, ad, *a, **k):
         p = mock.patch.object(hedef, ad, *a, **k); m = p.start(); self.addCleanup(p.stop); return m
