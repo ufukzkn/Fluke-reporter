@@ -289,6 +289,26 @@ class BastanSona(Ortak):
                 raise OSError('bağlantı koptu')
         self.calistir(once=once); self.assertIn('DUZELDI', self.y); self.assertEqual(len(self.raporlar()), 2)
 
+    def test_pdf_yazilamazsa_eskisi_guncel_sayilmaz(self):
+        """Çalışma klasöründe önceki üretimin PDF'i dururken yenisi yazılamazsa o PDF ortak klasöre yeni diye gitmez."""
+        oldu = [True]
+
+        def pdf(out, base):
+            if oldu[0]:
+                (out / f'{base}.pdf').write_bytes(b'%PDF' + str(len(ri.esik_baytlari())).encode())
+            return oldu[0]
+        self.yama(fr, 'make_pdf', pdf)
+
+        def calistir(*ek):   # calistir PDF'siz çalışır; burada PDF açık, yerel kopya kalır
+            m = Motor(); self.yama(tr.subprocess, 'Popen', lambda *a, **k: m); self.yama(sys, 'argv', ['x', '--arsiv', str(self.a), '--excelsiz', '--paralel', '1', A, *ek]); s = io.StringIO()
+            with contextlib.redirect_stdout(s):
+                tr.main()
+            self.y = s.getvalue(); return m.isler
+        self.assertEqual(calistir(), [A]); f, = self.h.rglob('*.pdf'); once = (f.read_bytes(), tr.dizin_oku(self.h))
+        ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); oldu[0] = False
+        self.assertEqual(calistir(), [A, A]); self.assertIn('PDF yazılamadı', self.y); self.assertEqual((f.read_bytes(), tr.dizin_oku(self.h)), once); self.temiz()
+        oldu[0] = True; self.assertEqual(calistir(), [A]); self.assertNotEqual(f.read_bytes(), once[0]); self.assertNotEqual(tr.dizin_oku(self.h)[0]['oi'], once[1][0]['oi'])
+
     def test_durdur_ve_devam(self):
         self.calistir(sonra=tr.durdur_yolu(self.h, platform.node()).touch); self.assertIn('DURDURULDU 1 rapor', self.y); self.assertEqual(len(self.raporlar()), 1); self.temiz()
         self.assertEqual(self.calistir(), [B]); self.assertEqual(len(tr.dizin_oku(self.h)), 2)

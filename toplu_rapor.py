@@ -31,7 +31,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, kaynak_ozetle, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, json_oku, kaynak_ozetle, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -1111,6 +1111,8 @@ def main():
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
+            if '.pdf' in bicim and ((json_oku(wd / 'rapor.json') or {}).get('meta') or {}).get('imza') == '':   # PDF yazılamadı, duran önceki üretimin PDF'i: güncel diye yayımlanmasın
+                yaz(f'HATA {rel} bölüm {pi}: PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'); eksik = True; hatali.add(rel); continue
             kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')

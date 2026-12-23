@@ -3,7 +3,7 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
-## 1.7.13 — 22.12.2026
+## 1.7.13 — 23.12.2026
 
 - Geri dönünce sayfa kaldığınız yerden açılır: aynı satır, tablonun aynı sayfası. Bütün sayfalarda geçerli (← Geri, Alt + ←, farenin geri tuşu). O sıradaki süzgeçler de geri gelir.
 - Çekim sayfasında Önceki / Sonraki ile gezdikten sonra Geri doğrudan listeye döner.
@@ -14,6 +14,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
 - Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
 - Eşik kaydederken raporun PDF ya da Excel dosyası açıksa rapora dokunulmaz ve size söylenir. Önceden PDF eski eşikle kalıp rapor güncel görünebiliyordu.
+- Arşiv raporunda bir PDF yazılamazsa klasör hatalı görünür ve yeniden denenir. Önceden, seyrek de olsa, eski PDF güncel sayılabiliyordu.
 - İlk Arşiv raporu üretiminde başlat düğmesine iki kez basılırsa iş ikinci kez başlamaz.
 - İş yönetimi'nde “terk edilmiş say” denen bilgisayarın tuttuğu klasörler beklemeden devralınır.
 - Notlar'daki süzgeçler ve Pano listeleri'nde açık olan sekme de Geri dönünce korunur.
