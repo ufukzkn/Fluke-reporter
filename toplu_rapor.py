@@ -569,6 +569,16 @@ def sinir_asan(es, max_mb):
     return any(x.get('mb', 0) > max_mb * SINIR_PAYI and x.get('pano', 1) > 1 and x.get('max_mb', float('inf')) > max_mb for x in es)
 
 
+class DizinHatasi(OSError):
+    """Ortak rapor listesi okunamadı; metni kullanıcıya gösterilir."""
+
+
+def hata_kodu(ex):
+    if isinstance(ex, ValueError):
+        return 'dosya bozuk'
+    return f'Windows hata kodu {ex.winerror}' if getattr(ex, 'winerror', None) else f'hata kodu {ex.errno}' if ex.errno else str(ex)
+
+
 def dizin_oku(hedef):
     """Ortak _dizin.json. Yoksa []. Okunamazsa (ağ kesintisi, başka bilgisayar o an yazıyor) birkaç kez dener, olmazsa OSError:
     okunamayan dizin "boş" sayılırsa birleştirmede bütün eski kayıtlar silinir (15.12.2026: ağda 45 rapor → 1 rapor)."""
@@ -578,9 +588,9 @@ def dizin_oku(hedef):
             return json.loads(f.read_text(encoding='utf-8'))
         except FileNotFoundError:
             return []
-        except (OSError, ValueError):
-            time.sleep(0.5)
-    raise OSError(f'ortak rapor dizini okunamadı: {f}')
+        except (OSError, ValueError) as ex:
+            son = ex; time.sleep(0.5)
+    raise DizinHatasi(f'Rapor listesi okunamadı ({hata_kodu(son)}): {f}')
 
 
 def var_mi(f):   # dosya gerçekten yok mu? (ağ hatasında "yok" denmez: kayıt silinmesin)

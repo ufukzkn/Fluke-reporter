@@ -92,6 +92,14 @@ class Guncellik(Ekran):
             with self.subTest(k):
                 self.dizin(self.kayit(A, **k), self.kayit(B)); self.assertEqual(set(self.neden()), {b.relative_to(self.a).as_posix() for b, _ in tr.uretilecekler(self.a, tr.birimler(self.a, ['']), self.h, 'hizli', ['.pdf'], 15)})
 
+    def test_okunamayan_dizin_kullaniciya_soylenir(self):
+        """Sürekli "hesaplanıyor" ya da "Henüz üretilmedi" değil; neden ve varsa hata kodu. Düzelince uyarı kalkar."""
+        self.yama(tr.time, 'sleep', lambda s: None); f = tr.sis(self.h) / '_dizin.json'; yaz(f, '[{'); r = self.s.toplu_eksik('hizli')
+        self.assertFalse(r['hesaplaniyor']); self.assertIn('Rapor listesi okunamadı (dosya bozuk)', r['hata'])
+        m = self.s.toplu_durum()['modlar'][0]; self.assertNotIn('rapor', m); self.assertIn('dosya bozuk', m['dizin_hata'])
+        self.dizin(self.kayit(A), self.kayit(B)); self.assertEqual(self.s.toplu_eksik('hizli'), {'birimler': [], 'toplam': 2, 'tum': {A: 3, B: 1}, 'hesaplaniyor': False})
+        e = OSError(22, 'ağ'); e.winerror = 59; self.assertEqual([tr.hata_kodu(x) for x in (e, OSError(5, 'x'), ValueError('x'))], ['Windows hata kodu 59', 'hata kodu 5', 'dosya bozuk'])
+
     def test_okunamayan_dizin(self):   # bütün klasörler "hiç üretilmemiş" görünmesin
         yaz(tr.sis(self.h) / '_dizin.json', '[{'); self.yama(tr.time, 'sleep', lambda s: None); self.assertRaises(OSError, self.neden); self.assertEqual(self.s._toplu_eksik_hesap('yok'), {'birimler': []})
 
