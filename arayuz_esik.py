@@ -60,7 +60,7 @@ class EsikIslemleri:
 
     def _esik_uygula(self, yeni):
         """Değerleri bu bilgisayara kaydeder, raporları (IS2 okumadan) ve bulgu tablosunu yeniler. Döner: kullanıcıya mesaj."""
-        if yeni == ortak_esik.yerel():
+        if yeni == ortak_esik.yerel() and rapor_index.esik_saglam():   # dosya bozuksa varsayılan okunur: aynı görünse de yeniden yazılır
             return 'Bu bilgisayardaki değerler değişmedi; raporlar yeniden üretilmedi.'
         if yeni == self._esik_varsayilan():
             rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)

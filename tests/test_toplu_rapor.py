@@ -316,7 +316,7 @@ class BastanSona(Ortak):
             if kapali and c.path.name == 'IR_90012.IS2':
                 raise PermissionError(13, 'dosya açık')
             return asil(c, *a, **k)
-        self.yama(fr.tp, 'read_capture', oku); self.assertEqual(self.calistir(), [A, A]); self.assertIn('1 çekim dosyası açılamadı', self.y); self.assertEqual((self.raporlar(), tr.dizin_oku(self.h)), once)
+        self.yama(fr.tp, 'read_capture', oku); self.assertEqual(self.calistir(), [A, A]); self.assertIn('1 çekim açılamadı', self.y); self.assertEqual((self.raporlar(), tr.dizin_oku(self.h)), once)
         kapali.clear(); self.assertEqual(self.calistir(), [A]); self.assertEqual({x['birim']: x['cekim'] for x in tr.dizin_oku(self.h)}, {A: 4, B: 1})
 
     def test_yarisi_yenilenen_klasor_esik_geri_alininca_guncel_gorunmez(self):

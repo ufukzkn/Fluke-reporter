@@ -1113,7 +1113,7 @@ def main():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
             rm = (json_oku(wd / 'rapor.json') or {}).get('meta') or {}
             if rm.get('imza') == '':   # rapor eksik (çekim açılamadı) ya da PDF yazılamadı, duran önceki üretimin PDF'i: güncel diye yayımlanmasın
-                yaz(f'HATA {rel} bölüm {pi}: ' + (f"{rm['eksik']} çekim dosyası açılamadı (başka programda açık ya da ağ koptu)" if rm.get('eksik') else 'PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'))
+                yaz(f'HATA {rel} bölüm {pi}: ' + (f"{rm['eksik']} çekim açılamadı ya da analiz edilemedi (dosya başka programda açık, ağ koptu ya da ekran kartı hata verdi)" if rm.get('eksik') else 'PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'))
                 eksik = True; hatali.add(rel); continue
             kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6

@@ -5,14 +5,14 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 
 ## 1.7.14 — 23.12.2026
 
-- Üretim sırasında açılamayan (başka programda açık, ağ koptu) çekim varsa rapor güncel sayılmaz ve hangi çekim olduğu yazılır; sonraki üretim tamamlar. Arşiv raporunda klasör hatalı görünür, eski rapor yerinde kalır. Önceden rapor o çekim olmadan güncel sayılabiliyordu.
+- Üretim sırasında açılamayan ya da analiz edilemeyen (dosya başka programda açık, ağ koptu, ekran kartı hata verdi) çekim varsa rapor güncel sayılmaz ve hangi çekim olduğu yazılır; sonraki üretim tamamlar. Arşiv raporunda klasör hatalı görünür, eski rapor yerinde kalır. Önceden rapor o çekim olmadan güncel sayılabiliyordu.
 - Dosyası bozuk olduğu için rapora giremeyen çekimler de artık yazılır.
 - Tek rapor üretilirken klasöre yeni çekim gelirse rapor sonradan "güncel değil" görünür.
 - IS2 klasörlemede kopyalama yarıda kesildiyse sonraki kopyalama yarım kalan çekimi atlamaz.
 - Elle eklenen eleman, IS2 dosyası o an açılamadığı için rapora giremediyse rapor güncel sayılmaz.
 - Analiz sırasında bellek yetmeyip yardımcı süreç kapanırsa kalan çekimler atlanmaz, tek tek analiz edilir.
 - Kaydettiğiniz eşikler okunamazsa (dosya bozulmuş) rapor varsayılan eşiklerle çıkmaz, size söylenir.
-- Programın veritabanı bozulursa program yine açılır; bozuk dosya silinmez, kenara alınır.
+- Programın veritabanı bozulursa program yine açılır; bozuk dosya silinmez, kenara alınır. Raporlar listesi diskteki raporlardan yeniden dolar; notlar kenara alınan dosyada kalır.
 
 ## 1.7.13 — 23.12.2026
 

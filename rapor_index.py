@@ -154,14 +154,20 @@ def esik_yukle():
     return E
 
 
+def esik_saglam():
+    """Kullanıcının eşik dosyası yok ya da okunabiliyor. Bozuksa esik_yukle varsayılanları verir."""
+    try:
+        json.loads(ESIK_KULLANICI.read_text(encoding='utf-8')); return True
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def esik_denetle():
     """Kaydedilmiş eşikler okunamıyorsa rapor üretilmez: varsayılan eşiklerle çıkıp güncel sayılırdı (23.12.2026)."""
-    try:
-        json.loads(ESIK_KULLANICI.read_text(encoding='utf-8'))
-    except FileNotFoundError:
-        pass
-    except (OSError, ValueError):
-        raise SystemExit('Kaydettiğiniz eşikler okunamadı (dosya bozulmuş). Eşikler sayfasında değerleri denetleyip Kaydet\'e basın, sonra yeniden üretin; rapor değiştirilmedi.') from None
+    if not esik_saglam():
+        raise SystemExit('Kaydettiğiniz eşikler okunamadı (dosya bozulmuş). Eşikler sayfasında değerleri denetleyip Kaydet\'e basın, sonra yeniden üretin; rapor değiştirilmedi.')
 
 
 def esik_degerleri(E):
@@ -667,6 +673,8 @@ class Index:
             try:
                 self.db.execute('PRAGMA journal_mode=WAL')
                 self.db.executescript(SCHEMA)
+                if yenilendi:
+                    self._raporlari_al()
                 break
             except sqlite3.OperationalError as ex:
                 if 'locked' not in str(ex) and 'busy' not in str(ex) or dene == 119:
@@ -675,11 +683,30 @@ class Index:
             except sqlite3.DatabaseError as ex:   # dosya bozulmuş: program hiç açılmıyordu. Kenara alınır (silinmez), yenisi kurulur
                 if yenilendi:
                     raise
-                self.db.close(); yenilendi = True; ek = f'.bozuk-{time.strftime("%Y%m%d-%H%M%S")}'
-                for s in ('', '-wal', '-shm'):
-                    if os.path.exists(f'{path}{s}'):
-                        os.replace(f'{path}{s}', f'{path}{ek}{s}')
-                _kayit(f'İNDEKS bozulmuş ({ex}); kenara alındı: {path}{ek}'); self._baglan(path)
+                self.db.close(); ek = f'.bozuk-{time.strftime("%Y%m%d-%H%M%S")}'
+                try:
+                    for s in ('-wal', '-shm', ''):   # asıl dosya en son: eski günlük yeni veritabanına uygulanmasın
+                        if os.path.exists(f'{path}{s}'):
+                            os.replace(f'{path}{s}', f'{path}{ek}{s}')
+                    yenilendi = True; _kayit(f'İNDEKS bozulmuş ({ex}); kenara alındı: {path}{ek}')
+                except PermissionError:   # başka süreç de aynı anda açtı: o yeniler, bu bekleyip yenisine bağlanır
+                    if dene == 119:
+                        raise
+                    time.sleep(0.25 + random.random() * 0.25)
+                self._baglan(path)
+
+    def _raporlari_al(self):
+        """Yeni kurulan veritabanında Raporlar listesi boş kalmasın: diskteki raporların kayıtlarından doldurulur."""
+        for f in OUT.glob('*/rapor.json'):
+            try:
+                d = json_oku(f); shots = d['shots']; n = {}
+                for s in shots:
+                    for b in s['findings']:
+                        n[b['sev']] = n.get(b['sev'], 0) + 1
+                self.put_report(f.parent.name, d['meta'].get('kapsam', ''), [s['sha'] for s in shots], n)
+                self.db.execute('UPDATE rapor SET olusma=? WHERE ad=?', (time.strftime('%Y-%m-%d %H:%M', time.localtime(f.stat().st_mtime)), f.parent.name)); self.db.commit()
+            except (OSError, KeyError, TypeError, AttributeError):   # yarım ya da eski biçimde kayıt: o rapor yeniden üretilince girer
+                pass
 
     def _baglan(self, path):
         self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False, factory=_SiraliBaglanti)

@@ -1163,9 +1163,9 @@ def render_xlsx(out, shots, base):
 
 # ---------------------------------------------------------------- ana akış
 def gecici_hata(ex):
-    """Çekim o an okunamadı (dosya açık, ağ koptu, bellek yetmedi) mı, yoksa dosyanın kendisi mi bozuk? İlkinde rapor eksiktir,
+    """Çekim o an okunamadı (dosya açık, ağ koptu, bellek yetmedi, ekran kartı hata verdi) mı, yoksa dosyanın kendisi mi bozuk? İlkinde rapor eksiktir,
     güncel sayılmaz ve sonraki üretim yeniden dener; ikincisinde yeniden denemek sonucu değiştirmez."""
-    return isinstance(ex, MemoryError) or isinstance(ex, OSError) and ex.errno is not None or 'memory' in str(ex).lower()
+    return isinstance(ex, MemoryError) or isinstance(ex, OSError) and ex.errno is not None or any(x in str(ex).lower() for x in ('memory', 'cuda', 'cudnn', 'new thread'))
 
 
 def collect(sources, root, books, strata, idx, limit=0):
@@ -1429,7 +1429,7 @@ def main(argv=None):
     if eksik:   # eksik rapor güncel sayılmasın: sonraki üretim yeniden dener
         meta.update(imza='', eksik=eksik)
     if girmeyen:
-        print(f'UYARI {len(girmeyen)} çekim rapora girmedi (' + (f'{eksik} dosya o an açılamadı, yeniden üretin' if eksik else 'dosya bozuk') + '): '
+        print(f'UYARI {len(girmeyen)} çekim rapora girmedi (' + (f'{eksik} çekim o an açılamadı ya da analiz edilemedi, yeniden üretin' if eksik else 'dosya bozuk') + '): '
               + ', '.join(pathlib.PurePath(d['yol']).name for d in girmeyen[:5]) + (' …' if len(girmeyen) > 5 else ''), flush=True)
     shots = build(out, items, meta, idx)
     if a.max_mb and PDF:

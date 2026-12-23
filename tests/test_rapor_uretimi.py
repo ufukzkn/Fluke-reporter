@@ -154,6 +154,13 @@ class Hizli(Uretim):
     def test_analizde_acilamayan_cekim_raporu_eksik_birakir(self):
         self.test_o_an_acilamayan_cekim_raporu_eksik_birakir(fr, 'analyze')
 
+    def test_hata_turleri(self):
+        import zipfile
+        from PIL import UnidentifiedImageError
+        for e, g in ((PermissionError(13, 'açık'), True), (OSError(53, 'ağ yolu yok'), True), (MemoryError(), True), (RuntimeError('CUDA error: unknown error'), True), (RuntimeError('cuDNN error: x'), True),
+                     (RuntimeError("can't start new thread"), True), (zipfile.BadZipFile('x'), False), (UnidentifiedImageError('x'), False), (OSError('image file is truncated'), False), (ValueError('x'), False), (KeyError('x'), False)):
+            self.assertEqual(fr.gecici_hata(e), g, repr(e))
+
     def test_bozuk_cekim_raporu_surekli_eski_birakmaz(self):
         (self.a / P1 / 'IR_90001.IS2').write_bytes(b'yarim'); self.assertIn('dosya bozuk', self.uret()); self.assertIn('Rapor güncel', self.uret())
 
@@ -186,10 +193,10 @@ class Hizli(Uretim):
             self.assertIn('Kaydettiğiniz eşikler okunamadı', str(c.exception)); self.assertEqual(self.iz(), once)
 
     def test_bozuk_indeks_kenara_alinir(self):
-        self.uret(); bozuk = b'bozuk' * 4000; [x.close() for x in self._acik]
+        self.uret(); once = [tuple(r.values())[:2] + tuple(r.values())[3:] for r in ri.Index().q('SELECT * FROM rapor')]; self.assertEqual(len(once), 1); bozuk = b'bozuk' * 4000; [x.close() for x in self._acik]
         for x in ('-wal', '-shm'):
             pathlib.Path(f'{ri.DB}{x}').unlink(missing_ok=True)
-        ri.DB.write_bytes(bozuk); self.assertIn('Rapor güncel', self.uret()); self.assertEqual(self.uret('--zorla').count('kaynak='), 3); self.assertEqual([f.read_bytes() for f in ri.DB.parent.glob('index.sqlite.bozuk-*')], [bozuk])
+        ri.DB.write_bytes(bozuk); i = ri.Index(); self.assertEqual([tuple(r.values())[:2] + tuple(r.values())[3:] for r in i.q('SELECT * FROM rapor')], once); self.assertEqual(len(i.q('SELECT * FROM rapor_oge')), 3); i.db.close(); self.assertIn('Rapor güncel', self.uret()); self.assertEqual(self.uret('--zorla').count('kaynak='), 3); self.assertEqual([f.read_bytes() for f in ri.DB.parent.glob('index.sqlite.bozuk-*')], [bozuk])
 
     def test_ayni_dosyanin_kopyasi_bir_kez(self):
         shutil.copy2(self.a / P1 / 'IR_90001.IS2', self.a / P1 / 'IR_90001 (2).IS2'); self.uret(); self.assertEqual(len(self.j()['shots']), 3); self.assertEqual(len(self.j()['kaynaklar']), 4)
