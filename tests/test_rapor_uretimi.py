@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import pathlib
 import re
 import shutil
 import sys
@@ -134,6 +135,68 @@ class Hizli(Uretim):
         with self.assertRaises(SystemExit) as c:
             self.uret(kaynak=[P2], cikti=False)
         self.assertIn('1 dosya okunamadı', str(c.exception))
+
+    def acilamaz(self, modul, ad, dosya='IR_90001.IS2', hata=PermissionError(13, 'dosya başka programda açık')):
+        """Adı verilen çekim için modul.ad hata verir; dönen liste boşaltılınca düzelir."""
+        asil = getattr(modul, ad); L = [hata]
+
+        def f(x, *a, **k):
+            if L and pathlib.Path(getattr(x, 'path', x)).name == dosya:
+                raise L[0]
+            return asil(x, *a, **k)
+        self.yama(modul, ad, f); return L
+
+    def test_o_an_acilamayan_cekim_raporu_eksik_birakir(self, modul=fr.tp, ad='read_capture'):
+        L = self.acilamaz(modul, ad); y = self.uret(); m = self.j()['meta']
+        self.assertEqual((len(self.j()['shots']), m['imza'], m.get('eksik')), (2, '', 1)); self.assertIn('UYARI 1 çekim rapora girmedi', y); self.assertIn('IR_90001.IS2', y)
+        L.clear(); self.assertNotIn('Rapor güncel', self.uret()); self.assertEqual(len(self.j()['shots']), 3); self.assertIn('Rapor güncel', self.uret()); self.assertNotIn('eksik', self.j()['meta'])
+
+    def test_analizde_acilamayan_cekim_raporu_eksik_birakir(self):
+        self.test_o_an_acilamayan_cekim_raporu_eksik_birakir(fr, 'analyze')
+
+    def test_hata_turleri(self):
+        import zipfile
+        from PIL import UnidentifiedImageError
+        for e, g in ((PermissionError(13, 'açık'), True), (OSError(53, 'ağ yolu yok'), True), (MemoryError(), True), (RuntimeError('CUDA error: unknown error'), True), (RuntimeError('cuDNN error: x'), True),
+                     (RuntimeError("can't start new thread"), True), (zipfile.BadZipFile('x'), False), (UnidentifiedImageError('x'), False), (OSError('image file is truncated'), False), (ValueError('x'), False), (KeyError('x'), False)):
+            self.assertEqual(fr.gecici_hata(e), g, repr(e))
+
+    def test_bozuk_cekim_raporu_surekli_eski_birakmaz(self):
+        (self.a / P1 / 'IR_90001.IS2').write_bytes(b'yarim'); self.assertIn('dosya bozuk', self.uret()); self.assertIn('Rapor güncel', self.uret())
+
+    def test_uretim_surerken_gelen_cekim_raporu_eski_saydirir(self):
+        asil = fr.analyze; self.yama(fr, 'analyze', lambda *a: (ortak.is2_yap(self.a / P1 / 'IR_90050.IS2', ek='sonradan'), asil(*a))[1])
+        self.uret(); self.assertEqual(len(self.j()['shots']), 3); self.assertNotIn('Rapor güncel', self.uret()); self.assertEqual(len(self.j()['shots']), 4)
+
+    def test_yardimci_surec_kapanirsa_cekim_kaybolmaz(self):
+        import concurrent.futures as cf
+        kapat = []
+
+        class Havuz:
+            def __init__(self, n):
+                pass
+
+            def submit(self, f, *a):
+                x = cf.Future(); x.set_exception(cf.process.BrokenProcessPool('kapandı')); kapat.append(1); return x
+
+            def shutdown(self, **k):
+                pass
+        import concurrent.futures.process  # noqa: F401
+        self.yama(cf, 'ProcessPoolExecutor', Havuz); self.assertIn('tek tek', self.uret('--isci', '2')); self.assertTrue(kapat); self.assertEqual(len(self.j()['shots']), 3); self.assertIn('Rapor güncel', self.uret())
+
+    def test_bozuk_esik_dosyasiyla_uretilmez(self):
+        """Kaydedilen eşikler okunamazsa varsayılanlarla sessizce rapor çıkmaz."""
+        self.esik(_genel=[60, 96, 99]); self.uret(); once = self.iz(); n = ri.ESIK_KULLANICI.stat().st_size; ri.ESIK_KULLANICI.write_bytes(bytes(n))
+        for f in (self.uret, lambda: fr.rerender(self.r)):
+            with self.assertRaises(SystemExit) as c, contextlib.redirect_stdout(io.StringIO()):
+                f()
+            self.assertIn('Kaydettiğiniz eşikler okunamadı', str(c.exception)); self.assertEqual(self.iz(), once)
+
+    def test_bozuk_indeks_kenara_alinir(self):
+        self.uret(); once = [tuple(r.values())[:2] + tuple(r.values())[3:] for r in ri.Index().q('SELECT * FROM rapor')]; self.assertEqual(len(once), 1); bozuk = b'bozuk' * 4000; [x.close() for x in self._acik]
+        for x in ('-wal', '-shm'):
+            pathlib.Path(f'{ri.DB}{x}').unlink(missing_ok=True)
+        ri.DB.write_bytes(bozuk); i = ri.Index(); self.assertEqual([tuple(r.values())[:2] + tuple(r.values())[3:] for r in i.q('SELECT * FROM rapor')], once); self.assertEqual(len(i.q('SELECT * FROM rapor_oge')), 3); i.db.close(); self.assertIn('Rapor güncel', self.uret()); self.assertEqual(self.uret('--zorla').count('kaynak='), 3); self.assertEqual([f.read_bytes() for f in ri.DB.parent.glob('index.sqlite.bozuk-*')], [bozuk])
 
     def test_ayni_dosyanin_kopyasi_bir_kez(self):
         shutil.copy2(self.a / P1 / 'IR_90001.IS2', self.a / P1 / 'IR_90001 (2).IS2'); self.uret(); self.assertEqual(len(self.j()['shots']), 3); self.assertEqual(len(self.j()['kaynaklar']), 4)
@@ -276,6 +339,18 @@ class Tam(Uretim):
         self.assertNotIn('Rapor güncel', self.uret()); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'Kontaktör #1')]); self.assertIn('elle eklendi', s['findings'][0]['aciklama'])
         self.assertEqual(list(self.j()['meta']['elle']), [sha]); self.assertIn('Rapor güncel', self.uret())
         i.db.execute("UPDATE notlar SET durum='çözüldü'"); i.db.commit(); self.uret(); self.assertEqual(self.j()['shots'][0]['dets'], [])
+
+    def test_elle_eklenen_is2_okunamazsa_girmis_sayilmaz(self):
+        self.tespit = []; self.uret(); sha = self.j()['shots'][0]['sha']; i = ri.Index(); self.addCleanup(i.db.close)
+        i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?, 'Eksik eleman', 'kutu [150, 150, 200, 200] · tür: Kontaktör (contactor)', 'x')", (sha,)); i.db.commit()
+        asil = fr.is2_temp.temperature; kapali = [1]
+
+        def oku(p, *a, **k):
+            if kapali:
+                raise PermissionError(13, 'dosya açık')
+            return asil(p, *a, **k)
+        self.yama(fr.is2_temp, 'temperature', oku); self.uret(); self.assertEqual((self.j()['shots'][0]['dets'], self.j()['meta']['elle']), ([], {}))
+        kapali.clear(); self.assertNotIn('Rapor güncel', self.uret()); self.assertEqual(len(self.j()['shots'][0]['dets']), 1); self.assertIn('Rapor güncel', self.uret())
 
 
 class Isci(Uretim):

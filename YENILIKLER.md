@@ -3,7 +3,40 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
-## 1.7.13 — 22.12.2026
+## 1.7.18 — 23.12.2026
+
+- Nasıl kullanılır sekmesi yenilendi: baştan sona beş adım, "Bir çekimi inceleyin" ve "Program arkada ne yapar" bölümleri eklendi; IS2 klasörleme ve eşik paylaşma da anlatılıyor.
+
+## 1.7.17 — 23.12.2026
+
+- Kurulumun koyduğu kısayolun adı da ThermalReporter oldu.
+- Program klasörü › tools › Hiz_Karsilastir.cmd: denenmekte olan hızlandırmayı bu bilgisayarda bugünkü sürümle kıyaslar. Program, arşiv ve raporlar değişmez.
+
+## 1.7.16 — 23.12.2026
+
+- Yakınlaştırmanın azalt ve artır düğmeleri yenilendi: yüzdeyle birlikte tek parça, renkli yuvarlak düğmeler.
+- Arşiv raporlarını ne zaman, hangi bilgisayarın ürettiği yazılır: rapor listesinde "Üretildi" sütunu, Arşiv raporu › Son üretilen raporlar ve pano sayfasındaki rapor düğmesinin ipucu. Bilgisayar adı bu sürümden sonra üretilenlerde görünür.
+
+## 1.7.15 — 23.12.2026
+
+- Yakınlaştırma yüzdesine basınca küçük bir pencere açılır: azalt, artır, elle yaz ya da "Zoom'u sıfırla". Ayarlar › Görünüm'de de elle yazılabilir (25–500).
+- Eşikler sayfasında kaydetmeden çıkarken sorulur. Sayfa kendiliğinden yenilenince de yazdığınız değerler silinmez.
+- Arşiv raporu, güncel olmayan klasörleri nedenine göre ayırır: kaçında çekim yeni ya da değişmiş, kaçı eski eşik ya da sürümle üretilmiş.
+- Ortak klasördeki rapor listesi yarım yazılıp bozulursa son sağlam kopyasından kendini onarır; klasörler baştan üretilmez.
+- Rapor listesi okunamazsa "hesaplanıyor" ya da "Henüz üretilmedi" yerine hata ve varsa Windows hata kodu yazılır.
+
+## 1.7.14 — 23.12.2026
+
+- Üretim sırasında açılamayan ya da analiz edilemeyen (dosya başka programda açık, ağ koptu, ekran kartı hata verdi) çekim varsa rapor güncel sayılmaz ve hangi çekim olduğu yazılır; sonraki üretim tamamlar. Arşiv raporunda klasör hatalı görünür, eski rapor yerinde kalır. Önceden rapor o çekim olmadan güncel sayılabiliyordu.
+- Dosyası bozuk olduğu için rapora giremeyen çekimler de artık yazılır.
+- Tek rapor üretilirken klasöre yeni çekim gelirse rapor sonradan "güncel değil" görünür.
+- IS2 klasörlemede kopyalama yarıda kesildiyse sonraki kopyalama yarım kalan çekimi atlamaz.
+- Elle eklenen eleman, IS2 dosyası o an açılamadığı için rapora giremediyse rapor güncel sayılmaz.
+- Analiz sırasında bellek yetmeyip yardımcı süreç kapanırsa kalan çekimler atlanmaz, tek tek analiz edilir.
+- Kaydettiğiniz eşikler okunamazsa (dosya bozulmuş) rapor varsayılan eşiklerle çıkmaz, size söylenir.
+- Programın veritabanı bozulursa program yine açılır; bozuk dosya silinmez, kenara alınır. Raporlar listesi diskteki raporlardan yeniden dolar; notlar kenara alınan dosyada kalır.
+
+## 1.7.13 — 23.12.2026
 
 - Geri dönünce sayfa kaldığınız yerden açılır: aynı satır, tablonun aynı sayfası. Bütün sayfalarda geçerli (← Geri, Alt + ←, farenin geri tuşu). O sıradaki süzgeçler de geri gelir.
 - Çekim sayfasında Önceki / Sonraki ile gezdikten sonra Geri doğrudan listeye döner.
@@ -14,6 +47,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
 - Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
 - Eşik kaydederken raporun PDF ya da Excel dosyası açıksa rapora dokunulmaz ve size söylenir. Önceden PDF eski eşikle kalıp rapor güncel görünebiliyordu.
+- Arşiv raporunda bir PDF yazılamazsa klasör hatalı görünür ve yeniden denenir. Önceden, seyrek de olsa, eski PDF güncel sayılabiliyordu.
 - İlk Arşiv raporu üretiminde başlat düğmesine iki kez basılırsa iş ikinci kez başlamaz.
 - İş yönetimi'nde “terk edilmiş say” denen bilgisayarın tuttuğu klasörler beklemeden devralınır.
 - Notlar'daki süzgeçler ve Pano listeleri'nde açık olan sekme de Geri dönünce korunur.

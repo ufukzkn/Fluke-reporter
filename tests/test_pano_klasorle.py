@@ -70,6 +70,11 @@ class Test(unittest.TestCase):
         self.assertEqual(once, {p: p.read_bytes() for p in self.k.rglob('*') if p.is_file()})   # kaynak aynen duruyor
         self.assertEqual(sum(o['durum'] == 'kopya' for o in self.plan()['oge']), 0)              # ikinci çalıştırma yeni kopya üretmez
 
+    def test_yarida_kalan_kopyanin_artigi_cekim_sayilmaz(self):
+        """Kopyalama sürerken kapanan program 'X.IS2.yaziliyor' bırakır: içeriği tam olsa da çekim hedefte yok sayılır."""
+        a = is2(self.k / 'IR_1.IS2', 'Ü2-09002'); y = self.h / self.plan()['oge'][0]['yer']; y.mkdir(parents=True); (y / 'IR_1.IS2.yaziliyor').write_bytes(a.read_bytes())
+        P = self.plan(); self.assertEqual(P['oge'][0]['durum'], 'kopya'); self.assertEqual(pk.uygula(P, self.h)['kopya'], 1); self.assertEqual([p.name for p in y.iterdir()], ['IR_1.IS2'])
+
     def test_uzerine_yazmaz(self):
         is2(self.k / 'IR_1.IS2', 'Ü2-09002'); P = self.plan()
         h = self.h / P['oge'][0]['yer'] / 'IR_1.IS2'; h.parent.mkdir(parents=True); h.write_bytes(b'baskasi')

@@ -5,7 +5,7 @@ Testler uydurma veriyle ve geçici klasörde çalışır (`uctan_uca.py` gerçek
 | Ne zaman | Komut | Süre |
 |---|---|---|
 | Her değişiklikten sonra | `python -m unittest discover -s tests` | ~50 sn; Edge ve ekran kartı istemez |
-| PDF, Edge ya da yerel kopya koduna dokununca | `python tests/agir.py` | ~6 sn; gerçek Edge ve robocopy |
+| PDF, Edge ya da yerel kopya koduna dokununca | `python tests/agir.py` | 6 sn – 2 dk (Windows Edge'i ne hızla kapatıyorsa); gerçek Edge ve robocopy |
 | Sürümden önce | `python tests/uctan_uca.py` | ~1 dk, arşiv ister; `--tam` ile modelli tarama |
 
 Tek dosya: `python -m unittest discover -s tests -p test_sunucu.py`. Python olarak programın sanal ortamı kullanılır (`.venv-ml\Scripts\python.exe -X utf8`). `node` yoksa arayüz işlevlerinin testleri atlanır.

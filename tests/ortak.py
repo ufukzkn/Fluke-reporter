@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import platform
 import sqlite3
 import sys
 import tempfile
@@ -24,6 +25,7 @@ from PIL import Image  # noqa: E402
 import rapor_index  # noqa: E402
 
 ZAMAN = 1_780_000_000   # uydurma dosyaların değişme zamanı (sabit: imzalar her çalıştırmada aynı)
+platform.uname()   # önden sorulup saklanır: yük altında WMI yetişmezse Python 'ver' komutunu çalıştırır, testin sahte süreci onu bozar
 _ESKI_OUT, _KONFIG = rapor_index.OUT, (rapor_index.ESIK_KULLANICI, rapor_index.ESIK_TABLOLAR)
 
 

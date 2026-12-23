@@ -60,12 +60,12 @@ class EsikIslemleri:
 
     def _esik_uygula(self, yeni):
         """Değerleri bu bilgisayara kaydeder, raporları (IS2 okumadan) ve bulgu tablosunu yeniler. Döner: kullanıcıya mesaj."""
-        if yeni == ortak_esik.yerel():
+        if yeni == ortak_esik.yerel() and rapor_index.esik_saglam():   # dosya bozuksa varsayılan okunur: aynı görünse de yeniden yazılır
             return 'Bu bilgisayardaki değerler değişmedi; raporlar yeniden üretilmedi.'
         if yeni == self._esik_varsayilan():
             rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
         else:
-            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
+            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5, kalici=True)
         n = kalan = kayittan = 0
         for r in self.idx.q('SELECT ad FROM rapor'):
             if (OUT / r['ad'] / 'rapor.json').exists():

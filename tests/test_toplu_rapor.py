@@ -106,7 +106,7 @@ class Dizin(Ortak):
     def test_birlestir(self):
         a, b, c = self.kayit('G/A'), self.kayit('G/B'), self.kayit('G/C', dosya=False); self.dizin(a, b, c); y = self.kayit('G/B', 'yeni', zaman=200)
         self.assertEqual(tr.dizin_birlestir(self.h, [y]), [a, y]); self.assertEqual(tr.dizin_oku(self.h), [a, y])   # öteki klasör korunur, dosyası silinmiş kayıt atılır
-        self.assertEqual([p.name for p in tr.sis(self.h).iterdir()], ['_dizin.json']); self.assertEqual(tr.KISA_KILITLER, set())
+        self.assertEqual(sorted(p.name for p in tr.sis(self.h).iterdir()), ['_dizin.json', '_dizin.yedek.json']); self.assertEqual(tr.KISA_KILITLER, set())
 
     def test_okunamazsa_dokunmaz(self):   # ağda 45 rapor → 1 rapor olmuştu
         f = yaz(tr.sis(self.h) / '_dizin.json', '[{"yol": '); self.assertRaises(OSError, tr.dizin_oku, self.h); self.assertIsNone(tr.dizin_birlestir(self.h, [self.kayit('G/B')]))
@@ -131,9 +131,9 @@ class Dizin(Ortak):
 
     def test_liste_sayfasi(self):
         x = lambda b, **k: self.kayit(b, **{'grup': 'G', 'alan': b[2:], 'bolum': 1, 'cekim': 3, 'Acil': 1, 'Öncelikli': 0, 'İzle': 2, 'zaman': time.time(), **k})  # noqa: E731
-        self.dizin(x('G/A&b', degisim={'tur': 'guncel', 'neden': '1 yeni çekim', 'once': {'Acil': 0, 'cekim': 2}, 'once_zaman': 1}), x('G/B', bolumler=2)); self.assertTrue(tr.dizin_tazele(self.h, 'hizli')); self.assertFalse(tr.dizin_tazele(self.h, 'hizli'))
+        self.dizin(x('G/A&b', pc='ORNEK-PC', kullanici='a&b', degisim={'tur': 'guncel', 'neden': '1 yeni çekim', 'once': {'Acil': 0, 'cekim': 2}, 'once_zaman': 1}), x('G/B', bolumler=2)); self.assertTrue(tr.dizin_tazele(self.h, 'hizli')); self.assertFalse(tr.dizin_tazele(self.h, 'hizli'))
         s = (self.h / 'Dizin.html').read_text(encoding='utf-8')
-        for p in ('G/A&amp;b/r.pdf', 'B · part 1/2', '1 yeni çekim', 'Acil 0→1', '>2</td><td style="color:#1b1e24">4</td><td style="color:#1b1e24">6</td><td style="color:#c62828">2</td>', f'content="{tr.DIZIN_SURUM}"'):
+        for p in ('ORNEK-PC (a&amp;b)</div>', '<th>Üretildi</th>', 'G/A&amp;b/r.pdf', 'B · part 1/2', '1 yeni çekim', 'Acil 0→1', '>2</td><td style="color:#1b1e24">4</td><td style="color:#1b1e24">6</td><td style="color:#c62828">2</td>', f'content="{tr.DIZIN_SURUM}"'):
             self.assertIn(p, s)
         yaz(self.h / 'Dizin.html', 'eski biçim'); self.assertTrue(tr.dizin_tazele(self.h, 'hizli'))
         yaz(tr.sis(self.h) / '_liste_adi.txt', 'Benim'); tr.dizin_tazele(self.h, 'hizli', True); self.assertEqual([p.name for p in self.h.glob('*.html')], ['Rapor listesi - Benim.html'])
@@ -192,6 +192,11 @@ class Degisim(unittest.TestCase):
 
     def d(self, yeni, eski, **k):
         L = [self.x(**yeni)]; tr.degisim_isle(L, [self.x(**{'zaman': 100, 'oi': 'i1', **e}) for e in eski], **k); return L[0].get('degisim', {}).get('neden'), L[0]['zaman']
+
+    def test_ureten_bilgisayar(self):
+        self.assertEqual([tr.ureten(x) for x in ({}, {'pc': 'A'}, {'pc': 'A', 'kullanici': 'b'})], ['', 'A', 'A (b)'])
+        L = [self.x(pc='YENI', kullanici='y')]; tr.degisim_isle(L, [self.x(zaman=100, pc='ESKI', kullanici='e')]); self.assertEqual((L[0]['zaman'], tr.ureten(L[0])), (100, 'ESKI (e)'))   # içerik aynı: eski üretim geçerli
+        L = [self.x(pc='YENI')]; tr.degisim_isle(L, [self.x(zaman=100, ki='k0', pc='ESKI')]); self.assertEqual(tr.ureten(L[0]), 'YENI')
 
     def test_nedenler(self):
         d, im = self.d, self.x()['im']; self.assertEqual(d({}, []), ('İlk kez üretildi', 200))
@@ -288,6 +293,64 @@ class BastanSona(Ortak):
             if len(say) == 1:
                 raise OSError('bağlantı koptu')
         self.calistir(once=once); self.assertIn('DUZELDI', self.y); self.assertEqual(len(self.raporlar()), 2)
+
+    def test_pdf_yazilamazsa_eskisi_guncel_sayilmaz(self):
+        """Çalışma klasöründe önceki üretimin PDF'i dururken yenisi yazılamazsa o PDF ortak klasöre yeni diye gitmez."""
+        oldu = [True]
+
+        def pdf(out, base):
+            if oldu[0]:
+                (out / f'{base}.pdf').write_bytes(b'%PDF' + str(len(ri.esik_baytlari())).encode())
+            return oldu[0]
+        self.yama(fr, 'make_pdf', pdf)
+
+        def calistir(*ek):   # calistir PDF'siz çalışır; burada PDF açık, yerel kopya kalır
+            m = Motor(); self.yama(tr.subprocess, 'Popen', lambda *a, **k: m); self.yama(sys, 'argv', ['x', '--arsiv', str(self.a), '--excelsiz', '--paralel', '1', A, *ek]); s = io.StringIO()
+            with contextlib.redirect_stdout(s):
+                tr.main()
+            self.y = s.getvalue(); return m.isler
+        self.assertEqual(calistir(), [A]); f, = self.h.rglob('*.pdf'); once = (f.read_bytes(), tr.dizin_oku(self.h))
+        ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); oldu[0] = False
+        self.assertEqual(calistir(), [A, A]); self.assertIn('PDF yazılamadı', self.y); self.assertEqual((f.read_bytes(), tr.dizin_oku(self.h)), once); self.temiz()
+        oldu[0] = True; self.assertEqual(calistir(), [A]); self.assertNotEqual(f.read_bytes(), once[0]); self.assertNotEqual(tr.dizin_oku(self.h)[0]['oi'], once[1][0]['oi'])
+
+    def test_bozulan_liste_yedekten_onarilir(self):
+        """Yarım kalan liste kayıt kaybettirmez: klasörler yeniden üretilmez, ilk üretim listeyi onarır. Ağ hatasında yedeğe dönülmez."""
+        self.calistir(); once = tr.dizin_oku(self.h); f = tr.sis(self.h) / '_dizin.json'; self.yama(tr.time, 'sleep', lambda s, asil=time.sleep: asil(min(s, .01)))
+        for bozuk in (b'', b'[{"yol": ', bytes(500)):
+            f.write_bytes(bozuk); self.assertEqual(tr.dizin_oku(self.h), once); self.assertEqual(self.calistir(), [])
+        f.write_bytes(b'[{'); ortak.is2_yap(self.a / B / 'Ü3-91001/IR_90019.IS2', ek='q'); self.assertEqual(self.calistir(), [B])
+        d = json.loads(f.read_text(encoding='utf-8')); self.assertEqual({x['birim']: x['cekim'] for x in d}, {A: 3, B: 2}); self.assertEqual([x for x in d if x['birim'] == A], [x for x in once if x['birim'] == A])
+        asil = pathlib.Path.read_text
+        def ag(p, *a, **k):
+            if p.name == '_dizin.json':
+                raise OSError(5, 'ağ')
+            return asil(p, *a, **k)
+        self.yama(pathlib.Path, 'read_text', ag); self.assertRaises(tr.DizinHatasi, tr.dizin_oku, self.h)
+
+    def test_acilamayan_cekimle_eksik_rapor_yayimlanmaz(self):
+        self.calistir(); once = self.raporlar(), tr.dizin_oku(self.h); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z'); asil = fr.tp.read_capture; kapali = [1]
+
+        def oku(c, *a, **k):
+            if kapali and c.path.name == 'IR_90012.IS2':
+                raise PermissionError(13, 'dosya açık')
+            return asil(c, *a, **k)
+        self.yama(fr.tp, 'read_capture', oku); self.assertEqual(self.calistir(), [A, A]); self.assertIn('1 çekim açılamadı', self.y); self.assertEqual((self.raporlar(), tr.dizin_oku(self.h)), once)
+        kapali.clear(); self.assertEqual(self.calistir(), [A]); self.assertEqual({x['birim']: x['cekim'] for x in tr.dizin_oku(self.h)}, {A: 4, B: 1})
+
+    def test_yarisi_yenilenen_klasor_esik_geri_alininca_guncel_gorunmez(self):
+        """Bölümlerden/biçimlerden biri açık olduğu için yazılamazsa klasördeki dosyalar karışıktır; eski kayıt onları anlatmaz."""
+        self.yama(fr, 'make_pdf', lambda o, b: bool((o / f'{b}.pdf').write_bytes(b'%PDF' + ri.esik_baytlari())))
+
+        def calistir():
+            m = Motor(); self.yama(tr.subprocess, 'Popen', lambda *a, **k: m); self.yama(sys, 'argv', ['x', '--arsiv', str(self.a), '--paralel', '1', A]); s = io.StringIO()
+            with contextlib.redirect_stdout(s):
+                tr.main()
+            self.y = s.getvalue(); return m.isler
+        calistir(); asil = tr.kopyala_atomik; acik = [1]
+        self.yama(tr, 'kopyala_atomik', lambda k, h, *a, **kw: False if acik and pathlib.Path(h).suffix == '.xlsx' else asil(k, h, *a, **kw))
+        ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); calistir(); self.assertIn('HATA', self.y)
+        ri.ESIK_KULLANICI.unlink(); acik.clear(); self.assertEqual(calistir(), [A]); f, = self.h.rglob('*.pdf'); self.assertEqual(f.read_bytes(), b'%PDF' + ri.esik_baytlari())
 
     def test_durdur_ve_devam(self):
         self.calistir(sonra=tr.durdur_yolu(self.h, platform.node()).touch); self.assertIn('DURDURULDU 1 rapor', self.y); self.assertEqual(len(self.raporlar()), 1); self.temiz()

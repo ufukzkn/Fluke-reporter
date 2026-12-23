@@ -28,7 +28,6 @@ cd Fluke-reporter
 İlk açılışta: **Ayarlar** sekmesinden 2026 görüntü klasörünü seç, sonra **Toplu rapor** sekmesinden **Üret**'e bas.
 
 
-- Repo özel olduğu için ilk `git clone`'da GitHub giriş penceresi açılır; kendi hesabınla gir.
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
   1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
   2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.

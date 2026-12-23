@@ -1,9 +1,9 @@
-﻿# Fluke Reporter kurulumu (Kur.cmd çağırır). Yeniden çalıştırmak güvenlidir: hazır olanı atlar.
+﻿# ThermalReporter kurulumu (Kur.cmd çağırır). Yeniden çalıştırmak güvenlidir: hazır olanı atlar.
 #  1. Uygun Python (3.10–3.13) arar; varsa onu kullanır, yoksa winget ile Python 3.12 kurar.
 #  2. .venv-ml ortamı varsa ve çalışıyorsa korur; yoksa oluşturur.
 #  3. torch: yüklü değilse kurar (NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümü).
 #  4. Diğer paketler: hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
-#  5. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "Fluke Reporter" kısayolu konur, masaüstü için sorulur.
+#  5. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "ThermalReporter" kısayolu konur, masaüstü için sorulur.
 param([switch]$KisayolYok, [switch]$Masaustu)
 $ErrorActionPreference = 'Continue'   # yerel komutların stderr çıktısı hata sayılmasın; hatalar throw ile
 $kok = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -80,18 +80,19 @@ Bilgi "Termal görüntü klasörü (ör. 2026 KAYITLARI) uygulamada Ayarlar sekm
 if (-not $KisayolYok) {
     Adim "Kısayol"
     $yerler = @($kok)
-    $msk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Fluke Reporter.lnk'
-    if ($Masaustu -or (Test-Path $msk)) { $yerler += Split-Path $msk }
+    $msk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'ThermalReporter.lnk'
+    $mskEski = Join-Path (Split-Path $msk) 'Fluke Reporter.lnk'   # programın eski adı: varsa program ilk açılışta yenisine çevirir
+    if ($Masaustu -or (Test-Path $msk) -or (Test-Path $mskEski)) { $yerler += Split-Path $msk }
     else {
         $c = Read-Host "  Masaüstüne de kısayol konsun mu? (E/H)"
         if ($c -match '^[eEyY]') { $yerler += Split-Path $msk }
     }
     $w = New-Object -ComObject WScript.Shell
     foreach ($d in $yerler) {
-        $s = $w.CreateShortcut((Join-Path $d 'Fluke Reporter.lnk'))
-        $s.TargetPath = Join-Path $kok 'Fluke Reporter.cmd'; $s.Arguments = ''; $s.WindowStyle = 7   # simge durumunda: konsol görünmez; "Dosya konumunu aç" program klasörünü gösterir
+        $s = $w.CreateShortcut((Join-Path $d 'ThermalReporter.lnk'))
+        $s.TargetPath = Join-Path $kok 'ThermalReporter.cmd'; $s.Arguments = ''; $s.WindowStyle = 7   # simge durumunda: konsol görünmez; "Dosya konumunu aç" program klasörünü gösterir
         $s.WorkingDirectory = $kok; $s.IconLocation = (Join-Path $kok 'assets\fluke_reporter.ico') + ',0'; $s.Save()
-        Bilgi "Kısayol: $(Join-Path $d 'Fluke Reporter.lnk')"
+        Bilgi "Kısayol: $(Join-Path $d 'ThermalReporter.lnk')"
     }
 }
 Write-Host ""; Write-Host "Kurulum tamam." -ForegroundColor Green
