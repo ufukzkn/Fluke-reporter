@@ -131,9 +131,9 @@ class Dizin(Ortak):
 
     def test_liste_sayfasi(self):
         x = lambda b, **k: self.kayit(b, **{'grup': 'G', 'alan': b[2:], 'bolum': 1, 'cekim': 3, 'Acil': 1, 'Öncelikli': 0, 'İzle': 2, 'zaman': time.time(), **k})  # noqa: E731
-        self.dizin(x('G/A&b', degisim={'tur': 'guncel', 'neden': '1 yeni çekim', 'once': {'Acil': 0, 'cekim': 2}, 'once_zaman': 1}), x('G/B', bolumler=2)); self.assertTrue(tr.dizin_tazele(self.h, 'hizli')); self.assertFalse(tr.dizin_tazele(self.h, 'hizli'))
+        self.dizin(x('G/A&b', pc='ORNEK-PC', kullanici='a&b', degisim={'tur': 'guncel', 'neden': '1 yeni çekim', 'once': {'Acil': 0, 'cekim': 2}, 'once_zaman': 1}), x('G/B', bolumler=2)); self.assertTrue(tr.dizin_tazele(self.h, 'hizli')); self.assertFalse(tr.dizin_tazele(self.h, 'hizli'))
         s = (self.h / 'Dizin.html').read_text(encoding='utf-8')
-        for p in ('G/A&amp;b/r.pdf', 'B · part 1/2', '1 yeni çekim', 'Acil 0→1', '>2</td><td style="color:#1b1e24">4</td><td style="color:#1b1e24">6</td><td style="color:#c62828">2</td>', f'content="{tr.DIZIN_SURUM}"'):
+        for p in ('ORNEK-PC (a&amp;b)</div>', '<th>Üretildi</th>', 'G/A&amp;b/r.pdf', 'B · part 1/2', '1 yeni çekim', 'Acil 0→1', '>2</td><td style="color:#1b1e24">4</td><td style="color:#1b1e24">6</td><td style="color:#c62828">2</td>', f'content="{tr.DIZIN_SURUM}"'):
             self.assertIn(p, s)
         yaz(self.h / 'Dizin.html', 'eski biçim'); self.assertTrue(tr.dizin_tazele(self.h, 'hizli'))
         yaz(tr.sis(self.h) / '_liste_adi.txt', 'Benim'); tr.dizin_tazele(self.h, 'hizli', True); self.assertEqual([p.name for p in self.h.glob('*.html')], ['Rapor listesi - Benim.html'])
@@ -192,6 +192,11 @@ class Degisim(unittest.TestCase):
 
     def d(self, yeni, eski, **k):
         L = [self.x(**yeni)]; tr.degisim_isle(L, [self.x(**{'zaman': 100, 'oi': 'i1', **e}) for e in eski], **k); return L[0].get('degisim', {}).get('neden'), L[0]['zaman']
+
+    def test_ureten_bilgisayar(self):
+        self.assertEqual([tr.ureten(x) for x in ({}, {'pc': 'A'}, {'pc': 'A', 'kullanici': 'b'})], ['', 'A', 'A (b)'])
+        L = [self.x(pc='YENI', kullanici='y')]; tr.degisim_isle(L, [self.x(zaman=100, pc='ESKI', kullanici='e')]); self.assertEqual((L[0]['zaman'], tr.ureten(L[0])), (100, 'ESKI (e)'))   # içerik aynı: eski üretim geçerli
+        L = [self.x(pc='YENI')]; tr.degisim_isle(L, [self.x(zaman=100, ki='k0', pc='ESKI')]); self.assertEqual(tr.ureten(L[0]), 'YENI')
 
     def test_nedenler(self):
         d, im = self.d, self.x()['im']; self.assertEqual(d({}, []), ('İlk kez üretildi', 200))

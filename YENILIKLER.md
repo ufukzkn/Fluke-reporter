@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.16 — 23.12.2026
+
+- Yakınlaştırmanın azalt ve artır düğmeleri yenilendi: yüzdeyle birlikte tek parça, renkli yuvarlak düğmeler.
+- Arşiv raporlarını ne zaman, hangi bilgisayarın ürettiği yazılır: rapor listesinde "Üretildi" sütunu, Arşiv raporu › Son üretilen raporlar ve pano sayfasındaki rapor düğmesinin ipucu. Bilgisayar adı bu sürümden sonra üretilenlerde görünür.
+
 ## 1.7.15 — 23.12.2026
 
 - Yakınlaştırma yüzdesine basınca küçük bir pencere açılır: azalt, artır, elle yaz ya da "Zoom'u sıfırla". Ayarlar › Görünüm'de de elle yazılabilir (25–500).
