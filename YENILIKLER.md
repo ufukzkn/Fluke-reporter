@@ -8,7 +8,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Yakınlaştırma yüzdesine basınca küçük bir pencere açılır: azalt, artır, elle yaz ya da "Zoom'u sıfırla". Ayarlar › Görünüm'de de elle yazılabilir (25–500).
 - Eşikler sayfasında kaydetmeden çıkarken sorulur. Sayfa kendiliğinden yenilenince de yazdığınız değerler silinmez.
 - Arşiv raporu, güncel olmayan klasörleri nedenine göre ayırır: kaçında çekim yeni ya da değişmiş, kaçı eski eşik ya da sürümle üretilmiş.
-- Ortak klasördeki rapor listesi okunamazsa "hesaplanıyor" ya da "Henüz üretilmedi" yerine hata ve varsa Windows hata kodu yazılır.
+- Ortak klasördeki rapor listesi yarım yazılıp bozulursa son sağlam kopyasından kendini onarır; klasörler baştan üretilmez.
+- Rapor listesi okunamazsa "hesaplanıyor" ya da "Henüz üretilmedi" yerine hata ve varsa Windows hata kodu yazılır.
 
 ## 1.7.14 — 23.12.2026
 
