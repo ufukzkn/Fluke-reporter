@@ -3,6 +3,34 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.13 — 23.12.2026
+
+- Geri dönünce sayfa kaldığınız yerden açılır: aynı satır, tablonun aynı sayfası. Bütün sayfalarda geçerli (← Geri, Alt + ←, farenin geri tuşu). O sıradaki süzgeçler de geri gelir.
+- Çekim sayfasında Önceki / Sonraki ile gezdikten sonra Geri doğrudan listeye döner.
+- Bir ayarı değiştirince Ayarlar sayfası başa atlamaz.
+- Ekran dar ya da yakınlaştırılmışken üst menü tek satırda kalır.
+- Yakınlaştırma %100 değilse üstte yazar, tıklayınca %100 olur. Ayarlar › Görünüm'de de var.
+- Güncelle, tek modelle de 3 modelle de üretilmiş raporu güncel sayar. Hepsini seçili modelle baştan üretmek için "güncel olsa da yeniden üret" işaretlenir.
+- Eşik değişince eski modellerle üretilmiş tek raporlar da yenilenir (1.7.12'de yenilenmiyordu). Analizi hep hata veren bir çekim de artık yenilemeyi durdurmaz.
+- Eşik değişince ağdaki arşivden üretilmiş raporlar da yenilenir. Bir pano taşınmışsa ya da arşive ulaşılamıyorsa rapor hiçbir çekimini kaybetmez; güncel sayılmaz ve bu size yazılır.
+- Eşik kaydederken raporun PDF ya da Excel dosyası açıksa rapora dokunulmaz ve size söylenir. Önceden PDF eski eşikle kalıp rapor güncel görünebiliyordu.
+- Arşiv raporunda bir PDF yazılamazsa klasör hatalı görünür ve yeniden denenir. Önceden, seyrek de olsa, eski PDF güncel sayılabiliyordu.
+- İlk Arşiv raporu üretiminde başlat düğmesine iki kez basılırsa iş ikinci kez başlamaz.
+- İş yönetimi'nde “terk edilmiş say” denen bilgisayarın tuttuğu klasörler beklemeden devralınır.
+- Notlar'daki süzgeçler ve Pano listeleri'nde açık olan sekme de Geri dönünce korunur.
+- Eşik kaydetmek, Rapor.cmd'nin açtığı "son rapor"u değiştirmez.
+- Zip'e PDF parçaları yalnız parçalama tamamlandıysa eklenir; seçtiğiniz klasöre kopyalamada da böyle.
+
+## 1.7.12 — 22.12.2026
+
+- Rapor üretimi artık Alt+Tab listesinde görüntüsüz "4 grup - 110 pano…" gibi satırlar bırakmaz. Önceden birikenler de açılışta, her rapor sonunda ve Bakım'daki “Kalan Edge’leri kapat” ile kaldırılır.
+- Tablolardaki sayılar başlıklarıyla ortalı.
+- Eşik değişince tek raporlar kendi seçimleriyle (hızlı/tam, PDF/Excel, parçalar) yenilenir. Klasöre yeni çekim geldiyse rapor eksik hâliyle "güncel" sayılmaz.
+- Arşiv klasörüne ulaşılamıyor uyarısı program açıkken de çıkar, bağlantı gelince kendiliğinden kalkar.
+- Paket (zip), PDF parçalara bölündüyse parçaları da içerir.
+- Tablolardaki tarihler gün.ay.yıl biçiminde; ters girilen tarih aralığı da çalışır.
+- Ağaç satırları klavyeyle açılır, eleman türü kutusu Esc ile kapanır, klasör yolu penceresi şimdiki yolla açılır.
+
 ## 1.7.11 — 22.12.2026
 
 - Ana sayfada Pano sütunu bulgusu olan panoların yanında toplamı da gösterir (ör. 140 / 455).

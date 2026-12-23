@@ -377,8 +377,10 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
             for ext in [e for e in ('.pdf', '.xlsx') if not tur or e[1:] in tur.split(',')]:
                 f = rapor_dosya(d, ext)
-                if f.exists():
-                    z.write(f, f'{rapor}/{f.name}')
+                # PDF parçalara bölündüyse parçalar da; yalnız parçalama bittiyse (yarıda kalan eksik parça verirdi)
+                for x in [f, *(rapor_index.pdf_parcalari(d)[0] if ext == '.pdf' else [])]:
+                    if x.exists():
+                        z.write(x, f'{rapor}/{x.name}')
         return b.getvalue()
 
 
@@ -801,13 +803,13 @@ def make_handler(st):
 def pencere(url):
     """Uygulama penceresi: Edge 'uygulama' kipi (adres çubuğu, sekme yok; kendi görev çubuğu simgesi).
     Ayrı profil sayesinde pencere kendi sürecidir; kapanınca döner. Edge yoksa varsayılan tarayıcı."""
-    from edge_pdf import EDGE
-    edge = next((e for e in EDGE if e.exists()), None)
+    from edge_pdf import SEKME_KAYDI, edge_yolu
+    edge = edge_yolu()
     if not edge:
         webbrowser.open(url); return None
     prof = OUT / '_uygulama_profil'
-    return subprocess.Popen([str(edge), f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
-                             '--no-first-run', '--no-proxy-server', '--no-default-browser-check', '--disable-features=Translate',
+    return subprocess.Popen([edge, f'--app={url}', '--window-size=1440,920', f'--user-data-dir={prof}',
+                             '--no-first-run', '--no-proxy-server', '--no-default-browser-check', f'--disable-features=Translate,{SEKME_KAYDI}',
                              # profil şişmesin (10.12.2026: eklenti/bileşen indirmeleriyle 907 MB olmuştu): yalnız bu sayfa için gerekenler
                              '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-component-update',
                              '--disable-sync', '--disable-background-networking', '--disk-cache-size=52428800'])
@@ -841,6 +843,17 @@ def webview_pencere(url, ikon=None, st=None):
                 import webbrowser
                 webbrowser.open(adres); return
             webview.create_window(baslik or 'ThermalReporter', adres, width=1200, height=900, text_select=True, zoomable=True)
+
+        def zum(self, oran=None):   # pencerenin yakınlaştırması (1.0 = %100); oran verilirse önce onu ayarlar
+            from System import Action
+            b = w.native.webview; s = []
+
+            def yap():
+                if oran:
+                    b.ZoomFactor = min(5.0, max(0.25, float(oran)))
+                s.append(float(b.ZoomFactor))
+            w.native.Invoke(Action(yap))
+            return s[0]
     # açılış: pencere sayfa çizilene dek gizli kalır (WebView2'nin ilk boş/siyah karesi görünmesin); 8 sn içinde
     # yüklenmezse yine de gösterilir. Arka plan Windows uygulama temasına göre (açık/koyu).
     acik = True

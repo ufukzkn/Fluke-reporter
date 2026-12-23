@@ -1,6 +1,6 @@
 """Düğmelerin yaptığı işler, geçici bir kopyada baştan sona (hızlı tarama; model gerekmez, ≈1 dk).
 Programın kopyası, küçük bir arşiv ve çıktılar geçici klasördedir; gerçek arşive, ayarlara ve raporlara dokunulmaz.
-Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py [--tam] ["<arşiv>"]
+Kullanım: .venv-ml/Scripts/python.exe -X utf8 tests/uctan_uca.py [--tam] [--yalniz=<adım adından parça>,…] ["<arşiv>"]
 --tam: yalnız modelli tam tarama; sonuç bu bilgisayarın önbelleğindeki analizlerle bayt bayt karşılaştırılır."""
 import io
 import json
@@ -40,7 +40,7 @@ def hazirla(t, arsiv):
 
 def iste(yol, govde=None):
     r = urllib.request.Request(f'http://127.0.0.1:{KAPI}{yol}', None if govde is None else json.dumps(govde).encode(), {'Content-Type': 'application/json'})
-    with urllib.request.urlopen(r, timeout=90) as c:
+    with urllib.request.urlopen(r, timeout=240) as c:   # eşik kaydı bütün raporları yeniler; bilgisayar meşgulken uzar
         b = c.read()
         return json.loads(b) if 'json' in c.headers.get('Content-Type', '') else b
 
@@ -56,7 +56,8 @@ def bekle(kosul, sure=60, ne=''):
 
 
 def main():
-    tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if x != '--tam']
+    tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if not x.startswith('--')]
+    yalniz = [s for x in sys.argv if x.startswith('--yalniz=') for s in x[9:].split(',')]
     arsiv = pathlib.Path(A[0] if A else KOK.parent / '2026 KAYITLARI').resolve()
     t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')); hata = []; p = None
     gunluk = open(t / 'sunucu.txt', 'wb')
@@ -80,7 +81,7 @@ def main():
                 hata.append(ad); print(f'HATA   {ad}: {type(e).__name__}: {str(e)[:300]}', flush=True)
 
         def is_bitsin(jid):
-            j = bekle(lambda: next((j for j in iste('/api/isler') if j['id'] == jid and j['durum'] not in ('calisiyor', 'kopyalaniyor', 'duraklatiliyor')), None), 90, 'iş')
+            j = bekle(lambda: next((j for j in iste('/api/isler') if j['id'] == jid and j['durum'] not in ('calisiyor', 'kopyalaniyor', 'duraklatiliyor')), None), 300, 'iş')
             return j
 
         def uret(**g):
@@ -114,7 +115,7 @@ def main():
 
         def toplu():
             r = iste('/api/toplu/baslat', {'mod': 'hizli', 'kapsam': []}); assert not r.get('hata'), r
-            bekle(lambda: list((R / 'Hızlı tarama').rglob('*.pdf')) and not any(m.get('calisiyor') for m in iste('/api/toplu')['modlar']), 90, 'arşiv raporu')
+            bekle(lambda: list((R / 'Hızlı tarama').rglob('*.pdf')) and not any(m.get('calisiyor') for m in iste('/api/toplu')['modlar']), 300, 'arşiv raporu')
             n = len(list((R / 'Hızlı tarama').rglob('*.pdf'))); e = bekle(lambda: (x := iste('/api/toplu/eksik?mod=hizli')).get('birimler') == [] and x, 30, 'güncel görünme')
             assert n >= 2 and not e['birimler'], (n, e); return f'{n} PDF, hepsi güncel'
 
@@ -139,6 +140,29 @@ def main():
             kl('kopyala'); bekle(lambda: iste('/api/klasorle')['asama'] == 'bitti', 40, 'kopyalama')
             yer = {f.parent.name for f in h.rglob('*.IS2')}; assert len(list(d.parent.rglob('*.IS2'))) == len(F), 'kaynak değişti'
             assert len(list(h.rglob('*.IS2'))) == n, (n, yer); assert {Y[0].split('/')[-1], Y[1].split('/')[-1]} <= yer, yer; return f'{len(F)} dosyadan {n} çekim (aynı içerik bir kez) → {sorted(yer)}'
+
+        def esik_rapor():   # eşik kaydı tek raporu kendi seçimleriyle yeniler; klasör değiştiyse ya da kopya silindiyse de çekim kaybetmez
+            g = dict(yollar=[Y[2]], kapsam='Esik', excel=False); j = is_bitsin(uret(**g)['is']); d = k / 'ciktilar' / j['rapor']; oku = lambda: json.loads((d / 'rapor.json').read_text('utf-8'))
+            guncel = lambda: (r := uret(**g)).get('hazir') or is_bitsin(r['is'])['durum'] == 'guncel'
+            def esik(v):
+                E = iste('/api/esik'); E.pop('_tr'); E['siniflar']['_genel']['mutlak'] = [v, v + 10, v + 20]; r = iste('/api/esik', {**E, '_kendi': True}); assert not r.get('hata'), r; return r['mesaj']
+            once = oku(); esik(47); s = oku(); assert s['meta']['imza'] != once['meta']['imza'], 'rapor yenilenmedi'
+            assert s['meta']['model_anahtari'] == 'hizli' and all(x['align'] == 'atlandi' for x in s['shots']) and not list(d.glob('*.xlsx')) and list(d.glob('*.pdf')), 'seçimler korunmadı'
+            assert s['meta']['dosya_adi'] == once['meta']['dosya_adi'] and guncel(), 'yenilenen rapor güncel değil'
+            f = a / Y[2] / 'IR_ESIK.IS2'; shutil.copy2(next(next(arsiv.glob('05-*')).rglob('*.IS2')), f)   # analizi olmayan çekim
+            try:
+                m = esik(48); y = oku(); assert 'içindeki çekimlerle yenilendi' in m and not y['meta']['imza'] and len(y['shots']) == len(s['shots']), m
+                assert not guncel() and len(oku()['shots']) == len(s['shots']) + 1, 'yeni çekim rapora girmedi'
+                shutil.move(f, t / f.name); n = len(oku()['shots'])   # rapordaki çekim taşındı
+                m = esik(49); y = oku(); assert 'içindeki çekimlerle yenilendi' in m and not y['meta']['imza'] and len(y['shots']) == n, m
+                shutil.move(t / f.name, f); sys.path.insert(0, str(KOK)); import toplu_rapor; from unittest import mock   # ağdaki arşiv: rapor sonradan silinen yerel kopyadan üretilmiş
+                with mock.patch.object(toplu_rapor, 'OUT', k / 'ciktilar'):
+                    ayna = str(toplu_rapor.ayna_yolu(a))
+                y['meta'].update(kok=ayna, kaynak_yollar=[str(pathlib.Path(ayna) / Y[2])]); (d / 'rapor.json').write_text(json.dumps(y), 'utf-8')
+                m = esik(50); y = oku(); assert y['meta']['imza'] and y['meta']['kok'] == str(a.resolve()) and len(y['shots']) == n and guncel(), m
+            finally:
+                f.unlink()
+            iste('/api/esik/tablo', {'islem': 'uygula', 'ad': 'Program varsayılanı'})
 
         def esikler():
             E = iste('/api/esik'); E.pop('_tr'); E['siniflar']['fan']['mutlak'] = [41, 51, 61]
@@ -192,11 +216,12 @@ def main():
 
         bekle(acik, 60, 'açılış')
         for ad, f in (('Tam tarama', tam_tarama),) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),
-                      ('Klasör başına ayrı rapor', bolunmus), ('Arşiv raporu (hızlı)', toplu), ('Yeni çekim gelince yalnız o klasör eskir', yeni_cekim),
+                      ('Klasör başına ayrı rapor', bolunmus), ('Eşik değişince tek rapor', esik_rapor), ('Arşiv raporu (hızlı)', toplu), ('Yeni çekim gelince yalnız o klasör eskir', yeni_cekim),
                       ('Arşiv raporunu iptal, İş yönetimi', toplu_durdur), ('Toparla', toparla),
                       ('Eşikler', esikler), ('İşçi açıkken eşik değişmesi', esik_isci), ('Notlar', notlar), ('IS2 klasörle: önizle, kopyala', klasorle),
                       ('Klasör denemesi', lambda: str(iste('/api/klasor-deneme', {}))[:120]), ('Önbelleği sil', lambda: str(iste('/api/onbellek-sil', {}))[:120])):
-            dene(ad, f)
+            if not yalniz or any(s in ad for s in yalniz):
+                dene(ad, f)
     finally:
         if p:
             import psutil

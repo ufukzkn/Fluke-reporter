@@ -12,7 +12,6 @@ import base64
 import json
 import os
 import pathlib
-import shutil
 import socket
 import struct
 import subprocess
@@ -23,6 +22,16 @@ import edge_temizlik
 
 EDGE = [pathlib.Path(r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'),
         pathlib.Path(r'C:/Program Files/Microsoft/Edge/Application/msedge.exe')]
+
+
+# Edge her sekmesini Alt+Tab'da görünsün diye Windows'a (explorer.exe) kaydediyor; görünmez Edge kapanınca kayıt silinmiyor, listede
+# görüntüsüz "4 grup - 110 pano …" satırları birikiyordu (22.12.2026: 96 kayıt, hiçbirinin Edge süreci yoktu). Kayıt dışarıdan
+# silinemediği için hiç oluşturulmaz.
+SEKME_KAYDI = 'msWindowTabManagerPublic'
+
+
+def edge_yolu():
+    return next((str(e) for e in EDGE if e.exists()), None)
 
 
 class CDPHata(RuntimeError):
@@ -92,25 +101,9 @@ class _WS:
 
 
 # ---- Windows iş nesnesi: sahibi kapanınca Edge de kapanır ----
-def edge_surecleri(prof):
-    """Bu profil klasörüyle açılmış Edge süreçleri (ilk Edge süreci asıl tarayıcıyı başlatıp hemen çıkıyor)."""
-    try:
-        import psutil
-    except ImportError:
-        return []
-    anahtar = os.path.normcase(str(prof)); out = []
-    for p in psutil.process_iter(['name', 'cmdline']):
-        try:
-            if (p.info['name'] or '').lower() == 'msedge.exe' and anahtar in os.path.normcase(' '.join(p.info['cmdline'] or [])):
-                out.append(p)
-        except (psutil.Error, OSError):
-            pass
-    return out
-
-
 def _is_bos():
     """Edge'i baştan içine alacak iş nesnesi (KILL_ON_JOB_CLOSE): Python hangi yolla biterse bitsin (İptal, taskkill, çökme) tutamak
-    kapanır, Windows Edge'in bütün süreçlerini kapatır. 22.12.2026: sonradan bağlamada (_is_nesnesi) ana tarayıcı süreci işe
+    kapanır, Windows Edge'in bütün süreçlerini kapatır. 22.12.2026: sonradan bağlamada ana tarayıcı süreci işe
     girmiyordu (6 süreçten 1'i), Python zorla öldürülünce Edge'ler kalıyordu; bu bilgisayarda 2 günde 47 Edge, ~15 GB bellek."""
     if os.name != 'nt':
         return None
@@ -144,67 +137,39 @@ def _ise_al_ve_baslat(job, proc):
     return ok
 
 
-def _is_nesnesi(pidler):
-    if os.name != 'nt' or not pidler:
-        return None
-    import ctypes
-    from ctypes import wintypes
-    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-    k32.CreateJobObjectW.restype = wintypes.HANDLE
-    k32.OpenProcess.restype = wintypes.HANDLE
-
-    class BASIC(ctypes.Structure):
-        _fields_ = [('a', ctypes.c_int64), ('b', ctypes.c_int64), ('LimitFlags', wintypes.DWORD), ('c', ctypes.c_size_t),
-                    ('d', ctypes.c_size_t), ('e', wintypes.DWORD), ('f', ctypes.c_size_t), ('g', wintypes.DWORD), ('h', wintypes.DWORD)]
-
-    class IO(ctypes.Structure):
-        _fields_ = [(x, ctypes.c_uint64) for x in 'abcdef']
-
-    class EXT(ctypes.Structure):
-        _fields_ = [('Basic', BASIC), ('Io', IO), ('p', ctypes.c_size_t), ('q', ctypes.c_size_t), ('r', ctypes.c_size_t), ('s', ctypes.c_size_t)]
-    job = k32.CreateJobObjectW(None, None)
-    if not job:
-        return None
-    ext = EXT(); ext.Basic.LimitFlags = 0x2000   # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    k32.SetInformationJobObject(wintypes.HANDLE(job), 9, ctypes.byref(ext), ctypes.sizeof(ext))
-    say = 0
-    for pid in pidler:   # sonradan açılan alt süreçler işi kendiliğinden devralır
-        h = k32.OpenProcess(0x0101, False, pid)   # PROCESS_TERMINATE | PROCESS_SET_QUOTA
-        if h:
-            say += bool(k32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(h)))
-            k32.CloseHandle(wintypes.HANDLE(h))
-    return job if say else None   # tutamak süreç ömrünce açık kalır; süreç bitince Windows kapatır → Edge kapanır
-
-
 AZALT = ['--disable-background-networking', '--disable-component-update', '--disable-component-extensions-with-background-pages',
          '--disable-sync', '--disable-default-apps', '--no-service-autorun', '--mute-audio',
-         '--disable-features=msEdgeSidebarV2,Translate,OptimizationHints,EdgeCollections,msShoppingTrigger,SpareRendererForSitePerProcess']   # 14 → 6 süreç
+         '--disable-features=msEdgeSidebarV2,Translate,OptimizationHints,EdgeCollections,msShoppingTrigger,SpareRendererForSitePerProcess,' + SEKME_KAYDI]   # 14 → 6 süreç
 
 
-def _eski_profilleri_sil():
-    """Önceki PDF'lerden kalan geçici Edge profil klasörleri (eski yol da bırakıyordu): 1 saatten eskiyse sil; kullanımdaysa Windows izin vermez."""
-    for d in pathlib.Path(tempfile.gettempdir()).glob('fluke_edge_*'):
-        try:
-            if time.time() - d.stat().st_mtime > 3600:
-                shutil.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
-
-
-class Edge:
-    def __init__(self):
-        exe = next((e for e in EDGE if e.exists()), None)
+class EdgeSureci:
+    """Görünmez Edge'i açıp kapatmanın tek yeri: ayrı geçici profil (açık bir Edge oturumu işi yutmasın), sahip kaydı, iş nesnesi."""
+    def __init__(self, *args, cikti=subprocess.DEVNULL):
+        exe = edge_yolu()
         if not exe:
             raise CDPHata('Edge bulunamadı')
-        _eski_profilleri_sil()
-        self.prof = tempfile.mkdtemp(prefix='fluke_edge_')
+        edge_temizlik.profilleri_sil()
+        self.prof = tempfile.mkdtemp(prefix=edge_temizlik.ONEK)
         edge_temizlik.sahip_yaz(self.prof)
         self.job = _is_bos(); askida = 0x4 if self.job else 0   # CREATE_SUSPENDED: işe konmadan alt süreç açamasın
-        self.pr = subprocess.Popen([str(exe), '--headless=new', '--disable-gpu', '--remote-debugging-port=0', f'--user-data-dir={self.prof}',
-                                    '--no-first-run', '--no-default-browser-check', '--disable-extensions', *AZALT, 'about:blank'],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+        self.pr = subprocess.Popen([exe, '--headless=new', '--disable-gpu', f'--user-data-dir={self.prof}', '--no-first-run',
+                                    '--no-default-browser-check', '--disable-extensions', *AZALT, *args],
+                                   stdout=cikti, stderr=cikti, stdin=subprocess.DEVNULL,
                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | askida)
-        bastan = self.job is not None and _ise_al_ve_baslat(self.job, self.pr)
+        if self.job:
+            _ise_al_ve_baslat(self.job, self.pr)
+
+    def surecler(self):
+        return edge_temizlik.surecler(self.prof)
+
+    def oldur(self):
+        return edge_temizlik.oldur(self.surecler())
+
+
+class Edge(EdgeSureci):
+    """Kalıcı Edge: bir kez açılır, her PDF yeni sekmede yazılır."""
+    def __init__(self):
+        super().__init__('--remote-debugging-port=0', 'about:blank')
         dosya = pathlib.Path(self.prof) / 'DevToolsActivePort'
         t0 = time.time()
         while not (dosya.exists() and dosya.stat().st_size > 0):
@@ -212,8 +177,6 @@ class Edge:
                 self.kapat(); raise CDPHata('Edge hata ayıklama kapısı açılmadı')
             time.sleep(0.05)
         time.sleep(0.05)
-        if not bastan:   # iş nesnesi kurulamadıysa eski yol: açılmış süreçleri sonradan bağlamayı dene
-            self.job = _is_nesnesi([p.pid for p in edge_surecleri(self.prof)])
         port, yol = dosya.read_text().split()[:2]
         self.ws = _WS(f'ws://127.0.0.1:{port}{yol}')
         self.no = 0; self.olaylar = []
@@ -307,11 +270,7 @@ class Edge:
                 pass
             self.ws.kapat()
         else:
-            for q in edge_surecleri(self.prof):
-                try:
-                    q.kill()
-                except Exception:  # noqa: BLE001
-                    pass
+            self.oldur()
 
 
 _EDGE: Edge | None = None
@@ -327,6 +286,45 @@ def yazdir(html_yol, pdf_yol, bekle=None):
     except BaseException:
         kapat()
         raise
+
+
+def _pdf_boyu(pdf, once):
+    """Yeni yazılmış ve sonu gelmiş PDF'in boyu; değilse None."""
+    try:
+        st = pdf.stat()
+        if st.st_mtime <= once or st.st_size < 1000:
+            return None
+        with open(pdf, 'rb') as fh:
+            fh.seek(-1024, 2); return st.st_size if b'%%EOF' in fh.read() else None
+    except OSError:
+        return None
+
+
+def yazdir_tek(html_yol, pdf_yol, bekle=None, sure=1800):
+    """Yedek yol: tek PDF için ayrı Edge (--print-to-pdf). Edge dosyayı yazdıktan sonra 30–600 sn oyalanabildiğinden (14.12.2026
+    ölçüm) dosya tamamlanınca kapatılır. Döner: PDF yazıldı mı, Edge'in çıktısının sonu."""
+    pdf = pathlib.Path(pdf_yol).resolve(); once = pdf.stat().st_mtime if pdf.exists() else 0
+    with tempfile.TemporaryFile() as gunluk:
+        e = EdgeSureci('--no-pdf-header-footer', '--generate-pdf-document-outline', f'--print-to-pdf={pdf}',
+                       pathlib.Path(html_yol).resolve().as_uri(), cikti=gunluk)
+        try:
+            t0 = time.time(); son = None
+            while True:
+                boy = _pdf_boyu(pdf, once)
+                if boy and boy == son:
+                    break
+                son = boy
+                if e.pr.poll() is not None and not e.surecler():   # ilk süreç erken çıkabiliyor; asıl tarayıcı da bittiyse beklenecek bir şey yok
+                    break
+                if time.time() - t0 > sure:
+                    raise subprocess.TimeoutExpired('msedge --print-to-pdf', sure)
+                if bekle:
+                    bekle()
+                time.sleep(0.5)
+        finally:
+            e.oldur()
+        gunluk.seek(0); cikti = gunluk.read().decode('utf-8', 'replace')[-500:]
+    return _pdf_boyu(pdf, once) is not None, cikti
 
 
 def kapat():

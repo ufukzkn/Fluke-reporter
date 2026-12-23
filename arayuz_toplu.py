@@ -58,10 +58,13 @@ class TopluUretim:
             except Exception:  # noqa: BLE001
                 pass
             pr = self.toplu_p.get(mod)
-            benim = pr is not None and pr.poll() is None
+            benim = r['calisiyor'] = pr is not None and pr.poll() is None   # klasör okunamasa da bilinir: iş ikinci kez başlatılmasın
             try:
                 g = tr.sis(d) / '_uretim_gunlugu.txt'
-                sat = g.read_text(encoding='utf-8').strip().splitlines()
+                try:
+                    sat = g.read_text(encoding='utf-8').strip().splitlines()
+                except FileNotFoundError:   # bu klasöre ilk üretim: günlük henüz yazılmadı
+                    sat = []
                 bas = max((i for i, x in enumerate(sat) if ' BASLA ' in x), default=None)
                 # yerel kopya BASLA'dan önce yazılır: son çalıştırma kopyanın ilk satırından başlar (kopyada kaldıysa BASLA hiç yoktur)
                 kb = max((i for i, x in enumerate(sat) if ' KOPYA ' in x and ' çekim, ' in x), default=None)
@@ -236,7 +239,7 @@ class TopluUretim:
             im = tr.parca_imza(self.root, uy); ad = sorted({k for x in es for k in tr.ad_degisen(x, im)})
             if es[0].get('ki') == ki and tr.dokum_yolu(hedef, rel).name not in dokum:   # eski raporların çekim listesi: sonraki değişiklikte hangi dosya olduğu bilinsin
                 tr.dokum_yaz(hedef, rel, ki, tr.kaynak_dokum(self.root, uy))
-            oi_ok = any(tr.ortak_imza(self.root, uy, k) == es[0].get('oi') for k in ((mod,) if mod == 'hizli' else ('tam', 'tam+ens')))
+            oi_ok = es[0].get('oi') in tr.ortak_imzalar(self.root, uy, tr.kabul_anahtarlari(mod))
             eksik = [x for x in bicim if not all((hedef / e['yol']).with_suffix(x).exists() for e in es)]
             buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15))) \
                 and f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}" not in set(a.get('gizli_uyari', []))   # kullanıcı kapattıysa gösterilmez
@@ -856,9 +859,9 @@ class TopluUretim:
         src = OUT / j['rapor']; hedef = self.tek_kok() / j['rapor']
         try:
             hedef.mkdir(parents=True, exist_ok=True)
-            var = set()
+            var = set(); yarim = rapor_index.pdf_parcalari(src)[1]
             for f in src.iterdir():
-                if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx', '.html'):
+                if f.is_file() and f not in yarim and f.suffix.lower() in ('.pdf', '.xlsx', '.html'):
                     if not tr.kopyala_atomik(f, hedef / f.name):   # dosya açık ya da ağ yok: başarı sayılmasın
                         raise OSError(f'{f.name}: ' + getattr(tr.KOPYA_NEDEN, 'metin', 'kopyalanamadı').replace('ortak klasöre', 'seçtiğiniz klasöre').replace('kapatıp yeniden üretin', "kapatıp 'Yeniden kopyala'ya basın"))
                     var.add(f.name)

@@ -26,6 +26,45 @@ def sahip_yaz(prof):
         pass
 
 
+def surecler(prof):
+    """Bu profil klasörüyle açılmış Edge süreçleri (ilk Edge süreci asıl tarayıcıyı başlatıp hemen çıkabiliyor)."""
+    try:
+        import psutil
+    except ImportError:
+        return []
+    anahtar = os.path.normcase(str(prof)); out = []
+    for p in psutil.process_iter(['name']):
+        try:
+            if (p.info['name'] or '').lower() == 'msedge.exe' and anahtar in os.path.normcase(' '.join(p.cmdline())):
+                out.append(p)
+        except (psutil.Error, OSError):
+            pass
+    return out
+
+
+def oldur(hedef, sure=5):
+    """Süreçleri kapatır, en çok `sure` sn bekler. Döner: bu sürede kapananların sayısı."""
+    if not hedef:
+        return 0
+    import psutil
+    for p in hedef:
+        try:
+            p.kill()   # psutil süreç numarası yeniden kullanılmışsa öldürmez
+        except psutil.Error:
+            pass
+    return len(psutil.wait_procs(hedef, timeout=sure)[0])
+
+
+def profilleri_sil(haric=()):
+    """1 saatten eski geçici Edge profil klasörlerini siler; kullanımdaysa Windows izin vermez."""
+    for d in pathlib.Path(tempfile.gettempdir()).glob(ONEK + '*'):
+        try:
+            if os.path.normcase(str(d)) not in haric and time.time() - d.stat().st_mtime > 3600:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def uretenler():
     """Şu an çalışan rapor süreçleri (tek rapor ve arşiv raporu): {(pid, başlangıç)}."""
     import psutil
@@ -90,32 +129,68 @@ def bul():
     return out
 
 
+_RAPOR_ADI = re.compile(r' - Termal (rapor|hızlı tarama) \d{4}-\d\d-\d\d')
+
+
+def sekme_kayitlari():
+    """Alt+Tab'da görüntüsüz duran eski rapor sekmelerinin Windows'taki (explorer.exe) kayıtları: [pencere]. Edge kapansa da kayıt
+    kalıyordu; 1.7.12'den beri yenisi oluşmaz (edge_pdf.SEKME_KAYDI). Kaydın hangi Edge'in olduğu bilinemez: kullanıcının Edge'i açıksa
+    arkadaki sekmesi olabileceği için hiçbirine dokunulmaz; hiç Edge penceresi yoksa adsızlar da (boş sekme) eskidir."""
+    if os.name != 'nt':
+        return []
+    import ctypes
+    import psutil
+    from ctypes import wintypes
+    u = ctypes.WinDLL('user32'); kayit = []; edge = []
+
+    def metin(oku, h):
+        b = ctypes.create_unicode_buffer(300); oku(wintypes.HWND(h), b, 300); return b.value
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def bak(h, _):
+        if u.IsWindowVisible(wintypes.HWND(h)) and metin(u.GetClassNameW, h) == 'Chrome_WidgetWin_1':
+            pid = wintypes.DWORD(); u.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(pid))
+            try:
+                if psutil.Process(pid.value).name().lower() == 'msedge.exe':
+                    edge.append(metin(u.GetWindowTextW, h))
+            except psutil.Error:
+                pass
+        return True
+    u.EnumWindows(bak, 0)
+    u.FindWindowExW.restype = wintypes.HWND; h = None
+    while h := u.FindWindowExW(None, wintypes.HWND(h), 'Windows.Internal.Shell.TabProxyWindow', None):   # EnumWindows bu kabuk pencerelerini vermiyor
+        if u.IsWindowVisible(wintypes.HWND(h)):
+            kayit.append((h, metin(u.GetWindowTextW, h)))
+    return [h for h, ad in kayit if (_RAPOR_ADI.search(ad) and not any(e != 'ThermalReporter' for e in edge)) or (not ad and not edge)]
+
+
+def sekme_kayitlarini_sil():
+    """Kayıtlar Windows'un olduğundan yok edilemez; gizlenince Alt+Tab listesinden düşer. Döner: kaç kayıt."""
+    L = sekme_kayitlari()
+    if L:
+        import ctypes
+        from ctypes import wintypes
+        for h in L:
+            ctypes.windll.user32.ShowWindowAsync(wintypes.HWND(h), 0)   # SW_HIDE; beklemez
+    return len(L)
+
+
 def durum():
-    """{'kalmis': Edge sayısı, 'kalmis_surec', 'kalmis_mb', 'kullanimda'}"""
+    """{'kalmis': Edge sayısı, 'kalmis_surec', 'kalmis_mb', 'kullanimda', 'sekme': Alt+Tab'da kalan eski kayıt}"""
     L = bul(); k = [x for x in L if x['kalmis']]
-    return {'kalmis': len(k), 'kalmis_surec': sum(len(x['surecler']) for x in k), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k)}
+    return {'kalmis': len(k), 'kalmis_surec': sum(len(x['surecler']) for x in k), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k),
+            'sekme': len(sekme_kayitlari())}
 
 
 def temizle():
-    """Kalmış Edge'leri kapatır, geçici profil klasörlerini siler. Döner: durum() + 'kapanan' (kapanan süreç)."""
-    import psutil
+    """Kalmış Edge'leri kapatır, geçici profil klasörlerini ve Alt+Tab'da kalan kayıtları siler. Döner: durum() + 'kapanan' (kapanan süreç)."""
     L = bul(); k = [x for x in L if x['kalmis']]; hedef = [p for x in k for p in x['surecler']]
-    for p in hedef:
-        try:
-            p.kill()   # psutil süreç numarası yeniden kullanılmışsa öldürmez
-        except psutil.Error:
-            pass
-    kapanan = len(psutil.wait_procs(hedef, timeout=5)[0]) if hedef else 0   # kapanma emri verildi; Edge'in sönmesi 15–40 sn sürebiliyor, beklenmez
-    acik = {x['prof'] for x in L if not x['kalmis']}
-    for d in pathlib.Path(tempfile.gettempdir()).glob(ONEK + '*'):
-        try:
-            if os.path.normcase(str(d)) not in acik and time.time() - d.stat().st_mtime > 3600:
-                shutil.rmtree(d, ignore_errors=True)
-        except OSError:
-            pass
+    kapanan = oldur(hedef)
+    profilleri_sil(haric={x['prof'] for x in L if not x['kalmis']})
     for x in k:
         shutil.rmtree(x['prof'], ignore_errors=True)
-    return {'kalmis': len(k), 'kalmis_surec': len(hedef), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k), 'kapanan': kapanan}
+    return {'kalmis': len(k), 'kalmis_surec': len(hedef), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k), 'kapanan': kapanan,
+            'sekme': sekme_kayitlarini_sil()}
 
 
 if __name__ == '__main__':
@@ -124,6 +199,8 @@ if __name__ == '__main__':
         print(f"{d['kalmis']} kalmış Edge kapatıldı ({d['kalmis_surec']} süreç, ≈{d['kalmis_mb']} MB bellek). Windows'un tamamlaması bir dakikayı bulabilir.")
     else:
         print('Programdan kalan açık Edge yok.')
+    if d['sekme']:
+        print(f"Alt+Tab listesinden {d['sekme']} eski rapor satırı kaldırıldı.")
     if d['kullanimda']:
         print(f"{d['kullanimda']} Edge şu an süren bir rapor işi tarafından kullanılıyor; dokunulmadı.")
     print('Kendi Edge pencerelerinize dokunulmadı.')

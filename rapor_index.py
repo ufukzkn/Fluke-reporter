@@ -381,7 +381,15 @@ def json_oku(f):
         return None
 
 
+KAYITTAN = 'güncel sayılmayacak'   # eşik yenilemesi arşive bakamadıysa çıktısında geçer; Eşikler sayfası bunu sayar
 PARCA_ISARET = '_parcalar.json'   # parçalama bitince: {"max_mb", "dosyalar"}; yarıda kalan ya da sınırı değişen parçalama tanınsın
+
+
+def pdf_parcalari(out):
+    """Raporun PDF parçaları: (tamamlanmış parçalama, yarıda kalmış). Kullanıcıya yalnız ilki verilir (zip, seçilen klasöre kopya)."""
+    out = pathlib.Path(out); ad = set((json_oku(out / PARCA_ISARET) or {}).get('dosyalar') or []); on = rapor_dosya(out, '.pdf').stem + ' - Part '
+    hep = sorted(f for f in out.iterdir() if f.suffix.lower() == '.pdf' and f.name.startswith(on))
+    return [f for f in hep if f.name in ad], [f for f in hep if f.name not in ad]
 
 
 def parca_eksik(out, max_mb):
@@ -595,6 +603,10 @@ class _SiraliBaglanti(sqlite3.Connection):
     def commit(self):
         with self.kilit:
             super().commit()
+
+    def close(self):   # başka iş parçacığı sorgu çalıştırırken kapatılırsa süreç çöküyor (22.12.2026, testte görüldü)
+        with self.kilit:
+            super().close()
 
     @contextlib.contextmanager
     def islem(self, bekle=60, kip='IMMEDIATE'):

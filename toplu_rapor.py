@@ -31,7 +31,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
-from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, kaynak_ozetle, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
+from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, json_oku, kaynak_ozetle, klasor_listesi, rapor_dosya, yaz_atomik  # noqa: E402
 
 PY = sys.executable
 # PDF'te çekim başına ortalama bayt (14.12.2026: hızlı tarama 2.468 çekim 244 MB ≈ 99 kB); her üretimden sonra güncellenir
@@ -382,6 +382,7 @@ def terk_yolu(hedef, pc, pid):   # İş yönetiminde "terk edilmiş say" işaret
 def kilit_al(kf, ek=None):
     """Aynı çıktı klasöründe aynı anda tek toplu üretim (ortak klasörde başka bilgisayar da olabilir)."""
     import platform
+    hedef = next((p.parent for p in kf.parents if p.name == SISTEM), kf.parent.parent)   # kilit _sistem'de ya da _sistem/_kilit'te
     ben = {'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'pid': os.getpid(),
            'basla': time.strftime('%d.%m.%Y %H:%M'), 'basla_ts': time.time(), **(ek or {})}
     for _ in range(2):
@@ -389,7 +390,7 @@ def kilit_al(kf, ek=None):
             fd = os.open(kf, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         except FileExistsError:
             k = kilit_oku(kf)
-            if k is None or (k.get('pc') and terk_yolu(kf.parent.parent, k['pc'], k.get('pid')).exists()):   # bayat ya da terk edilmiş sayılmış
+            if k is None or (k.get('pc') and terk_yolu(hedef, k['pc'], k.get('pid')).exists()):   # bayat ya da terk edilmiş sayılmış
                 kenara_al(kf); continue
             return k
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
@@ -524,14 +525,30 @@ def kopyala_atomik(kaynak, hedef_dosya, ustune=True, deneme=12):
     return False
 
 
-def ortak_imza(root, uyeler, anahtar):
-    """Bilgisayardan bağımsız imza: arşive göre göreli IS2 yolları + boyut + zaman, eşikler, analiz/rapor sürümü, mod.
+def kabul_anahtarlari(anahtar):
+    """Hazır sayılan rapor türleri: tam taramada tek modelle de 3 modelle de üretilmiş rapor günceldir (ekran ve Güncelle aynı ölçütle
+    karar verir). Modeli değiştirip baştan üretmek için "yeniden üret" işaretlenir."""
+    return ('hizli',) if anahtar == 'hizli' else ('tam', 'tam+ens')
+
+
+def ortak_imzalar(root, uyeler, anahtarlar):
+    """Bilgisayardan bağımsız imza (anahtar başına bir tane; arşiv bir kez gezilir): arşive göre göreli IS2 yolları + boyut + zaman, eşikler, analiz/rapor sürümü, mod.
     Ortak çıktı klasöründeki rapor bu imzayı taşıyorsa başka bilgisayar onu yeniden üretmez."""
     import hashlib
-    h = hashlib.sha256(anahtar.encode())
-    h.update(esik_baytlari()); h.update(SURUM_IMZASI)   # kod değil sürüm (rapor_index.py)
-    kaynak_ozetle(h, uyeler, root)
-    return h.hexdigest()[:20]
+    H = [hashlib.sha256(k.encode()) for k in anahtarlar]
+
+    class Hepsi:
+        @staticmethod
+        def update(b):
+            for h in H:
+                h.update(b)
+    Hepsi.update(esik_baytlari()); Hepsi.update(SURUM_IMZASI)   # kod değil sürüm (rapor_index.py)
+    kaynak_ozetle(Hepsi, uyeler, root)
+    return [h.hexdigest()[:20] for h in H]
+
+
+def ortak_imza(root, uyeler, anahtar):
+    return ortak_imzalar(root, uyeler, (anahtar,))[0]
 
 
 def kaynak_imza(root, uyeler):
@@ -629,11 +646,13 @@ def fark_yazi(f):
 
 
 def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=None, im=None):
+    """oi: kabul edilen imza(lar). Birimin bütün bölümleri aynı imzayı taşımalı."""
+    oi = (oi,) if isinstance(oi, str) else oi
     try:
         es = [x for x in (dizin_oku(hedef) if dz is None else dz) if birim_of(x) == birim]
     except Exception:  # noqa: BLE001
         return None
-    if not es or any(x.get('oi') != oi or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
+    if not es or es[0].get('oi') not in oi or any(x.get('oi') != es[0]['oi'] or x.get('zaman', 0) < en_erken for x in es) or len(es) != es[0].get('bolumler', 1):
         return None
     if not all((hedef / x['yol']).with_suffix(b).exists() for x in es for b in bicimler):   # istenen her biçim (PDF / Excel) yerinde
         return None
@@ -682,7 +701,7 @@ def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
     elle_e = set() if anahtar == 'hizli' else elle_eskiyen(dz)
     return [(b, u) for b, u in bl
             if b.relative_to(root).as_posix() in elle_e
-            or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imza(root, u, anahtar), bicimler, 0, max_mb, dz, parca_imza(root, u))]
+            or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imzalar(root, u, kabul_anahtarlari(anahtar)), bicimler, 0, max_mb, dz, parca_imza(root, u))]
 
 
 SEV = ('Acil', 'Öncelikli', 'İzle')
@@ -808,7 +827,7 @@ def main():
         raise SystemExit('PDF ve Excel ikisi birden kapatılamaz; en az biri seçilmeli.')
     bicim = [b for b, kapali in (('.pdf', a.pdfsiz), ('.xlsx', a.excelsiz)) if not kapali]   # ilki dizinde raporun ana dosyası
     root = pathlib.Path(a.arsiv).resolve()
-    mod = 'tam' if a.tam else 'hizli'
+    mod = 'tam' if a.tam else 'hizli'; anahtar = mod + ('+ens' if a.tam and a.ensemble else '')
     kok_r = pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR'
     hedef = kok_r / ('Tam tarama' if a.tam else 'Hızlı tarama')
     if a.tam and not hedef.exists() and (kok_r / 'Tam analiz').is_dir():   # eski ad: hazır raporlar korunur, yeniden üretilmez
@@ -936,7 +955,7 @@ def main():
     bl = birimler(root, a.kapsam or [''], haric=[hedef.parent, hedef])
     if a.yerel_kopya and bl:
         # yalnız üretilecek klasörler kopyalanır; hepsi ortak klasörde güncelse kopyalama yapılmaz
-        gerek = uretilecekler(root, bl, hedef, mod + ('+ens' if a.tam and a.ensemble else ''), bicim, a.max_mb, a.zorla)
+        gerek = uretilecekler(root, bl, hedef, anahtar, bicim, a.max_mb, a.zorla)
         if not gerek:
             yaz(f'KOPYA gerekmedi: {len(bl)} klasörün hepsi ortak klasörde güncel')
         else:
@@ -1002,7 +1021,7 @@ def main():
         if durdur.exists():
             return
         rel = b.relative_to(root)
-        oi = ortak_imza(root, uyeler, mod + ('+ens' if a.tam and a.ensemble else '')); im = parca_imza(root, uyeler)
+        oi = ortak_imza(root, uyeler, anahtar); kabul = oi if a.zorla else ortak_imzalar(root, uyeler, kabul_anahtarlari(anahtar)); im = parca_imza(root, uyeler)
 
         def hazir_mi():
             en_erken = 0
@@ -1015,7 +1034,7 @@ def main():
                             en_erken = min(en_erken, x.get('basla_ts', t0))
                     except Exception:  # noqa: BLE001
                         pass
-            hazir = paylasilan_hazir(hedef, rel.as_posix(), oi, bicim, en_erken, a.max_mb, im=im)
+            hazir = paylasilan_hazir(hedef, rel.as_posix(), kabul, bicim, en_erken, a.max_mb, im=im)
             if hazir and mod == 'tam' and rel.as_posix() in elle_eskiyen(hazir):
                 hazir = None
             if hazir and a.zorla:   # teşhis: yeniden üretimde "hazır" sayıldıysa neden (hangi çalıştırmanın başlangıcı)
@@ -1092,6 +1111,8 @@ def main():
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
+            if '.pdf' in bicim and ((json_oku(wd / 'rapor.json') or {}).get('meta') or {}).get('imza') == '':   # PDF yazılamadı, duran önceki üretimin PDF'i: güncel diye yayımlanmasın
+                yaz(f'HATA {rel} bölüm {pi}: PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'); eksik = True; hatali.add(rel); continue
             kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')

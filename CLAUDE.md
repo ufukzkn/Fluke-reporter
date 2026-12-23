@@ -24,6 +24,13 @@ Kullanıcıyla Türkçe konuş. Kullanıcı elektrik panolarındaki elemanları 
 
 Ayrıntılar, kararlar, veri tuhaflıkları ve sıradaki adımlar: **[docs/devir_notu.md](docs/devir_notu.md)** — işe başlamadan oku.
 
+## Önce var mı diye bak
+Yeni bir işlev, ekran ya da betik yazmadan önce aynı işi yapan var mı diye ara (`grep` ile hem işlev adı hem yaptığı iş); varsa onu kullan ya da genişlet, ikinci kopyasını yazma. Bir davranış değişecekse bütün çağıranların kullandığı tek yerde değişsin. `tests/test_tekrar.py` birebir kopyaları yakalar; Python değiştiren her işten sonra çalıştır. Ortak işler:
+- Dosya yazma/okuma, imza, ad, güncellik, önbellek: `rapor_index.py`
+- Görünmez Edge açma/kapama ve PDF: `edge_pdf.py` (`EdgeSureci`); kalanları temizleme: `edge_temizlik.temizle`
+- Rapor üretme: yalnız `fluke_rapor.main`; ortak klasöre kopyalama ve arşiv raporu: `toplu_rapor.py`
+- Arayüz sunucusunun süzgeç, ayar, günlük işleri: `arayuz_ortak.py`; pencere, süzgeç kutusu, tarih, tablo: `arayuz.html` (`dlg`, `coklu`, `gunTr`, `paged`)
+
 ## Kurallar
 - Kaynak IS2/Excel dosyalarına asla yazma; salt okunur.
 - Sıcaklık/anomali iddialarını doğrulanmış radyometrik veriye dayandır; doğrulanmamışsa raporda açıkça "doğrulanmadı" de.
