@@ -51,7 +51,7 @@ class TopluUretim:
                     dz = o[1]; r['dizin_eski'] = True; r['dizin_hata'] = str(ex)
                 if not dz and not (tr.sis(d) / '_dizin.json').exists():
                     raise FileNotFoundError
-                r['sonlar'] = [{'yol': x['yol'], 'ad': x['yol'].rsplit('/', 1)[-1], 'birim': x.get('birim', '')}
+                r['sonlar'] = [{'yol': x['yol'], 'ad': x['yol'].rsplit('/', 1)[-1], 'birim': x.get('birim', ''), 'zaman': x['zaman'], 'ureten': tr.ureten(x)}
                                for x in sorted(dz, key=lambda x: -x.get('zaman', 0))[:5] if x.get('zaman')]
                 r.update(rapor=len(dz), pano=sum(x['pano'] for x in dz), cekim=sum(x['cekim'] for x in dz),
                          acil=sum(x['Acil'] for x in dz), oncelikli=sum(x.get('Öncelikli', 0) for x in dz), izle=sum(x.get('İzle', 0) for x in dz), tarih=time.strftime('%d.%m.%Y %H:%M', time.localtime((tr.sis(d) / '_dizin.json').stat().st_mtime)))

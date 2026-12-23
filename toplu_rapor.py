@@ -753,6 +753,8 @@ def degisim_isle(yeni, eski, zorla=False, cekim_fark=None):
         if once == simdi and o.get('ki') == y.get('ki') and o.get('oi') == y.get('oi') and not zorla and not (b_ and ad_degisen(o, b_)):
             for x in yeni:   # içerik aynı: rapor yeni sayılmaz
                 x['zaman'] = o.get('zaman', x['zaman'])
+                for k in ('pc', 'kullanici'):   # zaman kimin üretimiyse ad da onun (eski kayıtta yoksa boş kalır)
+                    x[k] = o.get(k, '')
                 if o.get('degisim'):
                     x['degisim'] = o['degisim']
             return
@@ -793,6 +795,10 @@ def elle_eskiyen(dz):
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
     return x.get('birim') or x['yol'].rsplit('/', 1)[0]
+
+
+def ureten(x):   # raporu hangi bilgisayar (kullanıcı) üretti; 1.7.16 öncesi kayıtlarda bilinmez: ''
+    return (x.get('pc') or '') + (f" ({x['kullanici']})" if x.get('pc') and x.get('kullanici') else '')
 
 
 def parcala(uyeler, sinir):
@@ -1144,7 +1150,7 @@ def main():
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
-                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'im': im, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
+                                  'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'im': im, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), 'pc': kayit['pc'], 'kullanici': kayit['kullanici'], **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
         # klasörün bütün bölümleri bitti: başkası devralmadıysa hepsi birlikte ortak klasöre (yarım klasör karışık kalmasın)
@@ -1255,7 +1261,7 @@ def main():
 # Dizin.html: başlığa tıklayınca sıralar (ilk tık: metin artan, sayı azalan; ikinci tık ters). Görünüm aynı kalır.
 SIRALA_JS = ('<script>(()=>{const t=document.getElementById("dz"),H=[...t.rows[0].cells],C=new Intl.Collator("tr",{numeric:true});'
              'H.forEach((h,i)=>{h.insertAdjacentHTML("beforeend","<span class=ok>\u25B2\u25BC</span>");h.title="Sırala";h.onclick=()=>{'
-             'const R=[...t.rows].slice(1),v=r=>r.cells[i].textContent.trim(),say=R.every(r=>/^[\\d.,·]*$/.test(v(r))),'
+             'const R=[...t.rows].slice(1),v=r=>r.cells[i].dataset.s||r.cells[i].textContent.trim(),say=R.every(r=>/^[\\d.,·]*$/.test(v(r))),'
              'n=r=>parseFloat(v(r).replace(",","."))||0,y=h.getAttribute("aria-sort")?(h.getAttribute("aria-sort")==="ascending"?-1:1):(say?-1:1);'
              'R.sort((a,b)=>y*(say?n(a)-n(b):C.compare(v(a),v(b))));R.forEach(r=>t.tBodies[0].appendChild(r));'
              'H.forEach(x=>{x.removeAttribute("aria-sort");x.querySelector(".ok").textContent="\u25B2\u25BC"});'
@@ -1270,7 +1276,7 @@ GORDUM_JS = ('<script>(()=>{const K="dz_gordum_MOD";let G={};try{G=JSON.parse(lo
              'r.querySelector("details").open=false;uygula()});'
              'const h=document.getElementById("grh");if(h)h.onclick=()=>{document.querySelectorAll("tr.y").forEach(r=>G[r.dataset.k]=1);kaydet();uygula()};'
              'uygula()})()</script>')
-DIZIN_SURUM = 'd6'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
+DIZIN_SURUM = 'd7'   # Dizin.html biçimi; değişince arayüz eski dizin sayfalarını kendiliğinden yeniden yazar
 
 
 def son_uretim_basi(hedef, dizin):
@@ -1350,7 +1356,9 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
             rozet = (f'<details class="dg"><summary class="yn{" ilk" if ilk else ""}" title="{"İlk kez üretildi" if ilk else "Son üretimde güncellendi"}'
                      f' · ne değiştiğini görmek için tıklayın">●</summary>{ic}</details>')
         rows.append(f'<tr{" class=y" if y else ""} data-k="{e(d["yol"])}|{d.get("zaman", 0):.0f}"><td>{e(d["grup"])}</td><td><a href="{e(d["yol"])}">{ad}</a>{rozet}</td><td class="c">{d["pano"]}</td>'
-                    f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td></tr>')
+                    f'<td class="c">{d["cekim"]}</td>{cells}<td class="c">{d["mb"]}</td>'
+                    f'<td data-s="{d.get("zaman", 0):.0f}" style="white-space:nowrap">{time.strftime("%d.%m.%Y %H:%M", time.localtime(d["zaman"])) if d.get("zaman") else ""}'
+                    + (f'<div style="color:#626a77;font-size:12px">{e(ureten(d))}</div>' if ureten(d) else '') + '</td></tr>')
     baslik = 'Tam tarama (modelli)' if mod == 'tam' else 'Hızlı tarama'
     hf = dizin_dosyasi(hedef)
     if hf.name != 'Dizin.html' and (hedef / 'Dizin.html').is_file():   # aynı işin eski adlı listesi (bu sürümden önce yazılmış)
@@ -1398,7 +1406,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
            '<b style="color:#c5ccd6">●</b> görüldü<br>Noktaya tıklayınca ne değiştiği görünür.</div>' if yeni else '') + '</div>'
         '<table id="dz"><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
         + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
-        + '<th>Boyut (MB)</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + GORDUM_JS.replace('MOD', mod) + '</body></html>')
+        + '<th>Boyut (MB)</th><th>Üretildi</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + GORDUM_JS.replace('MOD', mod) + '</body></html>')
 
 
 if __name__ == '__main__':
