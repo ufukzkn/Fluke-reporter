@@ -152,11 +152,15 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
             return
         diag = []
-        t_bas = time.time(); tara = self.tarama_koku()
+        t_bas = time.time(); kok = self.root; tara = self.tarama_koku()
         books = tp.load_catalogues(tara, diag, yedek=OUT / '_pano_listeleri.json')
         strata, _ = tp.inventory(tara, diag, OUT)
         cek = [(c.path.relative_to(tara).as_posix(), g, f.name) for (g, _), F in strata.items() for f, cs in F.items() for c in cs]
-        self._ortak_oku(tara, cek, books)
+        if self.root != kok:   # tarama sürerken başka arşiv seçildi (ağda dakikalar sürer): onun taraması geçerli
+            return
+        self._ortak_oku(kok, tara, cek, books)
+        if self.root != kok:
+            return
         sha_of = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
         anl = {r['sha'] for r in self.idx.q("SELECT DISTINCT sha FROM analiz")}; secim = pano_secim.etkin()
         rep = {}
@@ -231,7 +235,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     def _sis(self):
         return self.cikti_kok() / '_sistem'
 
-    def _ortak_oku(self, tara, cek, books):
+    def _ortak_oku(self, kok, tara, cek, books):
         """Tarama sırasında: ortak pano seçimleri ve dosya kaydı alınır, indeksteki pano adları güncel listeyle eşitlenir."""
         try:
             pano_secim.esitle(self._sis())
@@ -241,6 +245,9 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             var = {r['yol'] for r in self.idx.q('SELECT yol FROM dosya')}
             kl = {(tara / y).parent for y, _, _ in cek if y not in var}
             self._okunmamis = {f.relative_to(tara).as_posix(): bm for f, bm in rapor_index.is2_bilgi(kl).items()} if kl else {}
+            if self.root != kok:
+                return
+            ortak_kayit.geri_al(self.idx, {y: b for y, b in self._okunmamis.items() if y not in var})
             n = ortak_kayit.dosyalari_al(self.idx, self._sis(), NotOrtak.pc(), self._okunmamis) if kl else 0
             if n:
                 yavas_kaydet(f'ORTAK KAYIT {n} çekimin kaydı öteki bilgisayarlardan alındı')
@@ -362,8 +369,14 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         # panolar klasör adıyla anılır.
         if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
             return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
+        baska = p != self.root
+        if baska and (self.kuyruk or self._bende_is_var()):   # süren üretim eski arşivin kaydını yeninin üstüne yazar, sıradaki iş yeni arşivde başlardı
+            return {'hata': 'Rapor üretimi sürüyor ya da sırada iş var. Bitince ya da iptal edince arşivi değiştirin.'}
         ayar_yaz(arsiv=str(p))
-        self.root = p; self.secili = True; self._toplu_son = None; self.refresh()
+        self.root = p; self.secili = True; self._toplu_son = None
+        if baska:
+            self._cek, self._okunmamis = [], {}; ortak_kayit.kenara_al(self.idx)
+        self.refresh()
         uyari = '' if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in p.iterdir()) \
             else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
         return {'ok': True, 'arsiv': str(p), 'uyari': uyari}

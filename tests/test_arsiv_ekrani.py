@@ -285,5 +285,60 @@ class IsYonetimi(Ekran):
         self.assertIsNone(iy.surec_dogrula(os.getpid(), None)); self.assertIsNone(iy.surec_dogrula(999999999, None))
 
 
+
+class YilGecisi(Ekran):
+    """Yeni yılın arşivi seçilince Özet, bulgular ve çekim listesi yalnız onu sayar; eskiye dönünce sayılar aynen gelir
+    (23.12.2026: iki yılda aynı yollar olduğundan sayılar karışıyor, dönünce de düzelmiyordu)."""
+    TARA = True
+
+    def setUp(self):
+        super().setUp(); self.b = ortak.arsiv_yap(self.t / '2027', {f'{A}/Ü2-90001': [(31, ()), (32, ()), (33, ())], f'{B}/Ü3-91009': [(34, ())]})
+        for f in self.b.rglob('*.IS2'):
+            os.utime(f, (ortak.ZAMAN + 365 * 86400,) * 2)
+        self.yama(arayuz, 'ayar_yaz', lambda **k: None); self.yama(arayuz, 'olcum_tazele', lambda *a: None); self.yama(arayuz, 'onbellek_bakim', lambda *a: None); self.uret(self.a, 'Acil')
+
+    def uret(self, k, sev):
+        """Üretimin veritabanına yazdığı: her çekimin kaydı, analizi ve birer bulgusu."""
+        i = self.s.idx
+        for f in sorted(k.rglob('*.IS2')):
+            y = f.relative_to(k); z = f.stat(); h = hashlib.sha256(f.read_bytes()).hexdigest()
+            i.put_file(y.as_posix(), z.st_size, z.st_mtime, {'digest': h, 'group': y.parts[0], 'section': y.parts[1], 'panel': y.parts[2], 'title': '', 'date': k.name, 'asset': '', 'match': '', 'note': ''})
+            i.put_measurements(h, [(1, 'mcb', 'Otomat', 90, 5, sev, '')]); i.put_analysis(h, 'M|tam', {'surum': 'M', 'align': 'kabul', 'suspect': False, 'dets': [], 'notes': [], 'tmin': 1, 'tmax': 2}, ortaga=False)
+
+    def sec(self, k):
+        r = self.s.arsiv_degis(str(k), False); self.assertNotIn('hata', r)
+
+    def gor(self):
+        o = self.s.ozet(); return {k: v['bulgu'] for k, v in o['say'].items()}, o['cekim_analiz'], sorted(r['yol'] for r in self.s.idx.q('SELECT yol FROM dosya')), sorted(x['sha'] for x in self.s.ara({}))
+
+    def test_iki_yil_karismaz(self):
+        ilk = self.gor(); self.assertEqual(ilk[:2], ({'Acil': 4}, 4)); self.sec(self.b); self.assertEqual(self.gor(), ({}, 0, [], [])); self.uret(self.b, 'İzle'); iki = self.gor()
+        self.assertEqual(iki[:2], ({'İzle': 4}, 4)); self.assertEqual(len(iki[2]), 4)
+        for k, g in ((self.a, ilk), (self.b, iki), (self.a, ilk)):
+            self.sec(k); self.assertEqual(self.gor(), g)
+
+    def test_ayni_arsiv_baska_yoldan(self):
+        """Sürücü harfi, ağ yolu ya da taşınmış klasör: boyut ve zaman aynıysa kayıt yeniden okunmadan gelir."""
+        import shutil
+        ilk = self.gor(); c = self.t / 'sunucu' / 'pay'; shutil.copytree(self.a, c); self.sec(c); self.assertEqual(self.gor(), ilk)
+
+    def test_degismeyen_arsivde_kayda_dokunulmaz(self):
+        ilk = self.gor(); self.s.idx.db.execute('UPDATE dosya SET mtime=1'); self.s.idx.db.commit(); self.sec(self.a); self.s.refresh(); self.assertEqual(self.gor(), ilk); self.assertEqual(self.s.idx.q('SELECT COUNT(*) n FROM dosya_diger')[0]['n'], 0)
+
+    def test_uretim_surerken_arsiv_degismez(self):
+        self.yama(self.s, '_bende_is_var', lambda: True); r = self.s.arsiv_degis(str(self.b), False); self.assertIn('üretim', r['hata'].lower()); self.assertEqual((self.s.root, len(self.gor()[2])), (self.a, 4)); self.assertTrue(self.s.arsiv_degis(str(self.a), False)['ok'])
+
+    def test_eski_arsivin_suren_taramasi(self):
+        """Ağda dakikalar süren tarama bitmeden arşiv değişirse eski taramanın sonucu yenisinin üstüne yazılmaz."""
+        gercek = arayuz.tp.inventory
+
+        def yavas(kok, *a, **k):
+            r = gercek(kok, *a, **k)
+            if kok == self.a:
+                self.yama(arayuz.tp, 'inventory', gercek); self.sec(self.b)
+            return r
+        self.yama(arayuz.tp, 'inventory', yavas); self.s.refresh(); self.assertEqual(self.gor()[2], []); self.assertEqual({x['kod'] for x in self.s.status if x['cekim']}, {'Ü2-90001', 'Ü3-91009'})
+
+
 if __name__ == '__main__':
     unittest.main()

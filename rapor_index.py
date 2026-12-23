@@ -2,7 +2,7 @@
 
 Kurgu ("bir kez analiz et, çok kez raporla"):
   - dosya   : arşivdeki her IS2 → (boyut, değişme zamanı) ile tanınır; SHA-256, pano kimliği/adı, tarih.
-              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama).
+              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama). Yalnız seçili arşiv; ötekiler dosya_diger'de.
   - analiz  : SHA başına bir analiz (model + analiz sürümüyle). Ayrıntılar ve temel görseller önbellek klasöründe:
               ciktilar/onbellek/<sha[:2]>/<sha>/{analiz.json, v.jpg (görünür), k.jpg (kamera ekranı), t.jpg (termal)}.
               Aynı bayttaki "(2)" kopyalar aynı SHA'yı paylaşır, bir kez analiz edilir.
@@ -278,17 +278,48 @@ def konum_adi(items):
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
 
 
+def _ayni_arsiv(r, kok):
+    """rapor.json bu arşivden mi üretilmiş? Yol ve ad yetmez: aynı arşiv C:\\ ile de \\\\sunucu ile de açılır, yeni yılın arşivinde de aynı
+    klasör ve dosya adları vardır. Yol farklıysa rapordaki çekimlerin içeriğine bakılır; tutan ilk çekimde durur, en çok 3 dosya okur."""
+    import hashlib
+    if os.path.normcase(str(r['meta']['kok'])) == os.path.normcase(str(kok)):
+        return True
+    okunan, baska = 0, False
+    for s in r.get('shots') or []:
+        if not s.get('sha') or not s.get('source'):
+            continue
+        try:
+            if hashlib.sha256((pathlib.Path(kok) / s['source']).read_bytes()).hexdigest() == s['sha']:
+                return True
+        except FileNotFoundError:
+            baska = True; continue
+        except OSError:   # okunamadı: karar verilemez, eski davranış
+            return True
+        okunan += 1; baska = True
+        if okunan == 3:
+            break
+    return not baska   # çekim kaydı olmayan rapor: eski davranış
+
+
 def klasor_sec(ad, yollar, kok=None, mesgul=()):
-    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
+    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan ya da başka arşivden (yeni yıl) üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
+    import glob
     import hashlib
     d = OUT / ad
     ozet = OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
     if ad in mesgul:   # bu adı başka seçimin süren ya da yarım işi kullanıyor (rapor.json henüz/artık yok)
         return ozet
+
+    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
+        k = pathlib.Path(k) if k else None
+        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
+
+    def ayni(r):
+        m = r['meta']; eski = set(m.get('kaynak_yollar') or [])
+        return eski == set(yollar) or bool(kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok) and _ayni_arsiv(r, kok))
     try:
-        m = json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta']
-        eski = set(m.get('kaynak_yollar') or [])
+        r = json.loads((d / 'rapor.json').read_text(encoding='utf-8')); eski = r['meta'].get('kaynak_yollar')
     except Exception:  # noqa: BLE001
         try:   # rapor.json yok (üretim sürüyor, yarıda kaldı ya da iptal edildi): klasörün seçimi kaynaklar.txt'de (arşive göre göreli)
             ky = [x for x in (d / 'kaynaklar.txt').read_text(encoding='utf-8').splitlines() if x.strip()]
@@ -297,12 +328,13 @@ def klasor_sec(ad, yollar, kok=None, mesgul=()):
         if not kok or {str((pathlib.Path(kok) / x).resolve()) for x in ky} == {str(pathlib.Path(y).resolve()) for y in yollar}:
             return d
         return ozet
-
-    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
-        k = pathlib.Path(k) if k else None
-        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
-    if not eski or eski == set(yollar) or (kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok)):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
+    if not eski or ayni(r):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
         return d
+    if not ozet.exists():   # özet tam yoldan: aynı arşiv başka yoldan açıldıysa ekli rapor başka özetle duruyor olabilir
+        for x in sorted(OUT.glob(glob.escape(ad) + ' (??????)')):
+            with contextlib.suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
+                if x.name not in mesgul and ayni(json.loads((x / 'rapor.json').read_text(encoding='utf-8'))):
+                    return x
     return ozet
 
 
@@ -348,6 +380,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS dosya(yol TEXT PRIMARY KEY, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
     ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT);
 CREATE INDEX IF NOT EXISTS dosya_sha ON dosya(sha);
+CREATE TABLE IF NOT EXISTS dosya_diger(yol TEXT, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
+    ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT, PRIMARY KEY(yol, boyut, mtime));
 CREATE TABLE IF NOT EXISTS analiz(sha TEXT PRIMARY KEY, anahtar TEXT, olusma TEXT, hiza TEXT, supheli INT, tmin REAL, tmax REAL,
     eleman INT, notlar TEXT);
 CREATE TABLE IF NOT EXISTS olcum(sha TEXT, no INT, tur TEXT, eleman TEXT, tmax REAL, dt REAL, sev TEXT, aciklama TEXT);
