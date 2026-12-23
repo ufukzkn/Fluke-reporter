@@ -315,6 +315,13 @@ def is2_fotograflari(path):
     return z.read(main), z.read(next(n for n in names if n.startswith('Thumbnails/')))
 
 
+def vl_bilgisi(path):
+    """IS2 içindeki VLImageInfo.gpbenc tamsayı alanları (15–18: kameranın o anki menü kesiti x, y, w, h); yoksa {}."""
+    with zipfile.ZipFile(path) as z:
+        ad = next((n for n in z.namelist() if n.endswith('VLImageInfo.gpbenc')), None)
+        return {f: v for f, v in is2_temp._fields(z.read(ad)) if isinstance(v, int)} if ad else {}
+
+
 def _isi_haritasi(T, lo, aralik):   # sıcaklıklar → renkli görüntü
     return Image.fromarray(cv2.cvtColor(cv2.applyColorMap(np.clip((T - lo) / aralik * 255, 0, 255).astype(np.uint8), cv2.COLORMAP_INFERNO), cv2.COLOR_BGR2RGB))
 
@@ -342,7 +349,8 @@ def hazirla(path, hizli=False):
         # ölçümden çizilen termal konur; ekran yazıları (Fluke logosu vb.) olmadığından eşleşme yalnız daha temiz olur.
         thumb = olcumden_ekran(T)
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
-    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path),
+                al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
 
 
 def gorsel_uret(path):
@@ -397,6 +405,14 @@ def analyze(path, det, hazir=None):
                 al = al3
                 if not preds:
                     preds = det(vis)
+        # dördüncü kademe, son yedek: yaklaşık konum (kamera ekranı kesiti + optik eksen; hiza_ek.yaklasik_konum)
+        if ilk in ('belirsiz', 'uyumsuz') and al['status'] != 'kabul':
+            import hiza_ek
+            al4, _ = hiza_ek.yaklasik_konum(vis_b, thumb_b, T, ilk, netlik, thermal_sharpness(T), doymus, hz.get('vl'))
+            if al4:
+                al = al4
+                if not preds:
+                    preds = det(vis)
         if al['status'] == 'uyumsuz':
             preds = []
     ok = al['status'] == 'kabul'
@@ -437,6 +453,8 @@ def analyze(path, det, hazir=None):
         notes.append('Fotoğraf termal kareye güvenle hizalanamadı; elemanlara sıcaklık atanmadı, yalnız genel sıcaklık kuralı uygulandı.')
     elif al.get('ucuncu_deneme'):
         notes.append('Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu; eleman eşleşmesini görselden kontrol edin.')
+    elif al.get('yaklasik'):
+        notes.append(YAKLASIK_NOT)
     if bright < DARK and not hizli:
         notes.append(f'Görünür fotoğraf karanlık ({bright:.0f}/255); eleman tanıma güvenilmez.')
     sharp = thermal_sharpness(T)
@@ -461,7 +479,7 @@ def analyze(path, det, hazir=None):
               onizleme_benzerlik=(al.get('fit') or {}).get('similarity'), aday_var=bool(al.get('fallback')),
               kamera_doymus=doymus, bright=round(bright), sharp=round(sharp, 4), dets=dets, peaks=tepe, notes=notes, emis=info.get('emissivity'),
               verified=not (info.get('extrapolated') or suspect), suspect=suspect, extrap=bool(info.get('extrapolated')),
-              netlik=round(netlik, 4), bozuk_satir=info.get('bozuk_satir', 0))
+              netlik=round(netlik, 4), bozuk_satir=info.get('bozuk_satir', 0), **({'hiza_yaklasik': True} if al.get('yaklasik') else {}))
     foto_notu(an)
     return _js(an), imgs
 
@@ -633,6 +651,9 @@ def foto_netlik(vis_b):
 
 FOTO_BULANIK = 0.13   # görünür fotoğraf netliği (foto_netlik) bunun altındaysa bulanık notu; 16.12.2026 ayrıntı: docs/devir_notu.md
 BULANIK_NOT = 'Fotoğraf bulanık; hizalama güvenilmez.'
+BULANIK_NOT_KABUL = 'Fotoğraf bulanık; hizalama kabul edildi ama eleman tanıma ve konum daha az kesin.'   # hizası kabul edilmiş çekimde
+YAKLASIK_NOT = ('Yaklaşık konum: fotoğraf termal kareye yalnız kamera ekranı ve kamera optiğiyle oturtuldu; elemanlara atanan '
+                'sıcaklıklar yaklaşık, eleman eşleşmesini görselden kontrol edin.')
 
 
 def foto_notu(an, sha=None):
@@ -645,8 +666,12 @@ def foto_notu(an, sha=None):
             an['netlik'] = round(foto_netlik((cache_dir(sha) / 'v.jpg').read_bytes()), 4)
         except OSError:
             return an
-    if an.get('netlik') is not None and an['netlik'] < FOTO_BULANIK and BULANIK_NOT not in an['notes']:
-        an['notes'] = an['notes'] + [BULANIK_NOT]
+    if an.get('netlik') is not None and an['netlik'] < FOTO_BULANIK:
+        # hizası kabul edilmiş çekimde "hizalama güvenilmez" çelişir; eski önbellekteki metin yerinde değiştirilir (çift not olmaz)
+        metin = BULANIK_NOT_KABUL if an.get('align') == 'kabul' else BULANIK_NOT
+        eski = [i for i, x in enumerate(an['notes']) if x in (BULANIK_NOT, BULANIK_NOT_KABUL)]
+        an['notes'] = [x for x in an['notes'] if x not in (BULANIK_NOT, BULANIK_NOT_KABUL)]
+        an['notes'].insert(eski[0] if eski else len(an['notes']), metin)
     return an
 
 
@@ -1018,7 +1043,8 @@ def render_html(out, shots, meta, embed=True):
                      + '</div>')
             for s in grup:
                 sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
-                hz = '' if s['align'] in ('kabul', 'atlandi') else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>'
+                hz = (' · <b class="warn">yaklaşık konum: eleman sıcaklıkları yaklaşık</b>' if s.get('hiza_yaklasik') else
+                      '' if s['align'] in ('kabul', 'atlandi') else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>')
                 h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><h3>{e(s["file"])}{" " + pill(sw) if sw else ""}</h3>'
                          f'<span class="sub">{e(s["date"][:16])} · ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C{hz}</span></div>'
                          f'<div class="imgs"><div class="im"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}"></div>'
@@ -1093,14 +1119,15 @@ def render_xlsx(out, shots, base):
     bold = Font(bold=True); link = Font(color='1A5FB4', underline='single'); top = Alignment(vertical='top', wrap_text=True)
     wb = Workbook(); wo = wb.active; wo.title = 'Özet'
     wf = wb.create_sheet('Bulgular'); wg = wb.create_sheet('Görseller'); wc = wb.create_sheet('Çekimler'); we = wb.create_sheet('Eşik tablosu')
-    hz = lambda a: {'atlandi': 'yapılmadı (hızlı tarama)', 'kabul': 'uyumlu', 'belirsiz': 'belirsiz', 'uyumsuz': 'uyumsuz'}.get(a, a)   # Excel'de iç kod yerine okunur metin
+    hz = lambda s: 'yaklaşık konum' if s.get('hiza_yaklasik') else {   # Excel'de iç kod yerine okunur metin
+        'atlandi': 'yapılmadı (hızlı tarama)', 'kabul': 'uyumlu', 'belirsiz': 'belirsiz', 'uyumsuz': 'uyumsuz'}.get(s['align'], s['align'])
     # Görseller: çekim başına bir blok (bilgi | fotoğraf | termal); diğer sayfalar buraya bağlanır
     wg.append(['Çekim', 'Fotoğraf', 'Termal (°C)']); grow = {}
     wg.column_dimensions['A'].width = 46; wg.column_dimensions['B'].width = 50; wg.column_dimensions['C'].width = 56
     for s in shots:
         r = wg.max_row + 1; grow[s['stem']] = r
         lines = [f"{s['panel']} · {s['title'] or ''}", f"{s['group']} › {s['section']}", f"{s['file']} · {s['date'][:16]}",
-                 f"ortam ≈{s.get('amb', s['med'])} °C · en sıcak {s['tmax']} °C · hizalama {hz(s['align'])}", '']
+                 f"ortam ≈{s.get('amb', s['med'])} °C · en sıcak {s['tmax']} °C · hizalama {hz(s)}", '']
         lines += [f"{f['sev']}: {f['eleman']} {f['tmax']} °C — {f['aciklama']}" for f in s['findings']] or ['Bulgu yok']
         wg.cell(r, 1, '\n'.join(lines)).alignment = top
         for col, suf, wpx in (('B', '_v.jpg', 340), ('C', '_t.jpg', 380)):
@@ -1135,7 +1162,7 @@ def render_xlsx(out, shots, base):
                'Sıcaklığı okunan', 'Bulgu sayısı', 'En yüksek kritiklik', 'Notlar', 'Kaynak', 'Görsel'])
     for s in shots:
         worst = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
-        wc.append([s['group'], s['section'], s['panel'], s['title'], s['file'], s['date'][:16], s['tmin'], s['tmax'], s.get('amb'), hz(s['align']),
+        wc.append([s['group'], s['section'], s['panel'], s['title'], s['file'], s['date'][:16], s['tmin'], s['tmax'], s.get('amb'), hz(s),
                    len([d for d in s['dets'] if d['cls'] not in NO_TEMP]), sum(1 for d in s['dets'] if 'tmax' in d),
                    len(s['findings']), worst or ('Doğrulanamadı' if s.get('suspect') else 'Normal'), ' | '.join(s['notes']), s['source'], 'görsel →'])
         x = wc.cell(wc.max_row, 17); git(x, grow[s['stem']]); x.font = link
@@ -1197,6 +1224,7 @@ def shot_record(row, an, stem):
          'source': row['yol'], 'file': pathlib.Path(row['yol']).name, 'sha': row['sha'], 'stem': stem, 'anchor': 'c' + stem}
     foto_notu(an, row['sha'])
     s.update({k: an[k] for k in ('med', 'amb', 'verified', 'suspect', 'tmax', 'tmin', 'align', 'dets', 'spots', 'notes', 'emis', 'findings')})
+    s['hiza_yaklasik'] = bool(an.get('hiza_yaklasik'))
     if an.get('sharp') is not None and an['sharp'] >= BLUR_GUCLU:   # hafif yumuşak kareler okunur; not yalnız belirgin bulanıkta
         s['notes'] = [n for n in s['notes'] if not n.startswith('Termal görüntü bulanık')]
     if an['align'] == 'atlandi' and an.get('bright') is not None and an['bright'] < DARK:

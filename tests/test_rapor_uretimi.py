@@ -22,7 +22,7 @@ P1, P2, P3 = list(ortak.PANOLAR)
 
 class Uretim(ortak.Gecici):
     TUR = ['--hizli']
-    GORSEL = ('test_icerik', 'test_excel_ve_html_raporla_ayni', 'test_eleman_bulgusu_ve_indeks', 'test_esik_degisimi')   # gerçek çizim ve Excel'le
+    GORSEL = ('test_icerik', 'test_excel_ve_html_raporla_ayni', 'test_eleman_bulgusu_ve_indeks', 'test_esik_degisimi', 'test_yaklasik_konum')   # gerçek çizim ve Excel'le
 
     def setUp(self):
         super().setUp(); ortak.sicaklik_hatirla(self); self._testMethodName in self.GORSEL or ortak.hafif_gorsel(self); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.out / 'Rapor'; self.pdfler = []; self.mb = 0
@@ -332,6 +332,23 @@ class Tam(Uretim):
         self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='', affine=None, direct=None)); import hiza_ek
         self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None); self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'S1 · hizalama yok')])
         self.assertEqual(s['dets'], []); self.assertTrue(any('aynı anı göstermiyor' in n for n in s['notes']))
+
+    def test_yaklasik_konum(self):
+        # üç kademe de kabul edemezse dördüncü kademe (yaklaşık konum) kabul eder: sıcaklıklar atanır, not rapor, Excel ve indekste
+        import hiza_ek; cagri = []
+        self.yama(fr.ta, 'align', lambda v, k, T: dict(status='belirsiz', reason='', affine=None, direct=None)); self.yama(fr.ta, 'witness_retry', lambda *a: a[3])
+        self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None)
+        self.yama(hiza_ek, 'yaklasik_konum', lambda *a: cagri.append(a[3]) or (dict(status='kabul', reason='y', affine=(0.6, 0.0, 0.6, 0.0), yaklasik=True, fit=None, ref=None), {'red': []}))
+        self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 95.0)])
+        self.assertEqual((cagri[0], s['align'], s['hiza_yaklasik']), ('belirsiz', 'kabul', True)); self.assertIn(fr.YAKLASIK_NOT, s['notes'])
+        self.assertIn('yaklaşık konum: eleman sıcaklıkları yaklaşık', next(self.r.glob('*.html')).read_text(encoding='utf-8'))
+        from openpyxl import load_workbook
+        wc = load_workbook(next(self.r.glob('*.xlsx')))['Çekimler']; self.assertIn('yaklaşık konum', [c.value for c in wc[2]])
+        i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual({(r['hiza'], fr.YAKLASIK_NOT in r['notlar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', True)})
+
+    def test_kabul_cekimde_yaklasik_konum_calismaz(self):
+        import hiza_ek; self.yama(hiza_ek, 'yaklasik_konum', lambda *a: self.fail('kabul çekimde çağrıldı'))
+        self.uret(); self.assertNotIn('hiza_yaklasik', {k for s in self.j()['shots'] for k in s if s.get(k)})
 
     def test_elle_eklenen_eleman(self):
         self.tespit = []; self.uret(); sha = self.j()['shots'][0]['sha']; self.assertEqual(self.j()['shots'][0]['findings'][0]['eleman'], 'S1 · eleman tanınamadı')

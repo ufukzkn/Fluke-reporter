@@ -6,8 +6,8 @@ import rapor_index
 import subprocess
 import termal_pilot as tp
 import threading
-from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, _fr, elle_uygula,
-    coklu_kosul, metin_kosulu, tarih_kosulu, yavas_kaydet)
+from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
+    elle_uygula, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
 
@@ -35,7 +35,8 @@ class VeriSorgu:
                'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
                'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
                'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')",
-               'pano_disi': PANO_DISI}.get(a.get('yer', ''))
+               'pano_disi': PANO_DISI,
+               'yaklasik': f"EXISTS(SELECT 1 FROM analiz a WHERE a.sha=o.sha AND {not_basi(YAKLASIK)})"}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')
         if a.get('dtmin'):
@@ -86,14 +87,20 @@ class VeriSorgu:
             return "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")", []
         if u == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
             return "d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')", []
+        if u == YAKLASIK:   # notun başı aranır: başka notun içinde geçen söz karışmasın
+            return not_basi(YAKLASIK), []
         if u == 'karanlık':   # "Hizalama şüpheli" notunun metninde de "karanlık" geçer; yalnız fotoğrafın kendi notu aranır
             u = 'fotoğraf karanlık'
         return 'a.notlar LIKE ?', [f'%{u}%']
 
     def cekimler(self, a):
         w, v = ['1=1'], []
-        if a.get('hiza'):
+        if a.get('hiza') == 'yaklasik':   # hizası yalnız yaklaşık kabul edilen; 'kabul' seçimi bunları getirmez
+            w.append(f"a.hiza='kabul' AND {not_basi(YAKLASIK)}")
+        elif a.get('hiza'):
             w.append('a.hiza=?'); v.append(a['hiza'])
+            if a['hiza'] == 'kabul':
+                w.append(f'NOT {not_basi(YAKLASIK)}')
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
         if a.get('uyari'):
@@ -242,7 +249,7 @@ class VeriSorgu:
             if an:
                 self._gorsel_hazir(sha)
                 fr.classify(an); fr.foto_notu(an, sha)
-                rec.update(align=an['align'], amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
+                rec.update(align=an['align'], yaklasik=bool(an.get('hiza_yaklasik')), amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
                            notes=an['notes'], ekran=fr.ekran_mi(an, sha))
             shots.append(rec)
         shots.sort(key=lambda r: (min((fr.SEV_ORDER[f['sev']] for f in r.get('findings', [])), default=3), r['dosya']))
