@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.21 — 23.12.2026
+
+- **Arşiv değiştirme:** başka bir arşive geçince önceki arşivin raporları, analizleri ve sayıları olduğu gibi kalıyor; geri dönünce yeniden analiz gerekmiyor. Rapor üretimi sürerken arşiv değiştirilemez, nedeni ekranda yazar.
+- **Bozuk ölçüm satırı uyarısı** 155 °C'nin neden gerçek sıcaklık olmadığını açıklıyor.
+
 ## 1.7.20 — 23.12.2026
 
 - **Elle işaretler artık sonucu değiştiriyor:** bir bulguyu "yanlış alarm", "pano dışı" ya da "yansıma" diye işaretleyince Acil / Öncelikli / İzle sayısından düşer. Arşiv yeniden taransa da öyle kalır; raporda not olarak yazar. Aynı çekimdeki benzer bulgular tek seferde işaretlenebilir.

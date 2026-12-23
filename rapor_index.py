@@ -20,6 +20,7 @@ import pathlib
 import threading
 import platform
 import random
+import re
 import sqlite3
 import time
 
@@ -276,6 +277,17 @@ def konum_adi(items):
         return dosya_guvenli(f'{gs[0]} - {len(al)} alan - {len(ps)} pano')
     base = gs[0] + (f' - {alan_adi(al[0])}' if al[0] and al[0] != '—' and alan_adi(al[0]) != gs[0] and al[0] != gs[0] else '')
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
+
+
+def bozuk_not(n):
+    return (f'Kamera kaydında bozuk sensör verisi var: görüntünün {n} satırına sıcaklık yerine anlamsız sayı yazılmış. Kamera ekranında bu satır '
+            '-30 ya da 155 °C görünebilir; bu gerçek bir sıcaklık değil, kameranın gösterebildiği en düşük ve en yüksek değerdir. Program o satırı '
+            'yanındaki satırın değerleriyle doldurdu: burada imleçle gezince 155 °C görmezsiniz. Görüntünün geri kalanı sağlam.')
+
+
+def bozuk_yenile(notlar):
+    """Eski analiz kaydındaki "imkânsız 155 °C" sözü yanıltıyordu: not, analiz tekrarlanmadan güncel metniyle gösterilir."""
+    return [bozuk_not((re.search(r'(\d+) satır', n) or [0, 1])[1]) if n.startswith('Kamera kaydında bozuk sensör verisi') else n for n in notlar]
 
 
 def _ayni_arsiv(r, kok):

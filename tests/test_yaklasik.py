@@ -57,6 +57,15 @@ class BulanikNot(unittest.TestCase):
             for soz in ('karanlık', 'Termal görüntü bulanık', 'DOĞRULANMADI', 'Hizalama şüpheli', 'Sıcaklık çözümü şüpheli', 'ölçüm üst sınırında', 'bozuk sensör'):
                 self.assertNotIn(soz.lower(), metin.lower())
 
+    def test_bozuk_satir_notu_eski_kayitta_da_guncel_metin(self):
+        import rapor_index
+        eski = 'Kamera kaydında bozuk sensör verisi vardı (2 satır; imkânsız değerler, ör. -30 / 155 °C). O satır komşusuyla değiştirildi.'
+        a, b, c = rapor_index.bozuk_yenile(['başka not', eski, 'Kamera kaydında bozuk sensör verisi'])
+        self.assertEqual(a, 'başka not')
+        self.assertIn('2 satırına', b); self.assertNotIn('imkânsız', b); self.assertIn('bozuk sensör verisi', b)   # süzgeç bu sözle arar
+        self.assertIn('1 satırına', c)
+        self.assertEqual(rapor_index.bozuk_yenile([b]), [b])
+
 
 if __name__ == '__main__':
     unittest.main()

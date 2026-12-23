@@ -133,7 +133,11 @@ class VeriSorgu:
                f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay, {self._uyari_kosulu('pano_disi')[0]} disi "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT {SATIR_SINIR}")
-        return self.idx.q(sql, v)
+        R = self.idx.q(sql, v)
+        for r in R:
+            if r['notlar']:
+                r['notlar'] = ' | '.join(rapor_index.bozuk_yenile(r['notlar'].split(' | ')))
+        return R
 
     def ozet(self):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin

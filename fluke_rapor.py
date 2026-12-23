@@ -467,7 +467,7 @@ def analyze(path, det, hazir=None):
     if info.get('extrapolated'):
         notes.append('Kamera iç sıcaklığı doğrulama aralığı dışında: sıcaklıklar DOĞRULANMADI.')
     if info.get('bozuk_satir'):
-        notes.append(bozuk_not(info['bozuk_satir']))
+        notes.append(_ri.bozuk_not(info['bozuk_satir']))
     if float(T.max()) >= 154.9:
         notes.append('En sıcak nokta kameranın ölçüm üst sınırında (155 °C); gerçek sıcaklık daha yüksek olabilir.')
     imgs, lo, hi = temel_gorseller(vis, thumb, T)
@@ -658,15 +658,10 @@ YAKLASIK_NOT = ('Yaklaşık konum: fotoğraf termal kareye yalnız kamera ekran�
                 'sıcaklıklar yaklaşık, eleman eşleşmesini görselden kontrol edin.')
 
 
-def bozuk_not(n):
-    return (f'Kamera kaydında bozuk sensör verisi vardı: {n} satır sıcaklık değil anlamsız sayı içeriyordu, kamera bunu ölçeğinin iki ucu '
-            '(-30 ve 155 °C) olarak gösteriyor. O satır komşusuyla değiştirildi; karenin geri kalanı sağlam.')
-
-
 def foto_notu(an, sha=None):
     """Görünür fotoğraf bulanıksa analiz notuna ekler (yerinde). Netlik eski önbellek kayıtlarında yoksa önbellekteki
     fotoğraftan (v.jpg, 880 px) hesaplanır: orijinalden %5 içinde aynı. Hızlı taramada (hizalama yok) eklenmez."""
-    an['notes'] = [bozuk_not(an.get('bozuk_satir') or 1) if n.startswith('Kamera kaydında bozuk sensör verisi') else n for n in an['notes']]   # eski kayıttaki "imkânsız 155 °C" sözü yanıltıyordu
+    an['notes'] = _ri.bozuk_yenile(an['notes'])
     if an.get('align') == 'atlandi':
         return an
     if an.get('netlik') is None and sha:
