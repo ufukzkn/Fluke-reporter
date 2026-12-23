@@ -86,6 +86,8 @@ class VeriSorgu:
             return "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")", []
         if u == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
             return "d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')", []
+        if u == 'karanlık':   # "Hizalama şüpheli" notunun metninde de "karanlık" geçer; yalnız fotoğrafın kendi notu aranır
+            u = 'fotoğraf karanlık'
         return 'a.notlar LIKE ?', [f'%{u}%']
 
     def cekimler(self, a):

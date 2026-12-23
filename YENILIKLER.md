@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.19 — 23.12.2026
+
+- Çekimler sayfasındaki "Karanlık fotoğraf" süzgeci düzeltildi: karanlık olmayan bazı çekimleri de getiriyordu.
+
 ## 1.7.18 — 23.12.2026
 
 - Nasıl kullanılır sekmesi yenilendi: baştan sona beş adım, "Bir çekimi inceleyin" ve "Program arkada ne yapar" bölümleri eklendi; IS2 klasörleme ve eşik paylaşma da anlatılıyor.

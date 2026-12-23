@@ -116,6 +116,11 @@ class Listeler(Sorgu):
         self.assertEqual((c(hiza='belirsiz'), c(uyari='karanlık'), c(uyari='!karanlık|pano_disi'), c(uyari='pano_disi'), c(uyari='Kimlik')), (['s3'], ['s3'], ['s1', 's4', 's5'], ['s2'], []))
         self.assertEqual((c(bas='2026-07-15', bit='2026-08-01'), c(q='ana'), c(q='şalt')), (['s2', 's3', 's4'], ['s4', 's5'], ['s2']))
 
+    def test_karanlik_suzgeci_supheli_notuyla_karismaz(self):
+        self.v.idx.put_analysis('s5', 'a|M', {'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 9, 'dets': [], 'notes': [
+            'Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu']})
+        self.assertEqual((self.c(uyari='karanlık'), self.c(uyari='Hizalama şüpheli')), (['s3'], ['s5']))
+
     def test_one_cikan_ve_notlu_once(self):
         db = self.v.idx.db; db.execute("INSERT INTO notlar(sha, etiket, metin) VALUES('s5','e','m')"); db.commit(); (self.out / '_one_cikan.txt').write_text('s3\n', encoding='utf-8')
         self.assertEqual([r['sha'] for r in self.v.cekimler({})], ['s3', 's5', 's4', 's1', 's2']); self.assertEqual(self.c(**{'not': '1'}), ['s5'])
