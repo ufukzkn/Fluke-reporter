@@ -43,6 +43,14 @@ PY = sys.executable
 PANO_DISI = "(o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%')"   # bulgu notunda pano dışı olabileceği yazan noktalar
 
 
+def not_basi(bas, tablo='a'):
+    """Analiz notlarından biri (notlar ' | ' ile birleşik) tam bu metinle başlıyorsa: başka notun içinde geçen aynı söz karışmaz."""
+    return f"(' | '||{tablo}.notlar) LIKE '% | {bas}%'"
+
+
+YAKLASIK = 'Yaklaşık konum:'   # fluke_rapor.YAKLASIK_NOT'un başı: hizası yalnız yaklaşık (dördüncü kademe) kabul edilen çekim
+
+
 BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman alanı dışında' OR o.eleman LIKE '%hizalama yok' "
                "OR o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')")
 

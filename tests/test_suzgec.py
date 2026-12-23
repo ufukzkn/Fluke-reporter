@@ -121,6 +121,16 @@ class Listeler(Sorgu):
             'Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu']})
         self.assertEqual((self.c(uyari='karanlık'), self.c(uyari='Hizalama şüpheli')), (['s3'], ['s5']))
 
+    def test_yaklasik_konum_suzgecleri(self):
+        # yaklaşık konum: hiza 'kabul', notu "Yaklaşık konum:" ile başlar (önünde başka not olabilir); başka notun içinde geçen söz karışmaz
+        import fluke_rapor as fr
+        put = lambda sha, notes: self.v.idx.put_analysis(sha, 'a|M', {'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 9, 'dets': [], 'notes': notes})
+        put('s5', ['Sıcaklık çözümü şüpheli: x', fr.YAKLASIK_NOT, fr.BULANIK_NOT_KABUL])
+        put('s4', ['Kimlik/okuma: Yaklaşık konum: elle yazılmış'])
+        self.assertEqual((self.c(hiza='yaklasik'), self.c(hiza='kabul'), self.c(uyari='Yaklaşık konum:')), (['s5'], ['s1', 's2', 's4'], ['s5']))
+        self.assertEqual((self.c(uyari='Fotoğraf bulanık'), self.c(uyari='Hizalama şüpheli'), self.c(uyari='karanlık')), (['s5'], [], ['s3']))
+        self.assertEqual((self.n(yer='yaklasik'), self.n(yer='eleman'), self.n(yer='hizasiz')), (1, 6, 1))   # elemanı yine elemanda sayılır
+
     def test_one_cikan_ve_notlu_once(self):
         db = self.v.idx.db; db.execute("INSERT INTO notlar(sha, etiket, metin) VALUES('s5','e','m')"); db.commit(); (self.out / '_one_cikan.txt').write_text('s3\n', encoding='utf-8')
         self.assertEqual([r['sha'] for r in self.v.cekimler({})], ['s3', 's5', 's4', 's1', 's2']); self.assertEqual(self.c(**{'not': '1'}), ['s5'])

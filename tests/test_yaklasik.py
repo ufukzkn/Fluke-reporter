@@ -1,0 +1,62 @@
+"""Yaklaşık konum (dördüncü hizalama kademesi) yardımcıları ve bulanık fotoğraf notu."""
+import io
+import tempfile
+import unittest
+import zipfile
+
+import ortak  # noqa: F401  (yol ayarı)
+import fluke_rapor as fr
+import hiza_ek
+
+
+def _varint(n):
+    b = bytearray()
+    while True:
+        b.append((n & 0x7F) | (0x80 if n > 0x7F else 0)); n >>= 7
+        if not n:
+            return bytes(b)
+
+
+class VL(unittest.TestCase):
+    def test_vl_bilgisi(self):
+        ic = b''.join(_varint(f << 3) + _varint(v) for f, v in ((15, 246), (16, 140), (17, 800), (18, 600))) + _varint(3 << 3 | 2) + _varint(2) + b'ab'
+        with tempfile.TemporaryDirectory() as t:
+            p = f'{t}/a.IS2'
+            with zipfile.ZipFile(p, 'w') as z:
+                z.writestr('Images/Main/VLImageInfo.gpbenc', ic); z.writestr('x.txt', 'y')
+            self.assertEqual(fr.vl_bilgisi(p), {15: 246, 16: 140, 17: 800, 18: 600})
+            with zipfile.ZipFile(p, 'w') as z:
+                z.writestr('x.txt', 'y')
+            self.assertEqual(fr.vl_bilgisi(p), {})
+
+    def test_vl_yoksa_denenmez(self):
+        self.assertEqual(hiza_ek.yaklasik_konum(b'', b'', None, 'belirsiz', 0.2, 0.05, False, {}), (None, {'red': ['vl_yok']}))
+
+    def test_ekran_maskesi(self):
+        m = hiza_ek.ekran_maskesi(); self.assertEqual(m.shape, (480, 640)); self.assertTrue(0 < m.mean() < 1)
+
+
+class BulanikNot(unittest.TestCase):
+    def an(self, align, notes, netlik=0.05):
+        return fr.foto_notu({'align': align, 'netlik': netlik, 'notes': list(notes)})['notes']
+
+    def test_kabulde_celiskili_metin_yok(self):
+        self.assertEqual(self.an('kabul', ['a']), ['a', fr.BULANIK_NOT_KABUL])
+        self.assertEqual(self.an('belirsiz', ['a']), ['a', fr.BULANIK_NOT])
+
+    def test_eski_onbellekte_cift_not_olmaz(self):
+        # eski kayıtta kabul çekimde "hizalama güvenilmez" yazıyordu: yerinde değişir, iki kez uygulansa da tek not
+        n = self.an('kabul', ['a', fr.BULANIK_NOT, 'b']); self.assertEqual(n, ['a', fr.BULANIK_NOT_KABUL, 'b'])
+        self.assertEqual(fr.foto_notu({'align': 'kabul', 'netlik': 0.05, 'notes': n})['notes'], n)
+        self.assertEqual(self.an('belirsiz', [fr.BULANIK_NOT]), [fr.BULANIK_NOT])
+        self.assertEqual(self.an('kabul', ['a'], netlik=0.2), ['a'])
+
+    def test_notlar_suzgec_sozcukleriyle_karismaz(self):
+        # "Görüntü sorunu" süzgeçleri metin arar: yeni notlarda başka süzgecin sözü geçmemeli
+        for metin in (fr.YAKLASIK_NOT, fr.BULANIK_NOT_KABUL):
+            for soz in ('karanlık', 'Termal görüntü bulanık', 'DOĞRULANMADI', 'Hizalama şüpheli', 'Sıcaklık çözümü şüpheli', 'ölçüm üst sınırında', 'bozuk sensör'):
+                self.assertNotIn(soz.lower(), metin.lower())
+
+
+if __name__ == '__main__':
+    unittest.main()
