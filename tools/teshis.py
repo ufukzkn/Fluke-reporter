@@ -28,6 +28,7 @@ KOK = pathlib.Path(__file__).resolve().parent.parent
 HIZLI = 'hizli' in sys.argv[1:]
 IKINCI = 'ikinci' in sys.argv[1:]   # Teshis2.cmd: ilk teşhiste ölçülemeyenler (arşiv, kurulum araçları, yerel kurulum)
 TAMDEMO = 'tamdemo' in sys.argv[1:]   # Teshis4.cmd: 1-2 klasörde ağdan ve yerel kopyadan üretim süresi (tam + hızlı)
+HIZKIYAS = 'hizkiyas' in sys.argv[1:]   # Hiz_Karsilastir.cmd: bugünkü sürüm ile hızlandırma denemesi (tools/hiz_denemesi.patch) yan yana
 KOPYA = 'kopya' in sys.argv[1:]     # Teshis3.cmd: arşivi yerel diske geçici kopyalama süresi (kopyalayıp üretme yöntemi için)
 NW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 GUN = KOK / 'teshis'
@@ -575,6 +576,122 @@ def kopya():
         gonder(LOG)
 
 
+def klasor_sec(arsiv, alt, ust):
+    """Deneme için 30-90 çekimlik alan klasörleri: toplam en az `alt`, en çok `ust` çekim. Döner: klasörler, çekim, bayt."""
+    secilen, toplam_n, toplam_b = [], 0, 0
+    for grup in sorted(d for d in os.listdir(arsiv) if os.path.isdir(os.path.join(arsiv, d)) and not d.upper().startswith(('01', 'RAPORLAR'))):
+        for alan in sorted(os.listdir(os.path.join(arsiv, grup))):
+            y = os.path.join(arsiv, grup, alan)
+            if not os.path.isdir(y):
+                continue
+            n = b = 0
+            for k, _, fs in os.walk(y):
+                for f in fs:
+                    if f.lower().endswith('.is2'):
+                        n += 1; b += os.path.getsize(os.path.join(k, f))
+            if 30 <= n <= 90 and toplam_n + n <= ust:
+                secilen.append(y); toplam_n += n; toplam_b += b
+                yaz(f'  Seçildi: {os.path.relpath(y, arsiv)} ({n} çekim, {b / 1e6:.0f} MB)')
+            if toplam_n >= alt:
+                break
+        if toplam_n >= alt:
+            break
+    if not secilen:
+        yaz('  Uygun klasör bulunamadı.')
+    yaz(f'  Toplam: {toplam_n} çekim, {toplam_b / 1e6:.0f} MB')
+    return secilen, toplam_n, toplam_b
+
+
+def hizkiyas():
+    """Aynı çekimler bugünkü sürümle ve hızlandırma denemesiyle dönüşümlü üretilir (her biri boş önbellekle): süre, en yüksek bellek,
+    geride kalan Edge ve analiz sonuçlarının aynılığı. İki sürüm de geçici kopyadan çalışır; program, arşiv ve ortak RAPORLAR değişmez."""
+    import tempfile
+    global TOPLAM
+    TOPLAM = 7
+    yaz('THERMALREPORTER HIZ KARŞILAŞTIRMASI (bugünkü sürüm / hızlandırma denemesi)'); yaz('Günlük:', LOG)
+    t0 = time.time(); ortam(); sys.path.insert(0, str(KOK))
+    import edge_temizlik
+    adim('Arşiv ve deneme klasörü (30-70 çekim)', 'ağda 10 sn - 1 dk')
+    arsiv = arsiv_sec()
+    if not arsiv:
+        yaz('  Arşiv seçilmedi; ölçülemedi.'); return
+    yaz('  Arşiv:', arsiv, '|', surucu_turu(arsiv)); secilen, cekim, _b = klasor_sec(arsiv, 30, 90)
+    if not secilen:
+        return
+    with tempfile.TemporaryDirectory(prefix='tr_hiz_', ignore_cleanup_errors=True) as g:
+        g = pathlib.Path(g); yerel = g / 'arsiv'; (g / 'tmp').mkdir()
+        adim('Çekimleri ve programın iki kopyasını hazırlama', '10 sn - 2 dk')
+        for y in secilen:
+            shutil.copytree(y, yerel / os.path.relpath(y, arsiv), ignore=lambda d_, fs: [f for f in fs if not f.lower().endswith('.is2') and not os.path.isdir(os.path.join(d_, f))])
+        for ad in os.listdir(arsiv):   # pano listeleri (rapordaki adlar için)
+            if ad.startswith('01') and os.path.isdir(os.path.join(arsiv, ad)):
+                shutil.copytree(os.path.join(arsiv, ad), yerel / ad)
+        model = pathlib.Path('models/runs/A_v12_tum/weights')
+        for s in ('eski', 'yeni'):
+            h = g / s; h.mkdir()
+            for f in KOK.iterdir():
+                if f.is_file() and f.suffix in ('.py', '.json', '.html') or f.name == 'SURUM':
+                    shutil.copy2(f, h)
+            for d_ in ('config', 'assets', 'tools', str(model)):
+                shutil.copytree(KOK / d_, h / d_, ignore=shutil.ignore_patterns('__pycache__'))
+        r = subprocess.run(['git', 'apply', '--ignore-whitespace', str(KOK / 'tools' / 'hiz_denemesi.patch')], cwd=g / 'yeni', capture_output=True, text=True,
+                           creationflags=NW, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(g)))
+        if r.returncode or (g / 'yeni/fluke_rapor.py').read_bytes() == (g / 'eski/fluke_rapor.py').read_bytes():
+            yaz('  Hızlandırma denemesi uygulanamadı:', (r.stderr or 'değişiklik yok')[-300:]); return
+
+        def kos(s, no, kok):
+            env = dict(os.environ, FLUKE_CIKTI=str(g / f'onb_{s}{no}'), PYTHONIOENCODING='utf-8', TEMP=str(g / 'tmp'), TMP=str(g / 'tmp'))   # Edge profili burada açılır: yalnız bu denemeninkiler sayılır
+            kay = [str(pathlib.Path(kok) / os.path.relpath(y, arsiv)) for y in secilen]
+            with open(g / f'{s}{no}.txt', 'w+', encoding='utf-8') as cik:
+                t = time.perf_counter(); tepe = 0
+                p = subprocess.Popen([sys.executable, '-X', 'utf8', str(g / s / 'fluke_rapor.py'), *kay, '--kok', str(kok), '--cikti', str(g / f'rapor_{s}{no}'), '--excelsiz'],
+                                     cwd=g / s, env=env, stdout=cik, stderr=subprocess.STDOUT, creationflags=NW)
+                while p.poll() is None:
+                    tepe = max(tepe, bellek(p.pid)); time.sleep(1)
+                sn = time.perf_counter() - t; cik.seek(0); son = cik.read().strip().splitlines()[-1:]
+            t = time.perf_counter()
+            while (kalan := len(edge_temizlik.surecler(g))) and time.perf_counter() - t < 90:
+                time.sleep(1)
+            yaz(f'  {"bugünkü" if s == "eski" else "hızlı  "} {no}. tur: {sn:.0f} sn ({sn / cekim:.2f} sn/çekim) | en yüksek bellek {tepe / 1e9:.1f} GB | '
+                f'Edge {"kapandı" if not kalan else str(kalan) + " süreç kaldı"} ({time.perf_counter() - t:.0f} sn) | çıkış {p.returncode} | {"".join(son)[:110]}')
+            return sn if p.returncode == 0 else None
+
+        sure_ = {}
+        for ad, kok, turlar in (('yerel kopyadan', yerel, 2), ('ağdaki arşivden', arsiv, 1)):
+            for no in range(1, turlar + 1):
+                adim(f'{ad}, {no}. tur: bugünkü ve hızlı sürüm', f'{cekim} çekim, iki kez; 2 - 8 dk')
+                for s in (('eski', 'yeni') if no % 2 else ('yeni', 'eski')):   # sıra değişir: ikinci çalışan disk önbelleğinden yararlanmasın
+                    sure_.setdefault((ad, s), []).append(kos(s, f'{no}{"" if kok == yerel else "ag"}', kok))
+        adim('Sonuçların karşılaştırılması', '5 sn')
+        a, b = [{f.relative_to(g / f'onb_{s}1').as_posix(): f.read_bytes() for f in (g / f'onb_{s}1').rglob('*') if f.is_file() and f.suffix in ('.json', '.jpg', '.png', '.npy', '.npz')} for s in ('eski', 'yeni')]
+        fark = [k for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+        yaz(f'  Analiz dosyaları: {len(a)} / {len(b)}, farklı {len(fark)}', fark[:8])
+        for ad in dict.fromkeys(k[0] for k in sure_):
+            e, y = sure_[ad, 'eski'], sure_[ad, 'yeni']
+            if None in e + y:
+                yaz(f'  {ad}: bir üretim tamamlanamadı, süre karşılaştırılmadı'); continue
+            yaz(f'  SONUÇ {ad}: bugünkü {sum(e) / len(e):.0f} sn, hızlı {sum(y) / len(y):.0f} sn ({(sum(y) / sum(e) - 1) * 100:+.0f}%)')
+    yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}'); _f.close()
+    if 'gonderme' not in sys.argv[1:]:
+        gonder(LOG)
+
+
+def bellek(pid):
+    """Sürecin ve alt süreçlerinin (Edge dahil) kullandığı bellek, bayt."""
+    import psutil
+    try:
+        p = psutil.Process(pid); L = [p, *p.children(recursive=True)]
+    except psutil.Error:
+        return 0
+    t = 0
+    for x in L:
+        try:
+            t += x.memory_info().rss
+        except psutil.Error:
+            pass
+    return t
+
+
 def tamdemo():
     """Kopyalayıp üretme yöntemi gerçekten hızlandırır mı: aynı 1-2 klasör önce ağdan, sonra yerel kopyadan üretilir;
     her çalıştırma ayrı ve boş analiz önbelleğiyle (FLUKE_CIKTI) yapılır, yani hiçbiri öncekinin analizini kullanmaz.
@@ -591,27 +708,9 @@ def tamdemo():
     if not arsiv:
         yaz('  Arşiv seçilmedi; ölçülemedi.'); return
     yaz('  Arşiv:', arsiv, '|', surucu_turu(arsiv))
-    secilen, toplam_n, toplam_b = [], 0, 0
-    for grup in sorted(d for d in os.listdir(arsiv) if os.path.isdir(os.path.join(arsiv, d)) and not d.upper().startswith(('01', 'RAPORLAR'))):
-        for alan in sorted(os.listdir(os.path.join(arsiv, grup))):
-            y = os.path.join(arsiv, grup, alan)
-            if not os.path.isdir(y):
-                continue
-            n = b = 0
-            for k, _, fs in os.walk(y):
-                for f in fs:
-                    if f.lower().endswith('.is2'):
-                        n += 1; b += os.path.getsize(os.path.join(k, f))
-            if 30 <= n <= 90 and toplam_n + n <= 130:
-                secilen.append(y); toplam_n += n; toplam_b += b
-                yaz(f'  Seçildi: {os.path.relpath(y, arsiv)} ({n} çekim, {b / 1e6:.0f} MB)')
-            if toplam_n >= 60:
-                break
-        if toplam_n >= 60:
-            break
+    secilen, toplam_n, toplam_b = klasor_sec(arsiv, 60, 130)
     if not secilen:
-        yaz('  Uygun klasör bulunamadı.'); return
-    yaz(f'  Toplam: {toplam_n} çekim, {toplam_b / 1e6:.0f} MB')
+        return
     adim('Arşivin "güncel mi" imzası: eski yöntem (dosya başına stat) / yeni (klasör listesinden)', 'ağda 10 sn - 1 dk')
     sys.path.insert(0, str(KOK))
     try:
@@ -771,6 +870,8 @@ if __name__ == '__main__':
         else:
             print('Gönderilecek günlük:', son[-1].name)
             gonder(son[-1])
+    elif HIZKIYAS:
+        hizkiyas()
     elif TAMDEMO:
         tamdemo()
     elif KOPYA:

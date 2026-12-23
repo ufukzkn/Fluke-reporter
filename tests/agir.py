@@ -30,7 +30,10 @@ class Gercek(ortak.Gecici):
         self.h.write_text('<!doctype html><meta charset=utf-8><style>@page{size:A4}h1{break-before:page}</style><p>giriş<h1>Birinci ü</h1><h1>İkinci</h1>', encoding='utf-8')
 
     def kapat(self):
-        edge_pdf.kapat(); et.oldur(et.surecler(self.t), 3); self.bitti(60)
+        edge_pdf.kapat()
+        for _ in range(2):   # kapatılırken yeni yardımcı süreç doğabiliyor (23.12.2026: 55 denemede 1): bir kez daha bakılır
+            et.oldur(et.surecler(self.t), 15)
+        self.bitti(90)
 
     def acik(self):
         """Bu denemenin klasöründeki profille çalışan Edge'ler. Kapanan Edge tek iş parçacığıyla dakikalarca listede kalabiliyor
