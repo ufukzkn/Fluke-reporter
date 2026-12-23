@@ -38,6 +38,28 @@ def paylas(idx, sis, pc, yollar):
     return True
 
 
+def kenara_al(idx):
+    """Arşiv değişiyor: eskisinin dosya kaydı silinmez, dosya_diger'e geçer. dosya yalnız seçili arşivi tutar; Özet, bulgular, çekim
+    listesi ve envanter onu sayar. İki yılın arşivinde de aynı göreli yollar vardır, bir arada durursa birbirini ezer."""
+    with idx.db.islem():
+        idx.db.execute(f"REPLACE INTO dosya_diger SELECT {','.join(ALAN)} FROM dosya"); idx.db.execute('DELETE FROM dosya')
+    _ONCEKI.clear()
+
+
+def geri_al(idx, yerel):
+    """Seçili arşivde olup kaydı eksik çekimlerden daha önce okunmuş olanları kenardan getirir. Arşivin adına ya da yoluna değil
+    göreli yol + boyut + değişme zamanına bakar: aynı arşiv C:\\ ile de \\\\sunucu ile de açılsa kaydı bulunur."""
+    ekle = []
+    for r in idx.q('SELECT * FROM dosya_diger') if yerel else ():
+        b = yerel.get(r['yol'])
+        if b and r['boyut'] == b[0] and abs(r['mtime'] - b[1]) <= 2:
+            ekle.append(tuple({**r, 'mtime': b[1]}[k] for k in ALAN))
+    if ekle:
+        with idx.db.islem():
+            idx.db.executemany(f"REPLACE INTO dosya({','.join(ALAN)}) VALUES({','.join('?' * len(ALAN))})", ekle)
+    return len(ekle)
+
+
 def dosyalari_al(idx, sis, pc, yerel):
     """Bu bilgisayarın hiç okumadığı çekimlerin kaydını öteki bilgisayarların listelerinden alır.
     yerel: {arşive göre yol: (boyut, zaman)}. Alınan satır sayısı."""

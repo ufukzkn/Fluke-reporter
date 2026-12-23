@@ -156,7 +156,7 @@ class VeriSorgu:
         # aynı ağaçta analiz edilmiş bütün panolar (bulgusu olmayanlar dahil): Pano sütunundaki "/ toplam"
         tum = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, COUNT(DISTINCT d.pano) pano FROM analiz o {J} GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac, 'agac_pano': tum,
-                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n'],
+                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]['n'],
                 'pano_analiz': self.idx.q(f"SELECT COUNT(*) n FROM (SELECT DISTINCT d.grup, d.pano FROM analiz o {J})")[0]['n']}
 
     def analiz_oku(self, sha):

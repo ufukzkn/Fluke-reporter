@@ -2,7 +2,7 @@
 
 Kurgu ("bir kez analiz et, çok kez raporla"):
   - dosya   : arşivdeki her IS2 → (boyut, değişme zamanı) ile tanınır; SHA-256, pano kimliği/adı, tarih.
-              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama).
+              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama). Yalnız seçili arşiv; ötekiler dosya_diger'de.
   - analiz  : SHA başına bir analiz (model + analiz sürümüyle). Ayrıntılar ve temel görseller önbellek klasöründe:
               ciktilar/onbellek/<sha[:2]>/<sha>/{analiz.json, v.jpg (görünür), k.jpg (kamera ekranı), t.jpg (termal)}.
               Aynı bayttaki "(2)" kopyalar aynı SHA'yı paylaşır, bir kez analiz edilir.
@@ -380,6 +380,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS dosya(yol TEXT PRIMARY KEY, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
     ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT);
 CREATE INDEX IF NOT EXISTS dosya_sha ON dosya(sha);
+CREATE TABLE IF NOT EXISTS dosya_diger(yol TEXT, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
+    ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT, PRIMARY KEY(yol, boyut, mtime));
 CREATE TABLE IF NOT EXISTS analiz(sha TEXT PRIMARY KEY, anahtar TEXT, olusma TEXT, hiza TEXT, supheli INT, tmin REAL, tmax REAL,
     eleman INT, notlar TEXT);
 CREATE TABLE IF NOT EXISTS olcum(sha TEXT, no INT, tur TEXT, eleman TEXT, tmax REAL, dt REAL, sev TEXT, aciklama TEXT);
