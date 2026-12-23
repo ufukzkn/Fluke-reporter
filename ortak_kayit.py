@@ -40,7 +40,7 @@ def paylas(idx, sis, pc, yollar):
 
 def kenara_al(idx):
     """Arşiv değişiyor: eskisinin dosya kaydı silinmez, dosya_diger'e geçer. dosya yalnız seçili arşivi tutar; Özet, bulgular, çekim
-    listesi ve envanter onu sayar. İki yılın arşivinde de aynı göreli yollar vardır, bir arada durursa birbirini ezer."""
+    listesi ve envanter onu sayar. İki arşivde aynı göreli yollar olabilir, bir arada durursa birbirini ezer."""
     with idx.db.islem():
         idx.db.execute(f"REPLACE INTO dosya_diger SELECT {','.join(ALAN)} FROM dosya"); idx.db.execute('DELETE FROM dosya')
     _ONCEKI.clear()

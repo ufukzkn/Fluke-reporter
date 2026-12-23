@@ -279,7 +279,7 @@ def konum_adi(items):
 
 
 def _ayni_arsiv(r, kok):
-    """rapor.json bu arşivden mi üretilmiş? Yol ve ad yetmez: aynı arşiv C:\\ ile de \\\\sunucu ile de açılır, yeni yılın arşivinde de aynı
+    """rapor.json bu arşivden mi üretilmiş? Yol ve ad yetmez: aynı arşiv C:\\ ile de \\\\sunucu ile de açılır, başka arşivde de aynı
     klasör ve dosya adları vardır. Yol farklıysa rapordaki çekimlerin içeriğine bakılır; tutan ilk çekimde durur, en çok 3 dosya okur."""
     import hashlib
     if os.path.normcase(str(r['meta']['kok'])) == os.path.normcase(str(kok)):
@@ -302,7 +302,7 @@ def _ayni_arsiv(r, kok):
 
 
 def klasor_sec(ad, yollar, kok=None, mesgul=()):
-    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan ya da başka arşivden (yeni yıl) üretilmiş bir rapor varsa
+    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan ya da başka arşivden üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
     import glob
     import hashlib

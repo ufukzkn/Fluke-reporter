@@ -169,23 +169,23 @@ class Klasor(ortak.Gecici):
         r['shots'] = [{'source': x.relative_to(k).as_posix(), 'sha': hashlib.sha256(x.read_bytes()).hexdigest()} for x in sorted(k.rglob('*.IS2'))]
         f.write_text(json.dumps(r if shots else {'meta': r['meta']}), encoding='utf-8'); return d.name
 
-    def test_baska_yilin_raporu_ezilmez(self):
-        """23.12.2026: 2027'de aynı panonun tekli raporu 2026'nınkini siliyordu; yol ve dosya adları iki yılda aynı."""
-        a, b = self.arsiv('2026', a=b'1', b=b'2'), self.arsiv('2027', a=b'3', b=b'4'); self.assertEqual(self.uret('R', a), 'R'); y = self.uret('R', b); self.assertRegex(y, r'^R \([0-9a-f]{6}\)$')
+    def test_baska_arsivin_raporu_ezilmez(self):
+        """23.12.2026: B arşivinde aynı panonun tekli raporu A'nınkini siliyordu; yol ve dosya adları iki arşivde aynı."""
+        a, b = self.arsiv('arsiv_a', a=b'1', b=b'2'), self.arsiv('arsiv_b', a=b'3', b=b'4'); self.assertEqual(self.uret('R', a), 'R'); y = self.uret('R', b); self.assertRegex(y, r'^R \([0-9a-f]{6}\)$')
         self.assertEqual((self.uret('R', a), self.uret('R', b), self.uret('R', a)), ('R', y, 'R')); self.assertEqual({d.name for d in self.out.glob('R*')}, {'R', y})
         c = self.arsiv('2028', z=b'5'); self.assertNotIn(self.uret('R', c), ('R', y))   # dosya adları da başka
 
     def test_ayni_arsiv_baska_yoldan(self):
         """Arşivi tanıtan yolu ya da adı değil içeriği: C:\\, eşlenmiş sürücü ve \\\\sunucu aynı rapora gider, ikinci yılın raporunda da."""
-        a, b = self.arsiv('2026', a=b'1', b=b'2'), self.arsiv('2027', a=b'3', b=b'4'); self.uret('R', a); y = self.uret('R', b)
-        a2, b2 = self.arsiv('sunucu/pay', a=b'1', b=b'2'), self.arsiv('sunucu/2027', a=b'3', b=b'4'); self.assertEqual((self.uret('R', a2), self.uret('R', b2)), ('R', y)); self.assertEqual(len(list(self.out.glob('R*'))), 2)
-        c = self.arsiv('baska/2026', a=b'degisti', b=b'2', c=b'yeni'); self.assertEqual(ri.klasor_sec('R', [str(c / 'G/1')], c), self.out / 'R')   # arşive çekim eklendi, biri değişti: yine aynı arşiv
+        a, b = self.arsiv('arsiv_a', a=b'1', b=b'2'), self.arsiv('arsiv_b', a=b'3', b=b'4'); self.uret('R', a); y = self.uret('R', b)
+        a2, b2 = self.arsiv('sunucu/pay', a=b'1', b=b'2'), self.arsiv('sunucu/arsiv_b', a=b'3', b=b'4'); self.assertEqual((self.uret('R', a2), self.uret('R', b2)), ('R', y)); self.assertEqual(len(list(self.out.glob('R*'))), 2)
+        c = self.arsiv('baska/arsiv_a', a=b'degisti', b=b'2', c=b'yeni'); self.assertEqual(ri.klasor_sec('R', [str(c / 'G/1')], c), self.out / 'R')   # arşive çekim eklendi, biri değişti: yine aynı arşiv
 
     def test_cekim_kaydi_olmayan_eski_rapor(self):
-        a, b = self.arsiv('2026', a=b'1'), self.arsiv('2027', a=b'3'); self.uret('R', a, shots=False); self.assertEqual(ri.klasor_sec('R', [str(b / 'G/1')], b), self.out / 'R')
+        a, b = self.arsiv('arsiv_a', a=b'1'), self.arsiv('arsiv_b', a=b'3'); self.uret('R', a, shots=False); self.assertEqual(ri.klasor_sec('R', [str(b / 'G/1')], b), self.out / 'R')
 
     def test_tek_arsivde_dosya_okunmaz(self):
-        a = self.arsiv('2026', a=b'1'); self.uret('R', a); self.yama(ri.pathlib.Path, 'read_bytes', mock.Mock(side_effect=AssertionError)); self.assertEqual(ri.klasor_sec('R', [str(a / 'G/1')], a), self.out / 'R')
+        a = self.arsiv('arsiv_a', a=b'1'); self.uret('R', a); self.yama(ri.pathlib.Path, 'read_bytes', mock.Mock(side_effect=AssertionError)); self.assertEqual(ri.klasor_sec('R', [str(a / 'G/1')], a), self.out / 'R')
 
     def test_yarim_kalan_klasor(self):
         a = self.t / 'a'; self.rapor('Y', kaynaklar=['G/1']); self.assertEqual(ri.klasor_sec('Y', [str(a / 'G/1')], a), self.out / 'Y')

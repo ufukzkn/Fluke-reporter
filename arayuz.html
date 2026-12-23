@@ -1579,7 +1579,7 @@ async function gunlukGonder(b){if(b.disabled)return;b.disabled=true;toast('Günl
  try{const x=await J('api/gunluk_gonder',{});if(x.hata)toast(x.hata+(x.dosya?' · Dosya: '+x.dosya:''),15000);else toast('Gönderildi ('+x.yer+'). Geliştiriciye haber verebilirsiniz.',8000)}
  catch(e){toast('Gönderilemedi: '+e,10000)}finally{b.disabled=false}}
 let _TM={};
-async function topluSurdur(mod){const m=_TM[mod];const x=await topluBaslat({...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
+async function topluSurdur(mod){const m=_TM[mod];if(m&&m.baska_arsiv)return toast(m.baska_arsiv,10000);const x=await topluBaslat({...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
  if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' sürdürülüyor.'+(x.not||''),14000);setTimeout(toplu,1500)}}
 async function eskiDurdur(mod){if(!await dlg({baslik:'Eski işi durdur',metin:'Programın eski sürümüyle başlatılan üretim ve onun açtığı motor / Edge süreçleri kapatılır.',not:'O an işlenen klasör yarım kalır; bitmiş klasörlerin raporları korunur. Sonra yeni sürümle Güncelle diyerek kalanları üretebilirsiniz.',tamam:'Durdur'}))return;
  const x=await J('api/toplu/eski-durdur',{mod});if(x.hata)return toast(x.hata,6000);toast('Eski iş durduruldu; artık yeni sürümle başlatabilirsiniz');toplu()}
