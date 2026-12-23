@@ -1,7 +1,7 @@
 @echo off
 rem ThermalReporter hiz karsilastirmasi: ayni 30-90 cekimi bugunku surumle ve hizlandirma denemesiyle uretir, sureleri kiyaslar.
 rem Sonuc: teshis klasorunde; bitince SORMADAN GitHub'da ayri "teshis" dalina gonderilir. Program, arsiv ve ortak RAPORLAR degismez.
-rem Toplam sure: 10-30 dk. Gecici dosyalar sonunda silinir.
+rem Toplam sure: 15-40 dk. Gecici dosyalar sonunda silinir.
 chcp 65001 >nul
 pushd "%~dp0.."
 if errorlevel 1 (echo Program klasorune gecilemedi: %~dp0.. & pause & exit /b 1)

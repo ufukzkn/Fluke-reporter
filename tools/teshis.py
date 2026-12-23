@@ -607,7 +607,7 @@ def hizkiyas():
     geride kalan Edge ve analiz sonuçlarının aynılığı. İki sürüm de geçici kopyadan çalışır; program, arşiv ve ortak RAPORLAR değişmez."""
     import tempfile
     global TOPLAM
-    TOPLAM = 7
+    TOPLAM = 8
     yaz('THERMALREPORTER HIZ KARŞILAŞTIRMASI (bugünkü sürüm / hızlandırma denemesi)'); yaz('Günlük:', LOG)
     t0 = time.time(); ortam(); sys.path.insert(0, str(KOK))
     import edge_temizlik
@@ -652,12 +652,13 @@ def hizkiyas():
             t = time.perf_counter()
             while (kalan := len(edge_temizlik.surecler(g))) and time.perf_counter() - t < 90:
                 time.sleep(1)
+            asili = sum(tutamac(q) == 0 for q in edge_temizlik.surecler(g)) if kalan else 0   # kapatılmış ama Windows'un bitiremediği
             yaz(f'  {"bugünkü" if s == "eski" else "hızlı  "} {no}. tur: {sn:.0f} sn ({sn / cekim:.2f} sn/çekim) | en yüksek bellek {tepe / 1e9:.1f} GB | '
-                f'Edge {"kapandı" if not kalan else str(kalan) + " süreç kaldı"} ({time.perf_counter() - t:.0f} sn) | çıkış {p.returncode} | {"".join(son)[:110]}')
+                f'Edge {"kapandı" if not kalan else f"{kalan} süreç kaldı, {asili} tanesi kapatılmış ama Windows bitirememiş"} ({time.perf_counter() - t:.0f} sn) | çıkış {p.returncode} | {"".join(son)[:110]}')
             return sn if p.returncode == 0 else None
 
         sure_ = {}
-        for ad, kok, turlar in (('yerel kopyadan', yerel, 2), ('ağdaki arşivden', arsiv, 1)):
+        for ad, kok, turlar in (('yerel kopyadan', yerel, 2), ('ağdaki arşivden', arsiv, 2)):
             for no in range(1, turlar + 1):
                 adim(f'{ad}, {no}. tur: bugünkü ve hızlı sürüm', f'{cekim} çekim, iki kez; 2 - 8 dk')
                 for s in (('eski', 'yeni') if no % 2 else ('yeni', 'eski')):   # sıra değişir: ikinci çalışan disk önbelleğinden yararlanmasın
@@ -674,6 +675,13 @@ def hizkiyas():
     yaz(f'\nBitti: toplam {(time.time() - t0) / 60:.1f} dk. Günlük: {LOG}'); _f.close()
     if 'gonderme' not in sys.argv[1:]:
         gonder(LOG)
+
+
+def tutamac(q):
+    try:
+        return q.num_handles()
+    except Exception:  # noqa: BLE001   (arada kapandı)
+        return None
 
 
 def bellek(pid):
