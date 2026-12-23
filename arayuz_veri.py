@@ -130,7 +130,7 @@ class VeriSorgu:
         v = one + v
         sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, COALESCE((SELECT kanon FROM alan_esle WHERE ham=d.alan), d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
-               f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
+               f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay, {self._uyari_kosulu('pano_disi')[0]} disi "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT {SATIR_SINIR}")
         return self.idx.q(sql, v)
@@ -165,7 +165,7 @@ class VeriSorgu:
         an = self.idx.load_analysis(sha); L = elle.hepsi().get(sha) if an else None
         return elle_uygula(self.idx, self.root, an, sha, L) if L else an
 
-    def elle_isle(self, sha, metin=''):
+    def elle_isle(self, sha, metin='', etiket='Eksik eleman'):
         """Elle eklenen eleman kaydedildi ya da kaldırıldı: o çekimin bulguları hemen yeniden yazılır (~0,1 sn; model çalışmaz).
         Döner: kullanıcıya gösterilecek kısa sonuç."""
         import elle
@@ -180,6 +180,10 @@ class VeriSorgu:
             rapor_index.yaz_atomik(self._elle_f(), json.dumps(s), 5)
         if not L:
             return ''
+        if metin and (h := elle.hedef(elle.cevir(etiket, metin))):
+            k = next((x for x in an['elle_karar'] if elle.hedef(x) == h), None)
+            return (f"{k['ad']}: " + (f"bulgu sayılmıyor ({k['neden']})" if k['karar'] == 'kapat' else f"seviyesi {k['sev']}") + '. Yeniden taramada da korunur.') if k else 'Not kaydedildi; güncel analizde bu satır bulunamadığı için seviye değişmedi'
+        L = [x for x in L if 'karar' not in x]
         ks = [i for i, d in enumerate(an['dets']) if d.get('elle')]; e = elle.ayikla(metin)
         if metin and e is None:
             return ''   # yalnız not: türü ya da yeri yok

@@ -33,6 +33,7 @@ def _git_yolu_ekle():
 _git_yolu_ekle()
 from rapor_index import AYAR, Index, OUT, cache_dir  # noqa: E402
 import rapor_index  # noqa: E402
+import elle  # noqa: E402
 
 
 
@@ -183,7 +184,6 @@ _OLCUM_KILIT = threading.Lock()
 
 def elle_uygula(idx, kok, an, sha, L):
     """Elle eklenen elemanları analize katar (elle.py); IS2'nin arşivdeki ilk bulunan kopyası okunur."""
-    import elle
     yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if (pathlib.Path(kok) / r['yol']).exists()), '')
     return elle.uygula(an, sha, L, yol)
 
@@ -203,7 +203,7 @@ def olcum_tazele(zorla=False):
                 return None
         except OSError:
             pass
-        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; import elle; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
             try:
                 an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
@@ -364,7 +364,7 @@ TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve
 
 ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Yansıma (parlak yüzey)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
              'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Hizalama yanlış', 'Görüntü sorunu (bulanık / karanlık / açı)',
-             'Yanlış pano / klasör', 'Diğer']
+             'Yanlış pano / klasör', elle.SEVIYE, 'Diğer']
 
 
 AYAR_F = AYAR   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında

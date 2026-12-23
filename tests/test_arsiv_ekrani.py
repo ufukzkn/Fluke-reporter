@@ -84,7 +84,7 @@ class Guncellik(Ekran):
 
     def test_elle_yalniz_tam_taramada(self):
         self.dizin(self.kayit(A), self.kayit(B)); self.dizin(self.kayit(A, 'tam'), self.kayit(B, 'tam'), mod='tam'); self.yama(tr, 'elle_eskiyen', lambda dz: {A}); self.assertEqual(self.neden(), {})
-        self.assertEqual({k: (x['neden'], x['ne']) for k, x in self.neden('tam').items()}, {A: ('elle', ['elle eklenen eleman değişti'])})
+        self.assertEqual({k: (x['neden'], x['ne']) for k, x in self.neden('tam').items()}, {A: ('elle', ['elle işaretler değişti'])})
 
     def test_uretimle_ayni_karar(self):   # ekranda eski görünen = Güncelle'nin üreteceği
         im = tr.parca_imza(self.a, self.birim(A))

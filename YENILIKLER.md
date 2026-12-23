@@ -3,6 +3,16 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.20 — 23.12.2026
+
+- **Elle işaretler artık sonucu değiştiriyor:** bir bulguyu "yanlış alarm", "pano dışı" ya da "yansıma" diye işaretleyince Acil / Öncelikli / İzle sayısından düşer. Arşiv yeniden taransa da öyle kalır; raporda not olarak yazar. Aynı çekimdeki benzer bulgular tek seferde işaretlenebilir.
+- **Seviyeyi siz verebilirsiniz:** bulgu, sıcak nokta ve eleman satırlarında "seviye ver" düğmesi.
+- **Notlar:** işaretler tek tek ya da seçilerek topluca geri alınır.
+- **Çekim sayfası:** bulgu tablosu dar pencereye de sığıyor; işaret düğmelerinin üstüne gelince ne işe yaradığı yazıyor.
+- **Görüntü sorunları daha belirgin:** her sorunun kendi simgesi var; hizalanamadı ve sıcaklık şüpheli mor, ötekiler sarı. "Pano dışı olabilir" de listede görünüyor.
+- **Yaklaşık konum:** fotoğrafı termale tam oturtulamayan çekimlerin bir bölümünde elemanlar artık yaklaşık yeriyle eşleşiyor, üstünde "yaklaşık konum" yazıyor. Daha önce analiz edilmiş çekimlerde yeniden analiz edilince geçerli olur.
+- Rapor üretiminden kalan geçici dosyalar daha çabuk temizleniyor.
+
 ## 1.7.19 — 23.12.2026
 
 - Çekimler sayfasındaki "Karanlık fotoğraf" süzgeci düzeltildi: karanlık olmayan bazı çekimleri de getiriyordu.

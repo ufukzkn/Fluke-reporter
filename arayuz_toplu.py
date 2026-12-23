@@ -262,7 +262,7 @@ class TopluUretim:
                 ne += [t for k, t in (('esik', 'eşikler değişti'), ('surum', 'program sürümü değişti')) if e_im.get(k) != im[k]]
             elif not oi_ok and not degisti:
                 ne.append('eşikler ya da program sürümü değişti')
-            ne += ['elle eklenen eleman değişti'] if rel in elle_e else []
+            ne += ['elle işaretler değişti'] if rel in elle_e else []
             ne += (['PDF/Excel eksik'] if eksik else []) + (['bölümü MB sınırını aşıyor'] if buyuk else [])
             if fark:
                 yeni = len(fark['yeni'])

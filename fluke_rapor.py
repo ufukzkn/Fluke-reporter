@@ -467,8 +467,7 @@ def analyze(path, det, hazir=None):
     if info.get('extrapolated'):
         notes.append('Kamera iç sıcaklığı doğrulama aralığı dışında: sıcaklıklar DOĞRULANMADI.')
     if info.get('bozuk_satir'):
-        notes.append(f"Kamera kaydında bozuk sensör verisi vardı ({info['bozuk_satir']} satır; imkânsız değerler, ör. -30 / 155 °C). "
-                     'O satır komşusuyla değiştirildi; kamera ekranındaki uç değerler bu bozukluktan kaynaklanıyor olabilir.')
+        notes.append(bozuk_not(info['bozuk_satir']))
     if float(T.max()) >= 154.9:
         notes.append('En sıcak nokta kameranın ölçüm üst sınırında (155 °C); gerçek sıcaklık daha yüksek olabilir.')
     imgs, lo, hi = temel_gorseller(vis, thumb, T)
@@ -529,6 +528,7 @@ def classify(an):
         spots = kept + [x for x in spots if not x['sev']]
     spots.sort(key=lambda s: (SEV_ORDER[s['sev']], -s['tmax']))
     an['spots'] = spots[:8]
+    elle.karar_isle(an, SEV_ORDER)
     an['findings'] = findings(an)
     return an
 
@@ -539,6 +539,7 @@ def measurement_rows(an):
     sonucu) Özet/Bulgular'a Acil diye girmesin (21.12.2026: 3 çekimde 9 doğrulanmamış Acil, rapor 147 · Özet 156)."""
     fmap = {f['no']: f for f in an['findings'] if f['no']}
     rows = []
+    kapali = [e for e in an.get('elle_karar') or [] if e['karar'] == 'kapat']; kmap = {e['no']: elle.karar_yazi(e) for e in kapali if e['no']}
     for k, d in enumerate(an['dets'], 1):
         if d.get('elle') and 'tmax' not in d:   # elle eklendi ama hizalama yok: tür aramasında yine çıksın
             rows.append((k, d['cls'], d['ad'], None, None, 'Normal', 'eleman elle eklendi; hizalama olmadığı için sıcaklığı okunamadı'))
@@ -547,7 +548,8 @@ def measurement_rows(an):
             if an.get('suspect'):
                 rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), 'Normal', 'sıcaklık doğrulanmadı (çözüm şüpheli)'))
                 continue
-            rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else 'eleman elle eklendi' if d.get('elle') else ''))
+            rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else kmap.get(k) or ('eleman elle eklendi' if d.get('elle') else '')))
+    rows += [(None, '_nokta', e['ad'], e['tmax'], e['dt'], 'Normal', elle.karar_yazi(e)) for e in kapali if not e['no']]
     for f in an['findings']:
         if not f['no']:
             rows.append((None, '_nokta', f['eleman'], f['tmax'], f['dt'], f['sev'], f['aciklama']))
@@ -612,7 +614,7 @@ def findings(a):
             out.remove(f)
     if a.get('extrap'):   # sıcaklık kalibrasyon aralığı dışında (doğrulanmadı): Acil verilmez
         for f in out:
-            if f['sev'] == 'Acil':
+            if f['sev'] == 'Acil' and 'elle verildi' not in f['aciklama']:
                 f['sev'] = 'Öncelikli'; f['aciklama'] += ' · sıcaklık doğrulanmadı (kalibrasyon dışı)'
     return sorted(out, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
 
@@ -656,9 +658,15 @@ YAKLASIK_NOT = ('Yaklaşık konum: fotoğraf termal kareye yalnız kamera ekran�
                 'sıcaklıklar yaklaşık, eleman eşleşmesini görselden kontrol edin.')
 
 
+def bozuk_not(n):
+    return (f'Kamera kaydında bozuk sensör verisi vardı: {n} satır sıcaklık değil anlamsız sayı içeriyordu, kamera bunu ölçeğinin iki ucu '
+            '(-30 ve 155 °C) olarak gösteriyor. O satır komşusuyla değiştirildi; karenin geri kalanı sağlam.')
+
+
 def foto_notu(an, sha=None):
     """Görünür fotoğraf bulanıksa analiz notuna ekler (yerinde). Netlik eski önbellek kayıtlarında yoksa önbellekteki
     fotoğraftan (v.jpg, 880 px) hesaplanır: orijinalden %5 içinde aynı. Hızlı taramada (hizalama yok) eklenmez."""
+    an['notes'] = [bozuk_not(an.get('bozuk_satir') or 1) if n.startswith('Kamera kaydında bozuk sensör verisi') else n for n in an['notes']]   # eski kayıttaki "imkânsız 155 °C" sözü yanıltıyordu
     if an.get('align') == 'atlandi':
         return an
     if an.get('netlik') is None and sha:
@@ -1229,6 +1237,9 @@ def shot_record(row, an, stem):
         s['notes'] = [n for n in s['notes'] if not n.startswith('Termal görüntü bulanık')]
     if an['align'] == 'atlandi' and an.get('bright') is not None and an['bright'] < DARK:
         s['notes'] = s['notes'] + [f"Görünür fotoğraf karanlık ({an['bright']}/255): sıcak noktanın yeri fotoğrafta seçilemeyebilir."]
+    for e in an.get('elle_karar') or []:   # raporda iz kalsın: kapatılan bulgu sessizce kaybolmaz
+        if e['karar'] == 'kapat':
+            s['notes'] = s['notes'] + [f"{e['ad']} ({e['tmax']:g} °C) {elle.karar_yazi(e)}."]
     if row['okuma_notu']:
         s['notes'] = s['notes'] + ['Kimlik/okuma: ' + row['okuma_notu']]
     return s

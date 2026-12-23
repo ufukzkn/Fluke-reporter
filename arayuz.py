@@ -15,6 +15,7 @@ Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--a
 import arayuz_ortak   # önce: git yolu, konsolsuz alt süreçler ve modül yolu burada kurulur
 import argparse
 import cpu_sinir
+import elle
 import io
 import json
 import ortak_kayit
@@ -258,7 +259,6 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             return 0
         try:
             t0 = time.time(); yollar = [c[0] for c in getattr(self, '_cek', [])]; sha = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
-            import elle
             E = elle.hepsi(); n = 0
 
             def isle(s, an):
@@ -755,17 +755,27 @@ def make_handler(st):
             if self.path == '/api/sistem/denetle':
                 st.sistem_denetle(); return self.js(st.sistem)
             if self.path == '/api/not':
+                if isinstance(body.get('id'), list):   # Notlar: seçilenler birlikte
+                    ids = [int(x) for x in body['id'][:5000]]; sh = {r['sha'] for i in ids for r in st.idx.q('SELECT sha FROM notlar WHERE id=?', (i,))}
+                    st.notort.durum(ids, body.get('durum', 'çözüldü'))
+                    for s in sh:
+                        st.elle_isle(s)
+                    return self.js({'ok': True})
                 if body.get('id'):
                     n = st.idx.q('SELECT sha, etiket FROM notlar WHERE id=?', (int(body['id']),))
                     st.notort.durum(int(body['id']), body.get('durum', 'çözüldü'))
                     sha, etiket = (n[0]['sha'], n[0]['etiket']) if n else ('', '')
                 else:
                     sha, etiket = body['sha'], body.get('etiket', 'Diğer')
+                    if h := elle.hedef(elle.cevir(etiket, body.get('metin', ''))):   # aynı satırın önceki kararı kapanır, yenisi geçer
+                        for n in st.idx.q("SELECT id, etiket, metin FROM notlar WHERE sha=? AND durum='açık'", (sha,)):
+                            if elle.hedef(elle.cevir(n['etiket'], n['metin'])) == h:
+                                st.notort.durum(n['id'], 'çözüldü')
                     st.notort.ekle(sha, etiket, body.get('metin', ''))
                 sonuc = ''
-                if sha and etiket.startswith('Eksik eleman'):
+                if sha and (etiket.startswith(elle.ETIKET) or etiket == elle.SEVIYE or etiket in elle.KAPATAN):
                     try:
-                        sonuc = st.elle_isle(sha, body.get('metin', ''))
+                        sonuc = st.elle_isle(sha, body.get('metin', ''), etiket)
                     except Exception as ex:  # noqa: BLE001   not kaydedildi; bağlama arka planda yeniden denenir
                         yavas_kaydet(f'ELLE işlenemedi {sha[:12]}: {type(ex).__name__}: {ex}')
                 return self.js({'ok': True, 'sonuc': sonuc})

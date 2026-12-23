@@ -357,6 +357,33 @@ class Tam(Uretim):
         self.assertEqual(list(self.j()['meta']['elle']), [sha]); self.assertIn('Rapor güncel', self.uret())
         i.db.execute("UPDATE notlar SET durum='çözüldü'"); i.db.commit(); self.uret(); self.assertEqual(self.j()['shots'][0]['dets'], [])
 
+    def not_ekle(self, i, sha, etiket, metin):
+        i.db.execute("UPDATE notlar SET durum='çözüldü'"); i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,'x')", (sha, etiket, metin)); i.db.commit()
+
+    def test_elle_isaret_bulguyu_saydirmaz_ve_seviye_verir(self):
+        """Yanlış alarm / pano dışı / yansıma bulguyu düşürür, seviye verme geçerli olur; rapor yenilenir, iz kalır, geri alınınca döner."""
+        import elle
+        self.uret(); s = self.j()['shots'][0]; sha = s['sha']; f = s['findings'][0]; ad, t = f['eleman'], f['tmax']; self.assertEqual(f['sev'], 'Acil'); n = len(s['findings'])
+        i = ri.Index(); self.addCleanup(i.db.close); say = lambda: {r['sev'] for r in i.q('SELECT sev FROM olcum WHERE sha=? AND eleman=? AND no IS ?', (sha, ad.split(' #')[0] if f['no'] else ad, f['no']))}  # noqa: E731
+        for et in elle.KAPATAN:
+            self.not_ekle(i, sha, et, f'{ad} ({t} °C, Acil): x'); self.assertNotIn('Rapor güncel', self.uret()); s = self.j()['shots'][0]
+            self.assertEqual((len(s['findings']), say()), (n - 1, {'Normal'})); self.assertTrue(any('bulgu sayılmıyor (hesaplanan: Acil)' in x for x in s['notes']))
+        self.assertIn('Rapor güncel', self.uret())
+        self.not_ekle(i, sha, elle.SEVIYE, f'{ad} ({t} °C, Acil): seviye İzle'); self.uret(); f2 = next(x for x in self.j()['shots'][0]['findings'] if x['tmax'] == t)
+        self.assertEqual((f2['sev'], say()), ('İzle', {'İzle'})); self.assertIn('hesaplanan: Acil', f2['aciklama'])
+        for et, m in (('Sıcaklık şüpheli', f'{ad} ({t} °C, Acil): x'), ('Yanlış alarm', f'{ad} ({t - 5} °C, Acil): x'), ('Yanlış alarm', 'genel bir not')):   # yalnız bilgi · sıcaklığı tutmayan · satırsız
+            self.not_ekle(i, sha, et, m); self.uret(); self.assertEqual((self.j()['shots'][0]['findings'][0]['sev'], say()), ('Acil', {'Acil'}), et)
+
+    def test_elle_isaret_noktada_yerinden_bulunur(self):
+        """Sahipsiz nokta: adı (S sırası) değişse de yeri ve sıcaklığı tutuyorsa işaret geçerli; sınır altındaki tepeye seviye verilebilir."""
+        self.tespit = []; self.uret(); s = self.j()['shots'][0]; sha = s['sha']; p = s['spots'][0]; i = ri.Index(); self.addCleanup(i.db.close)
+        self.not_ekle(i, sha, 'Yanlış alarm', f"S7 · eski ad ({p['tmax']} °C, Acil) · nokta [{p['x']}, {p['y']}]: x"); self.uret(); self.assertNotIn(p['tmax'], [f['tmax'] for f in self.j()['shots'][0]['findings']])
+        self.assertEqual([(r['eleman'], r['sev']) for r in i.q("SELECT * FROM olcum WHERE aciklama LIKE 'elle işaret%'")], [('S7 · eski ad', 'Normal')])
+        self.not_ekle(i, sha, 'Yanlış alarm', f"S1 · x ({p['tmax']} °C, Acil) · nokta [{p['x'] + 40}, {p['y']}]: x"); self.uret(); self.assertEqual(self.j()['shots'][0]['findings'][0]['tmax'], p['tmax'])
+        an = dict(suspect=False, dets=[], spots=[], peaks=[dict(x=5, y=5, tmax=30.0, dt=2, owner=None)], kararlar=[dict(karar='seviye', sev='Öncelikli', ad='P1', tmax=30.0, nokta=[5, 5])])
+        import elle
+        elle.karar_isle(an, fr.SEV_ORDER); self.assertEqual((an['spots'][0]['sev'], an['elle_karar'][0]['eski'], 'sev' in an['peaks'][0]), ('Öncelikli', None, False))
+
     def test_elle_eklenen_is2_okunamazsa_girmis_sayilmaz(self):
         self.tespit = []; self.uret(); sha = self.j()['shots'][0]['sha']; i = ri.Index(); self.addCleanup(i.db.close)
         i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?, 'Eksik eleman', 'kutu [150, 150, 200, 200] · tür: Kontaktör (contactor)', 'x')", (sha,)); i.db.commit()
