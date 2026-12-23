@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.17 — 23.12.2026
+
+- Kurulumun koyduğu kısayolun adı da ThermalReporter oldu.
+- Program klasörü › tools › Hiz_Karsilastir.cmd: denenmekte olan hızlandırmayı bu bilgisayarda bugünkü sürümle kıyaslar. Program, arşiv ve raporlar değişmez.
+
 ## 1.7.16 — 23.12.2026
 
 - Yakınlaştırmanın azalt ve artır düğmeleri yenilendi: yüzdeyle birlikte tek parça, renkli yuvarlak düğmeler.

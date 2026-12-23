@@ -1,0 +1,224 @@
+diff --git a/fluke_rapor.py b/fluke_rapor.py
+index 2dd222a..a6e3a1d 100644
+--- a/fluke_rapor.py
++++ b/fluke_rapor.py
+@@ -330,6 +330,13 @@ def temel_gorseller(vis, thumb, T):
+     return {'v': vis.resize((880, round(880 * H / W))), 'k': thumb, 't': _isi_haritasi(T, lo, hi - lo)}, lo, hi
+ 
+ 
++def _isci_baslat():
++    """Hazırlık işçisi: OpenCV tek iş parçacığı. İşçiler zaten çekirdek başına bir tane; her biri OpenCV'yi bütün çekirdeklerle
++    çalıştırınca (ve ana süreçte model de çalışırken) iş parçacıkları birbirini bekliyordu (23.12.2026: işçilerin işlemci süresi
++    %40 düştü, rapor %10–17 hızlandı). Hesap sonucu değişmez (her çıktı pikseli bağımsız; 2.948 çekimde birebir aynı)."""
++    cv2.setNumThreads(1)
++
++
+ def hazirla(path, hizli=False):
+     """Analizin GPU gerektirmeyen ağır kısmı (IS2 okuma, sıcaklık, hizalama ~4 s işlemci). İşçi süreçte çalışabilir.
+     hizli: hizalama atlanır (modelsiz genel tarama; yalnız termal sıcak noktalar ve genel kural)."""
+@@ -1362,7 +1369,7 @@ def main(argv=None):
+     havuz = None; gelecek = {}
+     if isci > 1 and len(bekle) > 2:
+         import concurrent.futures as cf
+-        havuz = cf.ProcessPoolExecutor(isci)
++        havuz = cf.ProcessPoolExecutor(isci, initializer=_isci_baslat)
+ 
+     def doldur(simdi):
+         for j in bekle:
+@@ -1370,6 +1377,11 @@ def main(argv=None):
+                 break
+             if j >= simdi and j not in gelecek:
+                 gelecek[j] = havuz.submit(hazirla, rows[j - 1][0].path, a.hizli)
++    if havuz:   # işçiler ilk çekimlere model yüklenirken başlasın (23.12.2026: önceden model yüklenene dek boş bekliyorlardı)
++        try:
++            doldur(1)
++        except cf.BrokenExecutor:
++            havuz = None; gelecek.clear()
+     for i, (cap, row) in enumerate(rows, 1):
+         if dur.exists():
+             dur.unlink(missing_ok=True)
+diff --git a/hiza_ek.py b/hiza_ek.py
+index bb3d236..7416898 100644
+--- a/hiza_ek.py
++++ b/hiza_ek.py
+@@ -61,7 +61,7 @@ def build_score_pyramid(vl_1280_proc, t_384_norm, widths=range(800, 921, 10), ma
+             vl_s = cv.resize(vl_1280_proc, (tw, th), interpolation=cv.INTER_AREA)
+             fv = ta._orient_features(vl_s, 1.2) if feat_fn is None else feat_fn(vl_s, False)
+         cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+-        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), ones_tpl, cv.TM_CCORR)
++        energy = cv.matchTemplate(ta.kare_toplam(fv), ones_tpl, cv.TM_CCORR)
+         pyr.append((int(W), f, cross / (np.sqrt(np.maximum(energy, 1.0)) * tn + 1e-9)))
+     return pyr
+ 
+@@ -118,7 +118,7 @@ def refine_epipolar(vis_640_norm, t_640_norm, fit, max_dx=14, max_dy=58, margin=
+     fv = orient_ms(warped, blurs=blurs, weights=weights) * (wmask > 0.99)[..., None]
+     tpl = orient_ms(t_640_norm, blurs=blurs, weights=weights)[margin:ta.HEIGHT - margin, margin:ta.WIDTH - margin]
+     cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+-    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
++    energy = cv.matchTemplate(ta.kare_toplam(fv), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+     score = cross / (np.sqrt(np.maximum(energy, 1.0)) * float(np.linalg.norm(tpl)) + 1e-9)
+     _, best, _, (x, y) = cv.minMaxLoc(score)
+     dx, dy = Px - x, Py - y
+diff --git a/thermal_alignment.py b/thermal_alignment.py
+index a783c18..2c150e0 100644
+--- a/thermal_alignment.py
++++ b/thermal_alignment.py
+@@ -30,9 +30,16 @@ def rgb(image_bytes):
+         return np.asarray(image.convert('RGB').resize((WIDTH, HEIGHT), Image.Resampling.BILINEAR))
+ 
+ 
++def kare_toplam(a):
++    """np.sum(a * a, axis=2) ile bit bit aynı (iki kanalda toplama tek bir a+b), ~4 kat hızlı (23.12.2026)."""
++    if a.ndim == 3 and a.shape[2] == 2:
++        return a[..., 0] * a[..., 0] + a[..., 1] * a[..., 1]
++    return np.sum(a * a, axis=2)
++
++
+ def _match_score(search, tpl, mask, norm):
+     cross = cv.matchTemplate(search, tpl, cv.TM_CCORR)
+-    energy = cv.matchTemplate(np.sum(search * search, axis=2), mask, cv.TM_CCORR)
++    energy = cv.matchTemplate(kare_toplam(search), mask, cv.TM_CCORR)
+     return cross / (np.sqrt(np.maximum(energy, 1)) * norm)
+ 
+ 
+@@ -167,7 +174,7 @@ def refine_to_ir(visible, temperature, fit, radius=80):
+     t = (t - t.min()) / (np.ptp(t) + 1e-6) * 255
+     tpl = _orient_features(t, 1.5)[radius:HEIGHT - radius, radius:WIDTH - radius]
+     cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+-    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
++    energy = cv.matchTemplate(kare_toplam(fv), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+     score = cross / (np.sqrt(np.maximum(energy, 1)) * np.linalg.norm(tpl) + 1e-9)
+     _, best, _, (x, y) = cv.minMaxLoc(score)
+     return {'dx': radius - x, 'dy': radius - y, 'score': float(best), 'score_at_zero': float(score[radius, radius]),
+@@ -194,6 +201,27 @@ def _vis_norm(vl):
+     return cv.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(u8).astype(np.float32)
+ 
+ 
++_IZGARA = {}
++
++
++def _izgara(shape, W, f, margin, center_x, center_y):
++    """direct_to_ir'in çekimden bağımsız ızgaraları (koordinatlar, merkez maskesi, y dilimleri); her (boyut, W) için bir kez."""
++    k = (shape, W, f, margin, center_x, center_y)
++    if k not in _IZGARA:
++        ys, xs = np.mgrid[:shape[0], :shape[1]]
++        x0, y0 = (xs - margin) / f, (ys - margin) / f
++        ok = ((x0 + W / 2 >= center_x[0]) & (x0 + W / 2 <= center_x[1]) &
++              (y0 + W * .375 >= center_y[0]) & (y0 + W * .375 <= center_y[1]))
++        cyb = ((y0 + W * .375) // 30).astype(int)
++        satir = cyb[:, 0]
++        assert (cyb == satir[:, None]).all() and (np.diff(satir) >= 0).all()
++        dilim = [(b, int(np.searchsorted(satir, b, 'left')), int(np.searchsorted(satir, b, 'right'))) for b in np.unique(cyb[ok])]
++        for a in (ys, xs, x0, y0, ok, cyb):
++            a.flags.writeable = False
++        _IZGARA[k] = (ys, xs, x0, y0, ok, cyb, dilim)
++    return _IZGARA[k]
++
++
+ def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590), margin=12,
+                  cands=None, opt=None):
+     """Önizlemeye bakmadan görünür fotoğrafı (1280×960'a indirgenmiş) doğrudan sıcaklık kenarlarına eşler.
+@@ -213,19 +241,22 @@ def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580
+         f = 384 / W
+         fv = _orient_features(cv.resize(vl, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA), 1.2)
+         cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+-        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
++        energy = cv.matchTemplate(kare_toplam(fv), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+         score = cross / (np.sqrt(np.maximum(energy, 1)) * tn + 1e-9)
+-        ys, xs = np.mgrid[:score.shape[0], :score.shape[1]]
+-        x0, y0 = (xs - margin) / f, (ys - margin) / f
+-        ok = ((x0 + W / 2 >= center_x[0]) & (x0 + W / 2 <= center_x[1]) &
+-              (y0 + W * .375 >= center_y[0]) & (y0 + W * .375 <= center_y[1]))
++        ys, xs, x0, y0, ok, cyb, dilim = _izgara(score.shape, W, f, margin, center_x, center_y)
+         score = np.where(ok, score, -1)
+         if cands is not None:   # merkez y'nin 30 px'lik dilimlerinde en iyi tepe (ikincil yöntem için)
+-            cyb = ((y0 + W * .375) // 30).astype(int)
+-            for b in np.unique(cyb[ok]):
+-                s = np.where(cyb == b, score, -1); jj, ii = np.unravel_index(s.argmax(), s.shape)
+-                if s[jj, ii] > cands.get(b, {'score': -2})['score']:
+-                    cands[b] = {'score': float(s[jj, ii]), 'W': W, 'x0': float(x0[jj, ii]), 'y0': float(y0[jj, ii])}
++            for b, r0, r1 in dilim:
++                # dilim satırlara bağlı (y0 yalnız satıra bağlı, artan): tepe dilimin satırlarında aranır. Tepe -1'den büyükse
++                # tüm ızgarada (dilim dışı -1) aranmasıyla aynı ilk konum; değilse eski yol (birebir aynı sonuç, 23.12.2026)
++                sub = score[r0:r1]; jj, ii = np.unravel_index(sub.argmax(), sub.shape); jj += r0
++                if not score[jj, ii] > -1:
++                    s = np.where(cyb == b, score, -1); jj, ii = np.unravel_index(s.argmax(), s.shape)
++                    v = s[jj, ii]
++                else:
++                    v = score[jj, ii]
++                if v > cands.get(b, {'score': -2})['score']:
++                    cands[b] = {'score': float(v), 'W': W, 'x0': float(x0[jj, ii]), 'y0': float(y0[jj, ii])}
+         j, i = np.unravel_index(score.argmax(), score.shape)
+         if best is None or score[j, i] > best['score']:
+             far = np.hypot(ys - j, xs - i) > 22 if opt.get('m2') else np.abs(ys - j) > 12   # m2: 2B maske (tepenin omzu ikinci tepe sayılmaz)
+@@ -424,7 +455,7 @@ def _score_pyramid(vl_1280, t_384, widths=range(800, 921, 10), margin=12):
+         f = 384.0 / W
+         fv = _orient_features(cv.resize(vl_1280, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA), 1.2)
+         cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+-        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), ones, cv.TM_CCORR)
++        energy = cv.matchTemplate(kare_toplam(fv), ones, cv.TM_CCORR)
+         pyr.append((int(W), f, cross / (np.sqrt(np.maximum(energy, 1.0)) * tn + 1e-9)))
+     return pyr
+ 
+@@ -468,7 +499,7 @@ def _refine_v2(vis_640, t_640, fit, max_shift=72, margin=28):
+     fv = _orient_ms(warped, blurs=(1.4, 2.8), weights=(0.5, 0.5)) * (wmask > 0.99)[..., None]
+     tpl = _orient_ms(t_640, blurs=(1.3, 2.6), weights=(0.5, 0.5))[margin:HEIGHT - margin, margin:WIDTH - margin]
+     cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
+-    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
++    energy = cv.matchTemplate(kare_toplam(fv), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+     score = cross / (np.sqrt(np.maximum(energy, 1.0)) * float(np.linalg.norm(tpl)) + 1e-9)
+     _, best, _, (x, y) = cv.minMaxLoc(score)
+     dx, dy = P - x, P - y
+diff --git a/tools/is2_temp.py b/tools/is2_temp.py
+index a142c38..742234a 100644
+--- a/tools/is2_temp.py
++++ b/tools/is2_temp.py
+@@ -36,16 +36,42 @@ def _fields(b):
+             yield f, b[i:i + 8]; i += 8
+ 
+ 
++def _varint_alanlari(b):
++    """Yalnız varint (wire type 0) alanlardan oluşan iletiyi numpy ile toplu çözer: (alan no, int64 değer) dizileri.
++    _fields ile bit bit aynı sonuç (negatifler 64 bit ikiye tümleyen). İletide başka türde alan, 10 bayttan uzun varint ya da
++    yarım kalmış bayt varsa None (çağıran saf Python yoluna döner). 23.12.2026: IS2 okuması ~5 kat hızlı."""
++    a = np.frombuffer(b, np.uint8)
++    son = np.flatnonzero(a < 0x80)
++    if not len(son) or son[-1] != len(a) - 1 or len(son) % 2:
++        return None
++    bas = np.empty_like(son); bas[0] = 0; bas[1:] = son[:-1] + 1
++    uz = son - bas + 1
++    if uz.max() > 10:
++        return None
++    sira = np.arange(len(a)) - np.repeat(bas, uz)
++    v = np.bitwise_or.reduceat((a & 0x7f).astype(np.uint64) << (7 * sira).astype(np.uint64), bas)
++    if uz.max() == 10 and (a[son[uz == 10]] > 1).any():   # 64 biti aşan varint: Python yolu taşmayı başka gösterir
++        return None
++    anahtar, deger = v[0::2], v[1::2]
++    if (anahtar & 7).any():
++        return None
++    return (anahtar >> 3).astype(np.int64), deger.view(np.int64)
++
++
+ def read_raw(path):
+     z = zipfile.ZipFile(path)
+     props = json.loads(z.read('ImageProperties.json')) if 'ImageProperties.json' in z.namelist() else {}
+     top = dict(_fields(z.read('CalTempDataRex.gpbenc')))
+-    lut, px = [], []
+-    for f, v in _fields(top[4]):
+-        if f == 4:
+-            lut.append(v)
+-        elif f == 11:
+-            px.append(v)
++    hz = _varint_alanlari(top[4])
++    if hz is not None:
++        lut, px = hz[1][hz[0] == 4], hz[1][hz[0] == 11]
++    else:
++        lut, px = [], []
++        for f, v in _fields(top[4]):
++            if f == 4:
++                lut.append(v)
++            elif f == 11:
++                px.append(v)
+     w, h = int(props.get('IRPROP_IR_SENSOR_WIDTH', 384)), int(props.get('IRPROP_IR_SENSOR_HEIGHT', 288))
+     return np.array(lut), np.array(px).reshape(h, w), props, top
+ 

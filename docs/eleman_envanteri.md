@@ -81,7 +81,7 @@ Roboflow sayfaları otomatik okumaya kapalı (403). Bilgiler tarayıcı paneliyl
 
 | Veri seti | Görüntü | Lisans | Bizimle örtüşen sınıflar | Değerlendirme |
 |---|---|---|---|---|
-| [tableros-dataset-v3](https://universe.roboflow.com/usach-hvvt7/tableros-dataset-v3) (usach) | 1.204 | CC BY 4.0 | contactor, borne (klemens), fusible, proteccion-termomagnetica (MCB), proteccion-diferencial (RCD), seccionador, analizador-red, fuente (PSU) | **En iyi aday**: gerçek dağıtım panoları, 25 sınıf; yayınlanmış sürüm yok, fork gerekebilir |
+| [tableros-dataset-v3](https://universe.roboflow.com/usach-hvvt7/tableros-dataset-v3) (usach) | 1.204 | CC BY 4.0 | contactor, borne (klemens), fusible, proteccion-termomagnetica (MCB), proteccion-diferencial (RCD), seccionador, analizador-red, fuente (PSU) | **Uygun değil** (23.12.2026 indirilip bakıldı): pano fotoğrafı değil, elektrik şeması çizimi; silindi |
 | [Electrical Devices](https://universe.roboflow.com/insulators-break-fault/electrical-devices-gvpsa) | 1.163 | CC BY 4.0 | ACB, busbar, capacitors, contactors, fuses, MCB, panel fans | **ADP/kompanzasyon için çok uygun**; hazır YOLOv11n modeli mAP50 %60 |
 | [lions](https://universe.roboflow.com/evanintern/lions-ejru0) | 1.553 | CC BY 4.0 | MCB, MCCB, ACB, RCCB, isolator, busbar, fuse, kontaktör model kodları | Dağıtım panoları; kutup sayısıyla ayrılmış sınıflar birleştirilecek; model mAP50 %83,5 |
 | [Switgear-leftoverpart](https://universe.roboflow.com/navyas-workspace-b6pwh/switgear-leftoverpart-detection) | 1.25k | CC BY 4.0 | ACB, MCCB, contactor, capacitor bank, fuse, cooling fan, relays, selector switch, gerilim trafosu | Şalt panoları; bir kısmı OG |
