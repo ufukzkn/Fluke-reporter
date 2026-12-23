@@ -105,7 +105,6 @@ class Toplu(Ekran):
     def durum(self):
         return self.s.toplu_durum()['modlar'][0]
 
-    @unittest.expectedFailure   # bilinen hata: çıktı klasöründe hiç günlük yokken (ilk üretim) süren iş görünmüyor
     def test_ilk_uretim_iki_kez_baslamaz(self):
         self.s.toplu_baslat('hizli', [], False, 'oto'); self.assertIn('hata', self.s.toplu_baslat('hizli', [], False, 'oto'))
 

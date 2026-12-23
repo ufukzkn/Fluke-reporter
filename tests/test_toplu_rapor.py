@@ -146,7 +146,6 @@ class Kilit(Ortak):
         t = time.time() - tr.KILIT_OMUR - 30; os.utime(k, (t, t)); self.assertIsNone(tr.kilit_oku(k)); self.assertIsNone(tr.kilit_al(k)); self.assertEqual(len(list((tr.sis(self.h) / '_kapanan').iterdir())), 1)   # sahipsiz kalan silinmez, kenara alınır
         t = time.time() - tr.KILIT_OMUR + 60; os.utime(k, (t, t)); self.assertIsNotNone(tr.kilit_oku(k))
 
-    @unittest.expectedFailure   # bilinen hata: kilit_al işareti _sistem/_sistem/_terk altında arıyor (yer: _sistem/_terk)
     def test_terk_edilen(self):
         k = yaz(tr.sis(self.h) / '_kilit' / 'x.json', {'pc': 'BASKA', 'pid': 7}); self.assertEqual(tr.kilit_al(k)['pc'], 'BASKA'); yaz(tr.terk_yolu(self.h, 'BASKA', 7), '{}'); self.assertIsNone(tr.kilit_al(k)); self.assertEqual(tr.kilit_oku(k)['pc'], platform.node())
 

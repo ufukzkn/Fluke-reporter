@@ -93,7 +93,6 @@ class AnaSayfa(Sorgu):
     def test_en_sicak(self):
         self.assertEqual([(r['sha'], r['tmax'], r['n']) for r in self.v.ozet()['en_sicak']], [('s1', 95, 1), ('s4', 70, 1)])   # pano dışı olabilecek s2 kartta yok
 
-    @unittest.expectedFailure   # HATA (arayuz_veri.py ozet): pano_analiz kopyanın panosunu da sayar, ağaç saymaz
     def test_ayni_cekim_iki_panoda(self):
         """Aynı fotoğraf iki panonun klasöründe: üst satırdaki pano sayısı, altındaki ağacın toplamıyla aynı olmalı."""
         self.ekle([('04/7- FIRIN/P9/kopya.IS2', 's1', U2, '7- FIRIN', 'Ü2-9', '', '2026-07-01 10:00:00', 'kabul', None)])
