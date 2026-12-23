@@ -407,7 +407,7 @@ def ayar_yaz(**kw):
     # 20.12.2026: eşzamanlı iki kayıt (ya da yazma sırasında okuma) bütün ayarları silebiliyordu: kilit + geçici dosya + os.replace
     with _AYAR_KILIT:
         d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True)
-        rapor_index.yaz_atomik(AYAR_F, json.dumps(d, ensure_ascii=False, indent=1), 5)
+        rapor_index.yaz_atomik(AYAR_F, json.dumps(d, ensure_ascii=False, indent=1), 5, kalici=True)
 
 
 class SonBilinen:

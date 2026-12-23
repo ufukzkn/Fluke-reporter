@@ -357,7 +357,8 @@ def gorsel_uret(path):
 
 def gorsel_kaydet(cd, imgs):
     cd = pathlib.Path(cd); cd.mkdir(parents=True, exist_ok=True)
-    imgs['v'].save(cd / 'v.jpg', quality=82); imgs['k'].save(cd / 'k.jpg', quality=85); imgs['t'].save(cd / 't.jpg', quality=88)
+    for t, q in (('v', 82), ('k', 85), ('t', 88)):   # yarıda kesilirse eksik görsel tam sanılmasın
+        b = io.BytesIO(); imgs[t].save(b, 'JPEG', quality=q); _ri.yaz_atomik(cd / f'{t}.jpg', b.getvalue(), 5)
 
 
 def gorsel_tamamla(sha, path):
@@ -1161,6 +1162,12 @@ def render_xlsx(out, shots, base):
 
 
 # ---------------------------------------------------------------- ana akış
+def gecici_hata(ex):
+    """Çekim o an okunamadı (dosya açık, ağ koptu, bellek yetmedi) mı, yoksa dosyanın kendisi mi bozuk? İlkinde rapor eksiktir,
+    güncel sayılmaz ve sonraki üretim yeniden dener; ikincisinde yeniden denemek sonucu değiştirmez."""
+    return isinstance(ex, MemoryError) or isinstance(ex, OSError) and ex.errno is not None or 'memory' in str(ex).lower()
+
+
 def collect(sources, root, books, strata, idx, limit=0):
     """Kaynak klasör/dosyalarındaki çekimler → indeks satırları (yeni/değişen dosyalar okunur, diğerleri indeksten)."""
     srcs = [pathlib.Path(s).resolve() for s in sources]
@@ -1178,7 +1185,7 @@ def collect(sources, root, books, strata, idx, limit=0):
             try:
                 info, _ = tp.read_capture(cap, root, books, {})
             except Exception as ex:  # noqa: BLE001
-                diag.append({'durum': 'Okunamadı', 'yol': rel, 'ayrıntı': repr(ex)}); continue
+                diag.append({'durum': 'Okunamadı', 'yol': rel, 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex)}); continue
             idx.put_file(rel, st.st_size, st.st_mtime, info)
         rows.append((cap, rel, st))
     pano_secim.tazele(idx, [(rel, c.group, c.panel) for c, rel, _ in rows], books)   # güncel pano listesi ve uygulamada seçilen panolar
@@ -1217,7 +1224,7 @@ EXCEL = PDF = True   # main --excelsiz / --pdfsiz ile kapatır
 
 def build(out, items, meta, idx):
     """items: [(indeks satırı, analiz)] → sınıflama, görseller, HTML/Excel/PDF, indeks kaydı."""
-    (out / 'img').mkdir(parents=True, exist_ok=True)
+    _ri.esik_denetle(); (out / 'img').mkdir(parents=True, exist_ok=True)
     t_gorsel = time.time()
     if not meta.get('parca'):
         (out / _ri.PARCA_ISARET).unlink(missing_ok=True)
@@ -1229,8 +1236,10 @@ def build(out, items, meta, idx):
         if row['sha'] in seen:
             continue   # bayt bayt aynı kopya ("(2)" dosyaları)
         seen.add(row['sha'])
-        if row['sha'] in E:   # atlanan hizalamada uygula() bir şey yapmaz; yine de yazılır ki rapor sürekli eski sayılmasın
-            elle.uygula(an, row['sha'], E[row['sha']], pathlib.Path(meta.get('kok') or '.') / row['yol']); meta['elle'][row['sha']] = elle.anahtar(E[row['sha']])
+        if row['sha'] in E:
+            elle.uygula(an, row['sha'], E[row['sha']], pathlib.Path(meta.get('kok') or '.') / row['yol'])
+            if an.get('_elle') or an.get('align') == 'atlandi':   # atlanan hizalamada eklenmez, yine de yazılır ki rapor sürekli eski sayılmasın. IS2 okunamadıysa yazılmaz: rapor eski görünür
+                meta['elle'][row['sha']] = elle.anahtar(E[row['sha']])
         classify(an)
         stem = f'{len(shots):04d}'
         ekran = draw(an, row['sha'], out / 'img', stem)
@@ -1313,6 +1322,9 @@ def main(argv=None):
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
             and not parca_eksik(out, a.max_mb):
         return guncel_cikis(out, not a.onbellekten)
+    if not a.yalniz_analiz:
+        _ri.esik_denetle()
+    imza_b = imza(sources, mkey, root, esik_b)   # çekim listesinden önce: üretim sürerken gelen çekim raporu eski saydırsın
     idx = Index(); diag = []
     adlar = pano_secim.kapsam(root, sources)   # adlar okunmadan önce: üretim sürerken yapılan seçim raporu eski saydırsın
     books = tp.load_catalogues(root, diag, onbellek=OUT / '_pano_listeleri.json')
@@ -1342,7 +1354,7 @@ def main(argv=None):
             raise SystemExit(f'Rapordaki {len(kayip)} çekim arşivde bulunamadı.')
     if a.onbellekten:   # üretimde de analiz edilemeyip rapora girmemiş çekim yenilemeyi durdurmaz; tanı kaydında kalır
         eski = set((_ri.json_oku(out / 'rapor.json') or {}).get('kaynaklar') or [])
-        hatali = {(x['yol'], x['sha']) for x in _ri.json_oku(out / 'tani.json') or [] if x.get('durum') == 'Analiz hatası' and x.get('sha') and x['yol'] not in eski}   # sha: dosya sağlamıyla değiştirildiyse yeni çekimdir
+        hatali = {(x['yol'], x['sha']) for x in _ri.json_oku(out / 'tani.json') or [] if x.get('durum') == 'Analiz hatası' and not x.get('gecici') and x.get('sha') and x['yol'] not in eski}   # sha: dosya sağlamıyla değiştirildiyse yeni çekimdir
         atla = {i for i in bekle if (rows[i - 1][1]['yol'], rows[i - 1][1]['sha']) in hatali}; bekle = [i for i in bekle if i not in atla]
     if a.onbellekten and (bekle or not rows):
         raise SystemExit(f'{len(bekle)} çekim yeni ya da yeniden analiz istiyor; rapor değiştirilmedi.' if rows else 'Çekimlere ulaşılamadı; rapor değiştirilmedi.')
@@ -1376,12 +1388,15 @@ def main(argv=None):
             try:
                 hz = None
                 if havuz:
-                    doldur(i)
-                    hz = gelecek.pop(i).result()
-                    doldur(i + 1)
+                    try:
+                        doldur(i)
+                        hz = gelecek.pop(i).result()
+                        doldur(i + 1)
+                    except cf.BrokenExecutor:   # yardımcı süreçlerden biri kapandı (ör. bellek yetmedi): ötekiler de düşer, kalan çekimler tek tek
+                        havuz = hz = None; print('Yardımcı süreç kapandı; kalan çekimler tek tek analiz ediliyor (daha yavaş).', flush=True)
                 an, imgs = analyze(cap.path, det, hz or (hazirla(cap.path, True) if a.hizli else None))
             except Exception as ex:  # noqa: BLE001
-                diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': repr(ex)}); continue
+                diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex)}); continue
             gorsel_kaydet(cache_dir(row['sha']), imgs)
             idx.put_analysis(row['sha'], key, an); yeni += 1
         else:
@@ -1390,7 +1405,7 @@ def main(argv=None):
             except Exception as ex:  # noqa: BLE001
                 if a.onbellekten:
                     raise SystemExit(f"Çekim görüntüsü hazırlanamadı ({row['yol']}: {ex}); rapor değiştirilmedi.") from ex
-                diag.append({'durum': 'Görsel üretilemedi', 'yol': row['yol'], 'ayrıntı': repr(ex)}); continue
+                diag.append({'durum': 'Görsel üretilemedi', 'yol': row['yol'], 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex)}); continue
         items.append((row, an))
         print(f'{i}/{len(rows)} {row["pano"]} {cap.path.name} hiza={an["align"]} eleman={len(an["dets"])} kaynak={kay}', flush=True)
     if havuz:
@@ -1405,11 +1420,17 @@ def main(argv=None):
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
             'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
-    meta['imza'] = imza(sources, mkey, root, esik_b); meta['kok'] = str(root); meta['adlar'] = adlar
+    meta['imza'] = imza_b; meta['kok'] = str(root); meta['adlar'] = adlar
     if not items:
         okunamayan = sum(1 for d in diag if d.get('durum') == 'Okunamadı')
         raise SystemExit('Okunabilir IS2 çekimi yok' + (f' ({okunamayan} dosya okunamadı: bozuk ya da yarım kopyalanmış olabilir)' if okunamayan else '')
                          + '; rapor üretilmedi.')
+    girmeyen = [d for d in diag if 'gecici' in d or d.get('durum') == 'Analiz hatası']; eksik = sum(d.get('gecici', False) for d in girmeyen)
+    if eksik:   # eksik rapor güncel sayılmasın: sonraki üretim yeniden dener
+        meta.update(imza='', eksik=eksik)
+    if girmeyen:
+        print(f'UYARI {len(girmeyen)} çekim rapora girmedi (' + (f'{eksik} dosya o an açılamadı, yeniden üretin' if eksik else 'dosya bozuk') + '): '
+              + ', '.join(pathlib.PurePath(d['yol']).name for d in girmeyen[:5]) + (' …' if len(girmeyen) > 5 else ''), flush=True)
     shots = build(out, items, meta, idx)
     if a.max_mb and PDF:
         parcalara_bol(out, items, meta, idx, a.max_mb)

@@ -239,7 +239,7 @@ def esik_tasi():
             return False
         fark = rapor_index.esik_degerleri(yerel) != rapor_index.esik_degerleri(json.loads(bas))
         if fark and not rapor_index.ESIK_KULLANICI.exists():
-            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(rapor_index.esik_degerleri(yerel), ensure_ascii=False, indent=1), 5)
+            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(rapor_index.esik_degerleri(yerel), ensure_ascii=False, indent=1), 5, kalici=True)
     except (OSError, ValueError, KeyError):
         return False
     k3, _, _ = _git('checkout', '--', 'config/esik_tablosu.json')

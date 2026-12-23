@@ -309,6 +309,30 @@ class BastanSona(Ortak):
         self.assertEqual(calistir(), [A, A]); self.assertIn('PDF yazılamadı', self.y); self.assertEqual((f.read_bytes(), tr.dizin_oku(self.h)), once); self.temiz()
         oldu[0] = True; self.assertEqual(calistir(), [A]); self.assertNotEqual(f.read_bytes(), once[0]); self.assertNotEqual(tr.dizin_oku(self.h)[0]['oi'], once[1][0]['oi'])
 
+    def test_acilamayan_cekimle_eksik_rapor_yayimlanmaz(self):
+        self.calistir(); once = self.raporlar(), tr.dizin_oku(self.h); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z'); asil = fr.tp.read_capture; kapali = [1]
+
+        def oku(c, *a, **k):
+            if kapali and c.path.name == 'IR_90012.IS2':
+                raise PermissionError(13, 'dosya açık')
+            return asil(c, *a, **k)
+        self.yama(fr.tp, 'read_capture', oku); self.assertEqual(self.calistir(), [A, A]); self.assertIn('1 çekim dosyası açılamadı', self.y); self.assertEqual((self.raporlar(), tr.dizin_oku(self.h)), once)
+        kapali.clear(); self.assertEqual(self.calistir(), [A]); self.assertEqual({x['birim']: x['cekim'] for x in tr.dizin_oku(self.h)}, {A: 4, B: 1})
+
+    def test_yarisi_yenilenen_klasor_esik_geri_alininca_guncel_gorunmez(self):
+        """Bölümlerden/biçimlerden biri açık olduğu için yazılamazsa klasördeki dosyalar karışıktır; eski kayıt onları anlatmaz."""
+        self.yama(fr, 'make_pdf', lambda o, b: bool((o / f'{b}.pdf').write_bytes(b'%PDF' + ri.esik_baytlari())))
+
+        def calistir():
+            m = Motor(); self.yama(tr.subprocess, 'Popen', lambda *a, **k: m); self.yama(sys, 'argv', ['x', '--arsiv', str(self.a), '--paralel', '1', A]); s = io.StringIO()
+            with contextlib.redirect_stdout(s):
+                tr.main()
+            self.y = s.getvalue(); return m.isler
+        calistir(); asil = tr.kopyala_atomik; acik = [1]
+        self.yama(tr, 'kopyala_atomik', lambda k, h, *a, **kw: False if acik and pathlib.Path(h).suffix == '.xlsx' else asil(k, h, *a, **kw))
+        ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); calistir(); self.assertIn('HATA', self.y)
+        ri.ESIK_KULLANICI.unlink(); acik.clear(); self.assertEqual(calistir(), [A]); f, = self.h.rglob('*.pdf'); self.assertEqual(f.read_bytes(), b'%PDF' + ri.esik_baytlari())
+
     def test_durdur_ve_devam(self):
         self.calistir(sonra=tr.durdur_yolu(self.h, platform.node()).touch); self.assertIn('DURDURULDU 1 rapor', self.y); self.assertEqual(len(self.raporlar()), 1); self.temiz()
         self.assertEqual(self.calistir(), [B]); self.assertEqual(len(tr.dizin_oku(self.h)), 2)

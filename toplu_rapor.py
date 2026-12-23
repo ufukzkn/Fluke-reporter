@@ -1111,13 +1111,15 @@ def main():
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
                 yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
-            if '.pdf' in bicim and ((json_oku(wd / 'rapor.json') or {}).get('meta') or {}).get('imza') == '':   # PDF yazılamadı, duran önceki üretimin PDF'i: güncel diye yayımlanmasın
-                yaz(f'HATA {rel} bölüm {pi}: PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'); eksik = True; hatali.add(rel); continue
+            rm = (json_oku(wd / 'rapor.json') or {}).get('meta') or {}
+            if rm.get('imza') == '':   # rapor eksik (çekim açılamadı) ya da PDF yazılamadı, duran önceki üretimin PDF'i: güncel diye yayımlanmasın
+                yaz(f'HATA {rel} bölüm {pi}: ' + (f"{rm['eksik']} çekim dosyası açılamadı (başka programda açık ya da ağ koptu)" if rm.get('eksik') else 'PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'))
+                eksik = True; hatali.add(rel); continue
             kopya.append([rapor_dosya(wd, ext) for ext in bicim if rapor_dosya(wd, ext).exists()])
             n = sum(x for _, x in parca); mb = pdf.stat().st_size / 1e6
             yaz(f'TAMAM [{bi}/{len(bl)}] {rel}' + (f' bölüm {pi}/{len(parcalar)}' if len(parcalar) > 1 else '')
                 + f' · {n} çekim · {mb:.1f} MB · {time.time() - ts:.0f} s' + (' · güncel, yeniden üretilmedi' if 'güncel' in son[0] else '')
-                + analiz_ozeti(son[0]))
+                + analiz_ozeti(son[0]) + next((f' · {x.split()[1]} bozuk çekim rapora girmedi' for x in satirlar if x.startswith('UYARI ') and 'rapora girmedi' in x), ''))
             try:
                 m = json.loads((wd / 'rapor.json').read_text(encoding='utf-8'))
                 c = {'Acil': 0, 'Öncelikli': 0, 'İzle': 0}
@@ -1141,6 +1143,8 @@ def main():
         yeni_k = [{k: v for k, v in x.items() if k != 'bolum_dosyalari'} for x in bekleyen
                   if all(n in uretilen for n in x['bolum_dosyalari'])]
         eski_k = [x for x in eski_dizin if birim_of(x) == rel.as_posix()]
+        if eksik and uretilen and eski_k and not yeni_k:   # dosyaların bir bölümü yenilendi (ör. Excel açıktı): eski kayıt artık onları anlatmıyor, eşik geri alınınca güncel görünmesin
+            dizin_birlestir(hedef, [{**x, 'oi': ''} for x in eski_k])
         degisim_isle(yeni_k, eski_k, a.zorla, dokum_fark(hedef, rel.as_posix(), max(eski_k, key=lambda x: x.get('zaman', 0)).get('ki'), kaynaklar) if eski_k else None)
         if yeni_k:
             dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar)

@@ -65,7 +65,7 @@ class EsikIslemleri:
         if yeni == self._esik_varsayilan():
             rapor_index.ESIK_KULLANICI.unlink(missing_ok=True)
         else:
-            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5)
+            rapor_index.yaz_atomik(rapor_index.ESIK_KULLANICI, json.dumps(yeni, ensure_ascii=False, indent=1), 5, kalici=True)
         n = kalan = kayittan = 0
         for r in self.idx.q('SELECT ad FROM rapor'):
             if (OUT / r['ad'] / 'rapor.json').exists():
