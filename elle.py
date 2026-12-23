@@ -70,7 +70,7 @@ def kapsam(kok, kaynaklar):
 
 def uygula(an, sha, L, is2):
     """Elemanları analize ekler (yerinde): sıcaklığını IS2'den okur, yakındaki sıcak noktaları yeniden eşler. Sona eklenir;
-    modelin bulduğu elemanların numarası değişmez. IS2 okunamazsa analiz olduğu gibi kalır."""
+    modelin bulduğu elemanların numarası değişmez. IS2 okunamazsa analiz olduğu gibi kalır (an['_elle'] yazılmaz)."""
     if not L or an.get('align') == 'atlandi' or an.get('_elle'):
         return an
     import fluke_rapor as fr
@@ -109,7 +109,7 @@ def uygula(an, sha, L, is2):
             t = round(float(T[q[1]:q[3], q[0]:q[2]].max()), 1); d.update(ir=q, tmax=t, dt=round(t - an['amb'], 1))
         dets.append(d)
     if len(dets) == len(an['dets']):
-        return an
+        an['_elle'] = anahtar(L); return an
     for k, d in enumerate(dets):   # benzer eleman farkı yeni elemanla birlikte yeniden (fluke_rapor.analyze ile aynı kural)
         d.pop('dt_benzer', None)
         o = [x['tmax'] for j, x in enumerate(dets) if j != k and x['cls'] == d['cls'] and 'tmax' in x]

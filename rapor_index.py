@@ -154,6 +154,22 @@ def esik_yukle():
     return E
 
 
+def esik_saglam():
+    """Kullanıcının eşik dosyası yok ya da okunabiliyor. Bozuksa esik_yukle varsayılanları verir."""
+    try:
+        json.loads(ESIK_KULLANICI.read_text(encoding='utf-8')); return True
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def esik_denetle():
+    """Kaydedilmiş eşikler okunamıyorsa rapor üretilmez: varsayılan eşiklerle çıkıp güncel sayılırdı (23.12.2026)."""
+    if not esik_saglam():
+        raise SystemExit('Kaydettiğiniz eşikler okunamadı (dosya bozulmuş). Eşikler sayfasında değerleri denetleyip Kaydet\'e basın, sonra yeniden üretin; rapor değiştirilmedi.')
+
+
 def esik_degerleri(E):
     """Eşik tablosunun yalnız davranışı belirleyen kısmı (karşılaştırma ve kullanıcı dosyası için)."""
     return {'siniflar': {k: {'mutlak': list(v['mutlak']), 'ortam': bool(v.get('ortam'))} for k, v in E['siniflar'].items()},
@@ -353,12 +369,16 @@ def pc_adi():
     return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
 
 
-def yaz_atomik(yol, veri, deneme=40):
+def yaz_atomik(yol, veri, deneme=40, kalici=False):
     """Dosyayı önce geçici adla yazar, sonra tek hamlede yerine koyar: okuyan yarım dosya görmez, yazma yarıda kesilirse eskisi kalır.
-    Dosya o an başkasında açıksa (Windows reddeder) aralıklarla yeniden dener. Yerel dosyada deneme=5 yeter (≈1 sn)."""
+    Dosya o an başkasında açıksa (Windows reddeder) aralıklarla yeniden dener. Yerel dosyada deneme=5 yeter (≈1 sn).
+    kalici: diske inmeden dönmez; elektrik kesilirse sıfır dolu dosya kalmasın (yeniden hesaplanamayan ayarlar için)."""
     yol = pathlib.Path(yol); tmp = yol.with_name(f'{yol.name}.{os.getpid()}-{threading.get_ident()}.yaziliyor')
     try:
-        tmp.write_bytes(veri if isinstance(veri, bytes) else veri.encode('utf-8'))
+        with open(tmp, 'wb') as f:
+            f.write(veri if isinstance(veri, bytes) else veri.encode('utf-8'))
+            if kalici:
+                f.flush(); os.fsync(f.fileno())
         for i in range(deneme):
             try:
                 os.replace(tmp, yol); return
@@ -648,17 +668,49 @@ class _SiraliBaglanti(sqlite3.Connection):
 class Index:
     def __init__(self, path=DB):
         OUT.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False, factory=_SiraliBaglanti)
-        self.db.row_factory = sqlite3.Row
+        self._baglan(path); yenilendi = False
         for dene in range(120):   # ilk açılışta paralel birimler aynı anda WAL'a geçirip tablo kurar; WAL geçişi zaman aşımını beklemez
             try:
                 self.db.execute('PRAGMA journal_mode=WAL')
                 self.db.executescript(SCHEMA)
+                if yenilendi:
+                    self._raporlari_al()
                 break
             except sqlite3.OperationalError as ex:
                 if 'locked' not in str(ex) and 'busy' not in str(ex) or dene == 119:
                     raise
                 time.sleep(0.25 + random.random() * 0.25)
+            except sqlite3.DatabaseError as ex:   # dosya bozulmuş: program hiç açılmıyordu. Kenara alınır (silinmez), yenisi kurulur
+                if yenilendi:
+                    raise
+                self.db.close(); ek = f'.bozuk-{time.strftime("%Y%m%d-%H%M%S")}'
+                try:
+                    for s in ('-wal', '-shm', ''):   # asıl dosya en son: eski günlük yeni veritabanına uygulanmasın
+                        if os.path.exists(f'{path}{s}'):
+                            os.replace(f'{path}{s}', f'{path}{ek}{s}')
+                    yenilendi = True; _kayit(f'İNDEKS bozulmuş ({ex}); kenara alındı: {path}{ek}')
+                except PermissionError:   # başka süreç de aynı anda açtı: o yeniler, bu bekleyip yenisine bağlanır
+                    if dene == 119:
+                        raise
+                    time.sleep(0.25 + random.random() * 0.25)
+                self._baglan(path)
+
+    def _raporlari_al(self):
+        """Yeni kurulan veritabanında Raporlar listesi boş kalmasın: diskteki raporların kayıtlarından doldurulur."""
+        for f in OUT.glob('*/rapor.json'):
+            try:
+                d = json_oku(f); shots = d['shots']; n = {}
+                for s in shots:
+                    for b in s['findings']:
+                        n[b['sev']] = n.get(b['sev'], 0) + 1
+                self.put_report(f.parent.name, d['meta'].get('kapsam', ''), [s['sha'] for s in shots], n)
+                self.db.execute('UPDATE rapor SET olusma=? WHERE ad=?', (time.strftime('%Y-%m-%d %H:%M', time.localtime(f.stat().st_mtime)), f.parent.name)); self.db.commit()
+            except (OSError, KeyError, TypeError, AttributeError):   # yarım ya da eski biçimde kayıt: o rapor yeniden üretilince girer
+                pass
+
+    def _baglan(self, path):
+        self.db = sqlite3.connect(str(path), timeout=60, check_same_thread=False, factory=_SiraliBaglanti)
+        self.db.row_factory = sqlite3.Row
 
     def q(self, sql, args=()):
         with self.db.kilit:

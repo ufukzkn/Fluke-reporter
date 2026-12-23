@@ -265,7 +265,7 @@ def _cakisma(oge, hedef, dur=None):
             icerik[y], adlar[y] = {}, set()
             try:
                 for e in os.scandir(hedef / y):
-                    if e.is_file():
+                    if e.is_file() and not e.name.endswith('.yaziliyor'):   # yarıda kalan kopyanın artığı çekim sayılmaz: 'zaten var' denip atlanıyordu (23.12.2026)
                         z = e.stat(); icerik[y].setdefault(z.st_size, []).append((e.path, True, z.st_mtime)); adlar[y].add(e.name.casefold())
             except OSError:
                 pass
@@ -390,7 +390,7 @@ def yerlestir(ogeler, kod, L, arsiv=None):
             raise ValueError(f'{kod_yaz(t)} kodundan bölge net çıkmıyor; dosyayı elle taşıyın.')
         r['yer'] = yer; d = Path(kok) / yer; os.makedirs(tr.uzun(d), exist_ok=True)
         for o in (o for o in ogeler if o['kok'] == kok):
-            p = Path(o['yol']); var = {x.name.casefold(): x for x in d.iterdir() if x.is_file()}
+            p = Path(o['yol']); var = {x.name.casefold(): x for x in d.iterdir() if x.is_file() and x.suffix != '.yaziliyor'}
             try:
                 b = p.stat().st_size
                 if any(x.stat().st_size == b and _ozet(x) == _ozet(p) for x in var.values()):

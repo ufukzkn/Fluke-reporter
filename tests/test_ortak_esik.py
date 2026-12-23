@@ -84,6 +84,11 @@ class Islem(Esik):
         self.assertEqual([(t['ad'], t['fark']) for t in self.st.esik_tablolar()['tablolar']], [(self.ae.VARSAYILAN, 0), ('Yaz dönemi', 1)])
         self.assertIn('hata', self.st.esik_tablo('sil', self.ae.VARSAYILAN)); self.st.esik_tablo('sil', 'Yaz dönemi'); self.assertIn('hata', self.st.esik_tablo('uygula', 'Yaz dönemi'))
 
+    def test_bozuk_esik_dosyasi_kaydetle_onarilir(self):
+        """Bozuk dosya varsayılan okunur; kullanıcı değer değiştirmeden Kaydet'e basınca da üretim yeniden açılır."""
+        for coz in (lambda: self.st.esik_kaydet({**oe.yerel(), '_kendi': True}), lambda: self.st.esik_tablo('uygula', self.ae.VARSAYILAN)):
+            ri.ESIK_KULLANICI.write_bytes(bytes(200)); self.assertRaises(SystemExit, ri.esik_denetle); self.assertNotIn('hata', coz()); ri.esik_denetle()
+
     def test_bozuk_tablo_dosyasi_ezilmez(self):
         ri.ESIK_TABLOLAR.write_text('{', encoding='utf-8'); self.assertIn('hata', self.st.esik_tablo('kaydet', 'x')); self.assertEqual(ri.ESIK_TABLOLAR.read_text(encoding='utf-8'), '{')
 
