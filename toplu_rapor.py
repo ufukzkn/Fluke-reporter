@@ -569,6 +569,19 @@ def sinir_asan(es, max_mb):
     return any(x.get('mb', 0) > max_mb * SINIR_PAYI and x.get('pano', 1) > 1 and x.get('max_mb', float('inf')) > max_mb for x in es)
 
 
+class DizinHatasi(OSError):
+    """Ortak rapor listesi okunamadı; metni kullanıcıya gösterilir."""
+
+
+def hata_kodu(ex):
+    if isinstance(ex, ValueError):
+        return 'dosya bozuk'
+    return f'Windows hata kodu {ex.winerror}' if getattr(ex, 'winerror', None) else f'hata kodu {ex.errno}' if ex.errno else str(ex)
+
+
+DIZIN_YEDEK = '_dizin.yedek.json'   # her birleştirmede asıl listeden önce yazılır: liste yarım kalırsa kayıtlar kaybolmadan onarılır
+
+
 def dizin_oku(hedef):
     """Ortak _dizin.json. Yoksa []. Okunamazsa (ağ kesintisi, başka bilgisayar o an yazıyor) birkaç kez dener, olmazsa OSError:
     okunamayan dizin "boş" sayılırsa birleştirmede bütün eski kayıtlar silinir (15.12.2026: ağda 45 rapor → 1 rapor)."""
@@ -578,9 +591,11 @@ def dizin_oku(hedef):
             return json.loads(f.read_text(encoding='utf-8'))
         except FileNotFoundError:
             return []
-        except (OSError, ValueError):
-            time.sleep(0.5)
-    raise OSError(f'ortak rapor dizini okunamadı: {f}')
+        except (OSError, ValueError) as ex:
+            son = ex; time.sleep(0.5)
+    if isinstance(son, ValueError) and isinstance(y := json_oku(sis(hedef) / DIZIN_YEDEK), list):   # dosya bozuk, ağ değil: son sağlam kopya; ilk birleştirme asıl dosyayı da onarır
+        return y
+    raise DizinHatasi(f'Rapor listesi okunamadı ({hata_kodu(son)}): {f}')
 
 
 def var_mi(f):   # dosya gerçekten yok mu? (ağ hatasında "yok" denmez: kayıt silinmesin)
@@ -682,7 +697,8 @@ def dizin_birlestir(hedef, kayitlar):
             return None
         islenen = {birim_of(x) for x in kayitlar}
         yeni = [x for x in eski if birim_of(x) not in islenen and var_mi(hedef / x['yol'])] + list(kayitlar)
-        yaz_atomik(sis(hedef) / '_dizin.json', json.dumps(yeni, ensure_ascii=False, indent=1))
+        for ad in (DIZIN_YEDEK, '_dizin.json'):
+            yaz_atomik(sis(hedef) / ad, json.dumps(yeni, ensure_ascii=False, indent=1))
         return yeni
     finally:
         if aldim:   # yalnız kendi aldığı kilidi siler (60 sn bekleyip alamadıysa başkasınınkine dokunmaz)
@@ -892,7 +908,7 @@ def main():
                     pass
     threading.Thread(target=nabiz, daemon=True).start()
     try:
-        eski_dizin = json.loads((sis(hedef) / '_dizin.json').read_text(encoding='utf-8'))
+        eski_dizin = dizin_oku(hedef)
     except Exception:  # noqa: BLE001
         eski_dizin = []
     # arayüzün "Duraklat" isteği: yeni birim başlamaz, sürenler önbelleğe yazıp çıkar. Bilgisayara özel: ortak klasörde

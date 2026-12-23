@@ -106,7 +106,7 @@ class Dizin(Ortak):
     def test_birlestir(self):
         a, b, c = self.kayit('G/A'), self.kayit('G/B'), self.kayit('G/C', dosya=False); self.dizin(a, b, c); y = self.kayit('G/B', 'yeni', zaman=200)
         self.assertEqual(tr.dizin_birlestir(self.h, [y]), [a, y]); self.assertEqual(tr.dizin_oku(self.h), [a, y])   # öteki klasör korunur, dosyası silinmiş kayıt atılır
-        self.assertEqual([p.name for p in tr.sis(self.h).iterdir()], ['_dizin.json']); self.assertEqual(tr.KISA_KILITLER, set())
+        self.assertEqual(sorted(p.name for p in tr.sis(self.h).iterdir()), ['_dizin.json', '_dizin.yedek.json']); self.assertEqual(tr.KISA_KILITLER, set())
 
     def test_okunamazsa_dokunmaz(self):   # ağda 45 rapor → 1 rapor olmuştu
         f = yaz(tr.sis(self.h) / '_dizin.json', '[{"yol": '); self.assertRaises(OSError, tr.dizin_oku, self.h); self.assertIsNone(tr.dizin_birlestir(self.h, [self.kayit('G/B')]))
@@ -308,6 +308,20 @@ class BastanSona(Ortak):
         ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); oldu[0] = False
         self.assertEqual(calistir(), [A, A]); self.assertIn('PDF yazılamadı', self.y); self.assertEqual((f.read_bytes(), tr.dizin_oku(self.h)), once); self.temiz()
         oldu[0] = True; self.assertEqual(calistir(), [A]); self.assertNotEqual(f.read_bytes(), once[0]); self.assertNotEqual(tr.dizin_oku(self.h)[0]['oi'], once[1][0]['oi'])
+
+    def test_bozulan_liste_yedekten_onarilir(self):
+        """Yarım kalan liste kayıt kaybettirmez: klasörler yeniden üretilmez, ilk üretim listeyi onarır. Ağ hatasında yedeğe dönülmez."""
+        self.calistir(); once = tr.dizin_oku(self.h); f = tr.sis(self.h) / '_dizin.json'; self.yama(tr.time, 'sleep', lambda s, asil=time.sleep: asil(min(s, .01)))
+        for bozuk in (b'', b'[{"yol": ', bytes(500)):
+            f.write_bytes(bozuk); self.assertEqual(tr.dizin_oku(self.h), once); self.assertEqual(self.calistir(), [])
+        f.write_bytes(b'[{'); ortak.is2_yap(self.a / B / 'Ü3-91001/IR_90019.IS2', ek='q'); self.assertEqual(self.calistir(), [B])
+        d = json.loads(f.read_text(encoding='utf-8')); self.assertEqual({x['birim']: x['cekim'] for x in d}, {A: 3, B: 2}); self.assertEqual([x for x in d if x['birim'] == A], [x for x in once if x['birim'] == A])
+        asil = pathlib.Path.read_text
+        def ag(p, *a, **k):
+            if p.name == '_dizin.json':
+                raise OSError(5, 'ağ')
+            return asil(p, *a, **k)
+        self.yama(pathlib.Path, 'read_text', ag); self.assertRaises(tr.DizinHatasi, tr.dizin_oku, self.h)
 
     def test_acilamayan_cekimle_eksik_rapor_yayimlanmaz(self):
         self.calistir(); once = self.raporlar(), tr.dizin_oku(self.h); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z'); asil = fr.tp.read_capture; kapali = [1]

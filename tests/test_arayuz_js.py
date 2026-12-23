@@ -16,7 +16,7 @@ SIRA = ('esc', 'uniq', 'opts', 'qs', 'pdfu', 'TRC', 'sirala', 'ckAyir', 'trDuz',
 
 def tanim(ad):
     """İşlevin / sabitin satırları: tanım satırından, node'un kabul ettiği ilk tam ifadeye dek."""
-    L = HTML.splitlines(); i = next((n for n, x in enumerate(L) if re.match(rf'(function {ad}\(|const {ad}=)', x)), None)
+    L = HTML.splitlines(); i = next((n for n, x in enumerate(L) if re.match(rf'((?:async )?function {ad}\(|const {ad}=)', x)), None)
     if i is None:
         raise AssertionError(f'arayuz.html içinde {ad} bulunamadı')
     son = next((n for n in range(i + 1, len(L)) if re.match(r'(function|const|let|var|async|/\*|//|document|window|\$|</script)', L[n])), len(L))
@@ -51,6 +51,11 @@ class Saf(Node):
         self.assertEqual(self.js("gunTr('2026-07-01 10:05:09')", "gunTr('2026-07-01')", "gunTr('01.07.2026')", 'gunTr(null)'), ['01.07.2026 10:05', '01.07.2026', '01.07.2026', ''])
         self.assertEqual(self.js("tarAra('a','b')", "tarAra('b','a')", "tarAra('a','c')", on="V.a={value:'2026-01-02'};V.b={value:'2026-03-04'};V.c={value:''};"), [{'bas': '2026-01-02', 'bit': '2026-03-04'}] * 2 + [{'bas': '2026-01-02', 'bit': ''}])
         self.assertEqual(self.js('sure(null)', 'sure(0)', 'sure(59.4)', 'sure(60)', 'sure(3599)', 'sure(3900)', 'dkYaz(89)', 'dkYaz(90)', 'dkYaz(9000)'), ['—', '0 sn', '59 sn', '1 dk', '1 sa 00 dk', '1 sa 05 dk', '89 sn önce', '2 dk önce', '2,5 sa önce'])
+
+    def test_yakinlastirma_elle_yazilir(self):
+        kod = tanim('zumYaz').replace('async function', 'function').replace('await ', '') + """
+let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999','3','abc','-5','100,4'].map(v=>{m='';const e={value:v};zumYaz(e);return [e.value,!!m]})"""
+        self.assertEqual(self.calistir(kod), [[130, False], [90, False], [500, True], [25, True], [25, True], [25, True], [100, False]])
 
     def test_kacis_ve_adres(self):
         self.assertEqual(self.js('''esc(`<a href="x">&'`)''', 'esc(null)', 'esc(0)', "qs({a:'',b:null,c:0,d:'ü &'})", "pdfu('A/B ü')", "opts(['<x>','y'],'Hepsi','y')", "uniq(['ş','s','','z',null,'s','ç'])"),

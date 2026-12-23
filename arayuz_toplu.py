@@ -44,11 +44,11 @@ class TopluUretim:
             try:   # sayılar her zaman diskteki ortak dizinden (bütün raporlar); ağda o an okunamazsa son okunan kullanılır
                 try:
                     dz = tr.dizin_oku(d); self._dz_son = {**getattr(self, '_dz_son', {}), mod: (str(d), dz)}
-                except OSError:
+                except OSError as ex:
                     o = getattr(self, '_dz_son', {}).get(mod)
                     if not o or o[0] != str(d):
-                        raise
-                    dz = o[1]; r['dizin_eski'] = True
+                        r['dizin_hata'] = str(ex); raise
+                    dz = o[1]; r['dizin_eski'] = True; r['dizin_hata'] = str(ex)
                 if not dz and not (tr.sis(d) / '_dizin.json').exists():
                     raise FileNotFoundError
                 r['sonlar'] = [{'yol': x['yol'], 'ad': x['yol'].rsplit('/', 1)[-1], 'birim': x.get('birim', '')}
@@ -187,7 +187,7 @@ class TopluUretim:
         (20.12.2026 şirket PC günlüğü)."""
         if mod not in self.TOPLU:
             return {'birimler': []}
-        self._eks_th = getattr(self, '_eks_th', {}); self._eks_son = getattr(self, '_eks_son', {})
+        self._eks_th = getattr(self, '_eks_th', {}); self._eks_son = getattr(self, '_eks_son', {}); self._eks_hata = getattr(self, '_eks_hata', {})
         th = self._eks_th.get(mod)
         if mod in self._eks_son and th is not None and not th.is_alive() and self._mod_calisiyor(mod):
             # o tür üretilirken her klasör bitince dizin değişir ve hesap baştan başlardı: üretim boyunca ağ sürekli taranıyordu
@@ -196,15 +196,16 @@ class TopluUretim:
         if th is None or not th.is_alive():
             def is_():
                 try:
-                    self._eks_son[mod] = self._toplu_eksik_hesap(mod)
+                    self._eks_son[mod] = self._toplu_eksik_hesap(mod); self._eks_hata.pop(mod, None)
                 except Exception as e:  # noqa: BLE001
+                    self._eks_hata[mod] = str(e) if isinstance(e, tr.DizinHatasi) else f'Klasörler denetlenemedi ({tr.hata_kodu(e) if isinstance(e, OSError) else repr(e)})'
                     yavas_kaydet(f'HATA eksik hesabı {mod}: {e}')
             th = threading.Thread(target=is_, daemon=True, name=f'eksik_{mod}'); th.start(); self._eks_th[mod] = th
         th.join(bekle)
-        son = self._eks_son.get(mod)
+        son = self._eks_son.get(mod); h = self._eks_hata.get(mod); ek = {'hata': h} if h else {}   # hata sürekli "hesaplanıyor" görünmesin
         if son is None:
-            return {'birimler': [], 'hesaplaniyor': True}
-        return {**son, 'hesaplaniyor': th.is_alive()}
+            return {'birimler': [], 'hesaplaniyor': not h, **ek}
+        return {**son, 'hesaplaniyor': th.is_alive(), **ek}
 
     def _mod_calisiyor(self, mod):
         T = self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else None

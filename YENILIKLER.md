@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.15 — 23.12.2026
+
+- Yakınlaştırma yüzdesine basınca küçük bir pencere açılır: azalt, artır, elle yaz ya da "Zoom'u sıfırla". Ayarlar › Görünüm'de de elle yazılabilir (25–500).
+- Eşikler sayfasında kaydetmeden çıkarken sorulur. Sayfa kendiliğinden yenilenince de yazdığınız değerler silinmez.
+- Arşiv raporu, güncel olmayan klasörleri nedenine göre ayırır: kaçında çekim yeni ya da değişmiş, kaçı eski eşik ya da sürümle üretilmiş.
+- Ortak klasördeki rapor listesi yarım yazılıp bozulursa son sağlam kopyasından kendini onarır; klasörler baştan üretilmez.
+- Rapor listesi okunamazsa "hesaplanıyor" ya da "Henüz üretilmedi" yerine hata ve varsa Windows hata kodu yazılır.
+
 ## 1.7.14 — 23.12.2026
 
 - Üretim sırasında açılamayan ya da analiz edilemeyen (dosya başka programda açık, ağ koptu, ekran kartı hata verdi) çekim varsa rapor güncel sayılmaz ve hangi çekim olduğu yazılır; sonraki üretim tamamlar. Arşiv raporunda klasör hatalı görünür, eski rapor yerinde kalır. Önceden rapor o çekim olmadan güncel sayılabiliyordu.
