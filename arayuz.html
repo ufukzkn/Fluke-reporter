@@ -67,6 +67,9 @@ h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}h2{font-size:16px;margin:
 .kv-say{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}.kv-say b{font-size:18px;display:block}.kv-say span{font-size:11.5px;color:var(--mut)}
 .kv-agac{margin:0;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace}
 .kv-h3{font-size:15px;margin:18px 0 4px}.kv-not{margin-top:14px;padding:10px 14px;border-radius:8px;background:var(--note);border:1px solid var(--note-b);color:var(--note-ink);line-height:1.5;max-width:90ch}
+.kv section{scroll-margin-top:34px}.kv-akis{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.kv-akis a{display:grid;gap:6px;align-content:start;height:100%;box-sizing:border-box;padding:12px 14px;color:var(--ink);text-decoration:none;line-height:1.45}.kv-akis a:hover{border-color:var(--acc)}.kv-akis svg{width:44px;height:44px;color:var(--acc)}
+.kv-svg{display:block;width:100%;height:auto}.kv-svg text{font:600 12px inherit;fill:var(--ink)}.kv-svg .m{fill:var(--mut);font-weight:400}
+@media(prefers-reduced-motion:no-preference){.kv-otur{animation:kvOtur 6s ease-in-out infinite}@keyframes kvOtur{0%,12%{transform:translate(26px,-14px)}45%,100%{transform:none}}}
 .kv-sev{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0}.kv-sev .card{padding:10px 12px;display:flex;gap:10px;align-items:center}
 .lead{color:var(--mut);margin:0 0 12px;max-width:80ch}
 .kl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;margin-bottom:12px}.kl-k{padding:14px 16px;min-width:0;margin-bottom:12px}.kl-g .kl-k{margin:0}.kl-k h2{margin:0 0 8px;font-size:16px;display:flex;gap:8px;align-items:center}.kl-k p{margin:0 0 10px}
@@ -1581,11 +1584,29 @@ function kilavuz(){
 │  └─ ADP-Kompanzasyon … (büyük alanlar "Part 1, Part 2…" diye bölünür)
 └─ Tam tarama
    └─ (aynı düzen, modelli raporlar)</pre>`);
+ const cz=ic=>`<svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ic}</svg>`;
+ const akis=[['kv-5','Çek','Panonun karekodunu okutup termal çekimi yapın.',cz('<path d="M8 15h7l3-5h8l3 5h7v20H8z"/><circle cx="22" cy="24" r="6"/>')],
+  ['kv-5','Klasörle','<b>Pano listeleri › IS2 klasörle</b> dosyaları pano koduna göre yerleştirir.',cz('<path d="M5 12h12l4 5h18v19H5z"/><path d="M22 21v9m-4-4 4 4 4-4"/>')],
+  ['kv-2','Üret','<b>Arşiv raporu</b>: önce hızlı, sonra tam tarama.',cz('<circle cx="22" cy="22" r="15"/><path d="m18 15 11 7-11 7z"/>')],
+  ['kv-i','İncele','<b>Bulgular</b>: Acil olanlardan başlayın, yanlışları işaretleyin.',cz('<circle cx="19" cy="19" r="11"/><path d="m27 27 11 11M19 14v6m0 4v.1"/>')],
+  ['kv-3','Paylaş','PDF ve Excel ortak <b>RAPORLAR</b> klasöründedir.',cz('<path d="M11 5h16l7 7v27H11z"/><path d="M27 5v7h7M17 22h11M17 29h11"/>')]];
+ const kutu=(x,y,w,h,n,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="none" stroke="${c||'var(--acc)'}" stroke-width="2.5"/><text x="${x+5}" y="${y+14}" style="fill:${c||'var(--acc)'}">${n}</text>`;
+ const s6=sekil('Şekil 6 · Çekim sayfası: aynı numara iki görüntüde de aynı elemandır',`<svg class="kv-svg" viewBox="0 0 440 190" role="img" aria-label="Solda fotoğraf, sağda termal görüntü; iki yanda aynı numaralı kutular">
+   <rect x="2" y="24" width="210" height="140" rx="6" fill="var(--surf)" stroke="var(--line2)"/><rect x="228" y="24" width="210" height="140" rx="6" fill="#241044"/><text x="2" y="15">Fotoğraf</text><text x="228" y="15">Termal</text>
+   <ellipse cx="398" cy="112" rx="24" ry="38" fill="#f2801e" opacity=".55"/><ellipse cx="398" cy="118" rx="12" ry="20" fill="#ffd54a"/>
+   ${[0,226].map(d=>kutu(22+d,70,40,70,1,d?'#7fb8e6':'')+kutu(82+d,70,40,70,2,d?'#7fb8e6':'')+kutu(150+d,70,44,76,3,d?'#ff6b6b':SC.Acil)).join('')}
+   <text x="352" y="50" style="fill:#fff">S1 · 70,4 °C</text><text class="m" x="2" y="183">İmleci gezdirin: o noktanın sıcaklığı yazar.</text></svg>`);
+ const s7=sekil('Şekil 7 · Hizalama: termal görüntünün çizgileri (kırmızı) fotoğrafın çizgilerine oturtulur',`<svg class="kv-svg" viewBox="0 0 440 150" role="img" aria-label="Kırmızı çizgiler gri çizgilerin üstüne kayar" fill="none" stroke-width="3">
+   ${[['','var(--mut)',5],['kv-otur',SC.Acil,2.5]].map(([k,c,w])=>`<g class="${k}" stroke="${c}" stroke-width="${w}"><rect x="90" y="24" width="260" height="110" rx="4"/><path d="M90 58h260"/>${[120,180,240,300].map(x=>`<rect x="${x}" y="74" width="30" height="44" rx="3"/>`).join('')}</g>`).join('')}</svg>`);
+ const s8=sekil('Şekil 8 · Örnek: kondansatörün varsayılan sınırları (güncel değerler Eşikler sekmesindedir)',`<svg class="kv-svg" viewBox="0 0 440 86" role="img" aria-label="Kondansatör: 50 derece İzle, 55 Öncelikli, 65 Acil">
+   ${[[0,220,'var(--line2)','Normal','var(--ink)'],[220,57,SC['İzle'],'İzle','#fff'],[277,73,SC['Öncelikli'],'Öncelikli','#fff'],[350,88,SC.Acil,'Acil','#fff']].map(([x,w,c,t,y])=>`<rect x="${x}" y="34" width="${w-2}" height="26" rx="3" fill="${c}"/><text x="${x+w/2}" y="51" text-anchor="middle" style="fill:${y}">${t}</text>`).join('')}
+   ${[[220,50],[277,55],[350,65]].map(([x,t])=>`<text class="m" x="${x}" y="77" text-anchor="middle">${t} °C</text>`).join('')}<path d="M385 20l8 12 8-12z" fill="var(--ink)"/><text x="393" y="15" text-anchor="middle">70 °C</text></svg>`);
  $('#main').innerHTML=`<div class="kv">
  <h1>Nasıl kullanılır</h1>
  <p class="lead">ThermalReporter, termal kamera çekimlerinden (IS2) her alan için PDF ve Excel raporu üretir. Günlük kullanımda tek sekme yeter: <b>Arşiv raporu</b>. Ana sayfaya (bulgu özeti) üstteki <b>ThermalReporter</b> yazısına tıklayarak dönülür.</p>
  <div class="note ar-not"><b>Önemli: Arşiv raporu en az bir tur çalıştırılmalı ve arşiv güncel tutulmalı.</b> Arşive yeni çekim geldiyse Arşiv raporu sekmesinde bir tur <b>Hızlı tarama + tam tarama, sırayla</b> çalıştırın. Ana sayfadaki özet, Bulgular ve ortak klasördeki raporlar bu tura göre güncellenir. Program açılışta arşivi tarar; raporu güncel olmayan klasör görürse üstte yeşil bir uyarıyla buraya yönlendirir.</div>
- <nav class="kv-ic">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-r','Tek rapor: Rapor üret'],['kv-4','4 · Raporu okuyun'],['kv-n','Sorun işaretleme ve notlar'],['kv-5','5 · Yeni çekimler gelince: Güncelle'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler'],['kv-8','Eşikler: seviye nasıl belirlenir']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
+ <ol class="kv-akis" aria-label="Baştan sona iş akışı">${akis.map(([i,b,m,c],n)=>`<li><a class="card" href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${c}<span>${num(n+1)} <b>${b}</b></span><span class="sub">${m}</span></a></li>`).join('')}</ol>
+ <nav class="kv-ic" style="margin-top:14px">${[['kv-1','1 · Görüntü klasörünü seçin'],['kv-2','2 · Raporları üretin'],['kv-3','3 · Raporları bulun'],['kv-r','Tek rapor: Rapor üret'],['kv-4','4 · Raporu okuyun'],['kv-i','Bir çekimi inceleyin'],['kv-n','Sorun işaretleme ve notlar'],['kv-5','5 · Yeni çekimler gelince: Güncelle'],['kv-6','6 · Bir sorun olursa'],['kv-7','Diğer sekmeler'],['kv-8','Eşikler: seviye nasıl belirlenir'],['kv-p','Program arkada ne yapar']].map(([i,t])=>`<a href="javascript:void 0" onclick="document.getElementById('${i}').scrollIntoView({behavior:'smooth'})">${t}</a>`).join('')}</nav>
 
  <section id="kv-1"><h2>1 · Görüntü klasörünü seçin (bir kez)</h2>
  <div class="kv-g"><ol class="kv-ad">
@@ -1635,6 +1656,22 @@ function kilavuz(){
  <div class="kv-sev">${[['Acil','hemen müdahale'],['Öncelikli','ilk planlı duruşta'],['İzle','sonraki bakımda kontrol']].map(([s,t])=>`<div class="card"><span class="pill" style="background:${SC[s]}">${s}</span><span>${t}</span></div>`).join('')}</div>
  <p class="sub">Sınırlar <b>Eşikler</b> sekmesindedir. Ölçümü güvenilir olmayan çekimlerde (ör. kamera kalibrasyon anında kaydetmişse) raporda "doğrulanmadı" yazar ve o çekime seviye verilmez; böyle çekimlere fotoğraftan bakılmalıdır.</p></section>
 
+ <section id="kv-i"><h2>Bir çekimi inceleyin</h2>
+ <div class="kv-g"><ol class="kv-ad">
+ ${adim(1,'Bulgular sekmesinde çekimi açın.','<b>Çekimler</b> fotoğraf fotoğraf, <b>Bulgu listesi</b> bulgu bulgu listeler. Satıra tıklayınca çekim sayfası açılır; <b>Önceki / Sonraki</b> ya da ← → tuşlarıyla gezilir, <b>Geri</b> listede kaldığınız yere döner.')}
+ ${adim(2,'Kutuları karşılaştırın.','Solda fotoğraf, sağda termal görüntü durur; aynı numara aynı elemandır. İmleci gezdirince o noktanın sıcaklığı yazar.')}
+ ${adim(3,'Bulguyu onaylayın ya da işaretleyin.','Aşağıdaki tabloda seviye ve gerekçe yazar. Yanlışsa satırındaki düğmeyle işaretleyin (sonraki bölüm).')}
+ </ol>${s6}</div>
+ <div class="tbl"><table><tr><th>Düğme</th><th>Ne gösterir</th></tr>
+ <tr><td><b>Tespitler</b>, <b>Numaralar</b></td><td>Modelin tanıdığı elemanların kutuları ve numaraları</td></tr>
+ <tr><td><b>Sıcak noktalar</b>, <b>Tüm tepeler</b></td><td>Sınırı aşan noktalar (S1, S2…); istenirse bütün sıcak tepeler (P1, P2…)</td></tr>
+ <tr><td><b>Aydınlat</b></td><td>Karanlık fotoğrafı açar; yalnız ekranda, analiz değişmez</td></tr>
+ <tr><td><b>Termali fotoğrafta göster</b></td><td>Termal görüntüyü fotoğrafın üstüne saydam koyar; saydamlığı çubukla ayarlanır</td></tr>
+ <tr><td><b>Hizalama kenarları</b></td><td>Fotoğrafın çizgilerini termalin üstünde yeşil çizer; şekillerle örtüşüyorsa hizalama doğrudur</td></tr>
+ <tr><td><b>Palet</b></td><td>Termal görüntünün renkleri: Rapor, Fluke ya da Gri</td></tr>
+ <tr><td><b>panosu yanlış mı?</b></td><td>Çekim başka panonunsa doğru kodu yazın; dosya değişmez, listeler ve sonraki raporlar düzelir</td></tr></table></div>
+ <p class="sub">Başlığın altındaki <b>kabul / belirsiz / uyumsuz</b> rozeti, fotoğrafla termalin örtüşüp örtüşmediğini söyler. Kabul değilse sıcaklığı elemana değil noktaya göre değerlendirin.</p></section>
+
  <section id="kv-n"><h2>Sorun işaretleme ve notlar</h2>
  <p><b>Bulgular › Çekimler</b>'de bir çekimi açın. Yanlış görünen bulgunun satırındaki düğmeye basın: <b>yanlış alarm</b>, <b>pano dışı</b>, <b>yansıma</b> ya da <b>sıcaklık?</b>. Başka bir sorun için sayfadaki <b>Sorun işaretle</b> bölümünü kullanın.</p>
  <p>Modelin görmediği bir eleman için <b>Eksik kutu çiz</b> ile fotoğrafta yerini gösterin, <b>Eleman türü</b>nü seçip kaydedin. Sıcak nokta belliyse satırındaki <b>eleman eksik</b> düğmesi yeter. Eleman hemen çekime eklenir, yakınındaki sıcak nokta ona bağlanır ve Bulgu listesi’nde türüyle bulunur. Hazır arşiv raporunu yenilemek için <b>Toparla</b>’ya basın; tekil raporu yeniden üretmeniz yeter. Notu <b>çözüldü</b> yaparsanız eleman kalkar.</p>
@@ -1653,9 +1690,10 @@ function kilavuz(){
  <section id="kv-5"><h2>5 · Yeni çekimler gelince: Güncelle</h2>
  <p>Aynı arşive yeni fotoğraflar eklendiğinde raporları baştan üretmeniz gerekmez; <b>Güncelle</b> yalnız değişen klasörlerin raporlarını yeniler.</p>
  <ol class="kv-ad">
- ${adim(1,'Kameradaki IS2 dosyalarını her zamanki gibi arşivdeki pano klasörlerine kopyalayın.','Klasör düzeni: fabrika › alan › pano kodu.')}
- ${adim(2,'Programda Arşiv raporu sekmesine girin.','Kartların üstünde kaç klasörün güncel olmadığı ve nedeni yazar (ör. "3 klasör güncel değil · yeni çekim"). Program açılışta arşivi tarar ve yeni çekim görürse üstte uyarır; gerekirse sağ üstteki ↻ ile elle taratın.')}
- ${adim(3,'Kartlardaki Güncelle’ye ya da "Hızlı tarama + tam tarama, sırayla"ya basın.','Yalnız yeni ya da değişen klasörlerin raporları yenilenir, diğerlerine dokunulmaz; çoğu zaman birkaç dakika sürer. Önceki analizler saklandığı için eski çekimler yeniden analiz edilmez.')}
+ ${adim(1,'Kameradaki IS2 dosyalarını arşive yerleştirin.','Kolay yol <b>Pano listeleri › IS2 klasörle</b>: <b>Klasör ekle…</b> ile dosyaları, <b>Çıktı klasörü seç…</b> ile arşivi gösterin, <b>Önizle</b>’ye, sonra <b>… dosyayı kopyala</b>’ya basın. Program dosyanın içindeki pano kodunu okur; aynısı olan dosyayı atlar, hiçbir dosyanın üstüne yazmaz. İsterseniz dosyaları pano klasörlerine kendiniz de kopyalayabilirsiniz (fabrika › alan › pano kodu).')}
+ ${adim(2,'Panosu anlaşılamayanlara bakın.','Bunlar <b>00-KARAR VERİLEMEYENLER</b> klasörüne konur ve aynı sayfada fotoğraflarıyla listelenir; pano kodunu yazınca yerine taşınır.')}
+ ${adim(3,'Programda Arşiv raporu sekmesine girin.','Kartların üstünde kaç klasörün güncel olmadığı ve nedeni yazar (ör. "3 klasör güncel değil · yeni çekim"). Program açılışta arşivi tarar ve yeni çekim görürse üstte uyarır; gerekirse sağ üstteki ↻ ile elle taratın.')}
+ ${adim(4,'Kartlardaki Güncelle’ye ya da "Hızlı tarama + tam tarama, sırayla"ya basın.','Yalnız yeni ya da değişen klasörlerin raporları yenilenir, diğerlerine dokunulmaz; çoğu zaman birkaç dakika sürer. Önceki analizler saklandığı için eski çekimler yeniden analiz edilmez.')}
  </ol>
  <p class="sub">Eşikler değişirse ya da program yeni bir rapor sürümüyle güncellenirse ilgili klasörler de "güncel değil" görünür; Güncelle bunları da yeniler.</p></section>
 
@@ -1669,15 +1707,31 @@ function kilavuz(){
  <tr><td>Başka bir tuhaflık</td><td><b>Ayarlar › Bakım ve teşhis › Günlükleri geliştiriciye gönder</b>. Kişisel bilgi maskelenir.</td></tr></table></div></section>
 
  <section id="kv-7"><h2>Diğer sekmeler</h2>
- <div class="kv-sev" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['Ana sayfa (ThermalReporter)','Bütün arşivde acil, öncelikli, izle sayıları; en sıcak noktalar; grup › alan ağacı, sayıya tıklayınca Bulgular.'],['Bulgular','Çekim çekim ya da bulgu bulgu liste; filtreleyip tek çekimi inceleyebilirsiniz.'],['Raporlar','Tek pano ya da seçili klasörler için ayrı rapor üretmek ve işleri izlemek.'],['Eşikler','Eleman türlerine göre sıcaklık sınırları (değiştirmek için Düzenle).'],['Ayarlar','Güncelleme, klasörler, PDF/Excel seçenekleri, kendiliğinden onay ve toparla, bakım.']].map(([a,b])=>`<div class="card" style="display:block"><b>${a}</b><div class="sub" style="margin-top:4px">${b}</div></div>`).join('')}</div></section>
+ <div class="kv-sev" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['Ana sayfa (ThermalReporter)','Bütün arşivde acil, öncelikli, izle sayıları; en sıcak noktalar; grup › alan ağacı, sayıya tıklayınca Bulgular.'],['Bulgular','<b>Çekimler</b>: fotoğraf fotoğraf. <b>Bulgu listesi</b>: bulgu bulgu, filtreli. <b>Eleman envanteri</b>: hangi elemandan kaç tane, fotoğraflı (tahmindir). <b>Notlar</b>: işaretledikleriniz.'],['Pano listeleri','<b>Pano listesi</b>: Excel’deki bütün panolar, karekodları ve çekim sayıları. <b>Belirsizleri ayıkla</b>: panosu belli olmayan çekimler. <b>IS2 klasörle</b>: dağınık dosyaları yerleştirir.'],['Raporlar','Tek pano ya da seçili klasörler için ayrı rapor üretmek ve işleri izlemek.'],['Eşikler','Eleman türlerine göre sıcaklık sınırları (değiştirmek için Düzenle); ortak klasörle eşitlik ve kayıtlı tablolar.'],['Ayarlar','Güncelleme, klasörler, PDF/Excel seçenekleri, kendiliğinden onay ve toparla, bakım.']].map(([a,b])=>`<div class="card" style="display:block"><b>${a}</b><div class="sub" style="margin-top:4px">${b}</div></div>`).join('')}</div></section>
 
  <section id="kv-8"><h2>Eşikler: seviye nasıl belirlenir</h2>
  <p>Her bulgunun seviyesi üç ölçütün <b>en kötüsüdür</b>. Sayılar <b>Eşikler</b> sekmesindeki tablodan gelir; tablo değişirse raporlar Güncelle ile yeniden üretilir.</p>
+ <div style="max-width:560px">${s8}</div>
  <div class="tbl"><table><tr><th>Ölçüt</th><th>Ne ölçer</th><th>En çok hangi seviyeyi verir</th></tr>
  <tr><td><b>Mutlak sıcaklık</b><div class="sub">İzle ≥ · Öncelikli ≥ · Acil ≥</div></td><td>Elemanın kendi sıcaklığı; her eleman türünün ayrı sınırı vardır (ör. kontaktör, sigorta, bara). Eleman tanınamazsa genel sınır kullanılır.</td><td>Acil (Acil yalnız buradan çıkar)</td></tr>
  <tr><td><b>Benzer / faz farkı</b></td><td>Aynı karedeki aynı türden elemanlara ya da aynı elemanın fazlarına (L1/L2/L3) göre fark. Aynı yükü taşıyanlardan biri belirgin sıcaksa gevşek bağlantı ya da dengesiz yük işaretidir.</td><td>Öncelikli</td></tr>
  <tr><td><b>Ortam farkı</b></td><td>Pano içinin tahmini sıcaklığına göre fark (kamera ortam havasını ölçmediği için karenin serin kısmından tahmin edilir).</td><td>Öncelikli</td></tr></table></div>
- <p class="sub">Mutlak sıcaklık türün İzle sınırının bile altındaysa farklardan gelen seviye bir kademe düşürülür; serin bir panodaki küçük farklar alarm üretmez. Hızlı taramada eleman tanınmadığı için genel sınırlar kullanılır. Tablo bakım ekibinin onayına kadar taslaktır; değiştirmek için Eşikler sekmesinde <b>Düzenle</b>’ye basın.</p></section>
+ <p class="sub">Mutlak sıcaklık türün İzle sınırının bile altındaysa farklardan gelen seviye bir kademe düşürülür; serin bir panodaki küçük farklar alarm üretmez. Hızlı taramada eleman tanınmadığı için genel sınırlar kullanılır. Tablo bakım ekibinin onayına kadar taslaktır; değiştirmek için Eşikler sekmesinde <b>Düzenle</b>’ye basın.</p>
+ <h3 class="kv-h3">Değiştirdiğiniz eşikler kimde geçerli olur</h3>
+ <div class="tbl"><table><tr><th>Düğme</th><th>Ne olur</th></tr>
+ <tr><td><b>Kaydet ve paylaş</b></td><td>Bu bilgisayara ve ortak klasöre yazılır; öteki bilgisayarlar farkı görür ve eşitleyebilir</td></tr>
+ <tr><td><b>Yalnız bu bilgisayara kaydet</b></td><td>Ortak klasöre yazılmaz; öteki bilgisayarlar etkilenmez. Aynı çekim orada başka seviyede çıkabilir</td></tr>
+ <tr><td><b>Ortaktakiyle eşitle</b></td><td>Ortak klasördeki değerleri bu bilgisayara alır (fark varken görünür)</td></tr>
+ <tr><td><b>Şimdiki değerleri adla kaydet</b></td><td>Tabloyu bir adla saklar (<b>Kayıtlı tablolar</b>); istediğiniz zaman geri dönersiniz</td></tr></table></div></section>
+
+ <section id="kv-p"><h2>Program arkada ne yapar</h2>
+ <div class="kv-g"><ol class="kv-ad">
+ ${adim(1,'Okur.','IS2 dosyasından fotoğrafı, her noktanın sıcaklığını ve pano kodunu alır.')}
+ ${adim(2,'Hizalar.','Fotoğraf ile termal görüntüyü çizgilerinden üst üste oturtur. Emin değilse zorlamaz; o çekimde elemana sıcaklık yazmaz.')}
+ ${adim(3,'Tanır.','Model fotoğraftaki elemanları bulur (kontaktör, sigorta, klemens…). Kendi panolarımızın işaretli fotoğraflarıyla eğitildi; yanılabilir. Akım trafosu ve yük ayırıcıda zayıftır.')}
+ ${adim(4,'Bağlar ve sınıflar.','Sıcak noktayı üstüne düştüğü elemana yazar. Seviyeyi model değil, Eşikler tablosu belirler.')}
+ </ol>${s7}</div>
+ <p class="sub">Hızlı tarama 2. ve 3. adımı atlar; bu yüzden daha kısa sürer, eleman adı vermez.</p></section>
  </div>`}
 
 /* ---------------- Eşikler */
