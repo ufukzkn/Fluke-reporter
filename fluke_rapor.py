@@ -483,7 +483,7 @@ def analyze(path, det, hazir=None):
     return _js(an), imgs
 
 
-NOKTA_SINIR = 24   # çekim başına sıcak nokta (24.12.2026'ya dek 8). Tek çekimli A4 sayfada görsellerin altına ≈26 bulgu satırı sığıyor (ölçüldü: satır ort. 5,3 mm)
+NOKTA_SINIR = 24   # çekim başına sıcak nokta (24.12.2026'ya dek 8). PDF'te İzle bulguları ayrıca yalnız sayfada kalan yere yazılır (sigmayan_izle)
 
 
 def classify(an):
@@ -830,6 +830,7 @@ table.gr th.sv{color:#fff}table.gr td.z{color:#c0c4cc}
 table.bt{table-layout:fixed;margin-top:4px}table.bt td{overflow:hidden}table.bt td.dis{background:#f3f4f6;color:#444}
 .foot{margin-top:auto;padding-top:4px;border-top:1px solid var(--line);font-size:10.5px;color:var(--mut)}
 details>summary{cursor:pointer;color:var(--mut);font-size:12.5px}
+@media screen{.pdfde{display:none}}
 @media (max-width:640px){.imgs{grid-template-columns:1fr}}
 @page{size:A4;margin:10mm 11mm}
 @media print{body{font-size:9.5pt}.wrap{padding:0;max-width:none}.noprint{display:none!important}h1{font-size:20pt}
@@ -841,13 +842,44 @@ details>summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 
 
 # Pano sayfaları: çekimler bulgu sayısına göre yerleştirilir (sayfada en çok 2 çekim). Yükseklikler mm, PDF ölçüsünden (A4, 10 mm
-# kenar, 9,5 pt): fotoğraf satırı 70 + başlık ≈ 12, bulgu tablosu başlığı 6 + satır başına ≈ 6 (gerekçe iki satıra kayabilir).
+# kenar, 9,5 pt): fotoğraf satırı 70 + başlık ≈ 12, bulgu tablosu başlığı 6 + satırlar (satir_yuk).
 SAYFA, SAYFA_ILK = 250, 228   # kullanılabilir yükseklik: bant + pano başlığı düşülmüş; ilk sayfada değerlendirme kutusu da var
 
 
-def shot_yuk(s):
-    n = len(s['findings'])
-    return 84 + (6 + 6 * n if n else 6) + (6 if any(map(disarida, s['findings'])) else 0) + (5 if s.get('notes') else 0)
+def satir_yuk(f):
+    """Bulgu satırının PDF'teki yüksekliği (mm, üstten yuvarlanmış): gerekçe ya da eleman adı alt satıra kayarsa artar."""
+    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), 1)
+
+
+def shot_yuk(s, fs=None):
+    """Çekimin sayfada tuttuğu yer. Yalnız Acil ve Öncelikli bulgular yer ayırır; İzle kalan boşluğa yazılır (kullanıcı kararı 24.12.2026)."""
+    fs = [f for f in s['findings'] if f['sev'] != 'İzle'] if fs is None else fs
+    return 84 + 6 + sum(map(satir_yuk, fs)) + (6 if any(map(disarida, fs)) else 0) + (6 if any(f['sev'] == 'İzle' for f in s['findings']) else 0) + (5 if s.get('notes') else 0) \
+        + (7 if s.get('hiza_yaklasik') or s.get('align', 'kabul') not in ('kabul', 'atlandi') else 0)   # uyarı, başlığı ikinci satıra taşırır
+
+
+def sigmayan_izle(grup, alan):
+    """PDF sayfasında yer kalmadığı için yazılmayan İzle bulguları: çekim başına kimlik kümesi. Sayfa hiçbir zaman İzle yüzünden uzamaz;
+    Acil/Öncelikli zaten taşırdıysa son sayfanın boşluğu da kullanılır. Yer, çekimlere sırayla ve en sıcaktan başlayarak verilir."""
+    kalan = alan - sum(map(shot_yuk, grup))
+    if -15 < kalan < 0:   # taşma kesin değil (yükseklikler üstten yuvarlanmış): İzle kendisi sayfa açmasın
+        kalan = 0
+    while kalan < 0:
+        kalan += SAYFA
+    bekle = [[f for f in s['findings'] if f['sev'] == 'İzle'] for s in grup]; dis = [any(disarida(f) for f in s['findings'] if f['sev'] != 'İzle') for s in grup]
+    while any(bekle):
+        yazildi = False
+        for i, L in enumerate(bekle):
+            if L:
+                y = satir_yuk(L[0]) + (6 if disarida(L[0]) and not dis[i] else 0)
+                if y <= kalan:
+                    kalan -= y; dis[i] = dis[i] or disarida(L[0]); L.pop(0); yazildi = True
+        if not yazildi:
+            break
+    for L in bekle:   # hepsi yazılınca "+ N İzle bulgusu daha" satırının yeri (6 mm) boşa çıkar
+        if L and not any(map(disarida, L)) and sum(map(satir_yuk, L)) <= kalan + 6:
+            kalan -= sum(map(satir_yuk, L)) - 6; L.clear()
+    return [set(map(id, L)) for L in bekle]
 
 
 def sayfala(ss):
@@ -1043,7 +1075,8 @@ def render_html(out, shots, meta, embed=True):
             yer = f'{e(g)} › {e(alan_adi(sec))}'
             ptitle = f'{e(pan)}{" · " + e(ad) if ad else ""}{" " + pill(ws) if ws else ""}'
             psub = f'{n} çekim · {cs}' + (f' · sayfa {pi + 1}/{len(sayfalar)}' if len(sayfalar) > 1 else '')
-            uzun = sum(map(shot_yuk, grup)) > (SAYFA_ILK if pi == 0 else SAYFA)   # tek çekim sayfaya sığmıyor: sonraki sayfaya akar
+            sayfa_alan = SAYFA_ILK if pi == 0 else SAYFA
+            uzun = sum(map(shot_yuk, grup)) > sayfa_alan   # tek çekimin Acil/Öncelikli bulguları sayfaya sığmıyor: sonraki sayfaya akar
             h.append(f'<section class="page{" uzun" if uzun else ""}"{f" id={chr(34)}{anc}{chr(34)}" if pi == 0 else ""}>'
                      f'<div class="band">{f"<h1 class={chr(34)}alan{chr(34)}>{yer}</h1>" if yeni_alan else f"<span>{yer}</span>"}'
                      f'<a href="#ozet">↑ özet</a></div>'
@@ -1051,7 +1084,7 @@ def render_html(out, shots, meta, embed=True):
                      f'<div class="sub">{"" if ad else "Pano adı listede eşleşmedi · "}{psub}</div>'
                      + (f'<div class="yorum"{f" style={chr(34)}border-color:{sev_color(yorum[anc][0])}{chr(34)}" if yorum[anc][0] else ""}><b>Değerlendirme:</b> {e(yorum[anc][1])}</div>' if pi == 0 else '')
                      + '</div>')
-            for s in grup:
+            for s, gizli in zip(grup, sigmayan_izle(grup, sayfa_alan)):
                 sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
                 hz = (' · <b class="warn">yaklaşık konum: eleman sıcaklıkları yaklaşık</b>' if s.get('hiza_yaklasik') else
                       '' if s['align'] in ('kabul', 'atlandi') else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>')
@@ -1066,13 +1099,15 @@ def render_html(out, shots, meta, embed=True):
                 if fs:
                     h.append('<table class="bt"><colgroup><col style="width:22mm"><col style="width:52mm"><col style="width:17mm"><col style="width:17mm"><col></colgroup>'
                              '<tr><th>Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>')
-                    dis = [f for f in fs if disarida(f)]
+                    dis = [f for f in fs if disarida(f)]; npr = ' class="noprint"'
                     for f in [f for f in fs if not disarida(f)] + dis:   # bütün bulgular (15.12.2026'ya dek 5 / 12'de kesiliyordu; kalanlar yalnız Excel'deydi)
                         if dis and f is dis[0]:
-                            h.append('<tr><td colspan="5" class="dis"><b>Eleman alanı dışında</b> · ' + e(DISARI_NOT.split(': ', 1)[1]) + '</td></tr>')
-                        h.append(f'<tr><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
+                            h.append(f'<tr{npr if all(id(x) in gizli for x in dis) else ""}><td colspan="5" class="dis"><b>Eleman alanı dışında</b> · ' + e(DISARI_NOT.split(': ', 1)[1]) + '</td></tr>')
+                        h.append(f'<tr{npr if id(f) in gizli else ""}><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
                                  f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"].replace("; " + DISARI_NOT, ""))}</td></tr>')   # not, ara başlıkta yazıyor
                     h.append('</table>')
+                    if gizli:
+                        h.append(f'<div class="sub pdfde">+ {len(gizli)} İzle bulgusu daha: programda{" ve raporun Excel dosyasında" if EXCEL else ""}.</div>')
                 else:
                     h.append('<div class="sub ok">Eşik üstü bulgu yok.</div>')
                 el = [(i, d) for i, d in enumerate(s['dets'], 1) if 'tmax' in d]

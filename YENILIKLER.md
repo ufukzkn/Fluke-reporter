@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.27 — 24.12.2026
+- PDF'te İzle bulguları artık sayfayı uzatmıyor. Sayfada yeri Acil ve Öncelikli bulgular belirliyor; İzle bulguları, en sıcaktan başlayarak kalan boşluğa yazılıyor. Sığmayanların sayısı altta yazıyor, hepsi programda ve üretiliyorsa Excel'de duruyor.
+- Eleman envanteri'nde Grup kutusunun yerine, öteki sayfalardaki gibi aranabilen Grup / alan kutusu geldi.
+- Eşikler sayfasında ortam ve benzer/faz farkı sınırları tablonun üstüne taşındı.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
 ## 1.7.26 — 24.12.2026
 
 - **Acil ve Öncelikli sıcak noktaların hepsi raporda görünür.** Önceden çekim başına en çok 8 sıcak nokta gösteriliyordu; artık İzle seviyesi de toplam 24'e kadar yazılır. Sığmazsa sonraki sayfaya devam eder. Raporlar yenilenince geçerli olur; yeni analiz gerekmez.

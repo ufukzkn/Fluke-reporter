@@ -179,6 +179,18 @@ class PanoOzeti(Tablolu):
         S = [self.cekim(i, 'P', *[('İzle', 60)] * (i * 3 % 14)) for i in range(11)]; sf = fr.sayfala(S)
         self.assertEqual([s['stem'] for x in sf for s in x], [s['stem'] for s in S]); self.assertLessEqual(max(map(len, sf)), 2); self.assertEqual(fr.sayfala([]), [])
 
+    def test_izle_sayfayi_uzatmaz(self):
+        C = self.cekim; iz = ('İzle', 60); on = ('Öncelikli', 80); yaz = lambda g, alan: [len(s['findings']) - len(x) for s, x in zip(g, fr.sigmayan_izle(g, alan))]  # noqa: E731
+        self.assertEqual([len(x) for x in fr.sayfala([C(i, 'P', *[iz] * 24) for i in range(4)])], [2, 2])   # yalnız İzle: iki çekim yine aynı sayfada
+        self.assertEqual([len(x) for x in fr.sayfala([C(i, 'P', *[on] * 12) for i in range(3)])], [1, 1, 1])   # Öncelikli yer açar
+        tek = [C(0, 'P', *[iz] * 24)]; n = yaz(tek, fr.SAYFA_ILK)[0]; self.assertGreater(n, 15); self.assertLess(n, 24); self.assertEqual(yaz(tek, 400), [24])
+        iki = [C(0, 'P', *[iz] * 9), C(1, 'P', on, *[iz] * 9)]; a, b = yaz(iki, fr.SAYFA); self.assertTrue(a and b > 1 and a + b < 19)   # kalan yer paylaşılır
+        for g in (tek, iki):   # Acil/Öncelikli hiç gizlenmez, gizlenenler en ılık İzle'ler
+            for s, x in zip(g, fr.sigmayan_izle(g, fr.SAYFA)):
+                self.assertTrue(all(f['sev'] == 'İzle' for f in s['findings'] if id(f) in x)); self.assertEqual([id(f) in x for f in s['findings']], sorted(id(f) in x for f in s['findings']))
+        tam = next(k for k in range(10, 40) if fr.shot_yuk(C(0, 'P', *[on] * k, iz)) > fr.SAYFA); self.assertEqual(yaz([C(0, 'P', *[on] * tam, *[iz] * 3)], fr.SAYFA), [tam])   # taşma kesin değilse İzle sayfa açmaz
+        self.assertEqual(yaz([C(0, 'P', *[on] * (tam + 5), *[iz] * 3)], fr.SAYFA), [tam + 8])   # sayfa zaten taştıysa İzle de yazılır
+
 
 class TabloIslemleri(ortak.Gecici):
     def test_kullanici_degerleri_eklenir(self):
