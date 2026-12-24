@@ -818,6 +818,36 @@ def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağa
     return x.get('birim') or x['yol'].rsplit('/', 1)[0]
 
 
+def bolum_klasorleri(x, mod):
+    """Bölünmüş raporun bu dosyasındaki pano klasörleri (arşive göre); bilinmiyorsa None. 1.8.2 öncesi kayıtlarda alan yok:
+    raporu bu bilgisayar ürettiyse ara klasördeki listeden okunur (liste raporla aynı üretimdense)."""
+    if x.get('klasorler') is not None:
+        return x['klasorler']
+    if x.get('pc') not in (None, platform.node()):
+        return None
+    f = OUT / '_toplu' / mod / birim_ozeti(birim_of(x)) / f"b{x.get('bolum', 1)}" / 'kaynaklar.txt'
+    try:
+        return f.read_text(encoding='utf-8').splitlines() if 0 <= x.get('zaman', 0) - f.stat().st_mtime < 7200 else None
+    except OSError:
+        return None
+
+
+def panonun_raporlari(L, yollar):
+    """L: [(dizin kaydı, bölüm klasörleri ya da None)]. Pano klasörlerini içeren raporlar; bölünmüş raporda yalnız panonun
+    bulunduğu dosyalar: [(kayıt, True)]. Bir bölümün içeriği bilinmiyorsa ya da pano hiçbirinde bulunamazsa o raporun bütün
+    dosyaları (False) döner."""
+    yollar = set(yollar); birimler = {}
+    for x, k in L:
+        birimler.setdefault(birim_of(x), []).append((x, k))
+    # klasör iç içeyse en alttaki: fabrikanın kök raporu yalnız kökteki panoları içerir, alan klasörlerindekileri değil
+    en_alt = {max((b for b in birimler if y == b or y.startswith(b + '/')), key=len, default=None) for y in yollar}
+    out = []
+    for G in (birimler[b] for b in birimler if b in en_alt):
+        bu = [(x, k) for x, k in G if k is not None and yollar.intersection(k)]
+        out += [(x, True) for x, _ in bu] if bu and all(k is not None for _, k in G) else [(x, False) for x, _ in G]
+    return out
+
+
 def ureten(x):   # raporu hangi bilgisayar (kullanıcı) üretti; 1.7.16 öncesi kayıtlarda bilinmez: ''
     return (x.get('pc') or '') + (f" ({x['kullanici']})" if x.get('pc') and x.get('kullanici') else '')
 
@@ -1171,7 +1201,7 @@ def main():
                     for f in s_['findings']:
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
-                                  'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
+                                  'bolumler': len(parcalar), **({'klasorler': [d.relative_to(root).as_posix() for d, _ in parca]} if len(parcalar) > 1 else {}), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
                                   'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'im': im, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), 'pc': kayit['pc'], 'kullanici': kayit['kullanici'], **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass

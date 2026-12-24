@@ -196,7 +196,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
                 except Exception:  # noqa: BLE001
                     dz = []
                 for x in dz:
-                    toplu.setdefault(mod, []).append(x)
+                    toplu.setdefault(mod, []).append((x, tr.bolum_klasorleri(x, mod) if x.get('bolumler', 1) > 1 else None))
         out = []; kaynak = {}
         for (g, tok), p in panels.items():   # anahtar: listede olup ölçülmemiş pano 'kod'unu Excel'deki biçimiyle, ölçülmüş olan
             p['anahtar'] = f'{g}|{tok}'       # klasör adıyla taşır (OCT15006 ↔ OCT-15006); arşiv karşılaştırması bununla yapılır
@@ -204,13 +204,11 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
             an = sum(1 for k in p['kaynak'] if sha_of.get(k) in anl)
-            tp_ = []
+            tp_ = []; yol_ = set(p['yollar'])
             for mod in ('tam', 'hizli'):
-                for x in toplu.get(mod, []):
-                    b = tr.birim_of(x)
-                    if any(y == b or y.startswith(b + '/') for y in p['yollar']):
-                        tp_.append({'mod': mod, 'ad': self.TOPLU[mod], 'yol': x['yol'], 'zaman': x.get('zaman', 0), 'ureten': tr.ureten(x),
-                                    'parca': f"{x.get('bolum', 1)}/{x.get('bolumler', 1)}" if x.get('bolumler', 1) > 1 else ''})
+                for x, kesin in tr.panonun_raporlari(toplu.get(mod, []), yol_):
+                    tp_.append({'mod': mod, 'ad': self.TOPLU[mod], 'yol': x['yol'], 'zaman': x.get('zaman', 0), 'ureten': tr.ureten(x), 'kesin': kesin,
+                                'parca': f"{x.get('bolum', 1)}/{x.get('bolumler', 1)}" if x.get('bolumler', 1) > 1 else ''})
             p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [], toplu=tp_,
                      tam=any(t['mod'] == 'tam' for t in tp_), hizli=any(t['mod'] == 'hizli' for t in tp_),
                      durum='Çekim yok' if n == 0 else 'Tam taramada' if any(t['mod'] == 'tam' for t in tp_)

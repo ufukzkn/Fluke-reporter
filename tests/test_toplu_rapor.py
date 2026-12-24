@@ -83,6 +83,16 @@ class Hazir(Ortak):
         self.assertTrue(self.h_(x, en_erken=100)); self.assertFalse(self.h_(x, en_erken=101))
         (self.h / 'G/B/r.xlsx').unlink(); self.assertFalse(self.h_(x)); self.assertTrue(self.h_(x, bicim=('.pdf',)))
 
+    def test_panonun_bolumu(self):
+        # Bölünmüş raporda pano sayfası yalnız panonun bulunduğu dosyayı göstermeli (on dosyanın onu birden değil)
+        a, b, c = self.kayit('G/B', 'r1', bolum=1, bolumler=2), self.kayit('G/B', 'r2', bolum=2, bolumler=2), self.kayit('G/C', 'r3'); y = {'G/B/P2'}
+        R = lambda *L: [x['yol'] for x, _ in tr.panonun_raporlari(L, y)]
+        self.assertEqual(R((a, ['G/B/P1']), (b, ['G/B/P2']), (c, None)), ['G/B/r2.pdf'])
+        self.assertEqual(R((a, None), (b, ['G/B/P2'])), ['G/B/r1.pdf', 'G/B/r2.pdf'])   # içeriği bilinmeyen bölüm: hepsi
+        self.assertEqual(R((a, ['G/B/P1']), (b, ['G/B/P3'])), ['G/B/r1.pdf', 'G/B/r2.pdf'])   # klasör adı değişmiş: gizlenmez
+        self.assertEqual(R((self.kayit('G', 'kok'), None), (a, ['G/B/P2'])), ['G/B/r1.pdf'])   # fabrikanın kök raporu alandaki panoya bağlanmaz
+        self.assertEqual(tr.bolum_klasorleri({**a, 'klasorler': ['G/B/P1']}, 'tam'), ['G/B/P1']); self.assertIsNone(tr.bolum_klasorleri({**a, 'pc': 'baska-pc'}, 'tam'))
+
     def test_bolumler(self):
         a, b = self.kayit('G/B', 'r1', bolumler=2), self.kayit('G/B', 'r2', bolumler=2); self.assertTrue(self.h_(a, b)); self.assertFalse(self.h_(a)); self.assertFalse(self.h_(a, {**b, 'oi': 'eski'}))
 

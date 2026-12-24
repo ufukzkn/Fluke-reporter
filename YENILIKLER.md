@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.2 — 25.12.2026
+- Pano sayfası: rapor birden çok dosyaya bölünmüşse yirmi düğme yerine tür başına tek düğme var; panonun bulunduğu dosyayı açar.
+- Pano sayfası: Üretim 4 panolarında, panoyu içermeyen fabrika raporu artık gösterilmiyor.
+- Bulgular ve Çekimler: "Daha fazla" bölümü yumuşak açılıp kapanıyor.
+
 ## 1.8.1 — 25.12.2026
 - Nasıl kullanılır: kaydırırken üstte kalan çubuk bulunduğunuz bölümü gösterir; oklarla ya da listeden başka bölüme geçilir.
 - "Daha fazla" düğmesi açıkken "Daha az" yazar, oku da yön değiştirir.
