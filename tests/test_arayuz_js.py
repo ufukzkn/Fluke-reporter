@@ -1,4 +1,5 @@
 """arayuz.html'deki saf işlevler gerçek dosyadan alınıp node ile çalıştırılır (node yoksa atlanır)."""
+import pathlib
 import json
 import re
 import shutil
@@ -72,6 +73,13 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
         D = ('', 'A', 'A>x', 'A>x>1', 'A>x>', 'A>x>1|B', '!A', '!A>x>1', 'A>y|B>z', 'A>'); self.assertEqual(self.js(*[f'say({v!r})' for v in D], on=on), [5, 4, 3, 1, 1, 2, 1, 4, 2, 0])
         self.assertEqual(self.js("yerSade(OPT.alanlar)", "yerSade(OPT.alanlar.slice(0,4))", "yerSade(OPT.alanlar.slice(0,3))", "yerSade(OPT.alanlar.slice(1,3))", "yerSade([['A','x','1'],['B','z','']])", "yerD('A','','')", "yerD('A','x','1')", "yerD('','','')", "['A>x','A>x>1','B'].filter((x,_,S)=>!ckUst(x,S))", on=on),
                          ['', 'A', 'A>x', 'A>x>2|A>x>', 'A>x>1|B', 'A', 'A>x>1', '', ['A>x', 'B']])
+
+    def test_kilavuz_cubugu_bolumlerle_ayni(self):
+        """Üstte kalan çubuğun bölümleri sayfadakilerle aynı sırada; bölüm eklenip çubukta unutulursa yanlış yere gider."""
+        s = (pathlib.Path(__file__).resolve().parents[1] / 'arayuz.html').read_text(encoding='utf-8')
+        kv = re.search(r"const KV=(\[\[.*?\]\]);", s).group(1); cubuk = re.findall(r"\['(kv-\w)',", kv)
+        self.assertEqual(cubuk, re.findall(r'<section id="(kv-\w)">', s)); self.assertGreater(len(cubuk), 5)
+        self.assertLessEqual(set(re.findall(r"\['(kv-\w)','", s)), set(cubuk))
 
     def test_arama_katlamasi_sunucuyla_ayni(self):
         M = ['FIRIN', 'fırın', 'Ü2-90001', 'ÖÇŞĞ öçşğ', 'İzle', 'çift  boşluk\t', 'â î û']; js = self.js(*[f'trDuz({json.dumps(m)})' for m in M]); self.assertEqual(js, ['firin', 'firin', 'u2-90001', 'ocsg ocsg', 'izle', 'cift bosluk', 'a i u'])

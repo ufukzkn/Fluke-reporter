@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.1 — 25.12.2026
+- Nasıl kullanılır: kaydırırken üstte kalan çubuk bulunduğunuz bölümü gösterir; oklarla ya da listeden başka bölüme geçilir.
+- "Daha fazla" düğmesi açıkken "Daha az" yazar, oku da yön değiştirir.
+- Eşikler: "uyarıyı hafiflet" seçeneğinin ne yaptığı sayfada örnekle yazıyor.
+
 ## 1.8.0 — 24.12.2026
 - Ortam farkında Öncelikli sınırı 21 °C'den 30 °C'ye çıktı. Aradaki bulgular kaybolmaz, İzle olarak listelenir. Kendi eşik tablosunu kaydetmiş bilgisayarlarda o tablo geçerli kalır.
 - Bulgu listesi › Daha fazla'da Neden süzgeci: kendi sınırını aşan, yalnız ortamdan sıcak, yalnız benzerinden ya da komşusundan sıcak, ikisi birden.
