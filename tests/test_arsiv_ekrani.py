@@ -167,7 +167,8 @@ class Toplu(Ekran):
             with mock.patch.object(arayuz_toplu.time, 'sleep', side_effect=[None] * n + [SystemExit]), self.assertRaises(SystemExit):
                 arayuz_toplu.TopluUretim._kuyruk_isle(s)
         tur(3); self.assertEqual((len(s.kuyruk), self.p), (2, [])); self.assertIn('ulaşılamıyor', s.kuyruk_hata); self.assertFalse(yok.exists())
-        s.root = self.a; tur(3); self.assertEqual((len(s.kuyruk), len(self.p), s.kuyruk_hata), (1, 1, ''))   # ilki başladı, ikincisi onun bitmesini bekler
+        s.root = self.a; ao.ayar_yaz(cikti=str(self.t / 'kopuk_ag' / 'raporlar')); tur(2); self.assertEqual((len(s.kuyruk), self.p), (2, [])); self.assertIn('rapor klasörüne', s.kuyruk_hata); ao.ayar_yaz(cikti=None)
+        tur(3); self.assertEqual((len(s.kuyruk), len(self.p), s.kuyruk_hata), (1, 1, ''))   # ilki başladı, ikincisi onun bitmesini bekler
 
     def test_uretim_surerken_cikti_klasoru_degismez(self):
         s = self.s; d = self.t / 'dis'; d.mkdir(); s.toplu_baslat('hizli', [A], False, 'oto'); self.assertIn('hata', s.cikti_degis(str(d), 0, 0, '')); self.assertIn('hata', s.cikti_degis('', 0, 1, '')); self.assertEqual(s.cikti_kok(), self.a / 'RAPORLAR')

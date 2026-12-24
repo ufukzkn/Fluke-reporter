@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.25 — 24.12.2026
+
+- **Eski işaretleriniz de geçerli olur:** 1.7.17 ve öncesinde konmuş, hâlâ açık duran "yanlış alarm", "pano dışı" ve "yansıma" notları artık bulguyu sayımdan düşürür. İstemediğinizi Notlar'dan geri alabilirsiniz.
+- **Rapor klasörüne ulaşılamazken de sıra bekler.**
+- Üretim sürerken "RAPORLAR klasörüne dön" düğmesi neden çalışmadığını yazar.
+
 ## 1.7.24 — 24.12.2026
 
 - **Çok sıcak noktalı çekimde işaretler karışmıyor:** adı ve sıcaklığı aynı iki nokta ayrı ayrı işaretlenir; "geri al" yalnız o satırın işaretini kaldırır.

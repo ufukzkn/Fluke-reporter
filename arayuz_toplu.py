@@ -723,8 +723,8 @@ class TopluUretim:
             try:
                 if self.kuyruk and time.time() - son_nabiz > 300:   # ortak sıra dosyası canlı kalsın
                     self.sira_yaz(); son_nabiz = time.time()
-                if self.kuyruk and not self.root.is_dir():   # ağ ya da disk yok: iş sıradan düşmesin
-                    self.kuyruk_hata = f"{self.TOPLU[self.kuyruk[0]['mod']]}: arşive ulaşılamıyor; sırada bekliyor, ulaşılınca kendiliğinden başlar"
+                if self.kuyruk and (yok := 'arşive' if not self.root.is_dir() else '' if self.cikti_kok().parent.is_dir() else 'rapor klasörüne'):   # ağ ya da disk yok: iş sıradan düşmesin
+                    self.kuyruk_hata = f"{self.TOPLU[self.kuyruk[0]['mod']]}: {yok} ulaşılamıyor; sırada bekliyor, ulaşılınca kendiliğinden başlar"
                 elif self.kuyruk and not any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
                     k = self.kuyruk[0]
                     try:

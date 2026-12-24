@@ -1451,7 +1451,7 @@ async function siraIs(b){const x=await J('api/toplu/sira',b);if(x.hata)toast(x.h
 const MBS=[10,15,20,25,30,50].map(v=>[v,v+' MB']);
 function klasorKart(T){const mbs=MBS.some(([v])=>v==T.max_mb)?MBS:[...MBS,[T.max_mb,T.max_mb+' MB']];
  return `<div class="card tp-ar"><span class="sub">Termal görüntüler</span><span class="tp-yol">${T.arsiv_secili?yolHTML(T.arsiv):'— seçilmedi —'}</span>${T.arsiv_var||!T.arsiv_secili?'':'<b style="color:#c62828">klasöre ulaşılamıyor</b>'}<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button><button class="btn" onclick="arsivYaz()" title="Klasör yolunu yapıştırarak seç">Yolu yaz…</button></div>
- <div class="card tp-ar" style="margin-top:8px"><span class="sub">Çıktı</span><span class="tp-yol">${yolHTML(T.cikti)}</span>${T.cikti_ozel?`<button class="btn" onclick="J('api/cikti',{varsayilan:true}).then(route)">Arşivin RAPORLAR klasörüne dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button>
+ <div class="card tp-ar" style="margin-top:8px"><span class="sub">Çıktı</span><span class="tp-yol">${yolHTML(T.cikti)}</span>${T.cikti_ozel?`<button class="btn" onclick="ciktiDon()">Arşivin RAPORLAR klasörüne dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button>
  <span class="tp-cik"><span class="sub">Çıktılar</span><label class="sub"><input type="checkbox" ${T.pdf?'checked':''} onchange="tpBicim(this,'pdf')"> PDF</label><label class="sub"><input type="checkbox" ${T.excel?'checked':''} onchange="tpBicim(this,'excel')"> Excel</label>
  <label class="sub" title="PDF bu boyutu aşacaksa panolar bölünmeden bölümlere ayrılır (varsayılan 15 MB)">PDF parça sınırı <select onchange="J('api/cikti',{max_mb:+this.value}).then(()=>{toast('Parça sınırı '+this.value+' MB; sonraki üretimde geçerli');route()}).catch(e=>{route();throw e})">${mbs.map(([v,t])=>`<option value="${v}" ${v==T.max_mb?'selected':''}>${t}</option>`).join('')}</select></label></span></div>`}
 async function tpBicim(el,k){const x=await J('api/cikti',{[k]:el.checked}).catch(e=>{el.checked=!el.checked;throw e});
@@ -1479,9 +1479,9 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
   aySatir('Termal görüntüler',`IS2 çekimlerinin bulunduğu klasör.${T.arsiv_secili?yolHTML(T.arsiv):' <b class="ay-hata">Seçilmedi</b>'}${T.arsiv_var||!T.arsiv_secili?'':' <span class="ay-hata">Klasöre ulaşılamıyor</span>'}`,
    `<button class="btn" onclick="arsivSec()">${IC.klasor}Değiştir…</button><button class="btn ghost" onclick="arsivYaz()" title="Klasör yolunu yapıştırarak seç">Yolu yaz…</button>`)
   +aySatir('Rapor klasörü',`Arşiv raporlarının yazıldığı klasör.${yolHTML(T.cikti)}`,
-   `${T.cikti_ozel?`<button class="btn ghost" onclick="J('api/cikti',{varsayilan:true}).then(route)">RAPORLAR'a dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button>`)
+   `${T.cikti_ozel?`<button class="btn ghost" onclick="ciktiDon()">RAPORLAR'a dön</button>`:''}<button class="btn" onclick="ciktiSec()">${IC.klasor}Değiştir…</button>`)
   +aySatir('Tek raporlar klasörü',`Raporlar sekmesinde üretilen raporlar. Varsayılan bu bilgisayardır; ortak klasöre yazılmaz.${yolHTML(T.tek_cikti)}`,
-   `${T.tek_ozel?`<button class="btn ghost" onclick="J('api/cikti',{tek:true,varsayilan:true}).then(route)">Varsayılana dön</button>`:''}<button class="btn" onclick="tekSec()">${IC.klasor}Değiştir…</button>`));
+   `${T.tek_ozel?`<button class="btn ghost" onclick="ciktiDon({tek:true})">Varsayılana dön</button>`:''}<button class="btn" onclick="tekSec()">${IC.klasor}Değiştir…</button>`));
  const cikti=gr('Rapor çıktısı',
   aySatir('Dosyalar','Arşiv raporlarında üretilecek dosyalar; en az biri seçili kalır.',
    `<span class="ay-sec"><label><input type="checkbox" ${T.pdf?'checked':''} onchange="tpBicim(this,'pdf')"> PDF</label><label><input type="checkbox" ${T.excel?'checked':''} onchange="tpBicim(this,'excel')"> Excel</label></span>`)
@@ -1580,6 +1580,7 @@ async function gunlukGonder(b){if(b.disabled)return;b.disabled=true;toast('Günl
  try{const x=await J('api/gunluk_gonder',{});if(x.hata)toast(x.hata+(x.dosya?' · Dosya: '+x.dosya:''),15000);else toast('Gönderildi ('+x.yer+'). Geliştiriciye haber verebilirsiniz.',8000)}
  catch(e){toast('Gönderilemedi: '+e,10000)}finally{b.disabled=false}}
 let _TM={};
+async function ciktiDon(ek){const r=await J('api/cikti',{varsayilan:true,...ek});if(r&&r.hata)return toast(r.hata,8000);route()}   /* varsayılan klasöre dön; üretim sürerken reddin nedeni görünür */
 async function topluSurdur(mod){const m=_TM[mod];if(m&&m.baska_arsiv)return toast(m.baska_arsiv,10000);const x=await topluBaslat({...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
  if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' sürdürülüyor.'+(x.not||''),14000);setTimeout(toplu,1500)}}
 async function eskiDurdur(mod){if(!await dlg({baslik:'Eski işi durdur',metin:'Programın eski sürümüyle başlatılan üretim ve onun açtığı motor / Edge süreçleri kapatılır.',not:'O an işlenen klasör yarım kalır; bitmiş klasörlerin raporları korunur. Sonra yeni sürümle Güncelle diyerek kalanları üretebilirsiniz.',tamam:'Durdur'}))return;
