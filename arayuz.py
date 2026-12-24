@@ -370,7 +370,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
             return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
         baska = p != self.root
-        if baska and (self.kuyruk or self._bende_is_var()):   # süren üretim eski arşivin kaydını yeninin üstüne yazar, sıradaki iş yeni arşivde başlardı
+        if baska and (self.kuyruk or self._bende_is_var() or any(j.get('durum') == 'kopyalaniyor' for j in list(self.jobs.values()))):   # süren üretim eski arşivin kaydını yeninin üstüne yazar, sıradaki iş yeni arşivde başlardı
             return {'hata': 'Rapor üretimi sürüyor ya da sırada iş var. Bitince ya da iptal edince arşivi değiştirin.'}
         ayar_yaz(arsiv=str(p))
         self.root = p; self.secili = True; self._toplu_son = None

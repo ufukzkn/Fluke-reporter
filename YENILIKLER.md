@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.23 — 24.12.2026
+
+- **Yarım kalan iş kendi arşivinde sürer:** duraklatılan ya da yarım kalan üretim, siz bu arada başka bir arşiv seçtiyseniz yanlış arşivde devam etmez; hangi arşivi seçmeniz gerektiği ekranda yazar.
+- **Rapor kopyalanırken arşiv değiştirilemez:** kopyalama bitince değiştirebilirsiniz.
+
 ## 1.7.22 — 24.12.2026
 
 - **Elle işaretler hızlı raporda da güncel:** bir bulguyu işaretleyince ya da işareti geri alınca hızlı arşiv raporu da "güncel değil" görünür ve Güncelle ile yenilenir. Önceden işaret geri alınsa bile rapor eski sayıyla kalabiliyordu.

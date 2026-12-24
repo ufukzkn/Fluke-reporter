@@ -25,6 +25,31 @@ class TopluUretim:
     # ---- Klasör başına toplu raporlar (toplu_rapor.py) ----
     TOPLU = {'hizli': 'Hızlı tarama', 'tam': 'Tam tarama'}
 
+    def _son_kapsam(self, mod):
+        """Sürdür için: bu çıktı klasöründeki son çalıştırmanın kapsamı; o çalıştırma başka arşivdeyse uyarısıyla."""
+        L = json.loads((OUT / f'_toplu_{mod}_kapsam.json').read_text(encoding='utf-8')); c = str(self.cikti_kok())
+        if not L or isinstance(L[0], str):   # eski biçim: yalnız kapsam
+            return {'son_kapsam': L}
+        o = self.__dict__.setdefault('_baska_son', {})   # sayfa sık sorar: içerik karşılaştırması arşiv ve kayıt başına bir kez
+
+        def baska(x):
+            k = (str(self.root), x['arsiv'], json.dumps(x['ornek']))
+            if k not in o:
+                o[k] = self.baska_arsiv(x)
+            return o[k]
+        x = next((x for x in L if x['cikti'] == c), None) or next((x for x in L if not baska(x)), None)   # ikincisi: aynı arşiv başka yoldan açıldı
+        if not x:
+            return {'son_kapsam': []}
+        return {'son_kapsam': x['kapsam'], **({'baska_arsiv': baska(x)} if baska(x) else {})}
+
+    def _kapsam_yaz(self, mod, kapsam):   # Sürdür için; çıktı klasörü başına son çalıştırma, en yenisi başta
+        f = OUT / f'_toplu_{mod}_kapsam.json'; c = str(self.cikti_kok())
+        try:
+            L = [x for x in json.loads(f.read_text(encoding='utf-8')) if isinstance(x, dict) and x['cikti'] != c]
+        except Exception:  # noqa: BLE001
+            L = []
+        rapor_index.yaz_atomik(f, json.dumps([{'cikti': c, 'kapsam': kapsam, **self.arsiv_izi(kapsam)}, *L[:19]], ensure_ascii=False), 5)
+
     def toplu_durum(self):
         modlar = []
         for mod, ad in self.TOPLU.items():
@@ -38,7 +63,7 @@ class TopluUretim:
             if d.is_dir():   # Dizin.html ortak dizinden eskiyse ya da eski biçimdeyse yeniden yazılır (arşiv tarama / sekme açılışı)
                 tr.dizin_tazele(d, mod)
             try:
-                r['son_kapsam'] = json.loads((OUT / f'_toplu_{mod}_kapsam.json').read_text(encoding='utf-8'))
+                r.update(self._son_kapsam(mod))
             except Exception:  # noqa: BLE001
                 r['son_kapsam'] = []
             try:   # sayılar her zaman diskteki ortak dizinden (bütün raporlar); ağda o an okunamazsa son okunan kullanılır
@@ -537,7 +562,7 @@ class TopluUretim:
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
         if '--excelsiz' in cmd and '--pdfsiz' in cmd:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
-        rapor_index.yaz_atomik(OUT / f'_toplu_{mod}_kapsam.json', json.dumps(kapsam, ensure_ascii=False), 5)   # Sürdür için
+        self._kapsam_yaz(mod, kapsam)
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_t0[mod] = time.time()   # bu çalıştırmanın başlangıcı: günlükte henüz kendi satırı yokken eskisi gösterilmesin
         y = self.cpu_yuzde()
