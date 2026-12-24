@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.28 — 24.12.2026
+- Grup / alan süzgecinde birden çok yer birlikte seçilebilir (ör. Üretim 3 spreyler + Üretim 4 havuzlar) ya da seçilenler hariç tutulabilir. Notlar'daki İşaret türü de çoklu oldu.
+- Seçilen her filtre ayrı etiket olarak görünür ve tek tek kaldırılır; hepsi için "Filtreleri temizle" var.
+- Bulgu listesinde "çekime göre grupla" ve "panoya göre grupla" yanında kaç çekim ve kaç pano olduğu yazar.
+- Açılır listeler programın kendi görünümünde.
+- Notlar'da tek süzgeç için duran "Daha fazla" düğmesi kalktı; Eleman türü doğrudan satırda.
+
 ## 1.7.27 — 24.12.2026
 - PDF'te İzle bulguları artık sayfayı uzatmıyor. Sayfada yeri Acil ve Öncelikli bulgular belirliyor; İzle bulguları, en sıcaktan başlayarak kalan boşluğa yazılıyor. Sığmayanların sayısı altta yazıyor, hepsi programda ve üretiliyorsa Excel'de duruyor.
 - Eleman envanteri'nde Grup kutusunun yerine, öteki sayfalardaki gibi aranabilen Grup / alan kutusu geldi.

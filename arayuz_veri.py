@@ -22,9 +22,10 @@ class VeriSorgu:
 
     @staticmethod
     def _yer_kosulu(a):
-        """Grup / alan / trafo süzgeci: Bulgu listesi ve Çekimler ortak kullanır."""
+        """Grup / alan / trafo süzgeci: Bulgu listesi ve Çekimler ortak kullanır. yerler: çoklu seçim, her biri "grup", "grup>alan" ya da "grup>alan>trafo"."""
         L = [(col, a[k]) for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ)) if a.get(k)]
-        return ['1=1', *(f'{c}=?' for c, _ in L)], [x for _, x in L]
+        k, d = coklu_kosul(a.get('yerler') or '', lambda y: (' AND '.join(f'{c}=?' for c, _ in zip(('d.grup', ALANQ, ALTQ), y.split('>'))), y.split('>')[:3]))
+        return ['1=1', *(f'{c}=?' for c, _ in L), k], [x for _, x in L] + d
 
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin

@@ -58,6 +58,7 @@ class Ara(Sorgu):
 
     def test_yer_suzgecleri(self):
         self.assertEqual((self.n(grup=U2), self.n(grup=ADP), self.n(grup=ADP, alan='ÖÇT'), self.n(grup=ADP, alan='ÖÇT', alt='TR99'), self.n(grup=ADP, alan='Ü1', alt='TR99')), (7, 3, 2, 2, 0))
+        self.assertEqual([self.n(yerler=y) for y in ('', U2, f'{ADP}>ÖÇT', f'{ADP}>Ü1>TR98', f'{ADP}>Ü1>TR99', f'{ADP}>Ü1>', f'{ADP}>ÖÇT|{ADP}>Ü1>TR98', f'{U2}|{ADP}>Ü1', f'!{U2}', f'!{U2}|{ADP}>ÖÇT')], [10, 7, 2, 1, 0, 0, 3, 8, 3, 1])
         alan = {r['alan'] for r in self.v.ara({'grup': U2})}; self.assertEqual(len(alan), 2)   # "06- ÖRNEK ARKASI BÖLGESİ" ile "6- ÖRNEK ARKASI" tek alan
         self.assertEqual(self.n(alan=next(a for a in alan if 'ÖRNEK' in a)), 6)
 

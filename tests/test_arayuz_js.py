@@ -11,7 +11,7 @@ import arayuz_ortak as ao
 
 NODE = shutil.which('node')
 HTML = (KOK / 'arayuz.html').read_text(encoding='utf-8')
-SIRA = ('esc', 'uniq', 'opts', 'qs', 'pdfu', 'TRC', 'sirala', 'ckAyir', 'trDuz', 'coklu', 'ozetSay', 'farkYaz', 'plUy', 'gunTr', 'tarAra', 'sure', 'dkYaz')
+SIRA = ('esc', 'uniq', 'opts', 'qs', 'pdfu', 'TRC', 'sirala', 'ckAyir', 'ckUst', 'yerD', 'yerTam', 'yerUy', 'yerSade', 'trDuz', 'coklu', 'ozetSay', 'farkYaz', 'plUy', 'gunTr', 'tarAra', 'sure', 'dkYaz')
 
 
 def tanim(ad):
@@ -66,6 +66,12 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
         for x, j in zip(d, js):
             q, a = ao.coklu_kosul(x, lambda y: ('k=?', [y])); self.assertEqual([r[0] for r in db.execute(f'SELECT k FROM t WHERE {q} ORDER BY k', a)], j, x)
         self.assertEqual(self.js("ckTek('a')", "ckTek('!a')", "ckTek('a|b')", "ckTek('')"), [True, False, False, False]); h = self.js("coklu('ab','Alan',['x<',['d','Ad'],[null,'Başlık']])")[0]; [self.assertIn(p, h) for p in ('id="ab"', 'data-d="x&lt;"', '<div class="ck-b">Başlık</div>', 'data-q="ad"')]
+
+    def test_yer_secimi(self):
+        on = "const OPT={alanlar:[['A','x','1'],['A','x','2'],['A','x',''],['A','y',''],['B','z','']]};const say=v=>OPT.alanlar.filter(r=>yerUy(v)(...r)).length;"
+        D = ('', 'A', 'A>x', 'A>x>1', 'A>x>', 'A>x>1|B', '!A', '!A>x>1', 'A>y|B>z', 'A>'); self.assertEqual(self.js(*[f'say({v!r})' for v in D], on=on), [5, 4, 3, 1, 1, 2, 1, 4, 2, 0])
+        self.assertEqual(self.js("yerSade(OPT.alanlar)", "yerSade(OPT.alanlar.slice(0,4))", "yerSade(OPT.alanlar.slice(0,3))", "yerSade(OPT.alanlar.slice(1,3))", "yerSade([['A','x','1'],['B','z','']])", "yerD('A','','')", "yerD('A','x','1')", "yerD('','','')", "['A>x','A>x>1','B'].filter((x,_,S)=>!ckUst(x,S))", on=on),
+                         ['', 'A', 'A>x', 'A>x>2|A>x>', 'A>x>1|B', 'A', 'A>x>1', '', ['A>x', 'B']])
 
     def test_arama_katlamasi_sunucuyla_ayni(self):
         M = ['FIRIN', 'fırın', 'Ü2-90001', 'ÖÇŞĞ öçşğ', 'İzle', 'çift  boşluk\t', 'â î û']; js = self.js(*[f'trDuz({json.dumps(m)})' for m in M]); self.assertEqual(js, ['firin', 'firin', 'u2-90001', 'ocsg ocsg', 'izle', 'cift bosluk', 'a i u'])
