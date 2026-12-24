@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.0 — 24.12.2026
+- Ortam farkında Öncelikli sınırı 21 °C'den 30 °C'ye çıktı. Aradaki bulgular kaybolmaz, İzle olarak listelenir. Kendi eşik tablosunu kaydetmiş bilgisayarlarda o tablo geçerli kalır.
+- Bulgu listesi › Daha fazla'da Neden süzgeci: kendi sınırını aşan, yalnız ortamdan sıcak, yalnız benzerinden ya da komşusundan sıcak, ikisi birden.
+- PDF'e sığmayan İzle bulguları için yazan not, bunların daha az kritik olduğunu söylüyor.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
 ## 1.7.28 — 24.12.2026
 - Grup / alan süzgecinde birden çok yer birlikte seçilebilir (ör. Üretim 3 spreyler + Üretim 4 havuzlar) ya da seçilenler hariç tutulabilir. Notlar'daki İşaret türü de çoklu oldu.
 - Seçilen her filtre ayrı etiket olarak görünür ve tek tek kaldırılır; hepsi için "Filtreleri temizle" var.

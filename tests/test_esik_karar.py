@@ -36,6 +36,12 @@ class Karar(Tablolu):
         self.assertEqual((J('contactor', 50, 5), J('contactor', 49.9, 5)), ('Öncelikli', 'İzle'))   # sınırın 10 °C altında en çok İzle
         self.assertEqual(J('_genel', 59, 0), None)   # eleman bilinmiyorsa ortam farkı uyarı vermez
 
+    def test_oncelikli_yukselince_bulgu_kaybolmaz(self):
+        D = [(t, a) for t in (45, 55, 59, 60, 70, 80) for a in range(0, 45)]; on = [self.j('contactor', *x) for x in D]
+        fr.ESIK['ortam'].update(oncelikli=30, alt_izle=21); son = [self.j('contactor', *x) for x in D]
+        self.assertEqual([a is None for a in on], [b is None for b in son]); self.assertEqual({(a, b) for a, b in zip(on, son) if a != b}, {('Öncelikli', 'İzle')})
+        self.assertEqual([self.j('contactor', 60, 60 - d) for d in (29.9, 30)], ['İzle', 'Öncelikli']); fr.ESIK['ortam']['oncelikli'] = 15; self.assertEqual(self.j('contactor', 55, 40), 'İzle')
+
     def test_benzer_farki(self):
         J = lambda t, d, c='contactor': self.j(c, t, t, d)  # noqa: E731
         self.assertEqual([J(60, d) for d in (3.9, 7.9, 8, 15)], ['İzle', 'İzle', 'Öncelikli', 'Öncelikli'])

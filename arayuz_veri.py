@@ -43,6 +43,11 @@ class VeriSorgu:
                'yaklasik': f"EXISTS(SELECT 1 FROM analiz a WHERE a.sha=o.sha AND {not_basi(YAKLASIK)})"}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')
+        if a.get('neden'):   # seviyeyi belirleyen ölçüt(ler): gerekçe metninden (fluke_rapor.judge); dört seçenek birbirini dışlar
+            v_ = lambda *m: '(' + ' OR '.join(f"instr(o.aciklama,'{x}')>0" for x in m) + ')'  # noqa: E731
+            sn, ort, fr_ = v_('°C sınırı'), v_('ortamın +'), v_('benzerlerine göre', 'faz komşularına göre')
+            N = {'sinir': sn, 'ortam': f'NOT {sn} AND {ort} AND NOT {fr_}', 'komsu': f'NOT {sn} AND NOT {ort} AND {fr_}', 'ikisi': f'NOT {sn} AND {ort} AND {fr_}'}
+            k, d = coklu_kosul(a['neden'], lambda x: (N.get(x, '0'), [])); w.append(f"{k} AND o.sev!='Normal'"); v += d
         if a.get('dtmin'):
             w.append('o.dt>=?'); v.append(float(a['dtmin']))
         if a.get('isaret'):   # elle işaretlenen bulgular: 'var' = herhangi biri, yoksa not kategorisi

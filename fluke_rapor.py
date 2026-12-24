@@ -72,7 +72,7 @@ def _lvl(v, lims):
 def judge(cls, tmax, amb, dt_peer=None, peer_kind='benzerlerine göre'):
     """Cihaz bazlı kritiklik: mutlak sınır, pano içi ortama fark (NETA), benzer eleman/faz farkı (NETA uyarlaması).
     Fark ölçütleri, sıcaklık türün İzle sınırının altındaysa bir seviye düşürülür (ör. 41 °C'lik kontaktör ortamın
-    +15 °C üstünde diye uyarı almaz; ancak +21 °C ve üstü fark İzle, +41 °C ve üstü Öncelikli olur).
+    +15 °C üstünde diye uyarı almaz; ancak +21 °C ('alt_izle') ve üstü fark İzle, +41 °C ve üstü Öncelikli olur).
     Acil yalnız mutlak sınırdan gelir; ortam ve benzer/faz farkı tek başına en çok Öncelikli verir (esikler.json
     'acil_yalniz_mutlak': false ile eski davranış).
     Döner: (seviye | None, [gerekçeler]). Sınıf tabloda yoksa '_genel' kuralı (eleman bulunamadığında da bu)."""
@@ -87,7 +87,10 @@ def judge(cls, tmax, amb, dt_peer=None, peer_kind='benzerlerine göre'):
     lv = _lvl(tmax, c['mutlak'])
     crit = [(lv, f"{tmax:.0f} °C ≥ {c['mutlak'][LV.index(lv)] if lv else c['mutlak'][0]} °C sınırı")]
     if c['ortam']:
-        crit.append((dus(_lvl(tmax - amb, lim(ESIK['ortam']))), f"ortamın {tmax - amb:+.0f} °C üstü"))
+        o = ESIK['ortam']; fark = tmax - amb; s = dus(_lvl(fark, lim(o)))
+        if s is None and alt and fark >= min(o.get('alt_izle', o['oncelikli']), o['oncelikli']):
+            s = 'İzle'
+        crit.append((s, f"ortamın {tmax - amb:+.0f} °C üstü"))
     if dt_peer is not None and c.get('benzer', True):
         crit.append((dus(_lvl(dt_peer, lim(ESIK['benzer']))), f"{peer_kind} {dt_peer:+.0f} °C"))
     worst = min((l for l, _ in crit), key=lambda l: SEV_ORDER[l])
@@ -1107,7 +1110,7 @@ def render_html(out, shots, meta, embed=True):
                                  f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"].replace("; " + DISARI_NOT, ""))}</td></tr>')   # not, ara başlıkta yazıyor
                     h.append('</table>')
                     if gizli:
-                        h.append(f'<div class="sub pdfde">+ {len(gizli)} İzle bulgusu daha: programda{" ve raporun Excel dosyasında" if EXCEL else ""}.</div>')
+                        h.append(f'<div class="sub pdfde">+ {len(gizli)} İzle bulgusu daha (daha az kritik): programda{" ve raporun Excel dosyasında" if EXCEL else ""}.</div>')
                 else:
                     h.append('<div class="sub ok">Eşik üstü bulgu yok.</div>')
                 el = [(i, d) for i, d in enumerate(s['dets'], 1) if 'tmax' in d]
@@ -1135,8 +1138,8 @@ def method_html():
     return ('<h1 class="ek">Ek: kritiklik ölçütleri ve yöntem</h1><p class="sub">Her bulgunun seviyesi üç ölçütün en kötüsüdür; gerekçe bulgu satırında yazılıdır. '
             '<b>Eşikler taslaktır</b>, bakım ekibi onayına kadar değiştirilebilir (config/esik_tablosu.json).</p><ol class="sub">'
             f'<li><b>Mutlak sıcaklık</b>, cihaz türüne göre (tablo). Eleman bulunamadığında genel satır kullanılır. '
-            f'Sıcaklık türün İzle sınırının altındaysa aşağıdaki iki fark ölçütü <b>bir seviye düşürülür</b> (sınırın altında kalan ısınma tek başına uyarı vermez).</li>'
-            f'<li><b>Pano içi ortama fark</b> (NETA ortam sütunu): +{o["izle"]} İzle, +{o["oncelikli"]} Öncelikli, +{o["acil"]} °C Acil. '
+            f'Sıcaklık türün İzle sınırının altındaysa aşağıdaki iki fark ölçütü <b>bir seviye düşürülür</b> (sınırın altında ortam farkı ancak +{min(o.get("alt_izle", o["oncelikli"]), o["oncelikli"])} °C\'den itibaren İzle verir).</li>'
+            f'<li><b>Pano içi ortama fark</b> (NETA ortam sütunundan uyarlandı): +{o["izle"]} İzle, +{o["oncelikli"]} Öncelikli, +{o["acil"]} °C Acil. '
             f'Ortam, karenin %{AMB_PCT} yüzdelik sıcaklığından tahmin edilir (IS2 dosyasında ortam ölçümü yok). Normalde sıcak çalışan cihazlarda kullanılmaz.</li>'
             f'<li><b>Benzer eleman / faz farkı</b> (NETA benzer eleman sütunundan uyarlandı): aynı türden diğer elemanların ya da aynı hizadaki '
             f'≥2 komşu sıcak noktanın medyanına göre +{b["izle"]} İzle, +{b["oncelikli"]} Öncelikli, +{b["acil"]} °C Acil. '

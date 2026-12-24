@@ -56,6 +56,11 @@ class Ara(Sorgu):
         self.assertEqual((self.n(q='fırın'), self.n(q='FIRIN', sev='b'), self.n(q='oct tr99'), self.n(q='OCT-TR99'), self.n(q='%')), (4, 3, 0, 2, 0))
         self.assertEqual((self.n(eleman='Kondansatör|Fan'), self.n(eleman='!Kondansatör|Fan'), self.n(eleman='Kondansatör', sev=A)), (3, 7, 1))
 
+    def test_neden(self):
+        for i, (ac, sev) in enumerate((('90 °C ≥ 90 °C sınırı; ortamın +50 °C üstü', A), ('ortamın +35 °C üstü', Ö), ('benzerlerine göre +9 °C', Ö), ('faz komşularına göre +5 °C', İ), ('ortamın +32 °C üstü; faz komşularına göre +9 °C', Ö), ('', N))):
+            self.ekle([(f'05/x/{i}.IS2', f'n{i}', 'Üretim 3', 'x', f'U3-{i}', '', '2026-07-01', 'kabul', [(1, 'fan', 'Fan', 50, 1, sev, ac)])])
+        self.assertEqual([self.n(yerler='Üretim 3', neden=x) for x in ('', 'sinir', 'ortam', 'komsu', 'ikisi', 'ortam|komsu', '!sinir', 'sinir|ortam|komsu|ikisi')], [6, 1, 1, 2, 1, 3, 4, 5])
+
     def test_yer_suzgecleri(self):
         self.assertEqual((self.n(grup=U2), self.n(grup=ADP), self.n(grup=ADP, alan='ÖÇT'), self.n(grup=ADP, alan='ÖÇT', alt='TR99'), self.n(grup=ADP, alan='Ü1', alt='TR99')), (7, 3, 2, 2, 0))
         self.assertEqual([self.n(yerler=y) for y in ('', U2, f'{ADP}>ÖÇT', f'{ADP}>Ü1>TR98', f'{ADP}>Ü1>TR99', f'{ADP}>Ü1>', f'{ADP}>ÖÇT|{ADP}>Ü1>TR98', f'{U2}|{ADP}>Ü1', f'!{U2}', f'!{U2}|{ADP}>ÖÇT')], [10, 7, 2, 1, 0, 0, 3, 8, 3, 1])
