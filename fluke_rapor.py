@@ -483,6 +483,9 @@ def analyze(path, det, hazir=None):
     return _js(an), imgs
 
 
+NOKTA_SINIR = 24   # çekim başına sıcak nokta (24.12.2026'ya dek 8). Tek çekimli A4 sayfada görsellerin altına ≈26 bulgu satırı sığıyor (ölçüldü: satır ort. 5,3 mm)
+
+
 def classify(an):
     """Güncel eşik tablosuyla kritiklik: elemanlar, tepe noktalarından süzülen sıcak noktalar (S1…), bulgular."""
     amb = an['amb']; gen = ESIK['siniflar']['_genel']['mutlak']; hizli = an['align'] == 'atlandi'
@@ -527,12 +530,12 @@ def classify(an):
                 kept.append(sp)
         spots = kept + [x for x in spots if not x['sev']]
     spots.sort(key=lambda s: (SEV_ORDER[s['sev']], -s['tmax']))
-    n = len(spots); ilk = [s['sev'] for s in spots[:8]]; an['spots'] = spots
+    n = len(spots); K = max(NOKTA_SINIR, sum(s['sev'] in ('Acil', 'Öncelikli') for s in spots)); ilk = [s['sev'] for s in spots[:K]]; an['spots'] = spots
     elle.karar_isle(an, SEV_ORDER)
-    # en çok 8 nokta; elle kapatılan yer tutmaz: sıradaki sona eklenir, öncekilerin S numarası değişmez (24.12.2026: 8 Acil kapatılınca 9. Acil gizli kalıyordu)
+    # Acil ve Öncelikli hep, İzle toplam NOKTA_SINIR'a kadar; elle kapatılan yer tutmaz: sıradaki sona eklenir, öncekilerin S numarası değişmez
     bos = sum(1 for o, s in zip(ilk, spots) if o and not s['sev'])
-    acik = [i for i, s in enumerate(spots[8:n], 8) if s['sev'] and not s.get('elle_sev')][:bos]
-    an['spots'] = [s for i, s in enumerate(spots) if i < 8 or i >= n or i in acik or s.get('elle_sev')]
+    acik = [i for i, s in enumerate(spots[K:n], K) if s['sev'] and not s.get('elle_sev')][:bos]
+    an['spots'] = [s for i, s in enumerate(spots) if i < K or i >= n or i in acik or s.get('elle_sev')]
     an['findings'] = findings(an)
     return an
 

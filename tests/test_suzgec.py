@@ -109,6 +109,10 @@ class Listeler(Sorgu):
     def c(self, **a):
         return sorted(r['sha'] for r in self.v.cekimler(a))
 
+    def test_cekimler_yer_ve_hiza(self):
+        c = self.c; self.assertEqual((c(grup=ADP), c(grup=ADP, alan='ÖÇT'), c(grup=ADP, alan='ÖÇT', alt='TR99'), c(grup=U2, alan='ÖÇT')), (['s4', 's5'], ['s4'], ['s4'], []))
+        self.assertEqual({r['sha'] for r in self.v.ara({'grup': U2})}, set(c(grup=U2))); self.assertEqual((c(uyari='hiza:belirsiz'), c(uyari='hiza:uyumsuz|hiza:belirsiz'), c(uyari='!hiza:belirsiz')), (['s3'], ['s3'], ['s1', 's2', 's4', 's5']))
+
     def test_cekimler(self):
         c = self.c; self.assertEqual(c(), ['s1', 's2', 's3', 's4', 's5'])   # kopya ve analiz edilmemiş çekim yok
         self.assertEqual({s: c(sev=s) for s in ('0', '1', '2', 'yok')}, {'0': ['s1', 's2', 's4'], '1': ['s1', 's2', 's4'], '2': ['s1', 's2', 's3', 's4'], 'yok': ['s5']})

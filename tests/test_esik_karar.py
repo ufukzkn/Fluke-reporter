@@ -124,7 +124,7 @@ class Bulgular(Tablolu):
 
     def test_siralama_ve_sinir(self):
         an, B = self.b([], [nokta(50 + 90 * i, 300 + 100 * (i % 2), 61 + i) for i in range(8)] + [nokta(400, 100, 99), nokta(500, 100, 76)])
-        self.assertEqual((len(an['spots']), [x[0] for x in B[:3]], B[0][3]), (8, ['Acil', 'Öncelikli', 'İzle'], 99))
+        self.assertEqual((len(an['spots']), [x[0] for x in B[:3]], B[0][3]), (10, ['Acil', 'Öncelikli', 'İzle'], 99))
         B = self.b([eleman('mcb', [300, 0, 350, 50], 61), eleman('contactor', [0, 0, 50, 50], 99), eleman('contactor', [100, 0, 150, 50], 120)])[1]; self.assertEqual([x[3] for x in B], [120, 99, 61])   # elemanların sırası ne olursa olsun en kötü üstte
 
     def test_faz_karsilastirmasi(self):
@@ -133,19 +133,30 @@ class Bulgular(Tablolu):
 
 
 class NoktaSiniri(Tablolu):
-    """Çekimde en çok 8 sıcak nokta gösterilir; elle kapatılan nokta yer tutmaz (24.12.2026: 8 Acil kapatılınca 9. Acil görünmüyordu)."""
-    def an(self, kapat=(), n=10, **k):
-        t = [100 - i for i in range(n)]; P = [dict(x=60 * i + 60, y=200, tmax=float(v), dt=v - 30, owner=None, near=None, alt=None, sira=None, bolge=False) for i, v in enumerate(t)]
+    """Acil ve Öncelikli noktaların hepsi, İzle ise toplam sınıra kadar gösterilir; elle kapatılan nokta yer tutmaz
+    (24.12.2026: 8 Acil kapatılınca 9. Acil görünmüyordu)."""
+    def setUp(self):
+        super().setUp(); self.sinir = fr.NOKTA_SINIR; p = mock.patch.object(fr, 'NOKTA_SINIR', 8); p.start(); self.addCleanup(p.stop)
+
+    def an(self, kapat=(), n=10, bas=74, **k):   # 74 → 65 °C: hepsi İzle
+        t = [bas - i for i in range(n)]; P = [dict(x=60 * i + 60, y=200, tmax=float(v), dt=v - 30, owner=None, near=None, alt=None, sira=None, bolge=False) for i, v in enumerate(t)]
         K = [dict(karar='kapat', neden='yanlış alarm', ad=f'S{i + 1} · x', tmax=float(t[i]), nokta=[60 * i + 60, 200]) for i in kapat]
         return fr.classify(dict(amb=30, align='belirsiz', suspect=False, dets=[], peaks=P, W=1280, H=960, **({'kararlar': K} if K else {}), **k))
 
+    def say(self, **k):
+        return {s: n for s in ('Acil', 'Öncelikli', 'İzle') if (n := sum(f['sev'] == s for f in self.an(**k)['findings']))}
+
+    def test_acil_ve_oncelikli_hep_gorunur(self):
+        self.assertEqual(self.say(n=30, bas=100), {'Acil': 11, 'Öncelikli': 15})   # 100 → 71 °C; sınır doldu, 4 İzle yazılmaz
+        self.assertEqual(self.say(n=20, bas=77), {'Öncelikli': 3, 'İzle': 5}); self.assertGreaterEqual(self.sinir, 20)
+
     def test_isaretsiz_ayni(self):
-        a = self.an(); self.assertEqual(([s['tmax'] for s in a['spots']], len(a['findings'])), ([100 - i for i in range(8)], 8))
+        a = self.an(); self.assertEqual(([s['tmax'] for s in a['spots']], len(a['findings'])), ([74 - i for i in range(8)], 8))
 
     def test_kapatilan_yer_tutmaz(self):
-        a = self.an(range(8)); self.assertEqual([f['tmax'] for f in a['findings']], [92, 91]); self.assertTrue(a['findings'][0]['eleman'].startswith('S9 ·'))   # öncekilerin S numarası değişmez
-        a = self.an([1]); self.assertEqual([(f['eleman'].split(' ')[0], f['tmax']) for f in a['findings']], [('S1', 100), *((f'S{i}', 101 - i) for i in range(3, 10))])
-        self.assertEqual([f['tmax'] for f in self.an(range(9))['findings']], [91])   # sonradan görünen nokta da kapatılabilir
+        a = self.an(range(8)); self.assertEqual([f['tmax'] for f in a['findings']], [66, 65]); self.assertTrue(a['findings'][0]['eleman'].startswith('S9 ·'))   # öncekilerin S numarası değişmez
+        a = self.an([1]); self.assertEqual([(f['eleman'].split(' ')[0], f['tmax']) for f in a['findings']], [('S1', 74), *((f'S{i}', 75 - i) for i in range(3, 10))])
+        self.assertEqual([f['tmax'] for f in self.an(range(9))['findings']], [65])   # sonradan görünen nokta da kapatılabilir
 
 
 class PanoOzeti(Tablolu):

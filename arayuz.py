@@ -507,7 +507,7 @@ def make_handler(st):
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
                 st.notort.esitle_bekle(1)
-                return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
+                return self.js(st.idx.q(f"SELECT n.*, d.pano, d.yol, d.grup, {ALANQ} alan, {ALTQ} alt FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
                 rs = [r for r in st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC') if (OUT / r['ad']).is_dir()]   # silinmiş klasörler listelenmez

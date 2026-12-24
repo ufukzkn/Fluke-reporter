@@ -20,12 +20,15 @@ class VeriSorgu:
                  "OR (o.no IS NOT NULL AND instr(n.metin, '#'||o.no||' '||o.eleman||':')=1) "
                  "OR (n.etiket LIKE 'Eksik eleman%' AND o.aciklama LIKE '%eleman elle eklendi%' AND instr(n.metin, 'tür: '||o.eleman||' (')>0))")
 
+    @staticmethod
+    def _yer_kosulu(a):
+        """Grup / alan / trafo süzgeci: Bulgu listesi ve Çekimler ortak kullanır."""
+        L = [(col, a[k]) for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ)) if a.get(k)]
+        return ['1=1', *(f'{c}=?' for c, _ in L)], [x for _, x in L]
+
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
-        w, v = ['1=1'], []
-        for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ)):
-            if a.get(k):
-                w.append(f'{col}=?'); v.append(a[k])
+        w, v = self._yer_kosulu(a)
         if a.get('eleman'):
             k, d = coklu_kosul(a['eleman'], lambda x: ('o.eleman=?', [x])); w.append(k); v += d
         if a.get('nokta') == '1':
@@ -87,6 +90,8 @@ class VeriSorgu:
             return "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")", []
         if u == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
             return "d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')", []
+        if u.startswith('hiza:'):
+            return 'a.hiza=?', [u[5:]]
         if u == YAKLASIK:   # notun başı aranır: başka notun içinde geçen söz karışmasın
             return not_basi(YAKLASIK), []
         if u == 'karanlık':   # "Hizalama şüpheli" notunun metninde de "karanlık" geçer; yalnız fotoğrafın kendi notu aranır
@@ -94,7 +99,8 @@ class VeriSorgu:
         return 'a.notlar LIKE ?', [f'%{u}%']
 
     def cekimler(self, a):
-        w, v = ['1=1'], []
+        ALAN_KANON.tazele(self.idx.db)
+        w, v = self._yer_kosulu(a)
         if a.get('hiza') == 'yaklasik':   # hizası yalnız yaklaşık kabul edilen; 'kabul' seçimi bunları getirmez
             w.append(f"a.hiza='kabul' AND {not_basi(YAKLASIK)}")
         elif a.get('hiza'):

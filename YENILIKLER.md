@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.26 — 24.12.2026
+
+- **Acil ve Öncelikli sıcak noktaların hepsi raporda görünür.** Önceden çekim başına en çok 8 sıcak nokta gösteriliyordu; artık İzle seviyesi de toplam 24'e kadar yazılır. Sığmazsa sonraki sayfaya devam eder. Raporlar yenilenince geçerli olur; yeni analiz gerekmez.
+- **Bulgu listesi, Çekimler ve Notlar'da süzgeçler sadeleşti:** en çok kullanılanlar üstte, gerisi "Daha fazla" düğmesinde. Seçtikleriniz üstte küçük etiket olarak görünür, çarpısına basınca kalkar.
+- **Grup, alan ve trafo tek kutuda** ve aranabilir. Çekimler ile Notlar'da da var.
+- Çekimler'deki elle konan işaretler (yanlış alarm, pano dışı gibi) süzgeci Notlar › İşaret türü'nde. "Görüntü sorunu" kutusuna hizalanamayan çekimler eklendi.
+
 ## 1.7.25 — 24.12.2026
 
 - **Eski işaretleriniz de geçerli olur:** 1.7.17 ve öncesinde konmuş, hâlâ açık duran "yanlış alarm", "pano dışı" ve "yansıma" notları artık bulguyu sayımdan düşürür. İstemediğinizi Notlar'dan geri alabilirsiniz.
