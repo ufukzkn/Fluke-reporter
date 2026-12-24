@@ -370,7 +370,7 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
         and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
-        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar)) \
+        and (m.get('elle') or {}) == _elle_kapsam(kok, yollar, model_anahtari.startswith('hizli')) \
         and _adlar_ayni(m.get('adlar'), kok, yollar)
 
 
@@ -383,9 +383,9 @@ def _adlar_ayni(eski, kok, yollar):
     return e.get('secim', '') == y['secim'] and ('liste' not in e or not y['liste'] or e['liste'] == y['liste'])   # boş: üretilirken liste okunamamıştı, adlar eksik olabilir
 
 
-def _elle_kapsam(kok, yollar):
+def _elle_kapsam(kok, yollar, hizli=False):
     import elle   # elle, bu modülü içe aktarır (döngü olmasın diye burada)
-    return elle.kapsam(kok, yollar)
+    return elle.kapsam(kok, yollar, hizli)
 
 
 SCHEMA = """

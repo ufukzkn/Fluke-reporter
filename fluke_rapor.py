@@ -527,8 +527,12 @@ def classify(an):
                 kept.append(sp)
         spots = kept + [x for x in spots if not x['sev']]
     spots.sort(key=lambda s: (SEV_ORDER[s['sev']], -s['tmax']))
-    an['spots'] = spots[:8]
+    n = len(spots); ilk = [s['sev'] for s in spots[:8]]; an['spots'] = spots
     elle.karar_isle(an, SEV_ORDER)
+    # en çok 8 nokta; elle kapatılan yer tutmaz: sıradaki sona eklenir, öncekilerin S numarası değişmez (24.12.2026: 8 Acil kapatılınca 9. Acil gizli kalıyordu)
+    bos = sum(1 for o, s in zip(ilk, spots) if o and not s['sev'])
+    acik = [i for i, s in enumerate(spots[8:n], 8) if s['sev'] and not s.get('elle_sev')][:bos]
+    an['spots'] = [s for i, s in enumerate(spots) if i < 8 or i >= n or i in acik or s.get('elle_sev')]
     an['findings'] = findings(an)
     return an
 
@@ -1264,16 +1268,16 @@ def build(out, items, meta, idx):
         (out / _ri.PARCA_ISARET).unlink(missing_ok=True)
     (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     shots, seen = [], set()
-    E = elle.hepsi(); meta['elle'] = {}   # elle eklenen elemanlar (not) → rapora hangi hâliyle girdi
+    E, H = elle.hepsi(), elle.hepsi(hizli=True); meta['elle'] = {}   # elle işaretler (not) → rapora hangi hâliyle girdi
     for row, an in items:
         duraklat_bak('rapor görselleri')
         if row['sha'] in seen:
             continue   # bayt bayt aynı kopya ("(2)" dosyaları)
         seen.add(row['sha'])
-        if row['sha'] in E:
-            elle.uygula(an, row['sha'], E[row['sha']], pathlib.Path(meta.get('kok') or '.') / row['yol'])
-            if an.get('_elle') or an.get('align') == 'atlandi':   # atlanan hizalamada eklenmez, yine de yazılır ki rapor sürekli eski sayılmasın. IS2 okunamadıysa yazılmaz: rapor eski görünür
-                meta['elle'][row['sha']] = elle.anahtar(E[row['sha']])
+        if L := (H if an.get('align') == 'atlandi' else E).get(row['sha']):   # hızlı taramada eleman eklenmez, yalnız kararlar geçerli
+            elle.uygula(an, row['sha'], L, pathlib.Path(meta.get('kok') or '.') / row['yol'])
+            if an.get('_elle'):   # IS2 okunamadıysa yazılmaz: rapor eski görünür
+                meta['elle'][row['sha']] = elle.anahtar(L)
         classify(an)
         stem = f'{len(shots):04d}'
         ekran = draw(an, row['sha'], out / 'img', stem)

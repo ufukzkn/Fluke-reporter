@@ -642,6 +642,16 @@ def dokum_yaz(hedef, birim, ki, d):
         pass
 
 
+def eski_dosyalar(hedef, birim, kayitlar, simdiki):
+    """Ayrı rapor klasörü birden çok arşivle kullanılabilir: klasörün önceki kaydı bu arşivdense o kaydın rapor adları (uzantısız), başka
+    arşivdense ya da bilinmiyorsa boş küme (dosyası silinmez). Aynı arşiv: çekim listelerinde aynı yol, boyut ve zamanla en az bir ortak çekim."""
+    try:
+        d = (json_oku(dokum_yolu(hedef, birim)) or {}).get('d') or {}
+    except OSError:   # ağ kesik: bilinmiyor
+        return set()
+    return {pathlib.PurePosixPath(x['yol']).stem for x in kayitlar} if any(list(d.get(y) or ()) == list(v) for y, v in simdiki.items()) else set()
+
+
 def dokum_fark(hedef, birim, ki, simdiki):
     """{'yeni': [...], 'degisen': [...], 'silinen': [...]} ya da None (rapora giren çekimlerin listesi yok)."""
     try:
@@ -714,7 +724,7 @@ def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
         dz = dizin_oku(hedef)
     except Exception:  # noqa: BLE001
         return list(bl)
-    elle_e = set() if anahtar == 'hizli' else elle_eskiyen(dz)
+    elle_e = elle_eskiyen(dz, anahtar == 'hizli')
     return [(b, u) for b, u in bl
             if b.relative_to(root).as_posix() in elle_e
             or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imzalar(root, u, kabul_anahtarlari(anahtar)), bicimler, 0, max_mb, dz, parca_imza(root, u))]
@@ -776,16 +786,16 @@ def kopya_kapsami(root, kapsamlar, gerek):
     return list(dict.fromkeys(out))
 
 
-def elle_eskiyen(dz):
-    """Elle eleman eklendiği (ya da notu kapatıldığı) için raporu eskiyen birimler. Kayıttaki 'elle' = rapora giren hâli."""
+def elle_eskiyen(dz, hizli=False):
+    """Elle işaret konduğu (ya da geri alındığı) için raporu eskiyen birimler. Kayıttaki 'elle' = rapora giren hâli."""
     import elle
-    E = elle.hepsi(); kayit = {}
+    E = elle.hepsi(hizli); kayit = {}
     for x in dz:
         kayit.setdefault(birim_of(x), {}).update(x.get('elle') or {})
     if not E and not any(kayit.values()):
         return set()
     out = {b for b, k in kayit.items() if any(s not in E or elle.anahtar(E[s]) != a for s, a in k.items())}
-    for s, Y in elle.yollar().items():
+    for s, Y in elle.yollar(hizli).items():
         for y in Y:
             b = max((b for b in kayit if y.startswith(b + '/')), key=len, default=None)
             if b is not None and kayit[b].get(s) != elle.anahtar(E.get(s, [])):
@@ -851,7 +861,7 @@ def main():
     root = pathlib.Path(a.arsiv).resolve()
     mod = 'tam' if a.tam else 'hizli'; anahtar = mod + ('+ens' if a.tam and a.ensemble else '')
     kok_r = pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR'
-    hedef = kok_r / ('Tam tarama' if a.tam else 'Hızlı tarama')
+    hedef = kok_r / ('Tam tarama' if a.tam else 'Hızlı tarama'); arsivin = kok_r.resolve() == root / 'RAPORLAR'   # yalnız bu arşivin raporları mı var
     if a.tam and not hedef.exists() and (kok_r / 'Tam analiz').is_dir():   # eski ad: hazır raporlar korunur, yeniden üretilmez
         try:
             (kok_r / 'Tam analiz').rename(hedef)
@@ -1057,7 +1067,7 @@ def main():
                     except Exception:  # noqa: BLE001
                         pass
             hazir = paylasilan_hazir(hedef, rel.as_posix(), kabul, bicim, en_erken, a.max_mb, im=im)
-            if hazir and mod == 'tam' and rel.as_posix() in elle_eskiyen(hazir):
+            if hazir and rel.as_posix() in elle_eskiyen(hazir, mod == 'hizli'):
                 hazir = None
             if hazir and a.zorla:   # teşhis: yeniden üretimde "hazır" sayıldıysa neden (hangi çalıştırmanın başlangıcı)
                 yaz(f'NOT {rel}: yeniden üretimde hazır sayıldı (en_erken {time.strftime("%H:%M:%S", time.localtime(en_erken))}, bu iş {time.strftime("%H:%M:%S", time.localtime(t0))})')
@@ -1167,6 +1177,7 @@ def main():
         eski_k = [x for x in eski_dizin if birim_of(x) == rel.as_posix()]
         if eksik and uretilen and eski_k and not yeni_k:   # dosyaların bir bölümü yenilendi (ör. Excel açıktı): eski kayıt artık onları anlatmıyor, eşik geri alınınca güncel görünmesin
             dizin_birlestir(hedef, [{**x, 'oi': ''} for x in eski_k])
+        eski_ad = set() if arsivin else eski_dosyalar(hedef, rel.as_posix(), eski_k, kaynaklar)
         degisim_isle(yeni_k, eski_k, a.zorla, dokum_fark(hedef, rel.as_posix(), max(eski_k, key=lambda x: x.get('zaman', 0)).get('ki'), kaynaklar) if eski_k else None)
         if yeni_k:
             dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar)
@@ -1175,7 +1186,7 @@ def main():
         if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)
             return
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
-            if f.is_file() and f.suffix in bicim and f.name not in uretilen:   # kapalı biçimin eski dosyalarına dokunulmaz
+            if f.is_file() and f.suffix in bicim and f.name not in uretilen and (arsivin or f.stem in eski_ad):   # kapalı biçimin ve ortak klasörde öteki arşivin dosyalarına dokunulmaz
                 f.unlink()
 
     def gozcu():   # durdurma istenince çalışan fluke_rapor süreçlerine duraklatma bayrağı bırakır

@@ -102,8 +102,8 @@ class Guncel(ortak.Gecici):
         self.yaz(adlar={'liste': 'x', 'secim': 'baska'}); self.assertFalse(self.g()); self.yaz()
         (self.a / 'G/P/IR_2.IS2').write_bytes(b'2'); self.assertFalse(self.g())
 
-    def test_elle_eleman_yalniz_tam_raporu_eskitir(self):
-        with mock.patch.object(ri, '_elle_kapsam', return_value={'sha': 'anahtar'}):
+    def test_elle_isaret_raporu_eskitir(self):
+        with mock.patch.object(ri, '_elle_kapsam', side_effect=lambda kok, y, hizli=False: {} if hizli else {'sha': 'anahtar'}):   # yalnız eleman ekleme notu: hızlı taramaya girmez
             self.assertTrue(self.g())
             self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a)); self.assertFalse(self.g('A_v12_tum'))
             self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a), elle={'sha': 'anahtar'}); self.assertTrue(self.g('A_v12_tum'))

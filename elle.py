@@ -111,12 +111,12 @@ def _sorgu(sql, v=()):
         db.close()
 
 
-def hepsi():
-    """{sha: [eleman ya da karar, …]} — açık notlardan."""
+def hepsi(hizli=False):
+    """{sha: [eleman ya da karar, …]} — açık notlardan. hizli: yalnız kararlar (hızlı taramada eleman eklenmez)."""
     out = {}
     for sha, etiket, metin in _sorgu("SELECT sha, etiket, metin FROM notlar WHERE durum='açık' ORDER BY olusma, metin"):
         e = cevir(etiket, metin)
-        if not e:
+        if not e or (hizli and 'karar' not in e):
             continue
         L = out.setdefault(sha, [])
         if h := hedef(e):   # aynı satıra iki açık karar kaldıysa sonuncusu geçerli
@@ -130,21 +130,21 @@ def anahtar(L):
     return hashlib.sha1(json.dumps(sorted(L, key=str), sort_keys=True).encode()).hexdigest()[:12]
 
 
-def yollar():
-    """{sha: [arşive göre yol, …]} — yalnız elle eleman eklenmiş çekimler."""
+def yollar(hizli=False):
+    """{sha: [arşive göre yol, …]} — yalnız elle işareti olan çekimler."""
     out = {}
-    for s in hepsi():
+    for s in hepsi(hizli):
         out[s] = [y for (y,) in _sorgu('SELECT yol FROM dosya WHERE sha=?', (s,))]
     return out
 
 
-def kapsam(kok, kaynaklar):
-    """Rapor kaynaklarındaki (klasör / IS2) çekimlere elle eklenenler: {sha: anahtar}. Raporun güncelliği buna da bağlıdır."""
-    E = hepsi()
+def kapsam(kok, kaynaklar, hizli=False):
+    """Rapor kaynaklarındaki (klasör / IS2) çekimlerin elle işaretleri: {sha: anahtar}. Raporun güncelliği buna da bağlıdır."""
+    E = hepsi(hizli)
     if not E or not kok:
         return {}
     k = [pathlib.PurePath(x).relative_to(kok).as_posix() if pathlib.PurePath(x).is_relative_to(kok) else str(x) for x in kaynaklar]
-    return {s: anahtar(E[s]) for s, Y in yollar().items() if any(b == '.' or y == b or y.startswith(b + '/') for y in Y for b in k)}
+    return {s: anahtar(E[s]) for s, Y in yollar(hizli).items() if any(b == '.' or y == b or y.startswith(b + '/') for y in Y for b in k)}
 
 
 def uygula(an, sha, L, is2):

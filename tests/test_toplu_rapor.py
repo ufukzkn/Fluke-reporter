@@ -2,6 +2,7 @@
 Baştan sona denemelerde rapor motoru aynı süreçte çalışır ve yalnız Excel üretilir (Edge gerekmez)."""
 import atexit
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -280,6 +281,27 @@ class BastanSona(Ortak):
         self.calistir(); ortak.is2_yap(self.a / B / 'Ü3-91001/IR_90011.IS2', 30, ((99, 99, 92),), ek='y'); self.assertEqual(self.calistir(), [B]); x = next(x for x in tr.dizin_oku(self.h) if x['birim'] == B)
         self.assertEqual((x['cekim'], x['Acil'], x['degisim']['neden'], x['degisim']['once']['cekim']), (2, 1, '1 yeni çekim', 1)); w = load_workbook(self.h / x['yol']); self.assertEqual(len(list(w['Çekimler'].values)), 3)
         ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); self.assertEqual(self.calistir(), [A, B]); self.assertEqual([(x['Acil'], x['degisim']['neden']) for x in tr.dizin_oku(self.h)], [(0, 'eşikler değişti')] * 2)
+
+    def test_elle_isaret_hizli_raporu_da_yeniler(self):
+        """Yanlış alarm işareti hızlı arşiv raporunda da Acil'i düşürür, geri alınınca Acil döner; eleman ekleme notu hızlı raporu eskitmez."""
+        self.calistir(); f = self.a / A / 'Ü2-90001/IR_90001.IS2'; sha = hashlib.sha256(f.read_bytes()).hexdigest(); i = ri.Index(); self.addCleanup(i.db.close); acil = lambda: next(x['Acil'] for x in tr.dizin_oku(self.h) if x['birim'] == A)  # noqa: E731
+
+        def not_(etiket, metin):
+            i.db.execute("UPDATE notlar SET durum='çözüldü'"); metin and i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,'x')", (sha, etiket, metin)); i.db.commit()
+        self.assertEqual(acil(), 1); not_('Eksik eleman', 'kutu [150, 150, 200, 200] · tür: Kontaktör (contactor)'); self.assertEqual(self.calistir(), [])
+        not_('Yanlış alarm', 'S1 · sıcak bölge (95.0 °C, Acil): x'); self.assertEqual((self.calistir(), acil()), ([A], 0)); self.assertEqual(self.calistir(), [])
+        not_('', ''); self.assertEqual((self.calistir(), acil()), ([A], 1)); self.assertEqual(self.calistir(), [])
+
+    def test_ortak_cikti_klasorunde_oteki_arsivin_raporu_silinmez(self):
+        """Ayrı bir rapor klasörü iki arşivle kullanılınca B'nin üretimi A'nın dosyalarını silmez; arşivin kendi eski dosyası yine temizlenir."""
+        a, b = self.a, ortak.arsiv_yap(self.t / 'arsiv_b', {f'{A}/Ü2-90001': [(31, ()), (32, ())]}); self.r = self.t / 'cikti'; self.h = self.r / 'Hızlı tarama'; h = f'--hedef={self.r}'
+        for f in b.rglob('*.IS2'):
+            ortak.is2_yap(f, 33, ek=f.name, tarih='2026:11:05 10:00:00', zaman=ortak.ZAMAN - 9)
+        self.calistir(h); ilk = {p: p.read_bytes() for p in self.h.rglob('*.xlsx')}; self.assertEqual(len(ilk), 2)
+        self.a = b; self.assertEqual(self.calistir(h), [A]); iki = {p: p.read_bytes() for p in self.h.rglob('*.xlsx')}; self.assertEqual(len(iki), 3); self.assertEqual({p: iki.get(p) for p in ilk}, ilk)
+        self.a = a; self.calistir(h); self.assertEqual(set(self.h.rglob('*.xlsx')), set(iki))
+        ortak.is2_yap(a / A / 'Ü2-90002/IR_90020.IS2', ek='s', tarih='2026:12:09 10:00:00'); self.calistir(h); son = set(self.h.rglob('*.xlsx')); self.assertEqual(len(son), 3); self.assertEqual(len(set(iki) - son), 1)   # A'nın kendi eski dosyası gitti, B'ninki duruyor
+        self.assertTrue(set(iki) - set(ilk) <= son)
 
     def test_hatali_klasor_otekileri_durdurmaz(self):
         self.calistir(); once = self.raporlar(); (self.a / B / 'Ü3-91001/IR_90004.IS2').write_bytes(b'yarim'); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z')

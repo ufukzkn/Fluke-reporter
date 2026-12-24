@@ -219,12 +219,12 @@ class TopluUretim:
         hedef = self.cikti_kok() / self.TOPLU[mod]; df = tr.sis(hedef) / '_dizin.json'
         a = ayar_oku(); bicim = [b for b, on in (('.pdf', a.get('pdf', True) is not False), ('.xlsx', bool(a.get('excel')))) if on]
         anahtar = (self.t, df.stat().st_mtime if df.exists() else 0, tuple(bicim), a.get('max_mb', 15), len(a.get('gizli_uyari', [])), str(self.root), str(hedef), _kod_imzasi(),
-                   pano_secim.YEREL.stat().st_mtime if pano_secim.YEREL.exists() else 0, mod != 'hizli' and repr(sorted(elle.hepsi().items())))
+                   pano_secim.YEREL.stat().st_mtime if pano_secim.YEREL.exists() else 0, repr(sorted(elle.hepsi(mod == 'hizli').items())))
         self._eks = getattr(self, '_eks', {})
         if self._eks.get(mod, (None,))[0] == anahtar:
             return self._eks[mod][1]
         dz = tr.dizin_oku(hedef)   # okunamazsa OSError: son bilinen liste kalır, bütün klasörler "hiç üretilmemiş" görünmez
-        elle_e = set() if mod == 'hizli' else tr.elle_eskiyen(dz)   # üretimdeki ölçüt (uretilecekler)
+        elle_e = tr.elle_eskiyen(dz, mod == 'hizli')   # üretimdeki ölçüt (uretilecekler)
         by = {}
         for x in dz:
             by.setdefault(tr.birim_of(x), []).append(x)
@@ -286,12 +286,11 @@ class TopluUretim:
         # son bilinen toplu durum yeter (yalnız hata listesi okunur); her seferinde baştan hesap ağda dakikalar sürüyordu (19.12.2026)
         m = next((x for x in (self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else self.toplu_durum())['modlar']
                   if x['mod'] == mod), {})
-        if mod == 'tam':   # elle eleman eklenen çekimin klasörü: rapor bir kez yenilensin
-            try:
-                for b in tr.elle_eskiyen(tr.dizin_oku(hedef)):
-                    yeniden.setdefault(b, 'elle')
-            except OSError:
-                pass
+        try:   # elle işaretlenen çekimin klasörü: rapor bir kez yenilensin
+            for b in tr.elle_eskiyen(tr.dizin_oku(hedef), mod == 'hizli'):
+                yeniden.setdefault(b, 'elle')
+        except OSError:
+            pass
         for h in m.get('hatalar') or []:   # okunabilir çekimi olmayan klasör yeniden üretilerek düzelmez (veri sorunu): Toparla'ya girmez
             if 'Okunabilir IS2' not in h.get('mesaj', ''):
                 yeniden.setdefault(h['birim'].replace('\\', '/'), 'hata')

@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.22 — 24.12.2026
+
+- **Elle işaretler hızlı raporda da güncel:** bir bulguyu işaretleyince ya da işareti geri alınca hızlı arşiv raporu da "güncel değil" görünür ve Güncelle ile yenilenir. Önceden işaret geri alınsa bile rapor eski sayıyla kalabiliyordu.
+- **Kapatılan bulgu yer tutmuyor:** bir çekimde en çok 8 sıcak nokta gösterilir; birini kapatınca sıradaki görünür. Önceden sıradaki sıcak nokta gizli kalabiliyordu.
+- **Ortak rapor klasörü:** ayrı bir rapor klasörü iki arşivle kullanıldığında bir arşivin üretimi ötekinin PDF ve Excel dosyalarını silmez.
+
 ## 1.7.21 — 23.12.2026
 
 - **Arşiv değiştirme:** başka bir arşive geçince önceki arşivin raporları, analizleri ve sayıları olduğu gibi kalıyor; geri dönünce yeniden analiz gerekmiyor. Rapor üretimi sürerken arşiv değiştirilemez, nedeni ekranda yazar.

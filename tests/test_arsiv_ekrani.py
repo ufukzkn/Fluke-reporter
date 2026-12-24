@@ -82,9 +82,12 @@ class Guncellik(Ekran):
         self.assertEqual(self.tek(mb=30, max_mb=40), ('buyuk', ['bölümü MB sınırını aşıyor'])); ao.ayar_yaz(gizli_uyari=[f'hizli|{A}|buyuk|15']); self.assertIsNone(self.tek(mb=30, max_mb=40)); self.assertEqual(self.tek(bolumler=2)[0], 'bicim')
         ao.ayar_yaz(excel=True); self.dizin(self.kayit(A), self.kayit(B)); yaz(self.h / B / 'r.xlsx'); r = self.neden(); self.assertEqual({k: (x['neden'], x['ne']) for k, x in r.items()}, {A: ('bicim', ['PDF/Excel eksik'])})
 
-    def test_elle_yalniz_tam_taramada(self):
-        self.dizin(self.kayit(A), self.kayit(B)); self.dizin(self.kayit(A, 'tam'), self.kayit(B, 'tam'), mod='tam'); self.yama(tr, 'elle_eskiyen', lambda dz: {A}); self.assertEqual(self.neden(), {})
-        self.assertEqual({k: (x['neden'], x['ne']) for k, x in self.neden('tam').items()}, {A: ('elle', ['elle işaretler değişti'])})
+    def test_elle_isaret(self):
+        self.dizin(self.kayit(A), self.kayit(B)); self.dizin(self.kayit(A, 'tam'), self.kayit(B, 'tam'), mod='tam'); cagri = []; self.yama(tr, 'elle_eskiyen', lambda dz, hizli=False: cagri.append(hizli) or {A})
+        for m in ('hizli', 'tam'):
+            self.assertEqual({k: (x['neden'], x['ne']) for k, x in self.neden(m).items()}, {A: ('elle', ['elle işaretler değişti'])})
+            self.assertIn({'birim': A, 'neden': 'elle'}, self.s.toparla_plan(m)['yeniden'])
+        self.assertEqual(cagri, [True, True, False, False])
 
     def test_uretimle_ayni_karar(self):   # ekranda eski görünen = Güncelle'nin üreteceği
         im = tr.parca_imza(self.a, self.birim(A))

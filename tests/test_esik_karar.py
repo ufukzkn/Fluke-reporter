@@ -132,6 +132,22 @@ class Bulgular(Tablolu):
         self.assertEqual(self.b([eleman('fan', [0, 0, 50, 50], 45)], [nokta(20, 20, 45, owner=0, dt_faz=30)])[1], [])   # tek gövdeli türde faz karşılaştırması yok
 
 
+class NoktaSiniri(Tablolu):
+    """Çekimde en çok 8 sıcak nokta gösterilir; elle kapatılan nokta yer tutmaz (24.12.2026: 8 Acil kapatılınca 9. Acil görünmüyordu)."""
+    def an(self, kapat=(), n=10, **k):
+        t = [100 - i for i in range(n)]; P = [dict(x=60 * i + 60, y=200, tmax=float(v), dt=v - 30, owner=None, near=None, alt=None, sira=None, bolge=False) for i, v in enumerate(t)]
+        K = [dict(karar='kapat', neden='yanlış alarm', ad=f'S{i + 1} · x', tmax=float(t[i]), nokta=[60 * i + 60, 200]) for i in kapat]
+        return fr.classify(dict(amb=30, align='belirsiz', suspect=False, dets=[], peaks=P, W=1280, H=960, **({'kararlar': K} if K else {}), **k))
+
+    def test_isaretsiz_ayni(self):
+        a = self.an(); self.assertEqual(([s['tmax'] for s in a['spots']], len(a['findings'])), ([100 - i for i in range(8)], 8))
+
+    def test_kapatilan_yer_tutmaz(self):
+        a = self.an(range(8)); self.assertEqual([f['tmax'] for f in a['findings']], [92, 91]); self.assertTrue(a['findings'][0]['eleman'].startswith('S9 ·'))   # öncekilerin S numarası değişmez
+        a = self.an([1]); self.assertEqual([(f['eleman'].split(' ')[0], f['tmax']) for f in a['findings']], [('S1', 100), *((f'S{i}', 101 - i) for i in range(3, 10))])
+        self.assertEqual([f['tmax'] for f in self.an(range(9))['findings']], [91])   # sonradan görünen nokta da kapatılabilir
+
+
 class PanoOzeti(Tablolu):
     def cekim(self, no, pano, *sev, **k):
         return {'group': 'G', 'section': 'B', 'panel': pano, 'title': '', 'stem': f'{no:04d}', 'med': 30, 'amb': 30, 'tmax': 50, 'suspect': False, 'notes': [],
