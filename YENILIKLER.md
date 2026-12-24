@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.7.24 — 24.12.2026
+
+- **Çok sıcak noktalı çekimde işaretler karışmıyor:** adı ve sıcaklığı aynı iki nokta ayrı ayrı işaretlenir; "geri al" yalnız o satırın işaretini kaldırır.
+- **Arşive ulaşılamazken sıra bekler:** ağ ya da disk kopunca sıradaki üretimler kaybolmaz, bağlantı gelince kendiliğinden başlar.
+- **Üretim sürerken çıktı klasörü değiştirilemez** ve aynı rapor iki işte birden üretilemez; nedeni ekranda yazar.
+- **Sürdür:** hangi klasörlerle başladığı bilinmeyen bir üretim artık bütün arşivi başlatmaz, klasörleri seçmenizi ister.
+- **Toparla:** ortak rapor klasöründe öteki arşivin raporlarını taşımaz.
+
 ## 1.7.23 — 24.12.2026
 
 - **Yarım kalan iş kendi arşivinde sürer:** duraklatılan ya da yarım kalan üretim, siz bu arada başka bir arşiv seçtiyseniz yanlış arşivde devam etmez; hangi arşivi seçmeniz gerektiği ekranda yazar.

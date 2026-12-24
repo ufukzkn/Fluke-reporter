@@ -52,9 +52,9 @@ def cevir(etiket, metin):
     return ayikla(metin) if (etiket or '').startswith(ETIKET) else karar(etiket, metin)
 
 
-def hedef(e):
-    """Kararın ilgili olduğu satır; aynı satıra ikinci karar öncekinin yerine geçer."""
-    return (e['ad'], e['tmax']) if e and 'karar' in e else None
+def ayni_satir(a, b):
+    """İki karar aynı satır için mi: ikincisi öncekinin yerine geçer. Yer de tutmalı: S9 kapatılınca sıradaki nokta da S9 adını alır."""
+    return bool(a and b and 'karar' in a and 'karar' in b) and (a['ad'], a['tmax']) == (b['ad'], b['tmax']) and ('nokta' not in a or 'nokta' not in b or a['nokta'] == b['nokta'])
 
 
 def karar_isle(an, sira):
@@ -119,8 +119,7 @@ def hepsi(hizli=False):
         if not e or (hizli and 'karar' not in e):
             continue
         L = out.setdefault(sha, [])
-        if h := hedef(e):   # aynı satıra iki açık karar kaldıysa sonuncusu geçerli
-            L[:] = [x for x in L if hedef(x) != h]
+        L[:] = [x for x in L if not ayni_satir(x, e)]   # aynı satıra iki açık karar kaldıysa sonuncusu geçerli
         if e not in L:
             L.append(e)
     return {s: L for s, L in out.items() if L}

@@ -25,6 +25,8 @@ class TopluUretim:
     # ---- Klasör başına toplu raporlar (toplu_rapor.py) ----
     TOPLU = {'hizli': 'Hızlı tarama', 'tam': 'Tam tarama'}
 
+    KAPSAM_YOK = 'Bu üretimin hangi klasörlerle başladığı bu bilgisayarda kayıtlı değil. Klasörleri seçip yeniden başlatın; güncel raporlar yeniden üretilmez.'
+
     def _son_kapsam(self, mod):
         """Sürdür için: bu çıktı klasöründeki son çalıştırmanın kapsamı; o çalıştırma başka arşivdeyse uyarısıyla."""
         L = json.loads((OUT / f'_toplu_{mod}_kapsam.json').read_text(encoding='utf-8')); c = str(self.cikti_kok())
@@ -39,7 +41,7 @@ class TopluUretim:
             return o[k]
         x = next((x for x in L if x['cikti'] == c), None) or next((x for x in L if not baska(x)), None)   # ikincisi: aynı arşiv başka yoldan açıldı
         if not x:
-            return {'son_kapsam': []}
+            return {'son_kapsam': [], 'baska_arsiv': self.KAPSAM_YOK}
         return {'son_kapsam': x['kapsam'], **({'baska_arsiv': baska(x)} if baska(x) else {})}
 
     def _kapsam_yaz(self, mod, kapsam):   # Sürdür için; çıktı klasörü başına son çalıştırma, en yenisi başta
@@ -65,7 +67,7 @@ class TopluUretim:
             try:
                 r.update(self._son_kapsam(mod))
             except Exception:  # noqa: BLE001
-                r['son_kapsam'] = []
+                r.update(son_kapsam=[], baska_arsiv=self.KAPSAM_YOK)   # boş kapsam "bütün arşiv" demek: Sürdür onunla başlamasın
             try:   # sayılar her zaman diskteki ortak dizinden (bütün raporlar); ağda o an okunamazsa son okunan kullanılır
                 try:
                     dz = tr.dizin_oku(d); self._dz_son = {**getattr(self, '_dz_son', {}), mod: (str(d), dz)}
@@ -330,9 +332,13 @@ class TopluUretim:
                 beklenen.setdefault(tr.birim_of(x), set()).add(x['yol'].rsplit('/', 1)[-1].rsplit('.', 1)[0])
             for b, adlar in beklenen.items():
                 d = hedef / b
-                for f in d.iterdir() if d.is_dir() else []:
-                    if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and not f.name.startswith('_'):
-                        artik.append((hedef / b / f.name).relative_to(hedef).as_posix())
+                fazla = [f for f in (d.iterdir() if d.is_dir() else []) if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and not f.name.startswith('_')]
+                if fazla:
+                    try:
+                        oteki = tr.oteki_raporlar(hedef, b)
+                    except OSError:   # kimin olduğu bilinmiyor: dokunulmaz
+                        continue
+                    artik += [f.relative_to(hedef).as_posix() for f in fazla if f.stem not in oteki]
         kayit = [j for j in is_yonetimi.listele(self.cikti_kok(), self.TOPLU)['isler'] if j['mod'] == mod and j['bende'] and j['durum'] == 'sahipsiz']
         dizin = (tr.sis(hedef) / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
                                                        or (hedef / 'Dizin.html').stat().st_mtime < (tr.sis(hedef) / '_dizin.json').stat().st_mtime)
@@ -417,7 +423,7 @@ class TopluUretim:
         try:
             if any(p and p.poll() is None for p in self.toplu_p.values()):
                 return True
-            if any(self.job(k).get('durum') in ('calisiyor', 'duraklatiliyor') for k in list(self.jobs)):
+            if any(self.job(k).get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor') for k in list(self.jobs)):
                 return True
             return any(x.get('pc') == platform.node() and x.get('pid') and pid_canli(x['pid'])
                        for m in self.TOPLU for x in calisanlar(self.cikti_kok() / self.TOPLU[m]))
@@ -687,6 +693,8 @@ class TopluUretim:
         try:
             f = tr.sis(self.cikti_kok()) / '_sira' / f'{platform.node()}.json'
             if self.kuyruk:
+                if not self.cikti_kok().parent.is_dir():   # arşiv o an yok: yerinde boş bir klasör açılmasın
+                    return
                 f.parent.mkdir(parents=True, exist_ok=True)
                 tr.yaz_atomik(f, json.dumps({'pc': platform.node(), 'kullanici': os.environ.get('USERNAME', ''), 'zaman': time.time(),
                                            'sira': [{k: x.get(k) for k in ('ad', 'kapsam', 'zorla', 'cihaz', 'ensemble', 'bicim', 'eklendi')} for x in self.kuyruk]}, ensure_ascii=False), 5)
@@ -715,7 +723,9 @@ class TopluUretim:
             try:
                 if self.kuyruk and time.time() - son_nabiz > 300:   # ortak sıra dosyası canlı kalsın
                     self.sira_yaz(); son_nabiz = time.time()
-                if self.kuyruk and not any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
+                if self.kuyruk and not self.root.is_dir():   # ağ ya da disk yok: iş sıradan düşmesin
+                    self.kuyruk_hata = f"{self.TOPLU[self.kuyruk[0]['mod']]}: arşive ulaşılamıyor; sırada bekliyor, ulaşılınca kendiliğinden başlar"
+                elif self.kuyruk and not any(m.get('calisiyor') for m in self.toplu_durum()['modlar']):
                     k = self.kuyruk[0]
                     try:
                         x = self.toplu_baslat(k['mod'], k['kapsam'], k['zorla'], k['cihaz'], k.get('ensemble', False), k.get('bicim'))
@@ -757,7 +767,7 @@ class TopluUretim:
         if i is None:
             return {'hata': 'sırada böyle bir iş yok (başlamış olabilir)'}
         if sil:
-            self.kuyruk.pop(i)
+            self.kuyruk.pop(i); self.kuyruk_hata = ''
         elif 0 <= i + yon < len(self.kuyruk):
             self.kuyruk[i], self.kuyruk[i + yon] = self.kuyruk[i + yon], self.kuyruk[i]
         self.sira_yaz()
@@ -922,6 +932,8 @@ class TopluUretim:
         return pathlib.Path(c) if c else self.root / 'RAPORLAR'
 
     def cikti_degis(self, yol, sec, varsayilan, yapi):
+        if self.kuyruk or self._bende_is_var():   # Duraklat / İptal işaretleri ve süren işin kaydı çıktı klasöründe: değişirse iş görünmez olurdu
+            return {'hata': 'Rapor üretimi sürüyor ya da sırada iş var. Bitince ya da iptal edince klasörü değiştirin.'}
         if varsayilan:
             ayar_yaz(cikti=None); return {'ok': True}
         if sec:

@@ -370,7 +370,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
             return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
         baska = p != self.root
-        if baska and (self.kuyruk or self._bende_is_var() or any(j.get('durum') == 'kopyalaniyor' for j in list(self.jobs.values()))):   # süren üretim eski arşivin kaydını yeninin üstüne yazar, sıradaki iş yeni arşivde başlardı
+        if baska and (self.kuyruk or self._bende_is_var()):   # süren üretim eski arşivin kaydını yeninin üstüne yazar, sıradaki iş yeni arşivde başlardı
             return {'hata': 'Rapor üretimi sürüyor ya da sırada iş var. Bitince ya da iptal edince arşivi değiştirin.'}
         ayar_yaz(arsiv=str(p))
         self.root = p; self.secili = True; self._toplu_son = None
@@ -780,9 +780,9 @@ def make_handler(st):
                     sha, etiket = (n[0]['sha'], n[0]['etiket']) if n else ('', '')
                 else:
                     sha, etiket = body['sha'], body.get('etiket', 'Diğer')
-                    if h := elle.hedef(elle.cevir(etiket, body.get('metin', ''))):   # aynı satırın önceki kararı kapanır, yenisi geçer
+                    if h := elle.karar(etiket, body.get('metin', '')):   # aynı satırın önceki kararı kapanır, yenisi geçer
                         for n in st.idx.q("SELECT id, etiket, metin FROM notlar WHERE sha=? AND durum='açık'", (sha,)):
-                            if elle.hedef(elle.cevir(n['etiket'], n['metin'])) == h:
+                            if elle.ayni_satir(elle.karar(n['etiket'], n['metin']), h):
                                 st.notort.durum(n['id'], 'çözüldü')
                     st.notort.ekle(sha, etiket, body.get('metin', ''))
                 sonuc = ''

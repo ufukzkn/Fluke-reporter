@@ -471,6 +471,12 @@ def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bi
     return False
 
 
+def kilit_birak(kf):   # yalnız bu sürecin kilidi silinir: uzun uykudan dönüldüyse klasörü başka bilgisayar devralmış olabilir
+    k = kilit_oku(kf)
+    if not k or (k.get('pc'), k.get('pid')) == (platform.node(), os.getpid()):
+        sil(kf)
+
+
 def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin klasör ağaçları)
     try:
         s = str(pathlib.Path(p).resolve())
@@ -634,12 +640,17 @@ def dokum_yolu(hedef, birim):
     return sis(hedef) / '_kaynak' / (birim_ozeti(birim) + '.json')
 
 
-def dokum_yaz(hedef, birim, ki, d):
+def dokum_yaz(hedef, birim, ki, d, oteki=()):   # oteki: ortak rapor klasöründe bu birimi kullanan öteki arşivin rapor adları (uzantısız)
     try:
         f = dokum_yolu(hedef, birim); f.parent.mkdir(parents=True, exist_ok=True)
-        yaz_atomik(f, json.dumps({'birim': birim, 'ki': ki, 'd': d}, ensure_ascii=False))
+        yaz_atomik(f, json.dumps({'birim': birim, 'ki': ki, 'd': d, **({'oteki': sorted(oteki)} if oteki else {})}, ensure_ascii=False))
     except OSError:
         pass
+
+
+def oteki_raporlar(hedef, birim):
+    """Öteki arşivin bu klasördeki rapor adları (uzantısız): üretim silmez, Toparla taşımaz. Okunamazsa OSError."""
+    return set((json_oku(dokum_yolu(hedef, birim)) or {}).get('oteki') or ())
 
 
 def eski_dosyalar(hedef, birim, kayitlar, simdiki):
@@ -1097,7 +1108,8 @@ def main():
             if benimki and dizin_birlestir(hedef, benimki) is None:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
                 yaz(f'UYARI {rel}: ortak rapor dizini okunamadı; kayıt iş sonunda yeniden denenecek')
         finally:
-            tutulan.discard(kb); surenler.discard(rel.as_posix()); sil(kb)
+            tutulan.discard(kb); surenler.discard(rel.as_posix())
+            kilit_birak(kb)
 
     def ilerleme():   # bu çalıştırmanın canlı sayaçları (arayüz çalışırken gösterir): kendi kayıt dosyasına
         with kilit:
@@ -1180,7 +1192,11 @@ def main():
         eski_ad = set() if arsivin else eski_dosyalar(hedef, rel.as_posix(), eski_k, kaynaklar)
         degisim_isle(yeni_k, eski_k, a.zorla, dokum_fark(hedef, rel.as_posix(), max(eski_k, key=lambda x: x.get('zaman', 0)).get('ki'), kaynaklar) if eski_k else None)
         if yeni_k:
-            dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar)
+            try:
+                oteki = set() if arsivin else oteki_raporlar(hedef, rel.as_posix()) | ({pathlib.PurePosixPath(x['yol']).stem for x in eski_k} - eski_ad)
+            except OSError:
+                oteki = {pathlib.PurePosixPath(x['yol']).stem for x in eski_k} - eski_ad
+            dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar, oteki - {pathlib.PurePath(n).stem for n in uretilen})
         with kilit:
             dizin.extend(yeni_k)
         if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)

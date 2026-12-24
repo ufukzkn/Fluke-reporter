@@ -117,6 +117,8 @@ class RaporIsleri:
                       and (set(x.get('yollar') or []) != set(yollar) or self.baska_arsiv(x))}   # aynı adlı klasörü başka seçimin ya da başka arşivin süren/yarım işi tutuyor
             out = klasor_sec(kok_ad, abs_y, self.root, mesgul); name = out.name
             ek = name[len(kok_ad):]   # aynı adla başka seçim varsa klasöre eklenen " (abc123)": dosya adına da (PDF'ler tek yerde toplanınca çakışmasın)
+            if any(x is not self.jobs.get(jid) and x.get('rapor') == name for x in [*self.calisanlar(), *(x for x in list(self.jobs.values()) if x.get('durum') == 'kopyalaniyor')]):
+                raise ValueError('Bu rapor şu anda başka bir işte üretiliyor; o bitince yeniden deneyin.')   # iki süreç aynı klasöre yazmasın
         mkey = model_anahtari(hizli, ensemble)
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
              'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'parca': parca, 'ad': ad, 'basla': time.time(), 'log': str(out / 'uretim.log'), **self.arsiv_izi(yollar)}
@@ -173,7 +175,10 @@ class RaporIsleri:
             yaz('IPTAL kopyalama bitti, üretim başlatılmadı (kullanıcı iptal etti)')
             j.update(durum='iptal', bitis=time.time()); self._isler_yaz(); return
         cmd = list(cmd); cmd[cmd.index('--kok') + 1] = str(ayna)
-        self._surec_baslat(jid, j, cmd, out, 'a', ayna)
+        try:
+            self._surec_baslat(jid, j, cmd, out, 'a', ayna)
+        except Exception as e:  # noqa: BLE001   iş "kopyalanıyor"da takılı kalmasın
+            yaz(f'HATA üretim başlatılamadı: {e}'); j.update(durum='hata', bitis=time.time()); self._isler_yaz(); return
         if j.get('iptal'):   # İptal, bayrak denetimiyle üretimin başlaması arasındaki anda basıldıysa
             self.iptal(jid)
 

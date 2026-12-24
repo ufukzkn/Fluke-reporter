@@ -184,8 +184,8 @@ class VeriSorgu:
             rapor_index.yaz_atomik(self._elle_f(), json.dumps(s), 5)
         if not L:
             return ''
-        if metin and (h := elle.hedef(elle.cevir(etiket, metin))):
-            k = next((x for x in an['elle_karar'] if elle.hedef(x) == h), None)
+        if metin and (h := elle.karar(etiket, metin)):
+            k = next((x for x in an['elle_karar'] if elle.ayni_satir(x, h)), None)
             return (f"{k['ad']}: " + (f"bulgu sayılmıyor ({k['neden']})" if k['karar'] == 'kapat' else f"seviyesi {k['sev']}") + '. Yeniden taramada da korunur.') if k else 'Not kaydedildi; güncel analizde bu satır bulunamadığı için seviye değişmedi'
         L = [x for x in L if 'karar' not in x]
         ks = [i for i, d in enumerate(an['dets']) if d.get('elle')]; e = elle.ayikla(metin)

@@ -374,6 +374,13 @@ class Tam(Uretim):
         for et, m in (('Sıcaklık şüpheli', f'{ad} ({t} °C, Acil): x'), ('Yanlış alarm', f'{ad} ({t - 5} °C, Acil): x'), ('Yanlış alarm', 'genel bir not')):   # yalnız bilgi · sıcaklığı tutmayan · satırsız
             self.not_ekle(i, sha, et, m); self.uret(); self.assertEqual((self.j()['shots'][0]['findings'][0]['sev'], say()), ('Acil', {'Acil'}), et)
 
+    def test_ayni_adli_iki_nokta_ayri_ayri_kapanir(self):
+        """S9 kapanınca sıradaki nokta S9 adını alır; adı ve sıcaklığı aynı olsa da işaretler birbirinin yerine geçmez."""
+        import elle
+        k = lambda x, et='Yanlış alarm', s='': elle.karar(et, f'S9 · yer (90.0 °C, Acil) · nokta [{x}, 5]{s}')  # noqa: E731
+        self.assertFalse(elle.ayni_satir(k(5), k(300))); self.assertTrue(elle.ayni_satir(k(5), k(5, elle.SEVIYE, ': seviye İzle'))); self.assertTrue(elle.ayni_satir(k(5), elle.karar('Yanlış alarm', 'S9 · yer (90.0 °C, Acil)'))); self.assertFalse(elle.ayni_satir(k(5), None))
+        i = ri.Index(); self.addCleanup(i.db.close); [i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES('s','Yanlış alarm',?,'x')", (f'S9 · yer (90.0 °C, Acil) · nokta [{x}, 5]',)) for x in (5, 300)]; i.db.commit(); self.assertEqual(sorted(e['nokta'] for e in elle.hepsi()['s']), [[5, 5], [300, 5]])
+
     def test_elle_isaret_noktada_yerinden_bulunur(self):
         """Sahipsiz nokta: adı (S sırası) değişse de yeri ve sıcaklığı tutuyorsa işaret geçerli; sınır altındaki tepeye seviye verilebilir."""
         self.tespit = []; self.uret(); s = self.j()['shots'][0]; sha = s['sha']; p = s['spots'][0]; i = ri.Index(); self.addCleanup(i.db.close)

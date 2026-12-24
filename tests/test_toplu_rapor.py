@@ -150,6 +150,10 @@ class Kilit(Ortak):
     def test_terk_edilen(self):
         k = yaz(tr.sis(self.h) / '_kilit' / 'x.json', {'pc': 'BASKA', 'pid': 7}); self.assertEqual(tr.kilit_al(k)['pc'], 'BASKA'); yaz(tr.terk_yolu(self.h, 'BASKA', 7), '{}'); self.assertIsNone(tr.kilit_al(k)); self.assertEqual(tr.kilit_oku(k)['pc'], platform.node())
 
+    def test_devralinan_kilit_silinmez(self):   # uzun uykudan dönen bilgisayar
+        f = self.t / '_kilit' / 'k.json'; f.parent.mkdir(exist_ok=True); f.write_text(json.dumps({'pc': 'BASKA', 'pid': 5}), encoding='utf-8'); tr.kilit_birak(f); self.assertTrue(f.exists())
+        f.write_text(json.dumps({'pc': tr.platform.node(), 'pid': os.getpid()}), encoding='utf-8'); tr.kilit_birak(f); self.assertFalse(f.exists())
+
     def test_eski_surum_kilidi(self):
         k = yaz(tr.sis(self.h) / '_kilit.json', {'pc': 'BASKA', 'pid': 7}); self.assertFalse(tr.eski_kilit(k)['bende']); self.assertIn('hata', tr.eski_durdur(k)); self.assertTrue(k.exists())
         yaz(k, {'pc': platform.node(), 'pid': 999999999}); self.assertIsNone(tr.eski_kilit(k)); self.assertFalse(k.exists())
@@ -301,7 +305,8 @@ class BastanSona(Ortak):
         self.a = b; self.assertEqual(self.calistir(h), [A]); iki = {p: p.read_bytes() for p in self.h.rglob('*.xlsx')}; self.assertEqual(len(iki), 3); self.assertEqual({p: iki.get(p) for p in ilk}, ilk)
         self.a = a; self.calistir(h); self.assertEqual(set(self.h.rglob('*.xlsx')), set(iki))
         ortak.is2_yap(a / A / 'Ü2-90002/IR_90020.IS2', ek='s', tarih='2026:12:09 10:00:00'); self.calistir(h); son = set(self.h.rglob('*.xlsx')); self.assertEqual(len(son), 3); self.assertEqual(len(set(iki) - son), 1)   # A'nın kendi eski dosyası gitti, B'ninki duruyor
-        self.assertTrue(set(iki) - set(ilk) <= son)
+        self.assertTrue(set(iki) - set(ilk) <= son); oteki = {p.stem for p in set(iki) - set(ilk)}; self.assertEqual(tr.oteki_raporlar(self.h, A), oteki)   # Toparla da dokunmasın diye yazılı
+        self.a = b; self.calistir(h, '--zorla'); self.assertEqual(tr.oteki_raporlar(self.h, A) & oteki, set())   # B üretince onunkiler artık "öteki" değil
 
     def test_hatali_klasor_otekileri_durdurmaz(self):
         self.calistir(); once = self.raporlar(); (self.a / B / 'Ü3-91001/IR_90004.IS2').write_bytes(b'yarim'); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z')
