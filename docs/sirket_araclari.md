@@ -12,7 +12,7 @@ Hepsi program klasöründeki `tools\` içinde, çift tıklayınca çalışır. K
 | `Teshis3.cmd` | Arşivi yerel diske kopyalama ve eşitleme süresi. **Sonucu sormadan gönderir** | ağa göre değişir | `teshis\teshis3_<PC>_<tarih>.txt` |
 | `Teshis4.cmd` | Aynı klasörü ağdan ve yerel kopyadan üretip kıyaslar. **Sonucu sormadan gönderir** | ağa göre değişir | `teshis\teshis4_<PC>_<tarih>.txt` |
 | `Hiz_Karsilastir.cmd` | Bugünkü sürümle hızlandırma denemesini kıyaslar. **Bitince sonucu sormadan GitHub'daki `teshis` dalına gönderir** | 15-40 dk | `teshis\` |
-| `OpenVINO_Olc.cmd` | OpenVINO ile hız ölçer, 50-80 MB paket kurar | 4-11 dk | `teshis\` |
+| `OpenVINO_Olc.cmd` | OpenVINO ile hız ölçer, 50-80 MB paket kurar | 4-11 dk | ekranda |
 | `OpenVINO_Kaldir.cmd` | OpenVINO denemesini siler | kısa | |
 | `TeshisGonder.cmd` | En son teşhis günlüğünü GitHub'daki `teshis` dalına gönderir | kısa | |
 | `2025_Ornek_Zip.cmd` | 2025 fotoğraflarından 100 örneği masaüstüne zipler (geçici araç) | ağa göre değişir | masaüstü |
