@@ -15,6 +15,7 @@ Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--a
 import arayuz_ortak   # önce: git yolu, konsolsuz alt süreçler ve modül yolu burada kurulur
 import argparse
 import cpu_sinir
+import elle
 import io
 import json
 import ortak_kayit
@@ -151,11 +152,15 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
             return
         diag = []
-        t_bas = time.time(); tara = self.tarama_koku()
+        t_bas = time.time(); kok = self.root; tara = self.tarama_koku()
         books = tp.load_catalogues(tara, diag, yedek=OUT / '_pano_listeleri.json')
         strata, _ = tp.inventory(tara, diag, OUT)
         cek = [(c.path.relative_to(tara).as_posix(), g, f.name) for (g, _), F in strata.items() for f, cs in F.items() for c in cs]
-        self._ortak_oku(tara, cek, books)
+        if self.root != kok:   # tarama sürerken başka arşiv seçildi (ağda dakikalar sürer): onun taraması geçerli
+            return
+        self._ortak_oku(kok, tara, cek, books)
+        if self.root != kok:
+            return
         sha_of = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
         anl = {r['sha'] for r in self.idx.q("SELECT DISTINCT sha FROM analiz")}; secim = pano_secim.etkin()
         rep = {}
@@ -191,7 +196,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
                 except Exception:  # noqa: BLE001
                     dz = []
                 for x in dz:
-                    toplu.setdefault(mod, []).append(x)
+                    toplu.setdefault(mod, []).append((x, tr.bolum_klasorleri(x, mod) if x.get('bolumler', 1) > 1 else None))
         out = []; kaynak = {}
         for (g, tok), p in panels.items():   # anahtar: listede olup ölçülmemiş pano 'kod'unu Excel'deki biçimiyle, ölçülmüş olan
             p['anahtar'] = f'{g}|{tok}'       # klasör adıyla taşır (OCT15006 ↔ OCT-15006); arşiv karşılaştırması bununla yapılır
@@ -199,13 +204,11 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             kaynak[(p['grup'], p['kod'])] = p['kaynak']
             n = len(p['kaynak']); rs = [rep.get(sha_of.get(k), set()) for k in p['kaynak']]; r = sum(1 for x in rs if x)
             an = sum(1 for k in p['kaynak'] if sha_of.get(k) in anl)
-            tp_ = []
+            tp_ = []; yol_ = set(p['yollar'])
             for mod in ('tam', 'hizli'):
-                for x in toplu.get(mod, []):
-                    b = tr.birim_of(x)
-                    if any(y == b or y.startswith(b + '/') for y in p['yollar']):
-                        tp_.append({'mod': mod, 'ad': self.TOPLU[mod], 'yol': x['yol'], 'zaman': x.get('zaman', 0), 'ureten': tr.ureten(x),
-                                    'parca': f"{x.get('bolum', 1)}/{x.get('bolumler', 1)}" if x.get('bolumler', 1) > 1 else ''})
+                for x, kesin in tr.panonun_raporlari(toplu.get(mod, []), yol_):
+                    tp_.append({'mod': mod, 'ad': self.TOPLU[mod], 'yol': x['yol'], 'zaman': x.get('zaman', 0), 'ureten': tr.ureten(x), 'kesin': kesin,
+                                'parca': f"{x.get('bolum', 1)}/{x.get('bolumler', 1)}" if x.get('bolumler', 1) > 1 else ''})
             p.update(cekim=n, raporlu=r, analizli=an, raporlar=sorted(set().union(*rs)) if rs else [], toplu=tp_,
                      tam=any(t['mod'] == 'tam' for t in tp_), hizli=any(t['mod'] == 'hizli' for t in tp_),
                      durum='Çekim yok' if n == 0 else 'Tam taramada' if any(t['mod'] == 'tam' for t in tp_)
@@ -230,7 +233,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     def _sis(self):
         return self.cikti_kok() / '_sistem'
 
-    def _ortak_oku(self, tara, cek, books):
+    def _ortak_oku(self, kok, tara, cek, books):
         """Tarama sırasında: ortak pano seçimleri ve dosya kaydı alınır, indeksteki pano adları güncel listeyle eşitlenir."""
         try:
             pano_secim.esitle(self._sis())
@@ -240,6 +243,9 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             var = {r['yol'] for r in self.idx.q('SELECT yol FROM dosya')}
             kl = {(tara / y).parent for y, _, _ in cek if y not in var}
             self._okunmamis = {f.relative_to(tara).as_posix(): bm for f, bm in rapor_index.is2_bilgi(kl).items()} if kl else {}
+            if self.root != kok:
+                return
+            ortak_kayit.geri_al(self.idx, {y: b for y, b in self._okunmamis.items() if y not in var})
             n = ortak_kayit.dosyalari_al(self.idx, self._sis(), NotOrtak.pc(), self._okunmamis) if kl else 0
             if n:
                 yavas_kaydet(f'ORTAK KAYIT {n} çekimin kaydı öteki bilgisayarlardan alındı')
@@ -258,7 +264,6 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             return 0
         try:
             t0 = time.time(); yollar = [c[0] for c in getattr(self, '_cek', [])]; sha = {r['yol']: r['sha'] for r in self.idx.q('SELECT yol, sha FROM dosya')}
-            import elle
             E = elle.hepsi(); n = 0
 
             def isle(s, an):
@@ -362,8 +367,14 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         # panolar klasör adıyla anılır.
         if not any(f.suffix.lower() == '.is2' for f in p.rglob('*.[iI][sS]2')):
             return {'hata': 'Bu klasörde ve alt klasörlerinde IS2 dosyası yok.'}
+        baska = p != self.root
+        if baska and (self.kuyruk or self._bende_is_var()):   # süren üretim eski arşivin kaydını yeninin üstüne yazar, sıradaki iş yeni arşivde başlardı
+            return {'hata': 'Rapor üretimi sürüyor ya da sırada iş var. Bitince ya da iptal edince arşivi değiştirin.'}
         ayar_yaz(arsiv=str(p))
-        self.root = p; self.secili = True; self._toplu_son = None; self.refresh()
+        self.root = p; self.secili = True; self._toplu_son = None
+        if baska:
+            self._cek, self._okunmamis = [], {}; ortak_kayit.kenara_al(self.idx)
+        self.refresh()
         uyari = '' if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in p.iterdir()) \
             else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
         return {'ok': True, 'arsiv': str(p), 'uyari': uyari}
@@ -437,7 +448,7 @@ def make_handler(st):
             if p == '/api/ara':
                 return self.js(st.ara(a))
             if p == '/api/esik/ortak':   # ortak klasördeki eşiklerle eşit mi
-                return self.js({**st.esik_durum(), '_tr': _fr().TR})
+                return self.js({**st.esik_durum(), '_tr': _fr().ESIK_AD})
             if p == '/api/esik/tablolar':
                 return self.js(st.esik_tablolar())
             if p == '/api/liste':
@@ -465,6 +476,8 @@ def make_handler(st):
                                 'etiketler': ETIKETLER})
             if p == '/api/ozet':
                 return self.js(st.ozet())
+            if p == '/api/tam_yok':
+                return self.js(st.tam_yok(a))
             if p == '/api/cekimler':
                 return self.js(st.cekimler(a))
             if p == '/api/incele':
@@ -494,7 +507,7 @@ def make_handler(st):
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
                 st.notort.esitle_bekle(1)
-                return self.js(st.idx.q("SELECT n.*, d.pano, d.yol FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
+                return self.js(st.idx.q(f"SELECT n.*, d.pano, d.yol, d.grup, {ALANQ} alan, {ALTQ} alt FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
                 rs = [r for r in st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC') if (OUT / r['ad']).is_dir()]   # silinmiş klasörler listelenmez
@@ -521,7 +534,7 @@ def make_handler(st):
             if p == '/api/sistem':
                 return self.js(st.sistem)
             if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
-                return self.js({**rapor_index.esik_yukle(), '_tr': _fr().TR})
+                return self.js({**rapor_index.esik_yukle(), '_tr': _fr().ESIK_AD})
             if p.startswith('/zip/'):
                 b = st.zip(p[5:], a.get('tur', ''))
                 return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.dosya_yok()
@@ -755,17 +768,27 @@ def make_handler(st):
             if self.path == '/api/sistem/denetle':
                 st.sistem_denetle(); return self.js(st.sistem)
             if self.path == '/api/not':
+                if isinstance(body.get('id'), list):   # Notlar: seçilenler birlikte
+                    ids = [int(x) for x in body['id'][:5000]]; sh = {r['sha'] for i in ids for r in st.idx.q('SELECT sha FROM notlar WHERE id=?', (i,))}
+                    st.notort.durum(ids, body.get('durum', 'çözüldü'))
+                    for s in sh:
+                        st.elle_isle(s)
+                    return self.js({'ok': True})
                 if body.get('id'):
                     n = st.idx.q('SELECT sha, etiket FROM notlar WHERE id=?', (int(body['id']),))
                     st.notort.durum(int(body['id']), body.get('durum', 'çözüldü'))
                     sha, etiket = (n[0]['sha'], n[0]['etiket']) if n else ('', '')
                 else:
                     sha, etiket = body['sha'], body.get('etiket', 'Diğer')
+                    if h := elle.karar(etiket, body.get('metin', '')):   # aynı satırın önceki kararı kapanır, yenisi geçer
+                        for n in st.idx.q("SELECT id, etiket, metin FROM notlar WHERE sha=? AND durum='açık'", (sha,)):
+                            if elle.ayni_satir(elle.karar(n['etiket'], n['metin']), h):
+                                st.notort.durum(n['id'], 'çözüldü')
                     st.notort.ekle(sha, etiket, body.get('metin', ''))
                 sonuc = ''
-                if sha and etiket.startswith('Eksik eleman'):
+                if sha and (etiket.startswith(elle.ETIKET) or etiket == elle.SEVIYE or etiket in elle.KAPATAN):
                     try:
-                        sonuc = st.elle_isle(sha, body.get('metin', ''))
+                        sonuc = st.elle_isle(sha, body.get('metin', ''), etiket)
                     except Exception as ex:  # noqa: BLE001   not kaydedildi; bağlama arka planda yeniden denenir
                         yavas_kaydet(f'ELLE işlenemedi {sha[:12]}: {type(ex).__name__}: {ex}')
                 return self.js({'ok': True, 'sonuc': sonuc})

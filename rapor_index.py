@@ -2,7 +2,7 @@
 
 Kurgu ("bir kez analiz et, çok kez raporla"):
   - dosya   : arşivdeki her IS2 → (boyut, değişme zamanı) ile tanınır; SHA-256, pano kimliği/adı, tarih.
-              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama).
+              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama). Yalnız seçili arşiv; ötekiler dosya_diger'de.
   - analiz  : SHA başına bir analiz (model + analiz sürümüyle). Ayrıntılar ve temel görseller önbellek klasöründe:
               ciktilar/onbellek/<sha[:2]>/<sha>/{analiz.json, v.jpg (görünür), k.jpg (kamera ekranı), t.jpg (termal)}.
               Aynı bayttaki "(2)" kopyalar aynı SHA'yı paylaşır, bir kez analiz edilir.
@@ -20,6 +20,7 @@ import pathlib
 import threading
 import platform
 import random
+import re
 import sqlite3
 import time
 
@@ -51,7 +52,7 @@ OUT = pathlib.Path(_yerel) if _yerel else (
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
 ANALIZ_SURUM = 'a8-2026-12-19'   # a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r9-2026-12-22'   # r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+RAPOR_SURUM = 'r14-2026-12-25'   # r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -151,6 +152,8 @@ def esik_yukle():
     for k, v in (U.get('siniflar') or {}).items():
         if k in E['siniflar']:
             E['siniflar'][k].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
+            if k == 'capacitor' and 'capacitor_ucu' not in U['siniflar']:   # 1.8.5'ten önceki kayıt: uç, gövdenin sınırıyla değerlendiriliyordu
+                E['siniflar']['capacitor_ucu'].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
     return E
 
 
@@ -278,17 +281,59 @@ def konum_adi(items):
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
 
 
+def bozuk_not(n):
+    return (f'Kamera kaydında bozuk sensör verisi var: görüntünün {n} satırına sıcaklık yerine anlamsız sayı yazılmış. Kamera ekranında bu satır '
+            '-30 ya da 155 °C görünebilir; bu gerçek bir sıcaklık değil, kameranın gösterebildiği en düşük ve en yüksek değerdir. Program o satırı '
+            'yanındaki satırın değerleriyle doldurdu: burada imleçle gezince 155 °C görmezsiniz. Görüntünün geri kalanı sağlam.')
+
+
+def bozuk_yenile(notlar):
+    """Eski analiz kaydındaki "imkânsız 155 °C" sözü yanıltıyordu: not, analiz tekrarlanmadan güncel metniyle gösterilir."""
+    return [bozuk_not((re.search(r'(\d+) satır', n) or [0, 1])[1]) if n.startswith('Kamera kaydında bozuk sensör verisi') else n for n in notlar]
+
+
+def _ayni_arsiv(r, kok):
+    """rapor.json bu arşivden mi üretilmiş? Yol ve ad yetmez: aynı arşiv C:\\ ile de \\\\sunucu ile de açılır, başka arşivde de aynı
+    klasör ve dosya adları vardır. Yol farklıysa rapordaki çekimlerin içeriğine bakılır; tutan ilk çekimde durur, en çok 3 dosya okur."""
+    import hashlib
+    if os.path.normcase(str(r['meta']['kok'])) == os.path.normcase(str(kok)):
+        return True
+    okunan, baska = 0, False
+    for s in r.get('shots') or []:
+        if not s.get('sha') or not s.get('source'):
+            continue
+        try:
+            if hashlib.sha256((pathlib.Path(kok) / s['source']).read_bytes()).hexdigest() == s['sha']:
+                return True
+        except FileNotFoundError:
+            baska = True; continue
+        except OSError:   # okunamadı: karar verilemez, eski davranış
+            return True
+        okunan += 1; baska = True
+        if okunan == 3:
+            break
+    return not baska   # çekim kaydı olmayan rapor: eski davranış
+
+
 def klasor_sec(ad, yollar, kok=None, mesgul=()):
-    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
+    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan ya da başka arşivden üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
+    import glob
     import hashlib
     d = OUT / ad
     ozet = OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
     if ad in mesgul:   # bu adı başka seçimin süren ya da yarım işi kullanıyor (rapor.json henüz/artık yok)
         return ozet
+
+    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
+        k = pathlib.Path(k) if k else None
+        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
+
+    def ayni(r):
+        m = r['meta']; eski = set(m.get('kaynak_yollar') or [])
+        return eski == set(yollar) or bool(kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok) and _ayni_arsiv(r, kok))
     try:
-        m = json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta']
-        eski = set(m.get('kaynak_yollar') or [])
+        r = json.loads((d / 'rapor.json').read_text(encoding='utf-8')); eski = r['meta'].get('kaynak_yollar')
     except Exception:  # noqa: BLE001
         try:   # rapor.json yok (üretim sürüyor, yarıda kaldı ya da iptal edildi): klasörün seçimi kaynaklar.txt'de (arşive göre göreli)
             ky = [x for x in (d / 'kaynaklar.txt').read_text(encoding='utf-8').splitlines() if x.strip()]
@@ -297,12 +342,13 @@ def klasor_sec(ad, yollar, kok=None, mesgul=()):
         if not kok or {str((pathlib.Path(kok) / x).resolve()) for x in ky} == {str(pathlib.Path(y).resolve()) for y in yollar}:
             return d
         return ozet
-
-    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
-        k = pathlib.Path(k) if k else None
-        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
-    if not eski or eski == set(yollar) or (kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok)):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
+    if not eski or ayni(r):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
         return d
+    if not ozet.exists():   # özet tam yoldan: aynı arşiv başka yoldan açıldıysa ekli rapor başka özetle duruyor olabilir
+        for x in sorted(OUT.glob(glob.escape(ad) + ' (??????)')):
+            with contextlib.suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
+                if x.name not in mesgul and ayni(json.loads((x / 'rapor.json').read_text(encoding='utf-8'))):
+                    return x
     return ozet
 
 
@@ -326,7 +372,7 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
         and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
-        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar)) \
+        and (m.get('elle') or {}) == _elle_kapsam(kok, yollar, model_anahtari.startswith('hizli')) \
         and _adlar_ayni(m.get('adlar'), kok, yollar)
 
 
@@ -339,15 +385,17 @@ def _adlar_ayni(eski, kok, yollar):
     return e.get('secim', '') == y['secim'] and ('liste' not in e or not y['liste'] or e['liste'] == y['liste'])   # boş: üretilirken liste okunamamıştı, adlar eksik olabilir
 
 
-def _elle_kapsam(kok, yollar):
+def _elle_kapsam(kok, yollar, hizli=False):
     import elle   # elle, bu modülü içe aktarır (döngü olmasın diye burada)
-    return elle.kapsam(kok, yollar)
+    return elle.kapsam(kok, yollar, hizli)
 
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS dosya(yol TEXT PRIMARY KEY, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
     ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT);
 CREATE INDEX IF NOT EXISTS dosya_sha ON dosya(sha);
+CREATE TABLE IF NOT EXISTS dosya_diger(yol TEXT, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
+    ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT, PRIMARY KEY(yol, boyut, mtime));
 CREATE TABLE IF NOT EXISTS analiz(sha TEXT PRIMARY KEY, anahtar TEXT, olusma TEXT, hiza TEXT, supheli INT, tmin REAL, tmax REAL,
     eleman INT, notlar TEXT);
 CREATE TABLE IF NOT EXISTS olcum(sha TEXT, no INT, tur TEXT, eleman TEXT, tmax REAL, dt REAL, sev TEXT, aciklama TEXT);

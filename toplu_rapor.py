@@ -471,6 +471,12 @@ def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bi
     return False
 
 
+def kilit_birak(kf):   # yalnız bu sürecin kilidi silinir: uzun uykudan dönüldüyse klasörü başka bilgisayar devralmış olabilir
+    k = kilit_oku(kf)
+    if not k or (k.get('pc'), k.get('pid')) == (platform.node(), os.getpid()):
+        sil(kf)
+
+
 def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin klasör ağaçları)
     try:
         s = str(pathlib.Path(p).resolve())
@@ -634,12 +640,27 @@ def dokum_yolu(hedef, birim):
     return sis(hedef) / '_kaynak' / (birim_ozeti(birim) + '.json')
 
 
-def dokum_yaz(hedef, birim, ki, d):
+def dokum_yaz(hedef, birim, ki, d, oteki=()):   # oteki: ortak rapor klasöründe bu birimi kullanan öteki arşivin rapor adları (uzantısız)
     try:
         f = dokum_yolu(hedef, birim); f.parent.mkdir(parents=True, exist_ok=True)
-        yaz_atomik(f, json.dumps({'birim': birim, 'ki': ki, 'd': d}, ensure_ascii=False))
+        yaz_atomik(f, json.dumps({'birim': birim, 'ki': ki, 'd': d, **({'oteki': sorted(oteki)} if oteki else {})}, ensure_ascii=False))
     except OSError:
         pass
+
+
+def oteki_raporlar(hedef, birim):
+    """Öteki arşivin bu klasördeki rapor adları (uzantısız): üretim silmez, Toparla taşımaz. Okunamazsa OSError."""
+    return set((json_oku(dokum_yolu(hedef, birim)) or {}).get('oteki') or ())
+
+
+def eski_dosyalar(hedef, birim, kayitlar, simdiki):
+    """Ayrı rapor klasörü birden çok arşivle kullanılabilir: klasörün önceki kaydı bu arşivdense o kaydın rapor adları (uzantısız), başka
+    arşivdense ya da bilinmiyorsa boş küme (dosyası silinmez). Aynı arşiv: çekim listelerinde aynı yol, boyut ve zamanla en az bir ortak çekim."""
+    try:
+        d = (json_oku(dokum_yolu(hedef, birim)) or {}).get('d') or {}
+    except OSError:   # ağ kesik: bilinmiyor
+        return set()
+    return {pathlib.PurePosixPath(x['yol']).stem for x in kayitlar} if any(list(d.get(y) or ()) == list(v) for y, v in simdiki.items()) else set()
 
 
 def dokum_fark(hedef, birim, ki, simdiki):
@@ -714,7 +735,7 @@ def uretilecekler(root, bl, hedef, anahtar, bicimler, max_mb, zorla=False):
         dz = dizin_oku(hedef)
     except Exception:  # noqa: BLE001
         return list(bl)
-    elle_e = set() if anahtar == 'hizli' else elle_eskiyen(dz)
+    elle_e = elle_eskiyen(dz, anahtar == 'hizli')
     return [(b, u) for b, u in bl
             if b.relative_to(root).as_posix() in elle_e
             or not paylasilan_hazir(hedef, b.relative_to(root).as_posix(), ortak_imzalar(root, u, kabul_anahtarlari(anahtar)), bicimler, 0, max_mb, dz, parca_imza(root, u))]
@@ -776,16 +797,16 @@ def kopya_kapsami(root, kapsamlar, gerek):
     return list(dict.fromkeys(out))
 
 
-def elle_eskiyen(dz):
-    """Elle eleman eklendiği (ya da notu kapatıldığı) için raporu eskiyen birimler. Kayıttaki 'elle' = rapora giren hâli."""
+def elle_eskiyen(dz, hizli=False):
+    """Elle işaret konduğu (ya da geri alındığı) için raporu eskiyen birimler. Kayıttaki 'elle' = rapora giren hâli."""
     import elle
-    E = elle.hepsi(); kayit = {}
+    E = elle.hepsi(hizli); kayit = {}
     for x in dz:
         kayit.setdefault(birim_of(x), {}).update(x.get('elle') or {})
     if not E and not any(kayit.values()):
         return set()
     out = {b for b, k in kayit.items() if any(s not in E or elle.anahtar(E[s]) != a for s, a in k.items())}
-    for s, Y in elle.yollar().items():
+    for s, Y in elle.yollar(hizli).items():
         for y in Y:
             b = max((b for b in kayit if y.startswith(b + '/')), key=len, default=None)
             if b is not None and kayit[b].get(s) != elle.anahtar(E.get(s, [])):
@@ -795,6 +816,36 @@ def elle_eskiyen(dz):
 
 def birim_of(x):   # dizin kaydının birimi (eski kayıtlarda 'birim' yok: ağaç yapısında yolun klasörü)
     return x.get('birim') or x['yol'].rsplit('/', 1)[0]
+
+
+def bolum_klasorleri(x, mod):
+    """Bölünmüş raporun bu dosyasındaki pano klasörleri (arşive göre); bilinmiyorsa None. 1.8.2 öncesi kayıtlarda alan yok:
+    raporu bu bilgisayar ürettiyse ara klasördeki listeden okunur (liste raporla aynı üretimdense)."""
+    if x.get('klasorler') is not None:
+        return x['klasorler']
+    if x.get('pc') not in (None, platform.node()):
+        return None
+    f = OUT / '_toplu' / mod / birim_ozeti(birim_of(x)) / f"b{x.get('bolum', 1)}" / 'kaynaklar.txt'
+    try:
+        return f.read_text(encoding='utf-8').splitlines() if 0 <= x.get('zaman', 0) - f.stat().st_mtime < 7200 else None
+    except OSError:
+        return None
+
+
+def panonun_raporlari(L, yollar):
+    """L: [(dizin kaydı, bölüm klasörleri ya da None)]. Pano klasörlerini içeren raporlar; bölünmüş raporda yalnız panonun
+    bulunduğu dosyalar: [(kayıt, True)]. Bir bölümün içeriği bilinmiyorsa ya da pano hiçbirinde bulunamazsa o raporun bütün
+    dosyaları (False) döner."""
+    yollar = set(yollar); birimler = {}
+    for x, k in L:
+        birimler.setdefault(birim_of(x), []).append((x, k))
+    # klasör iç içeyse en alttaki: fabrikanın kök raporu yalnız kökteki panoları içerir, alan klasörlerindekileri değil
+    en_alt = {max((b for b in birimler if y == b or y.startswith(b + '/')), key=len, default=None) for y in yollar}
+    out = []
+    for G in (birimler[b] for b in birimler if b in en_alt):
+        bu = [(x, k) for x, k in G if k is not None and yollar.intersection(k)]
+        out += [(x, True) for x, _ in bu] if bu and all(k is not None for _, k in G) else [(x, False) for x, _ in G]
+    return out
 
 
 def ureten(x):   # raporu hangi bilgisayar (kullanıcı) üretti; 1.7.16 öncesi kayıtlarda bilinmez: ''
@@ -851,7 +902,7 @@ def main():
     root = pathlib.Path(a.arsiv).resolve()
     mod = 'tam' if a.tam else 'hizli'; anahtar = mod + ('+ens' if a.tam and a.ensemble else '')
     kok_r = pathlib.Path(a.hedef) if a.hedef else root / 'RAPORLAR'
-    hedef = kok_r / ('Tam tarama' if a.tam else 'Hızlı tarama')
+    hedef = kok_r / ('Tam tarama' if a.tam else 'Hızlı tarama'); arsivin = kok_r.resolve() == root / 'RAPORLAR'   # yalnız bu arşivin raporları mı var
     if a.tam and not hedef.exists() and (kok_r / 'Tam analiz').is_dir():   # eski ad: hazır raporlar korunur, yeniden üretilmez
         try:
             (kok_r / 'Tam analiz').rename(hedef)
@@ -1057,7 +1108,7 @@ def main():
                     except Exception:  # noqa: BLE001
                         pass
             hazir = paylasilan_hazir(hedef, rel.as_posix(), kabul, bicim, en_erken, a.max_mb, im=im)
-            if hazir and mod == 'tam' and rel.as_posix() in elle_eskiyen(hazir):
+            if hazir and rel.as_posix() in elle_eskiyen(hazir, mod == 'hizli'):
                 hazir = None
             if hazir and a.zorla:   # teşhis: yeniden üretimde "hazır" sayıldıysa neden (hangi çalıştırmanın başlangıcı)
                 yaz(f'NOT {rel}: yeniden üretimde hazır sayıldı (en_erken {time.strftime("%H:%M:%S", time.localtime(en_erken))}, bu iş {time.strftime("%H:%M:%S", time.localtime(t0))})')
@@ -1087,7 +1138,8 @@ def main():
             if benimki and dizin_birlestir(hedef, benimki) is None:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
                 yaz(f'UYARI {rel}: ortak rapor dizini okunamadı; kayıt iş sonunda yeniden denenecek')
         finally:
-            tutulan.discard(kb); surenler.discard(rel.as_posix()); sil(kb)
+            tutulan.discard(kb); surenler.discard(rel.as_posix())
+            kilit_birak(kb)
 
     def ilerleme():   # bu çalıştırmanın canlı sayaçları (arayüz çalışırken gösterir): kendi kayıt dosyasına
         with kilit:
@@ -1149,7 +1201,7 @@ def main():
                     for f in s_['findings']:
                         c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
-                                  'bolumler': len(parcalar), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
+                                  'bolumler': len(parcalar), **({'klasorler': [d.relative_to(root).as_posix() for d, _ in parca]} if len(parcalar) > 1 else {}), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
                                   'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'im': im, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), 'pc': kayit['pc'], 'kullanici': kayit['kullanici'], **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})
             except Exception:  # noqa: BLE001
                 pass
@@ -1167,15 +1219,20 @@ def main():
         eski_k = [x for x in eski_dizin if birim_of(x) == rel.as_posix()]
         if eksik and uretilen and eski_k and not yeni_k:   # dosyaların bir bölümü yenilendi (ör. Excel açıktı): eski kayıt artık onları anlatmıyor, eşik geri alınınca güncel görünmesin
             dizin_birlestir(hedef, [{**x, 'oi': ''} for x in eski_k])
+        eski_ad = set() if arsivin else eski_dosyalar(hedef, rel.as_posix(), eski_k, kaynaklar)
         degisim_isle(yeni_k, eski_k, a.zorla, dokum_fark(hedef, rel.as_posix(), max(eski_k, key=lambda x: x.get('zaman', 0)).get('ki'), kaynaklar) if eski_k else None)
         if yeni_k:
-            dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar)
+            try:
+                oteki = set() if arsivin else oteki_raporlar(hedef, rel.as_posix()) | ({pathlib.PurePosixPath(x['yol']).stem for x in eski_k} - eski_ad)
+            except OSError:
+                oteki = {pathlib.PurePosixPath(x['yol']).stem for x in eski_k} - eski_ad
+            dokum_yaz(hedef, rel.as_posix(), yeni_k[0].get('ki'), kaynaklar, oteki - {pathlib.PurePath(n).stem for n in uretilen})
         with kilit:
             dizin.extend(yeni_k)
         if not uretilen or eksik:   # bir bölüm üretilemediyse eski dosyalar silinmez (eski bölüm, yenisi gelene dek kalsın)
             return
         for f in hd.iterdir():   # bu birimin eski (artık üretilmeyen) çıktıları: bölüm sayısı değiştiyse vb.
-            if f.is_file() and f.suffix in bicim and f.name not in uretilen:   # kapalı biçimin eski dosyalarına dokunulmaz
+            if f.is_file() and f.suffix in bicim and f.name not in uretilen and (arsivin or f.stem in eski_ad):   # kapalı biçimin ve ortak klasörde öteki arşivin dosyalarına dokunulmaz
                 f.unlink()
 
     def gozcu():   # durdurma istenince çalışan fluke_rapor süreçlerine duraklatma bayrağı bırakır

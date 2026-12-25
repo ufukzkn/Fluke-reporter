@@ -210,9 +210,9 @@ def main():
                 x = next((k / 'ciktilar').rglob(c['sha'] + '/analiz.json')); z = ri.cache_dir(c['sha']) / 'analiz.json'
                 if z.exists():
                     ayni += x.read_bytes() == z.read_bytes(); farkli += [c['sha'][:8]] if x.read_bytes() != z.read_bytes() else []
-            assert ayni and not farkli, (ayni, farkli); assert iste('/api/incele?sha=' + C[0]['sha'])
+            assert not farkli, (ayni, farkli); assert iste('/api/incele?sha=' + C[0]['sha'])
             bekle(lambda: (x := iste('/api/toplu/eksik?mod=tam')).get('birimler') == [] and not x.get('hesaplaniyor'), 30, 'güncel görünme')
-            return f"{len(C)} çekim, {len(list((R / 'Tam tarama').rglob('*.pdf')))} PDF; {ayni} analiz öncekiyle birebir aynı"
+            return f"{len(C)} çekim, {len(list((R / 'Tam tarama').rglob('*.pdf')))} PDF; {f'{ayni} analiz öncekiyle birebir aynı' if ayni else 'karşılaştırılacak eski analiz yok'}"
 
         bekle(acik, 60, 'açılış')
         for ad, f in (('Tam tarama', tam_tarama),) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),

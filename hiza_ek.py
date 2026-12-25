@@ -23,7 +23,7 @@ import thermal_alignment as ta
 
 
 # ---- özellik ve skor piramidi ----
-def orient_ms(gray, blurs=(1.2, 2.8), weights=(0.55, 0.45), lcn=False):
+def orient_ms(gray, blurs=(1.2, 2.8), weights=(0.55, 0.45), lcn=False, q=0.90):
     gray = gray.astype(np.float32)
     acc = np.zeros((*gray.shape, 2), np.float32)
     for b, w in zip(blurs, weights):
@@ -37,7 +37,7 @@ def orient_ms(gray, blurs=(1.2, 2.8), weights=(0.55, 0.45), lcn=False):
             denom = np.maximum(loc * 1.8, float(np.quantile(norm, 0.75))) + 1e-4
             wt = np.minimum(norm / denom, 1.0)
         else:
-            wt = np.minimum(norm / (float(np.quantile(norm, 0.90)) + 1e-4), 1.0)
+            wt = np.minimum(norm / (float(np.quantile(norm, q)) + 1e-4), 1.0)
         nsq = norm * norm
         acc += w * np.stack(((gx * gx - gy * gy) * wt / nsq, 2.0 * gx * gy * wt / nsq), axis=-1)
     return acc
@@ -91,11 +91,16 @@ def preview_clahe(thumb_b):
     return cv.imencode('.jpg', cv.cvtColor(lab, cv.COLOR_LAB2BGR), [cv.IMWRITE_JPEG_QUALITY, 94])[1].tobytes()
 
 
-def _bolge(ve, te, fit):
+def ekran_maskesi():
+    """Kamera ekranı (640×480): yazı/simge alanları 0, gerisi 1."""
     mask = np.ones((ta.HEIGHT, ta.WIDTH), np.float32)
     for x0, y0, x1, y1 in ta.SCREEN_GRAPHICS:
         mask[y0:y1, x0:x1] = 0.0
-    return ta._quad_consistency(ve, te, mask, fit)
+    return mask
+
+
+def _bolge(ve, te, fit):
+    return ta._quad_consistency(ve, te, ekran_maskesi(), fit)
 
 
 # ---- epipolar geometri ----
@@ -348,3 +353,314 @@ def ucuncu_deneme(vis_b, thumb_b, T, ilk_durum, fit, netlik, sharp_t, doymus=Fal
             al.setdefault('ref', None)
             return al
     return None
+
+
+# ---- dördüncü kademe: yaklaşık konum (Antigravity EKRAN_OPTIK_RL + KAPI, antigravity/deney_23aralik/hiza_zor; 23.12.2026) ----
+# Üç kademeden sonra hâlâ kabul edilmeyen çekimde son yedek. Kamera ekranındaki görünür katman, kameranın o anki menü
+# kesitine (VLImageInfo.gpbenc alan 15–18) göre yerleştirilir; ekran eşlemesi bu kesit çevresindeki el hareketi tüpüyle
+# sınırlanır, sabit optik eksenle (52 kalibrasyon kabulü) IR ayak izine çevrilir, dikey paralaks termal kenarlarla incelenir.
+# Ardından ısı ile fotoğraf kenarları doğrudan karşılaştırılarak dikey kayma düzeltilir ve dönmüş kadraj reddedilir
+# (ciktilar/_deney/hiza_dogrulama/dikey.py). Konum yalnız yaklaşıktır: sonuç 'yaklasik': True taşır ve raporda not edilir.
+W_ORAN, CX_OPT, CY_OPT = 1.0560, 647.4, 450.5   # IR ayak izi genişliği / ekran genişliği, optik eksen (1280×960)
+UYUMSUZ_DA = True   # ilk hizası 'uyumsuz' olanlar da denenir: 287 uyumsuzdan 10'u geçti, gözle hepsi doğru; yanlış fotoğraf 320 denemede 0 kabul
+DY_KAZANC, DONME_DERECE, DONME_KAZANC = 0.04, 8, 0.02   # dy eşiği: 394 doğru bilinen çekimde 0,02 → 3 kötüleşme, 0,04 → 0
+
+
+def golge_ac(g_u8):
+    """Karanlık gri görüntüde (fotoğraf ya da renksiz karanlık ekran) gürültü bastırmalı gölge açma + CLAHE."""
+    bm = float(g_u8[120:360, 160:480].mean()) if g_u8.shape == (480, 640) else float(g_u8[240:720, 320:960].mean())
+    if bm < 78.0:
+        gam = float(np.clip(math.log(0.45) / math.log(max(12.0, bm) / 255.0), 0.36, 0.78))
+        sm = cv.GaussianBlur(g_u8.astype(np.float32), (0, 0), 0.75)
+        u8 = np.clip(((sm / 255.0) ** gam) * 255.0, 0, 255).astype(np.uint8)
+        return cv.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8)).apply(u8)
+    return cv.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(g_u8)
+
+
+def ekran_termal_soy(thumb_rgb_640, T):
+    """Kamera ekranından sıcaklığa bağlı palet rengini ve yerel doğrusal sıcaklık eğimini söker (altta görünür katman kalır)."""
+    t640 = cv.resize(np.asarray(T, np.float32), (640, 480), interpolation=cv.INTER_LINEAR).astype(np.float32)
+    mask = ekran_maskesi() > 0.5
+    th = thumb_rgb_640.astype(np.float32)
+    chroma = (th.max(axis=-1) - th.min(axis=-1)).astype(np.float32)
+    lum = (0.299 * th[..., 0] + 0.587 * th[..., 1] + 0.114 * th[..., 2]).astype(np.float32)
+    w_col = np.clip((chroma - 6.0) / 18.0, 0.0, 1.0).astype(np.float32)
+    col_frac = float(w_col[mask].mean())
+    col_mask = mask & (chroma > 10.0)
+    if int(col_mask.sum()) > 1500:
+        lo, hi = np.percentile(t640[col_mask], [0.5, 99.5])
+        if hi - lo > 1e-3:
+            NB = 96
+            bins = np.clip(((t640 - lo) / (hi - lo) * (NB - 1)).astype(np.int32), 0, NB - 1)
+            lut = np.zeros((NB, 3), np.float32); counts = np.zeros(NB, np.int32)
+            fb, frgb = bins[col_mask], th[col_mask]
+            for b in range(NB):
+                sel = fb == b
+                if np.any(sel):
+                    lut[b] = np.median(frgb[sel], axis=0); counts[b] = int(sel.sum())
+            v_idx = np.flatnonzero(counts > 0)
+            if len(v_idx) >= 2:
+                for c in range(3):
+                    lut[:, c] = np.interp(np.arange(NB), v_idx, lut[v_idx, c]).astype(np.float32)
+                    lut[:, c] = cv.GaussianBlur(lut[:, c].reshape(-1, 1), (1, 5), 1.0).ravel()
+                cont = np.clip((t640 - lo) / (hi - lo) * (NB - 1), 0.0, NB - 1.0).astype(np.float32)
+                b0 = np.floor(cont).astype(np.int32); b1 = np.minimum(b0 + 1, NB - 1)
+                wf = (cont - b0)[..., None].astype(np.float32)
+                exp_rgb = (1.0 - wf) * lut[b0] + wf * lut[b1]
+                exp_lum = (0.299 * exp_rgb[..., 0] + 0.587 * exp_rgb[..., 1] + 0.114 * exp_rgb[..., 2]).astype(np.float32)
+                lum = (lum - w_col * (exp_lum - np.float32(np.median(lum[mask])))).astype(np.float32)
+    k = (25, 25)
+    m_t, m_l = cv.boxFilter(t640, cv.CV_32F, k), cv.boxFilter(lum, cv.CV_32F, k)
+    cov_tl = cv.boxFilter(t640 * lum, cv.CV_32F, k) - m_t * m_l
+    var_t = np.maximum(cv.boxFilter(t640 * t640, cv.CV_32F, k) - m_t * m_t, np.float32(0.0))
+    a = cv.GaussianBlur((cov_tl / (var_t + np.float32(0.25))).astype(np.float32), (0, 0), 4.0)
+    clean = (lum - a * (t640 - m_t)).astype(np.float32)
+    p2, p98 = np.percentile(clean[mask], [2, 98])
+    u8 = np.clip((clean - p2) / (p98 - p2 + 1e-4) * 255.0, 0, 255).astype(np.uint8)
+    if col_frac < 0.08 and float(lum[mask].mean()) < 70.0:
+        return golge_ac(u8), col_frac
+    return cv.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(u8), col_frac
+
+
+def _yon(gray, sigma):
+    """Tek ölçekli yönelim haritası (gri 0..255 ya da 0..1)."""
+    g = gray.astype(np.float32)
+    return orient_ms(g / 255.0 if g.max() > 2.0 else g, blurs=(sigma,), weights=(1.0,), q=0.91)
+
+
+def _ekran_merkezi(vl):
+    return vl.get(15, 246) + vl.get(17, 800) / 2.0, vl.get(16, 140) + vl.get(18, 600) / 2.0
+
+
+def onizleme_tupu(vis_640_u8, te_640, mask_640, vl, rx=84, ry=74):
+    """Ekran eşlemesi, VLImageInfo kesiti merkezli el hareketi tüpünde: ölçek 1,42–1,78, kayma ±rx/±ry (640 px).
+    Yanlış ölçeğe ya da tabana atlamayı fiziksel olarak önler. Döner: fit_preview biçiminde sözlük + bölge skorları."""
+    scales = [round(1.42 + 0.02 * i, 2) for i in range(19)]
+    ve_640 = _yon(vis_640_u8, 1.1)
+    te_m = te_640 * mask_640[..., None]
+    norm_full = float(np.linalg.norm(te_m))
+    if norm_full < 1e-6:
+        return None
+    cx_cam, cy_cam = _ekran_merkezi(vl)
+    f = 4
+    tpl_c = cv.resize(te_m, (160, 120), interpolation=cv.INTER_AREA)
+    m_c = (cv.resize(mask_640, (160, 120), interpolation=cv.INTER_AREA) > 0.99).astype(np.float32)
+    tpl_c *= m_c[..., None]
+    tn_c = float(np.linalg.norm(tpl_c))
+    pad_x, pad_y = 180, 160
+
+    def kose(sc):
+        w, h = round(640 * sc), round(480 * sc)
+        return w, h, round((cx_cam / 1280.0) * w - 320.0) + pad_x - rx, round((cy_cam / 960.0) * h - 240.0) + pad_y - ry
+    kaba = []
+    for idx in range(0, len(scales), 2):
+        w, h, x0, y0 = kose(scales[idx])
+        sw, sh = (2 * rx + 1 + 640) // f, (2 * ry + 1 + 480) // f
+        hw, hh = round(w / f), round(h / f)
+        img = cv.resize(ve_640, (hw, hh), interpolation=cv.INTER_AREA)
+        ox, oy = round((pad_x - x0) / f), round((pad_y - y0) / f)
+        win = np.zeros((sh, sw, 2), np.float32)
+        ax, ay = max(0, -ox), max(0, -oy)
+        bx, by = min(hw, sw - ox), min(hh, sh - oy)
+        if bx > ax and by > ay:
+            win[oy + ay:oy + by, ox + ax:ox + bx] = img[ay:by, ax:bx]
+        sc_map = ta._match_score(win, tpl_c, m_c, tn_c)
+        _, sim, _, (xm, ym) = cv.minMaxLoc(sc_map)
+        yy, xx = np.mgrid[:sc_map.shape[0], :sc_map.shape[1]]
+        far_s = float(np.where(np.hypot(xx - xm, yy - ym) > 8, sc_map, -1.0).max())
+        kaba.append((float(sim), far_s, idx, f * xm, f * ym))
+    aday = {}
+    for sim, _, idx, x, y in sorted(kaba, reverse=True)[:3]:
+        for j in range(max(0, idx - 1), min(len(scales), idx + 2)):
+            aday.setdefault(j, (x, y))
+    best = None
+    for j, (xk, yk) in sorted(aday.items()):
+        sc = scales[j]
+        w, h, x0, y0 = kose(sc)
+        frame = cv.copyMakeBorder(cv.resize(ve_640, (w, h)), pad_y, pad_y, pad_x, pad_x, cv.BORDER_CONSTANT, value=0)
+        R = 6
+        xa, ya = max(0, xk - R), max(0, yk - R)
+        xb, yb = min(2 * rx, xk + R + 1), min(2 * ry, yk + R + 1)
+        sub = frame[y0 + ya:y0 + yb + 480 - 1, x0 + xa:x0 + xb + 640 - 1]
+        _, sim, _, (xm, ym) = cv.minMaxLoc(ta._match_score(sub.copy(), te_m, mask_640, norm_full))
+        x, y = xm + xa, ym + ya
+        if best is None or sim > best['similarity']:
+            best = {'similarity': float(sim), 'scale': sc, 'tx': float(pad_x - x0 - x), 'ty': float(pad_y - y0 - y),
+                    'boundary': x in (0, 2 * rx) or y in (0, 2 * ry) or sc in (scales[0], scales[-1])}
+    if not best:
+        return None
+    top_c = max(kaba, key=lambda t: t[0])
+    other = [t[1] for t in kaba if t[2] == top_c[2]] + [t[0] for t in kaba if math.hypot(t[3] - top_c[3], t[4] - top_c[4]) > 32]
+    marj_c = top_c[0] - (max(other) if other else 0.0)
+    M = np.float32([[best['scale'], 0.0, best['tx']], [0.0, best['scale'], best['ty']]])
+    vw = cv.warpAffine(ve_640, M, (640, 480))
+    wm = (cv.warpAffine(np.ones((480, 640), np.float32), M, (640, 480)) > 0.99).astype(np.float32)
+    valid = mask_640 * wm
+    v_frac = float(valid.sum() / (mask_640.sum() + 1e-6))
+    te_v, vw_v = te_640 * valid[..., None], vw * valid[..., None]
+
+    def rsim(ys, xs):
+        a, b = vw_v[ys, xs], te_v[ys, xs]
+        bn = float(np.linalg.norm(b))
+        return 0.0 if bn < 1e-4 else float(np.sum(a * b) / (np.sqrt(max(float(np.sum(a * a)), 1.0)) * bn + 1e-9))
+    qs = sorted([rsim(slice(0, 480), slice(0, 320)), rsim(slice(0, 480), slice(320, 640)),
+                 rsim(slice(0, 240), slice(0, 640)), rsim(slice(240, 480), slice(0, 640))])
+    best.update(q4=round(qs[0], 4), q3=round(qs[1], 4), core=round(rsim(slice(105, 385), slice(150, 490)), 4),
+                v_frac=round(v_frac, 3), marj_c=round(float(marj_c), 4))
+    return best
+
+
+def optik_tahmin(fit, vl):
+    """Ekran eşlemesi → IR ayak izi (W, merkez x, merkez y öncülü) ve el hareketi (dx, dy; 1280 px)."""
+    w_fit = 1280.0 / fit['scale']
+    cx_fit = 2.0 * (320.0 - fit['tx']) / fit['scale']
+    cy_fit = 2.0 * (240.0 - fit['ty']) / fit['scale']
+    cx_cam, cy_cam = _ekran_merkezi(vl)
+    sc_hand = w_fit / max(vl.get(17, 800), 1.0)
+    return W_ORAN * w_fit, cx_fit + sc_hand * (CX_OPT - cx_cam), cy_fit + sc_hand * (CY_OPT - cy_cam), cx_fit - cx_cam, cy_fit - cy_cam
+
+
+def satir_sutun_temizle(T):
+    """Termalde satır/sütun sabit desenini (sensör çizgileri) giderir."""
+    T = np.asarray(T, np.float32)
+    hp = T - cv.GaussianBlur(T, (0, 0), 6.0)
+    r = np.median(hp, axis=1, keepdims=True)
+    c = np.median(hp - r, axis=0, keepdims=True)
+    return (T - r - c).astype(np.float32)
+
+
+def rl_sonumlu(T, sigma=2.4, iters=16):
+    """Sönümlü Richardson–Lucy keskinleştirme (odak dışı termal)."""
+    T = np.asarray(T, np.float32)
+    lo = float(T.min())
+    x = (T - lo + 1.0).astype(np.float32)
+    y = cv.GaussianBlur(x, (0, 0), 0.7)
+    for _ in range(iters):
+        est = cv.GaussianBlur(x, (0, 0), sigma) + 1e-5
+        x = x * cv.GaussianBlur(np.clip(y / est, 0.5, 2.0).astype(np.float32), (0, 0), sigma)
+    return (x + lo - 1.0).astype(np.float32)
+
+
+def epipolar_karma(vis_640_enh, T, W_pred, cx_pred, cy_prior, sharp_t):
+    """Optik öncül çevresinde (±9 × ±32 px, 640) makro ve sönümlü RL yönelim yüzeylerinin ortalamasıyla ince ayar."""
+    T_clean = satir_sutun_temizle(T)
+    t640 = ta._t_norm(cv.resize(T_clean, (640, 480), interpolation=cv.INTER_AREA), 'p2p98')
+    sc, sc_640 = 640.0 / W_pred, 1280.0 / W_pred
+    Px, Py, margin = 9, 32, 28
+    x0_640, y0_640 = (cx_pred - W_pred / 2.0) * 0.5, (cy_prior - W_pred * 0.375) * 0.5
+    M = np.float32([[sc_640, 0.0, -sc_640 * x0_640 + Px - margin], [0.0, sc_640, -sc_640 * y0_640 + Py - margin]])
+    out_w, out_h = (640 - 2 * margin) + 2 * Px, (480 - 2 * margin) + 2 * Py
+    vis_f = vis_640_enh.astype(np.float32)
+    warped = cv.warpAffine(vis_f, M, (out_w, out_h))
+    wmask = (cv.warpAffine(np.ones_like(vis_f), M, (out_w, out_h)) > 0.99).astype(np.float32)
+    yy, xx = np.mgrid[:2 * Py + 1, :2 * Px + 1]
+    prior_pen = 0.020 * (((Px - xx) / 7.0) ** 2 + ((Py - yy) / 21.0) ** 2).astype(np.float32)
+
+    def yuzey(tn, blurs):
+        fv = orient_ms(warped, blurs=blurs, weights=(0.35, 0.40, 0.25), q=0.88) * wmask[..., None]
+        tpl = orient_ms(tn, blurs=blurs, weights=(0.35, 0.40, 0.25), q=0.88)[margin:480 - margin, margin:640 - margin]
+        ones = np.ones(tpl.shape[:2], np.float32)
+        return cv.matchTemplate(fv, tpl, cv.TM_CCORR) / (
+            np.sqrt(np.maximum(cv.matchTemplate(np.sum(fv * fv, axis=2), ones, cv.TM_CCORR), 1.0)) * float(np.linalg.norm(tpl)) + 1e-9)
+    sc_m = yuzey(t640, (3.5, 7.5, 13.0) if sharp_t < 0.022 else (1.8, 4.0, 8.0))
+    T_rl = rl_sonumlu(cv.resize(T_clean, (384, 288), interpolation=cv.INTER_AREA), sigma=2.4 if sharp_t < 0.016 else 1.7)
+    sc_r = yuzey(ta._t_norm(cv.resize(T_rl, (640, 480), interpolation=cv.INTER_CUBIC), 'p2p98'), (1.8, 4.2, 8.0))
+    sc_comb = 0.5 * sc_m + 0.5 * sc_r
+    j, i = np.unravel_index((sc_comb - prior_pen).argmax(), sc_comb.shape)
+    raw_val = float(sc_comb[j, i])
+    if raw_val >= 0.090 and j not in (0, 2 * Py):
+        return W_pred, cx_pred - float(Px - i) / sc, cy_prior - float(Py - j) / sc, round(raw_val, 4)
+    return W_pred, cx_pred, cy_prior, round(raw_val, 4)
+
+
+def _kenar(a, s):
+    a = cv.GaussianBlur(a.astype(np.float32), (0, 0), s)
+    return cv.Sobel(a, cv.CV_32F, 1, 0), cv.Sobel(a, cv.CV_32F, 0, 1)
+
+
+def _kenar_uyumu(T2, P2):
+    """Yön uyumlu kenar benzerliği: işaretten bağımsız |g1·g2|, uç değerleri kırpılmış ağırlıkla."""
+    a, b = T2; c, d = P2
+    m1, m2 = np.hypot(a, b), np.hypot(c, d)
+    m1c, m2c = np.minimum(m1, np.percentile(m1, 97)), np.minimum(m2, np.percentile(m2, 97))
+    cos2 = ((a * c + b * d) / (m1 * m2 + 1e-6)) ** 2
+    return float((m1c * m2c * cos2).sum() / np.sqrt((m1c ** 2).sum() * (m2c ** 2).sum() + 1e-9))
+
+
+def dikey_ve_donme(vis_b, T, A):
+    """Isı ve fotoğraf kenarlarını doğrudan karşılaştırır: dikey kayma (768 IR pikseli) ve kadraj dönmesi taraması."""
+    v = cv.cvtColor(np.asarray(Image.open(io.BytesIO(vis_b)).convert('RGB').resize((1280, 960))), cv.COLOR_RGB2GRAY)
+    v = cv.createCLAHE(3, (8, 8)).apply(v)
+    T = np.asarray(T, np.float32); lo, hi = np.percentile(T, [1, 99])
+    T = cv.resize(np.clip((T - lo) / max(hi - lo, 1.5), 0, 1) * 255, (384, 288))
+    ax, bx, ay, by = A
+
+    def foto(dy, rot):
+        M = np.float32([[ax, 0, bx], [0, ay, by + dy]]) * .5
+        if rot:
+            R = np.vstack([cv.getRotationMatrix2D((192, 144), rot, 1), [0, 0, 1]])
+            M = (R @ np.vstack([M, [0, 0, 1]]))[:2].astype(np.float32)
+        return cv.warpAffine(v, M, (384, 288), borderMode=cv.BORDER_REPLICATE)
+    G = _kenar(T, 2.0)
+    skor = lambda dy, rot=0: _kenar_uyumu(G, _kenar(foto(dy, rot), 2.0))
+    dys = list(range(-72, 73, 6)); S = [skor(y) for y in dys]; y0 = dys[int(np.argmax(S))]
+    s1, y1 = max((skor(y), y) for y in range(y0 - 5, y0 + 6, 2))
+    rots = [(skor(y1 if abs(y1) < 40 else 0, a), a) for a in range(-24, 25, 4)]
+    sr, ar = max(rots)
+    return dict(dy=y1, s0=S[dys.index(0)], s1=s1, rot=ar, srot=sr, srot0=dict((a, s) for s, a in rots)[0])
+
+
+def yaklasik_konum(vis_b, thumb_b, T, ilk_durum, netlik, sharp_t, doymus, vl):
+    """Son yedek. vl: VLImageInfo alanları (yoksa çalışmaz). Döner: (al biçiminde sonuç ya da None, ayrıntı sözlüğü)."""
+    ayr = {'red': []}
+    if not vl:
+        ayr['red'].append('vl_yok'); return None, ayr
+    vis_raw = np.asarray(Image.open(io.BytesIO(vis_b)).convert('L').resize((640, 480), Image.Resampling.BILINEAR), np.uint8)
+    vis_enh = golge_ac(vis_raw)
+    th_rgb = ta.rgb(thumb_b)
+    th_strip, _ = ekran_termal_soy(th_rgb, T)
+    mask = ekran_maskesi()
+    sig = 1.1 if netlik >= 0.14 else float(np.clip((0.20 - netlik) * 18.0, 1.3, 2.8))
+    v_main = vis_enh if float(vis_raw[120:360, 160:480].mean()) < 85.0 else vis_raw
+    cands = [x for x in (onizleme_tupu(v_main, _yon(th_strip, sig), mask, vl),
+                         onizleme_tupu(vis_raw, _yon(cv.cvtColor(th_rgb, cv.COLOR_RGB2GRAY), sig), mask, vl)) if x is not None]
+    if not cands:
+        ayr['red'].append('ekran_eslesmedi'); return None, ayr
+    fit = max(cands, key=lambda z: z['similarity'] + 0.6 * z['q4'] + 0.6 * z['core'])
+    W_pred, cx_pred, cy_prior, dx_h, dy_h = optik_tahmin(fit, vl)
+    W, cx, cy, ir_sc = epipolar_karma(vis_enh, T, W_pred, cx_pred, cy_prior, sharp_t)
+    A = tuple(round(x, 4) for x in ta._affine_768(direct={'W': W, 'x0': cx - W / 2.0, 'y0': cy - W * 0.375}))   # deneydeki gibi 4 basamak
+    sim, q4, q3, core, mc, vf = fit['similarity'], fit['q4'], fit['q3'], fit['core'], fit['marj_c'], fit['v_frac']
+    ayr.update(sim=round(sim, 3), q4=q4, q3=q3, core=core, marj=mc, ortusme=vf, ir_skor=ir_sc)
+    red = ayr['red']   # kapı (deneyle birebir eşikler)
+    if ilk_durum == 'uyumsuz' and not UYUMSUZ_DA:
+        red.append('ilk_uyumsuz')
+    if doymus:
+        red.append('ekran_doymus')
+    if fit['boundary']:
+        red.append('pencere_siniri')
+    if vf < 0.85:
+        red.append('dusuk_ortusme')
+    if not (785.0 <= W_pred <= 925.0 and 555.0 <= cx_pred <= 732.0 and 355.0 <= cy_prior <= 535.0):
+        red.append('optik_zarf_disi')
+    if abs(dx_h) > 95.0 or abs(dy_h) > 85.0:
+        red.append('el_hareketi_fazla')
+    if netlik >= 0.13:
+        bolge_ok = (q4 >= 0.20) or (q4 >= 0.13 and q3 >= 0.27 and sim >= 0.29)
+        if not (sim >= 0.28 and bolge_ok and core >= 0.24 and mc >= 0.045):
+            red.append('ekran_guven_dusuk')
+    elif netlik >= 0.075:
+        if not (sim >= 0.44 and q4 >= 0.34 and core >= 0.45 and mc >= 0.12):
+            red.append('bulanik_sikikapi')
+    else:
+        red.append('agir_bulanik')
+    if red:
+        return None, ayr
+    dk = dikey_ve_donme(vis_b, T, A)
+    ayr['dikey'] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in dk.items()}
+    if abs(dk['rot']) >= DONME_DERECE and dk['srot'] - dk['srot0'] > DONME_KAZANC:
+        red.append('kadraj_donuk'); return None, ayr
+    dy = dk['dy'] if dk['s1'] - dk['s0'] > DY_KAZANC else 0
+    A = (A[0], A[1], A[2], A[3] + dy)
+    return {'status': 'kabul', 'affine': A, 'yaklasik': True, 'fit': fit, 'ref': None,
+            'reason': f'yaklaşık konum: kamera ekranı kesiti + optik eksen' + (f', dikey {dy:+d} px düzeltildi' if dy else '')}, ayr

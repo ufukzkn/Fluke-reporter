@@ -4,6 +4,7 @@ import os
 import pathlib
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -61,6 +62,26 @@ class Edge(ortak.Gecici):
 
     def test_profil_klasorleri(self):
         e, y, k = self.prof('eski', yas=3700), self.prof('yeni', yas=3000), self.prof('kullanimda', yas=9999); b = self.t / 'baska'; b.mkdir(); os.utime(b, (1, 1)); et.profilleri_sil({os.path.normcase(str(k))}); self.assertEqual([x.exists() for x in (e, y, k, b)], [False, True, True, True])
+
+    def test_biten_raporun_klasoru_beklemeden_silinir(self):
+        """Rapor süreci bittiyse klasör yaşına bakılmadan gider; süren üretiminki 1 saati geçse de olduğu gibi kalır (23.12.2026)."""
+        rapor = Surec(1, 'python.exe', 'python fluke_rapor.py', yas=9999); self.L.append(rapor); sahip = {'pid': 1, 't': rapor.t}
+        biten, baska = self.prof('biten', {'pid': 99, 't': 1}), self.prof('numara_gecmis', {'pid': 1, 't': rapor.t - 50})
+        suren, yeni = self.prof('suren', sahip, yas=9999), self.prof('sahibi_yazilmamis'); (suren / 'veri').write_text('x'); os.utime(suren, (1, 1))
+        et.profilleri_sil(); self.assertEqual([d.exists() for d in (biten, baska, suren, yeni)], [False, False, True, True]); self.assertEqual(len(list(suren.iterdir())), 2)
+
+    @unittest.skipUnless(os.name == 'nt', 'yalnız Windows')
+    def test_kilitli_dosya_sonraki_temizlikte_gider(self):
+        """Kapanan Edge bir dosyayı hâlâ tutuyorsa gerisi silinir; sahip kaydı durur ki sonraki temizlik 1 saat beklemeden tamamlasın."""
+        d = self.prof('kapaniyor', {'pid': 99, 't': 1}); (d / 'Default').mkdir(); (d / 'Default' / 'a').write_text('x'); (d / 'b').write_text('x')
+        with open(d / 'Default' / 'kilit', 'w'):
+            et.profilleri_sil(); self.assertEqual({f.name for f in d.rglob('*')}, {'_sahip.json', 'Default', 'kilit'})
+        et.profilleri_sil(); self.assertFalse(d.exists())
+
+    def test_temizlik_uretimi_bekletmez(self):
+        """Klasör silme uzun sürse de yeni Edge hemen açılır."""
+        dur = threading.Event(); self.addCleanup(dur.set); self.yama(et, 'profilleri_sil', lambda *a: dur.wait(20)); self.yama(edge_pdf.subprocess, 'Popen', mock.Mock()); self.yama(edge_pdf, 'edge_yolu', lambda: 'x'); self.yama(edge_pdf, '_is_bos', lambda: None)
+        t = time.monotonic(); edge_pdf.EdgeSureci('--x'); gecen = time.monotonic() - t; dur.set(); self.assertLess(gecen, 5)
 
     def test_edge_kapanma_garantisiyle_baslar(self):
         """Profil geçici, sahibi yazılı, süreç önce askıda ve iş nesnesinde: program çökse de Edge kalmaz."""

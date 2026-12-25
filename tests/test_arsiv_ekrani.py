@@ -82,9 +82,12 @@ class Guncellik(Ekran):
         self.assertEqual(self.tek(mb=30, max_mb=40), ('buyuk', ['bölümü MB sınırını aşıyor'])); ao.ayar_yaz(gizli_uyari=[f'hizli|{A}|buyuk|15']); self.assertIsNone(self.tek(mb=30, max_mb=40)); self.assertEqual(self.tek(bolumler=2)[0], 'bicim')
         ao.ayar_yaz(excel=True); self.dizin(self.kayit(A), self.kayit(B)); yaz(self.h / B / 'r.xlsx'); r = self.neden(); self.assertEqual({k: (x['neden'], x['ne']) for k, x in r.items()}, {A: ('bicim', ['PDF/Excel eksik'])})
 
-    def test_elle_yalniz_tam_taramada(self):
-        self.dizin(self.kayit(A), self.kayit(B)); self.dizin(self.kayit(A, 'tam'), self.kayit(B, 'tam'), mod='tam'); self.yama(tr, 'elle_eskiyen', lambda dz: {A}); self.assertEqual(self.neden(), {})
-        self.assertEqual({k: (x['neden'], x['ne']) for k, x in self.neden('tam').items()}, {A: ('elle', ['elle eklenen eleman değişti'])})
+    def test_elle_isaret(self):
+        self.dizin(self.kayit(A), self.kayit(B)); self.dizin(self.kayit(A, 'tam'), self.kayit(B, 'tam'), mod='tam'); cagri = []; self.yama(tr, 'elle_eskiyen', lambda dz, hizli=False: cagri.append(hizli) or {A})
+        for m in ('hizli', 'tam'):
+            self.assertEqual({k: (x['neden'], x['ne']) for k, x in self.neden(m).items()}, {A: ('elle', ['elle işaretler değişti'])})
+            self.assertIn({'birim': A, 'neden': 'elle'}, self.s.toparla_plan(m)['yeniden'])
+        self.assertEqual(cagri, [True, True, False, False])
 
     def test_uretimle_ayni_karar(self):   # ekranda eski görünen = Güncelle'nin üreteceği
         im = tr.parca_imza(self.a, self.birim(A))
@@ -152,6 +155,29 @@ class Toplu(Ekran):
         self.assertTrue(art.exists()); self.assertTrue(self.s.toparla('hizli')['ok']); self.assertFalse(art.exists()); self.assertEqual([f.read_text() for f in (self.h / '_eski').rglob('*.pdf')], ['e'])   # silinmez, taşınır
         self.assertEqual((k.exists(), bas.exists(), len(list((tr.sis(self.h) / '_kapanan').iterdir()))), (False, True, 1)); self.assertTrue((self.h / A / 'r.pdf').exists() and (self.h / A / 'r.xlsx').exists()); self.assertEqual(self.p[0].cmd[4], B); self.assertNotIn('--zorla', self.p[0].cmd)
 
+    def test_toparla_oteki_arsivin_raporunu_tasimaz(self):   # ortak rapor klasörü iki arşivle
+        self.dizin(self.kayit(A), self.kayit(B)); yaz(self.h / A / 'oteki.pdf'); yaz(self.h / A / 'artik.pdf'); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki'})
+        self.assertEqual(self.s.toparla_plan('hizli')['artik'], [f'{A}/artik.pdf'])
+
+    def test_arsiv_yokken_sira_bekler(self):
+        """Ağ ya da disk yokken sıradaki iş düşmez; arşiv gelince başlar."""
+        s = self.s; s.toplu_sira('hizli', [A], False, 'oto'); s.toplu_sira('tam', [B], False, 'oto'); yok = self.a.with_name('kopuk'); s.root = yok; s._temiz = True
+
+        def tur(n):
+            with mock.patch.object(arayuz_toplu.time, 'sleep', side_effect=[None] * n + [SystemExit]), self.assertRaises(SystemExit):
+                arayuz_toplu.TopluUretim._kuyruk_isle(s)
+        tur(3); self.assertEqual((len(s.kuyruk), self.p), (2, [])); self.assertIn('ulaşılamıyor', s.kuyruk_hata); self.assertFalse(yok.exists())
+        s.root = self.a; ao.ayar_yaz(cikti=str(self.t / 'kopuk_ag' / 'raporlar')); tur(2); self.assertEqual((len(s.kuyruk), self.p), (2, [])); self.assertIn('rapor klasörüne', s.kuyruk_hata); ao.ayar_yaz(cikti=None)
+        tur(3); self.assertEqual((len(s.kuyruk), len(self.p), s.kuyruk_hata), (1, 1, ''))   # ilki başladı, ikincisi onun bitmesini bekler
+
+    def test_uretim_surerken_cikti_klasoru_degismez(self):
+        s = self.s; d = self.t / 'dis'; d.mkdir(); s.toplu_baslat('hizli', [A], False, 'oto'); self.assertIn('hata', s.cikti_degis(str(d), 0, 0, '')); self.assertIn('hata', s.cikti_degis('', 0, 1, '')); self.assertEqual(s.cikti_kok(), self.a / 'RAPORLAR')
+        self.p[0].kod = 0; self.assertTrue(s.cikti_degis(str(d), 0, 0, '')['ok']); self.assertEqual(s.cikti_kok(), d)
+
+    def test_kapsami_bilinmeyen_is_butun_arsivde_surmez(self):   # öteki bilgisayarın duraklattığı ya da eski sürümden kalan
+        self.gunluk('BASLA mod=hizli birim=2', 'DURDURULDU 1 rapor · 1 dk'); m = self.durum(); self.assertEqual((m['durduruldu'], m['baska_arsiv']), (True, self.s.KAPSAM_YOK))
+        yaz(self.out / '_toplu_hizli_kapsam.json', []); self.assertNotIn('baska_arsiv', self.durum())   # eski biçim: bütün arşiv
+
     def test_toparla_eksik_bicim(self):
         self.dizin(self.kayit(A), self.kayit(B)); (self.h / A / 'r.pdf').unlink(); self.assertEqual(self.s.toparla_plan('hizli')['yeniden'], [{'birim': A, 'neden': 'bicim'}])
 
@@ -192,7 +218,7 @@ class Isler(Ekran):
         self.assertEqual(len(self.p), 1); self.s.start([A], '', True); self.assertIn('--ensemble', self.p[1].cmd); self.assertNotIn('--hizli', self.p[1].cmd); a = self.s.start([A], '', False, analiz=True); self.assertEqual(self.s.jobs[a]['rapor'], '_analiz/' + a); self.assertIn('--yalniz-analiz', self.p[2].cmd)
 
     def test_bicim_secimi(self):
-        self.bas(pdf=False, excel=True); self.bas(excel=True); self.assertEqual([[x in p.cmd for x in ('--pdfsiz', '--excelsiz')] for p in self.p], [[True, False], [False, False]])
+        self.bas(pdf=False, excel=True)['durum'] = 'bitti'; self.bas(excel=True); self.assertEqual([[x in p.cmd for x in ('--pdfsiz', '--excelsiz')] for p in self.p], [[True, False], [False, False]])
 
     def test_ag_arsivi_taninir(self):   # ağdaki arşivde önce yerel kopya; yerelde kopya yok
         self.assertFalse(self.s.yerel_kopya_acik()); self.yama(self.s, 'root', pathlib.Path(r'\\sunucu\pay\arsiv')); self.assertTrue(self.s.yerel_kopya_acik()); self.assertTrue(ri._ag_yolu(r'\\sunucu\pay')); self.assertFalse(ri._ag_yolu(self.t))
@@ -214,6 +240,17 @@ class Isler(Ekran):
         j = self.bas(ad='Adım', excel=True); b = pathlib.Path(j['log']).parent / '_duraklat'; self.s.duraklat(j['id']); self.assertTrue(b.exists()); self.assertEqual(self.s.job(j['id'])['durum'], 'duraklatiliyor'); self.s.devam(j['id']); self.assertEqual(len(self.p), 1)   # hâlâ çalışıyor
         self.canli = (False, 3); self.log(j, 'DURAKLATILDI'); self.s.devam(j['id']); self.assertFalse(b.exists()); self.assertEqual(self.p[0].cmd, self.p[1].cmd); self.assertEqual((len(self.s.jobs), self.s.jobs[j['id']]['durum']), (1, 'calisiyor'))
 
+    def test_ayni_rapora_iki_surec_yazmaz(self):
+        """Duraklatılan iş, aynı seçim başka işte üretilirken sürdürülemez; o bitince sürer."""
+        j = self.bas(); time.sleep(.002); self.s.jobs[j['id']]['durum'] = 'duraklatildi'; k = self.bas(); self.assertEqual(k['rapor'], j['rapor']); n = len(self.p)
+        with self.assertRaises(ValueError):
+            self.s.devam(j['id'])
+        self.assertEqual((len(self.p), self.s.jobs[j['id']]['durum']), (n, 'duraklatildi')); self.s.jobs[k['id']]['durum'] = 'bitti'; self.s.devam(j['id']); self.assertEqual(len(self.p), n + 1)
+
+    def test_kopyadan_sonra_baslatilamayan_is_takilmaz(self):
+        j = self.bas(); j['durum'] = 'kopyalaniyor'; self.assertTrue(self.s._bende_is_var()); self.yama(arayuz_isler.tr, 'kopya_ihtiyaci', lambda *a: {'cekim': 1, 'toplam': 1, 'bos': 9, 'gerekli': 1}); self.yama(arayuz_isler.tr, 'ayna_kapsam', lambda *a: self.t)
+        self.yama(self.s, '_surec_baslat', mock.Mock(side_effect=OSError('yok'))); self.s._kopyala_baslat(j['id'], j['yollar'], ['x', '--kok', 'y'], pathlib.Path(j['log']).parent); self.assertEqual(self.s.jobs[j['id']]['durum'], 'hata')
+
     def test_iptal(self):
         c = []; self.yama(arayuz_isler.subprocess, 'run', lambda a, **k: c.append(a)); j = self.bas(); self.p[0].pid = 4242; self.s.iptal(j['id']); self.assertEqual(c, [['taskkill', '/T', '/F', '/PID', '4242']]); self.canli = (False, 1); r = self.s.job(j['id']); self.assertEqual((r['durum'], r['devam_edebilir']), ('iptal', False))
         self.s.iptal(j['id']); self.assertEqual(len(c), 1); j = self.bas(zorla=True, ad='b'); self.canli = (False, None); self.s.iptal(j['id']); self.assertEqual(len(c), 1)   # numara başka programa geçmiş: kapatılmaz
@@ -225,7 +262,7 @@ class Isler(Ekran):
         self.s.jobs = {str(n): {'id': str(n), 'durum': 'duraklatildi' if n == 100 else 'bitti'} for n in range(100, 200)}; self.s._isler_yaz(); self.s._isler_yukle(); self.assertEqual(len(self.s.jobs), 61); self.assertIn('100', self.s.jobs)
 
     def test_guncel_rapor_yeniden_uretilmez(self):
-        self.yama(arayuz_isler, 'guncel_mi', lambda *a: True); self.yama(ri, 'parca_eksik', lambda *a: False); j = self.bas(); self.assertEqual((j['durum'], self.p), ('guncel', [])); self.bas(zorla=True); self.assertEqual(len(self.p), 1)
+        self.yama(arayuz_isler, 'guncel_mi', lambda *a: True); self.yama(ri, 'parca_eksik', lambda *a: False); j = self.bas(); self.assertEqual((j['durum'], self.p), ('guncel', [])); self.bas(zorla=True)['durum'] = 'bitti'; self.assertEqual(len(self.p), 1)
         time.sleep(.002); self.yama(ri, 'parca_eksik', lambda *a: True); self.bas(); self.assertEqual(len(self.p), 2)
 
     def test_klasorlere_bol(self):
@@ -283,6 +320,116 @@ class IsYonetimi(Ekran):
 
     def test_baska_surec_dogrulanmaz(self):
         self.assertIsNone(iy.surec_dogrula(os.getpid(), None)); self.assertIsNone(iy.surec_dogrula(999999999, None))
+
+
+
+class IkiArsiv(Ekran):
+    """Aynı yolları taşıyan iki arşiv: A (self.a, üretilmiş) ve B (self.b)."""
+    TARA = True
+
+    def setUp(self):
+        super().setUp(); self.b = ortak.arsiv_yap(self.t / 'arsiv_b', {f'{A}/Ü2-90001': [(31, ()), (32, ()), (33, ())], f'{B}/Ü3-91009': [(34, ())]})
+        for f in self.b.rglob('*.IS2'):
+            os.utime(f, (ortak.ZAMAN + 365 * 86400,) * 2)
+        self.yama(arayuz, 'ayar_yaz', lambda **k: None); self.yama(arayuz, 'olcum_tazele', lambda *a: None); self.yama(arayuz, 'onbellek_bakim', lambda *a: None); self.uret(self.a, 'Acil')
+
+    def uret(self, k, sev):
+        """Üretimin veritabanına yazdığı: her çekimin kaydı, analizi ve birer bulgusu."""
+        i = self.s.idx
+        for f in sorted(k.rglob('*.IS2')):
+            y = f.relative_to(k); z = f.stat(); h = hashlib.sha256(f.read_bytes()).hexdigest()
+            i.put_file(y.as_posix(), z.st_size, z.st_mtime, {'digest': h, 'group': y.parts[0], 'section': y.parts[1], 'panel': y.parts[2], 'title': '', 'date': k.name, 'asset': '', 'match': '', 'note': ''})
+            i.put_measurements(h, [(1, 'mcb', 'Otomat', 90, 5, sev, '')]); i.put_analysis(h, 'M|tam', {'surum': 'M', 'align': 'kabul', 'suspect': False, 'dets': [], 'notes': [], 'tmin': 1, 'tmax': 2}, ortaga=False)
+
+    def sec(self, k):
+        r = self.s.arsiv_degis(str(k), False); self.assertNotIn('hata', r)
+
+    def gor(self):
+        o = self.s.ozet(); return {k: v['bulgu'] for k, v in o['say'].items()}, o['cekim_analiz'], sorted(r['yol'] for r in self.s.idx.q('SELECT yol FROM dosya')), sorted(x['sha'] for x in self.s.ara({}))
+
+
+class ArsivGecisi(IkiArsiv):
+    """Arşiv değişince Özet, bulgular ve çekim listesi yalnız seçili arşivi sayar; geri dönünce sayılar aynen gelir."""
+
+    def test_iki_arsiv_karismaz(self):
+        ilk = self.gor(); self.assertEqual(ilk[:2], ({'Acil': 4}, 4)); self.sec(self.b); self.assertEqual(self.gor(), ({}, 0, [], [])); self.uret(self.b, 'İzle'); iki = self.gor()
+        self.assertEqual(iki[:2], ({'İzle': 4}, 4)); self.assertEqual(len(iki[2]), 4)
+        for k, g in ((self.a, ilk), (self.b, iki), (self.a, ilk)):
+            self.sec(k); self.assertEqual(self.gor(), g)
+
+    def test_ayni_arsiv_baska_yoldan(self):
+        """Sürücü harfi, ağ yolu ya da taşınmış klasör: boyut ve zaman aynıysa kayıt yeniden okunmadan gelir."""
+        import shutil
+        ilk = self.gor(); c = self.t / 'sunucu' / 'pay'; shutil.copytree(self.a, c); self.sec(c); self.assertEqual(self.gor(), ilk)
+
+    def test_degismeyen_arsivde_kayda_dokunulmaz(self):
+        ilk = self.gor(); self.s.idx.db.execute('UPDATE dosya SET mtime=1'); self.s.idx.db.commit(); self.sec(self.a); self.s.refresh(); self.assertEqual(self.gor(), ilk); self.assertEqual(self.s.idx.q('SELECT COUNT(*) n FROM dosya_diger')[0]['n'], 0)
+
+    def test_uretim_surerken_arsiv_degismez(self):
+        self.yama(self.s, '_bende_is_var', lambda: True); r = self.s.arsiv_degis(str(self.b), False); self.assertIn('üretim', r['hata'].lower()); self.assertEqual((self.s.root, len(self.gor()[2])), (self.a, 4)); self.assertTrue(self.s.arsiv_degis(str(self.a), False)['ok'])
+
+    def test_eski_arsivin_suren_taramasi(self):
+        """Ağda dakikalar süren tarama bitmeden arşiv değişirse eski taramanın sonucu yenisinin üstüne yazılmaz."""
+        gercek = arayuz.tp.inventory
+
+        def yavas(kok, *a, **k):
+            r = gercek(kok, *a, **k)
+            if kok == self.a:
+                self.yama(arayuz.tp, 'inventory', gercek); self.sec(self.b)
+            return r
+        self.yama(arayuz.tp, 'inventory', yavas); self.s.refresh(); self.assertEqual(self.gor()[2], []); self.assertEqual({x['kod'] for x in self.s.status if x['cekim']}, {'Ü2-90001', 'Ü3-91009'})
+
+
+
+class DevamKendiArsivinde(IkiArsiv):
+    """Duraklatılan ya da yarım kalan iş yalnız başladığı arşivde sürer; başka arşive geçip dönmek onu bozmaz."""
+
+    def setUp(self):
+        super().setUp(); self.canli = (False, 3); self.yama(arayuz.State, '_canli', lambda s, j: self.canli); self.yama(self.s, 'paket_eksik', lambda: None)
+
+    def bas(self, bol=False):
+        y = [f'{A}/Ü2-90001']; i = self.s.start_bol(y, 'İş', False, False, 'oto', True, True, False) if bol else self.s.start(y, 'İş', False, hizli=True, excel=False)
+        j = self.s.jobs[i]; yaz(pathlib.Path(j['log']), '01.12.2026 10:00:00 BASLA birim=1\n01.12.2026 10:00:00 DURDURULDU 1 rapor' if bol else 'DURAKLATILDI 1/3'); self.assertEqual(self.s.job(i)['durum'], 'duraklatildi'); time.sleep(.002); return i
+
+    def test_baska_arsivde_surmez_donunce_surer(self):
+        for bol in (False, True):
+            with self.subTest(bol=bol):
+                i = self.bas(bol); n = len(self.p); self.sec(self.b)   # duraklatılmış iş geçişi engellemez
+                with self.assertRaises(ValueError) as h:
+                    self.s.devam(i)
+                self.assertEqual(str(h.exception), 'Bu iş arsiv arşivinde başladı; önce o arşivi seçin.'); self.assertEqual((len(self.p), self.s.jobs[i]['durum']), (n, 'duraklatildi'))
+                self.sec(self.a); self.s.devam(i); self.assertEqual(len(self.p), n + 1); self.assertEqual(self.p[n].cmd, self.p[n - 1].cmd if not bol else self.p[n].cmd); self.assertIn(str(self.a), self.p[n].cmd); self.s.jobs[i]['durum'] = 'bitti'
+
+    def test_ayni_arsiv_baska_yoldan_surer(self):
+        import shutil
+        c = self.t / 'sunucu' / 'pay'; shutil.copytree(self.a, c); i = self.bas(); r = self.s.jobs[i]['rapor']; self.sec(c); self.s.devam(i); self.assertEqual((len(self.p), self.s.jobs[i]['rapor']), (2, r)); self.assertIn(str(c), self.p[1].cmd)
+
+    def test_eski_kayitta_arsiv_yok(self):
+        i = self.bas(); self.sec(self.b); [self.s.jobs[i].pop(k, None) for k in ('arsiv', 'ornek')]; self.s.devam(i); self.assertEqual(len(self.p), 2)
+
+    def test_yarim_isin_klasoru_ellenmez(self):
+        """B'de aynı pano üretilirse A'nın duraklatılmış işinin klasörüne ve günlüğüne yazılmaz."""
+        i = self.bas(); r = self.s.jobs[i]['rapor']; self.sec(self.b); k = self.bas(); self.assertNotEqual(self.s.jobs[k]['rapor'], r); self.sec(self.a); self.s.devam(i); self.assertEqual(self.s.jobs[i]['rapor'], r)
+
+    def test_kopyalama_surerken_arsiv_degismez(self):
+        i = self.bas(); self.s.jobs[i]['durum'] = 'kopyalaniyor'; self.assertIn('hata', self.s.arsiv_degis(str(self.b), False)); self.assertEqual(self.s.root, self.a)
+
+    def mod(self):
+        return next(m for m in self.s.toplu_durum()['modlar'] if m['mod'] == 'hizli')
+
+    def toplu(self, kapsam):
+        r = self.s.toplu_baslat('hizli', kapsam, False, 'oto'); self.assertTrue(r.get('ok'), r); self.p[-1].poll = lambda: 0
+        yaz(tr.sis(self.s.cikti_kok() / 'Hızlı tarama') / '_uretim_gunlugu.txt', '01.12.2026 10:00:00 BASLA mod=hizli birim=1\n01.12.2026 10:01:00 DURDURULDU 0 rapor · 1 dk')
+
+    def test_arsiv_raporu_kapsami(self):
+        """Arşiv raporunda Sürdür, o arşivde duraklatılan kapsamı kullanır (öteki arşivinkini değil)."""
+        import shutil
+        self.toplu([A]); self.assertEqual((self.mod()['durduruldu'], self.mod()['son_kapsam']), (True, [A])); self.sec(self.b); self.toplu([B]); self.assertEqual(self.mod()['son_kapsam'], [B]); self.sec(self.a); self.assertEqual((self.mod()['son_kapsam'], self.mod().get('baska_arsiv')), ([A], None))
+        c = self.t / 'sunucu' / 'pay'; shutil.copytree(self.a, c); self.sec(c); self.assertEqual((self.mod()['son_kapsam'], self.mod().get('baska_arsiv')), ([A], None))
+        yaz(self.out / '_toplu_hizli_kapsam.json', [B]); self.assertEqual(self.mod()['son_kapsam'], [B])   # eski biçim
+
+    def test_ortak_cikti_klasorunde_arsiv_raporu(self):
+        d = self.t / 'cikti'; d.mkdir(); ao.ayar_yaz(cikti=str(d)); self.toplu([A]); self.sec(self.b); self.assertEqual(self.mod()['baska_arsiv'], 'Bu iş arsiv arşivinde başladı; önce o arşivi seçin.'); self.sec(self.a); self.assertNotIn('baska_arsiv', self.mod())
 
 
 if __name__ == '__main__':

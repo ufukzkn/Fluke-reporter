@@ -102,8 +102,8 @@ class Guncel(ortak.Gecici):
         self.yaz(adlar={'liste': 'x', 'secim': 'baska'}); self.assertFalse(self.g()); self.yaz()
         (self.a / 'G/P/IR_2.IS2').write_bytes(b'2'); self.assertFalse(self.g())
 
-    def test_elle_eleman_yalniz_tam_raporu_eskitir(self):
-        with mock.patch.object(ri, '_elle_kapsam', return_value={'sha': 'anahtar'}):
+    def test_elle_isaret_raporu_eskitir(self):
+        with mock.patch.object(ri, '_elle_kapsam', side_effect=lambda kok, y, hizli=False: {} if hizli else {'sha': 'anahtar'}):   # yalnız eleman ekleme notu: hızlı taramaya girmez
             self.assertTrue(self.g())
             self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a)); self.assertFalse(self.g('A_v12_tum'))
             self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a), elle={'sha': 'anahtar'}); self.assertTrue(self.g('A_v12_tum'))
@@ -156,6 +156,36 @@ class Klasor(ortak.Gecici):
         self.assertEqual(ri.klasor_sec('R', [r'D:\yerel\G\1', r'D:\yerel\G\2'], r'D:\yerel'), self.out / 'R')   # ağ yolu ile yerel kopyası aynı seçim
         self.assertEqual(ri.klasor_sec('R', [r'D:\yerel\G\1'], r'D:\yerel').name[:3], 'R (')
         self.rapor('E', {}); self.assertEqual(ri.klasor_sec('E', B), self.out / 'E')   # kaynak kaydı olmayan eski rapor
+
+    def arsiv(self, ad, **dosya):
+        k = self.t / ad
+        for y, v in dosya.items():
+            f = k / 'G' / '1' / f'{y}.IS2'; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(v)
+        return k
+
+    def uret(self, ad, k, shots=True):
+        """Seçilen klasöre bu arşivin raporunu yazar; klasörün adını döndürür."""
+        d = ri.klasor_sec(ad, [str(k / 'G/1')], k); self.rapor(d.name, {'kaynak_yollar': [str(k / 'G/1')], 'kok': str(k)}); f = d / 'rapor.json'; r = json.loads(f.read_text(encoding='utf-8'))
+        r['shots'] = [{'source': x.relative_to(k).as_posix(), 'sha': hashlib.sha256(x.read_bytes()).hexdigest()} for x in sorted(k.rglob('*.IS2'))]
+        f.write_text(json.dumps(r if shots else {'meta': r['meta']}), encoding='utf-8'); return d.name
+
+    def test_baska_arsivin_raporu_ezilmez(self):
+        """23.12.2026: B arşivinde aynı panonun tekli raporu A'nınkini siliyordu; yol ve dosya adları iki arşivde aynı."""
+        a, b = self.arsiv('arsiv_a', a=b'1', b=b'2'), self.arsiv('arsiv_b', a=b'3', b=b'4'); self.assertEqual(self.uret('R', a), 'R'); y = self.uret('R', b); self.assertRegex(y, r'^R \([0-9a-f]{6}\)$')
+        self.assertEqual((self.uret('R', a), self.uret('R', b), self.uret('R', a)), ('R', y, 'R')); self.assertEqual({d.name for d in self.out.glob('R*')}, {'R', y})
+        c = self.arsiv('2028', z=b'5'); self.assertNotIn(self.uret('R', c), ('R', y))   # dosya adları da başka
+
+    def test_ayni_arsiv_baska_yoldan(self):
+        """Arşivi tanıtan yolu ya da adı değil içeriği: C:\\, eşlenmiş sürücü ve \\\\sunucu aynı rapora gider, ikinci yılın raporunda da."""
+        a, b = self.arsiv('arsiv_a', a=b'1', b=b'2'), self.arsiv('arsiv_b', a=b'3', b=b'4'); self.uret('R', a); y = self.uret('R', b)
+        a2, b2 = self.arsiv('sunucu/pay', a=b'1', b=b'2'), self.arsiv('sunucu/arsiv_b', a=b'3', b=b'4'); self.assertEqual((self.uret('R', a2), self.uret('R', b2)), ('R', y)); self.assertEqual(len(list(self.out.glob('R*'))), 2)
+        c = self.arsiv('baska/arsiv_a', a=b'degisti', b=b'2', c=b'yeni'); self.assertEqual(ri.klasor_sec('R', [str(c / 'G/1')], c), self.out / 'R')   # arşive çekim eklendi, biri değişti: yine aynı arşiv
+
+    def test_cekim_kaydi_olmayan_eski_rapor(self):
+        a, b = self.arsiv('arsiv_a', a=b'1'), self.arsiv('arsiv_b', a=b'3'); self.uret('R', a, shots=False); self.assertEqual(ri.klasor_sec('R', [str(b / 'G/1')], b), self.out / 'R')
+
+    def test_tek_arsivde_dosya_okunmaz(self):
+        a = self.arsiv('arsiv_a', a=b'1'); self.uret('R', a); self.yama(ri.pathlib.Path, 'read_bytes', mock.Mock(side_effect=AssertionError)); self.assertEqual(ri.klasor_sec('R', [str(a / 'G/1')], a), self.out / 'R')
 
     def test_yarim_kalan_klasor(self):
         a = self.t / 'a'; self.rapor('Y', kaynaklar=['G/1']); self.assertEqual(ri.klasor_sec('Y', [str(a / 'G/1')], a), self.out / 'Y')
@@ -231,8 +261,8 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a8-2026-12-19|r9-2026-12-22'
-ESIK_DOSYASI = 'a3fbf9398687'
+SURUM = b'a8-2026-12-19|r14-2026-12-25'
+ESIK_DOSYASI = '6ecb787d1cc8'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'A_v12_tum', 'A_v12_tum+A_v13L+A_v15']
 TOPLU = ('258cd0fc4405b04926e1', ('523c29819af07e65454e', 3), '084a39caa1e127f7')

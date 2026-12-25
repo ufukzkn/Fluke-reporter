@@ -90,6 +90,7 @@ GET = {
     '/api/secim': {'': 'hazir okunuyor gruplar bekleyen'}, '/api/klasorle': {'': 'kaynak hedef alt asama yapilan toplam hata sonuc'}, '/api/klasorle/bekleyen': {'': 'oge geri'},
     '/api/envanter': {'': 'satir tur cekim hizasiz'}, '/api/secenek': {'': 'grup alan alanlar eleman etiketler'},
     '/api/ozet': {'': 'say fabrika en_sicak agac agac_pano cekim_analiz pano_analiz', 'say': 'Acil', 'fabrika': 'grup acil oncelikli izle', 'en_sicak': 'sha tmax eleman aciklama grup pano ad yol n', 'agac': 'grup alan alt acil oncelikli izle pano'},
+    '/api/tam_yok': {'': 'n'},
     '/api/cekimler': {'*': 'sha anahtar olusma hiza supheli tmin tmax eleman notlar one yol grup alan pano ad tarih en notsay'},
     '/api/incele?sha={sha}': {'': 'an', 'an': 'W H amb tmax tmin align affine dets peaks notes'}, '/api/pano?grup=Üretim 2&kod=Ü2-90001': {'': 'pano cekimler aksiyon', 'pano': PANO, 'cekimler': 'yol dosya sha tarih analiz ad align amb tmax findings notes ekran', 'aksiyon': 'Acil Öncelikli İzle'},
     '/api/tgrid?sha={sha}': {'': 'w h lo hi d'}, '/api/ornek': {'': 'tur imza surer'}, '/api/notlar': {'*': ''}, '/api/raporlar': {'*': 'ad kapsam olusma cekim acil oncelikli izle pdf xlsx'},

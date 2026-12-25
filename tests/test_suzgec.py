@@ -43,12 +43,18 @@ class Ara(Sorgu):
     def test_seviye(self):
         self.assertEqual({s: self.n(sev=s) for s in ('', 'b', A, Ö, N, '=Öncelikli', '=İzle')}, {'': 10, 'b': 7, A: 3, Ö: 5, N: 3, '=Öncelikli': 2, '=İzle': 2})
 
+    def test_tam_taramasi_olmayan(self):
+        n = lambda **a: self.v.tam_yok(a)['n']  # noqa: E731
+        self.assertEqual((n(), n(yerler=U2), n(yerler=ADP)), (1, 1, 0))   # s6; kopyalı s3 sayılmaz
+        self.ekle([('04/7- FIRIN/P4/6 (2).IS2', 's6', U2, '7- FIRIN', 'Ü2-4', '', '2026-08-02 00:00:00', '', None)]); self.assertEqual(n(), 1)   # kopya bir kez
+        self.ekle([('04/7- FIRIN/P4/6.IS2', 's6', U2, '7- FIRIN', 'Ü2-4', '', '2026-08-02 00:00:00', 'kabul', [])]); self.assertEqual(n(), 0)   # tarandı: satır kalkar
+
     def test_en_kotu_ve_en_sicak_once(self):
         self.assertEqual([(r['sev'], r['tmax']) for r in self.v.ara({})][:6], [(A, 97), (A, 95), (A, 70), (Ö, 80), (Ö, 76), (İ, 65)])
 
     def test_yer(self):
-        self.assertEqual({y: self.n(yer=y) for y in ('eleman', 'bagli', 'taninmadi', 'hizasiz', 'hizli', 'pano_disi')},
-                         {'eleman': 6, 'bagli': 1, 'taninmadi': 1, 'hizasiz': 1, 'hizli': 0, 'pano_disi': 1})
+        self.assertEqual({y: self.n(yer=y) for y in ('eleman', 'bagli', 'taninmadi', 'hizasiz', 'pano_disi')},
+                         {'eleman': 6, 'bagli': 1, 'taninmadi': 1, 'hizasiz': 1, 'pano_disi': 1})
         self.assertEqual(self.n(nokta='1'), 4)
 
     def test_sayi_tarih_metin_birlikte(self):
@@ -56,8 +62,14 @@ class Ara(Sorgu):
         self.assertEqual((self.n(q='fırın'), self.n(q='FIRIN', sev='b'), self.n(q='oct tr99'), self.n(q='OCT-TR99'), self.n(q='%')), (4, 3, 0, 2, 0))
         self.assertEqual((self.n(eleman='Kondansatör|Fan'), self.n(eleman='!Kondansatör|Fan'), self.n(eleman='Kondansatör', sev=A)), (3, 7, 1))
 
+    def test_neden(self):
+        for i, (ac, sev) in enumerate((('90 °C ≥ 90 °C sınırı; ortamın +50 °C üstü', A), ('ortamın +35 °C üstü', Ö), ('benzerlerine göre +9 °C', Ö), ('faz komşularına göre +5 °C', İ), ('ortamın +32 °C üstü; faz komşularına göre +9 °C', Ö), ('', N))):
+            self.ekle([(f'05/x/{i}.IS2', f'n{i}', 'Üretim 3', 'x', f'U3-{i}', '', '2026-07-01', 'kabul', [(1, 'fan', 'Fan', 50, 1, sev, ac)])])
+        self.assertEqual([self.n(yerler='Üretim 3', neden=x) for x in ('', 'sinir', 'ortam', 'komsu', 'ikisi', 'ortam|komsu', '!sinir', 'sinir|ortam|komsu|ikisi')], [6, 1, 1, 2, 1, 3, 4, 5])
+
     def test_yer_suzgecleri(self):
         self.assertEqual((self.n(grup=U2), self.n(grup=ADP), self.n(grup=ADP, alan='ÖÇT'), self.n(grup=ADP, alan='ÖÇT', alt='TR99'), self.n(grup=ADP, alan='Ü1', alt='TR99')), (7, 3, 2, 2, 0))
+        self.assertEqual([self.n(yerler=y) for y in ('', U2, f'{ADP}>ÖÇT', f'{ADP}>Ü1>TR98', f'{ADP}>Ü1>TR99', f'{ADP}>Ü1>', f'{ADP}>ÖÇT|{ADP}>Ü1>TR98', f'{U2}|{ADP}>Ü1', f'!{U2}', f'!{U2}|{ADP}>ÖÇT')], [10, 7, 2, 1, 0, 0, 3, 8, 3, 1])
         alan = {r['alan'] for r in self.v.ara({'grup': U2})}; self.assertEqual(len(alan), 2)   # "06- ÖRNEK ARKASI BÖLGESİ" ile "6- ÖRNEK ARKASI" tek alan
         self.assertEqual(self.n(alan=next(a for a in alan if 'ÖRNEK' in a)), 6)
 
@@ -109,12 +121,32 @@ class Listeler(Sorgu):
     def c(self, **a):
         return sorted(r['sha'] for r in self.v.cekimler(a))
 
+    def test_cekimler_yer_ve_hiza(self):
+        c = self.c; self.assertEqual((c(grup=ADP), c(grup=ADP, alan='ÖÇT'), c(grup=ADP, alan='ÖÇT', alt='TR99'), c(grup=U2, alan='ÖÇT')), (['s4', 's5'], ['s4'], ['s4'], []))
+        self.assertEqual({r['sha'] for r in self.v.ara({'grup': U2})}, set(c(grup=U2))); self.assertEqual((c(hiza='belirsiz'), c(hiza='uyumsuz|belirsiz'), c(hiza='!belirsiz')), (['s3'], ['s3'], ['s1', 's2', 's4', 's5']))
+
     def test_cekimler(self):
         c = self.c; self.assertEqual(c(), ['s1', 's2', 's3', 's4', 's5'])   # kopya ve analiz edilmemiş çekim yok
         self.assertEqual({s: c(sev=s) for s in ('0', '1', '2', 'yok')}, {'0': ['s1', 's2', 's4'], '1': ['s1', 's2', 's4'], '2': ['s1', 's2', 's3', 's4'], 'yok': ['s5']})
         self.assertEqual({t: c(tani=t) for t in ('yok', 'hepsi', 'karisik', 'hicbiri')}, {'yok': ['s3'], 'hepsi': ['s1', 's4'], 'karisik': ['s2'], 'hicbiri': ['s3']})
         self.assertEqual((c(hiza='belirsiz'), c(uyari='karanlık'), c(uyari='!karanlık|pano_disi'), c(uyari='pano_disi'), c(uyari='Kimlik')), (['s3'], ['s3'], ['s1', 's4', 's5'], ['s2'], []))
         self.assertEqual((c(bas='2026-07-15', bit='2026-08-01'), c(q='ana'), c(q='şalt')), (['s2', 's3', 's4'], ['s4', 's5'], ['s2']))
+
+    def test_karanlik_suzgeci_supheli_notuyla_karismaz(self):
+        self.v.idx.put_analysis('s5', 'a|M', {'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 9, 'dets': [], 'notes': [
+            'Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu']})
+        self.assertEqual((self.c(uyari='karanlık'), self.c(hiza='supheli'), self.c(hiza='kabul')), (['s3'], ['s5'], ['s1', 's2', 's4']))
+
+    def test_yaklasik_konum_suzgecleri(self):
+        # yaklaşık konum: hiza 'kabul', notu "Yaklaşık konum:" ile başlar (önünde başka not olabilir); başka notun içinde geçen söz karışmaz
+        import fluke_rapor as fr
+        put = lambda sha, notes: self.v.idx.put_analysis(sha, 'a|M', {'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 9, 'dets': [], 'notes': notes})
+        put('s5', ['Sıcaklık çözümü şüpheli: x', fr.YAKLASIK_NOT, fr.BULANIK_NOT_KABUL])
+        put('s4', ['Kimlik/okuma: Yaklaşık konum: elle yazılmış'])
+        self.assertEqual((self.c(hiza='yaklasik'), self.c(hiza='kabul'), self.c(hiza='yaklasik|belirsiz'), self.c(hiza='!kabul'), self.c(hiza='!yaklasik|kabul')), (['s5'], ['s1', 's2', 's4'], ['s3', 's5'], ['s3', 's5'], ['s3']))
+        self.assertEqual((self.c(hiza='yaklasik', uyari='Fotoğraf bulanık'), self.c(hiza='kabul', uyari='Fotoğraf bulanık')), (['s5'], []))   # iki kutu birlikte daraltır
+        self.assertEqual((self.c(uyari='Fotoğraf bulanık'), self.c(hiza='supheli'), self.c(uyari='karanlık')), (['s5'], [], ['s3']))
+        self.assertEqual((self.n(hiza='yaklasik'), self.n(yer='eleman'), self.n(yer='hizasiz'), self.n(hiza='yaklasik', yer='eleman'), self.n(hiza='belirsiz')), (1, 6, 1, 1, 1))   # Bulgu listesi: hiza ile yer birlikte daraltır
 
     def test_one_cikan_ve_notlu_once(self):
         db = self.v.idx.db; db.execute("INSERT INTO notlar(sha, etiket, metin) VALUES('s5','e','m')"); db.commit(); (self.out / '_one_cikan.txt').write_text('s3\n', encoding='utf-8')

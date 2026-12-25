@@ -6,8 +6,8 @@ import rapor_index
 import subprocess
 import termal_pilot as tp
 import threading
-from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, _fr, elle_uygula,
-    coklu_kosul, metin_kosulu, tarih_kosulu, yavas_kaydet)
+from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
+    elle_uygula, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
 
@@ -20,12 +20,16 @@ class VeriSorgu:
                  "OR (o.no IS NOT NULL AND instr(n.metin, '#'||o.no||' '||o.eleman||':')=1) "
                  "OR (n.etiket LIKE 'Eksik eleman%' AND o.aciklama LIKE '%eleman elle eklendi%' AND instr(n.metin, 'tür: '||o.eleman||' (')>0))")
 
+    @staticmethod
+    def _yer_kosulu(a):
+        """Grup / alan / trafo süzgeci: Bulgu listesi ve Çekimler ortak kullanır. yerler: çoklu seçim, her biri "grup", "grup>alan" ya da "grup>alan>trafo"."""
+        L = [(col, a[k]) for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ)) if a.get(k)]
+        k, d = coklu_kosul(a.get('yerler') or '', lambda y: (' AND '.join(f'{c}=?' for c, _ in zip(('d.grup', ALANQ, ALTQ), y.split('>'))), y.split('>')[:3]))
+        return ['1=1', *(f'{c}=?' for c, _ in L), k], [x for _, x in L] + d
+
     def ara(self, a):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
-        w, v = ['1=1'], []
-        for k, col in (('grup', 'd.grup'), ('alan', ALANQ), ('alt', ALTQ)):
-            if a.get(k):
-                w.append(f'{col}=?'); v.append(a[k])
+        w, v = self._yer_kosulu(a)
         if a.get('eleman'):
             k, d = coklu_kosul(a['eleman'], lambda x: ('o.eleman=?', [x])); w.append(k); v += d
         if a.get('nokta') == '1':
@@ -34,10 +38,16 @@ class VeriSorgu:
                'bagli': "o.tur='_nokta' AND (o.eleman LIKE '% içinde' OR o.eleman LIKE '% yanı' OR o.eleman LIKE '% altında' OR o.eleman LIKE '% üstünde')",
                'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
                'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
-               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')",
                'pano_disi': PANO_DISI}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')
+        if a.get('hiza'):   # bulgunun çekimi; Çekimler'dekiyle aynı koşul
+            k, d = coklu_kosul(a['hiza'], self._hiza_kosulu); w.append(f'EXISTS(SELECT 1 FROM analiz a WHERE a.sha=o.sha AND {k})'); v += d
+        if a.get('neden'):   # seviyeyi belirleyen ölçüt(ler): gerekçe metninden (fluke_rapor.judge); dört seçenek birbirini dışlar
+            v_ = lambda *m: '(' + ' OR '.join(f"instr(o.aciklama,'{x}')>0" for x in m) + ')'  # noqa: E731
+            sn, ort, fr_ = v_('°C sınırı'), v_('ortamın +'), v_('benzerlerine göre', 'faz komşularına göre')
+            N = {'sinir': sn, 'ortam': f'NOT {sn} AND {ort} AND NOT {fr_}', 'komsu': f'NOT {sn} AND NOT {ort} AND {fr_}', 'ikisi': f'NOT {sn} AND {ort} AND {fr_}'}
+            k, d = coklu_kosul(a['neden'], lambda x: (N.get(x, '0'), [])); w.append(f"{k} AND o.sev!='Normal'"); v += d
         if a.get('dtmin'):
             w.append('o.dt>=?'); v.append(float(a['dtmin']))
         if a.get('isaret'):   # elle işaretlenen bulgular: 'var' = herhangi biri, yoksa not kategorisi
@@ -65,6 +75,12 @@ class VeriSorgu:
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT {SATIR_SINIR}")   # envanterdeki toplamlar da eksiksiz listelensin
         return self.idx.q(sql, v)
 
+    def tam_yok(self, a):
+        """Tam taraması olmayan çekim sayısı (seçili yerde): Bulgu listesi ve Çekimler bunları gösteremez, sayfa söyler."""
+        ALAN_KANON.tazele(self.idx.db)
+        w, v = self._yer_kosulu(a)
+        return self.idx.q(f"SELECT COUNT(DISTINCT d.sha) n FROM dosya d WHERE d.sha!='' AND NOT EXISTS(SELECT 1 FROM analiz a WHERE a.sha=d.sha) AND {' AND '.join(w)}", v)[0]
+
     def envanter(self, metin=''):
         """Bulgular › Eleman envanteri: pano ve eleman türü başına adet. Sayılar Bulgu listesi'ndeki 'Elemanın kendisi' satırlarıdır
         (aynı koşullar), böylece sayıya tıklayınca aynı sayıda satır gelir."""
@@ -86,12 +102,23 @@ class VeriSorgu:
             return "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")", []
         if u == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
             return "d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')", []
+        if u == 'karanlık':   # "Hizalama şüpheli" notunun metninde de "karanlık" geçer; yalnız fotoğrafın kendi notu aranır
+            u = 'fotoğraf karanlık'
         return 'a.notlar LIKE ?', [f'%{u}%']
 
+    @staticmethod
+    def _hiza_kosulu(h):
+        yak, sup = not_basi(YAKLASIK), not_basi('Hizalama şüpheli')   # ikisinin hizası da 'kabul' yazılıdır; 'kabul' seçimi onları getirmez. Notun başı aranır: başka notta geçen söz karışmasın
+        kos = {'kabul': f'NOT {yak} AND NOT {sup}', 'yaklasik': yak, 'supheli': f'{sup} AND NOT {yak}'}.get(h)
+        if kos:
+            return f"(a.hiza='kabul' AND {kos})", []
+        return 'a.hiza=?', [h]
+
     def cekimler(self, a):
-        w, v = ['1=1'], []
+        ALAN_KANON.tazele(self.idx.db)
+        w, v = self._yer_kosulu(a)
         if a.get('hiza'):
-            w.append('a.hiza=?'); v.append(a['hiza'])
+            k, d = coklu_kosul(a['hiza'], self._hiza_kosulu); w.append(k); v += d
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
         if a.get('uyari'):
@@ -121,10 +148,14 @@ class VeriSorgu:
         v = one + v
         sql = (f"SELECT a.*, {onesql} one, d.yol, d.grup, COALESCE((SELECT kanon FROM alan_esle WHERE ham=d.alan), d.alan) alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
                f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha) en, "
-               f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay "
+               f"(SELECT COUNT(*) FROM notlar n WHERE n.sha=a.sha AND n.durum='açık') notsay, {self._uyari_kosulu('pano_disi')[0]} disi "
                f"FROM analiz a JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=a.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY one DESC, notsay DESC, en, d.yol LIMIT {SATIR_SINIR}")
-        return self.idx.q(sql, v)
+        R = self.idx.q(sql, v)
+        for r in R:
+            if r['notlar']:
+                r['notlar'] = ' | '.join(rapor_index.bozuk_yenile(r['notlar'].split(' | ')))
+        return R
 
     def ozet(self):
         ALAN_KANON.tazele(self.idx.db)   # yeni taranan alan yazımları da eşlensin
@@ -147,7 +178,7 @@ class VeriSorgu:
         # aynı ağaçta analiz edilmiş bütün panolar (bulgusu olmayanlar dahil): Pano sütunundaki "/ toplam"
         tum = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, COUNT(DISTINCT d.pano) pano FROM analiz o {J} GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac, 'agac_pano': tum,
-                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz")[0]['n'],
+                'cekim_analiz': self.idx.q("SELECT COUNT(*) n FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]['n'],
                 'pano_analiz': self.idx.q(f"SELECT COUNT(*) n FROM (SELECT DISTINCT d.grup, d.pano FROM analiz o {J})")[0]['n']}
 
     def analiz_oku(self, sha):
@@ -156,7 +187,7 @@ class VeriSorgu:
         an = self.idx.load_analysis(sha); L = elle.hepsi().get(sha) if an else None
         return elle_uygula(self.idx, self.root, an, sha, L) if L else an
 
-    def elle_isle(self, sha, metin=''):
+    def elle_isle(self, sha, metin='', etiket='Eksik eleman'):
         """Elle eklenen eleman kaydedildi ya da kaldırıldı: o çekimin bulguları hemen yeniden yazılır (~0,1 sn; model çalışmaz).
         Döner: kullanıcıya gösterilecek kısa sonuç."""
         import elle
@@ -171,6 +202,10 @@ class VeriSorgu:
             rapor_index.yaz_atomik(self._elle_f(), json.dumps(s), 5)
         if not L:
             return ''
+        if metin and (h := elle.karar(etiket, metin)):
+            k = next((x for x in an['elle_karar'] if elle.ayni_satir(x, h)), None)
+            return (f"{k['ad']}: " + (f"bulgu sayılmıyor ({k['neden']})" if k['karar'] == 'kapat' else f"seviyesi {k['sev']}") + '. Yeniden taramada da korunur.') if k else 'Not kaydedildi; güncel analizde bu satır bulunamadığı için seviye değişmedi'
+        L = [x for x in L if 'karar' not in x]
         ks = [i for i, d in enumerate(an['dets']) if d.get('elle')]; e = elle.ayikla(metin)
         if metin and e is None:
             return ''   # yalnız not: türü ya da yeri yok
@@ -240,7 +275,7 @@ class VeriSorgu:
             if an:
                 self._gorsel_hazir(sha)
                 fr.classify(an); fr.foto_notu(an, sha)
-                rec.update(align=an['align'], amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
+                rec.update(align=an['align'], yaklasik=bool(an.get('hiza_yaklasik')), amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
                            notes=an['notes'], ekran=fr.ekran_mi(an, sha))
             shots.append(rec)
         shots.sort(key=lambda r: (min((fr.SEV_ORDER[f['sev']] for f in r.get('findings', [])), default=3), r['dosya']))

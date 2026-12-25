@@ -22,7 +22,7 @@ P1, P2, P3 = list(ortak.PANOLAR)
 
 class Uretim(ortak.Gecici):
     TUR = ['--hizli']
-    GORSEL = ('test_icerik', 'test_excel_ve_html_raporla_ayni', 'test_eleman_bulgusu_ve_indeks', 'test_esik_degisimi')   # gerçek çizim ve Excel'le
+    GORSEL = ('test_icerik', 'test_excel_ve_html_raporla_ayni', 'test_eleman_bulgusu_ve_indeks', 'test_esik_degisimi', 'test_yaklasik_konum')   # gerçek çizim ve Excel'le
 
     def setUp(self):
         super().setUp(); ortak.sicaklik_hatirla(self); self._testMethodName in self.GORSEL or ortak.hafif_gorsel(self); self.a = ortak.arsiv_yap(self.t / 'arsiv'); self.r = self.out / 'Rapor'; self.pdfler = []; self.mb = 0
@@ -333,12 +333,63 @@ class Tam(Uretim):
         self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None); self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'S1 · hizalama yok')])
         self.assertEqual(s['dets'], []); self.assertTrue(any('aynı anı göstermiyor' in n for n in s['notes']))
 
+    def test_yaklasik_konum(self):
+        # üç kademe de kabul edemezse dördüncü kademe (yaklaşık konum) kabul eder: sıcaklıklar atanır, not rapor, Excel ve indekste
+        import hiza_ek; cagri = []
+        self.yama(fr.ta, 'align', lambda v, k, T: dict(status='belirsiz', reason='', affine=None, direct=None)); self.yama(fr.ta, 'witness_retry', lambda *a: a[3])
+        self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None)
+        self.yama(hiza_ek, 'yaklasik_konum', lambda *a: cagri.append(a[3]) or (dict(status='kabul', reason='y', affine=(0.6, 0.0, 0.6, 0.0), yaklasik=True, fit=None, ref=None), {'red': []}))
+        self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 95.0)])
+        self.assertEqual((cagri[0], s['align'], s['hiza_yaklasik']), ('belirsiz', 'kabul', True)); self.assertIn(fr.YAKLASIK_NOT, s['notes'])
+        self.assertIn('yaklaşık konum: eleman sıcaklıkları yaklaşık', next(self.r.glob('*.html')).read_text(encoding='utf-8'))
+        from openpyxl import load_workbook
+        wc = load_workbook(next(self.r.glob('*.xlsx')))['Çekimler']; self.assertIn('yaklaşık konum', [c.value for c in wc[2]])
+        i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual({(r['hiza'], fr.YAKLASIK_NOT in r['notlar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', True)})
+
+    def test_kabul_cekimde_yaklasik_konum_calismaz(self):
+        import hiza_ek; self.yama(hiza_ek, 'yaklasik_konum', lambda *a: self.fail('kabul çekimde çağrıldı'))
+        self.uret(); self.assertNotIn('hiza_yaklasik', {k for s in self.j()['shots'] for k in s if s.get(k)})
+
     def test_elle_eklenen_eleman(self):
         self.tespit = []; self.uret(); sha = self.j()['shots'][0]['sha']; self.assertEqual(self.j()['shots'][0]['findings'][0]['eleman'], 'S1 · eleman tanınamadı')
         i = ri.Index(); self.addCleanup(i.db.close); i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?, 'Eksik eleman', 'kutu [150, 150, 200, 200] · tür: Kontaktör (contactor)', 'x')", (sha,)); i.db.commit()
         self.assertNotIn('Rapor güncel', self.uret()); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'Kontaktör #1')]); self.assertIn('elle eklendi', s['findings'][0]['aciklama'])
         self.assertEqual(list(self.j()['meta']['elle']), [sha]); self.assertIn('Rapor güncel', self.uret())
         i.db.execute("UPDATE notlar SET durum='çözüldü'"); i.db.commit(); self.uret(); self.assertEqual(self.j()['shots'][0]['dets'], [])
+
+    def not_ekle(self, i, sha, etiket, metin):
+        i.db.execute("UPDATE notlar SET durum='çözüldü'"); i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,'x')", (sha, etiket, metin)); i.db.commit()
+
+    def test_elle_isaret_bulguyu_saydirmaz_ve_seviye_verir(self):
+        """Yanlış alarm / pano dışı / yansıma bulguyu düşürür, seviye verme geçerli olur; rapor yenilenir, iz kalır, geri alınınca döner."""
+        import elle
+        self.uret(); s = self.j()['shots'][0]; sha = s['sha']; f = s['findings'][0]; ad, t = f['eleman'], f['tmax']; self.assertEqual(f['sev'], 'Acil'); n = len(s['findings'])
+        i = ri.Index(); self.addCleanup(i.db.close); say = lambda: {r['sev'] for r in i.q('SELECT sev FROM olcum WHERE sha=? AND eleman=? AND no IS ?', (sha, ad.split(' #')[0] if f['no'] else ad, f['no']))}  # noqa: E731
+        for et in elle.KAPATAN:
+            self.not_ekle(i, sha, et, f'{ad} ({t} °C, Acil): x'); self.assertNotIn('Rapor güncel', self.uret()); s = self.j()['shots'][0]
+            self.assertEqual((len(s['findings']), say()), (n - 1, {'Normal'})); self.assertTrue(any('bulgu sayılmıyor (hesaplanan: Acil)' in x for x in s['notes']))
+        self.assertIn('Rapor güncel', self.uret())
+        self.not_ekle(i, sha, elle.SEVIYE, f'{ad} ({t} °C, Acil): seviye İzle'); self.uret(); f2 = next(x for x in self.j()['shots'][0]['findings'] if x['tmax'] == t)
+        self.assertEqual((f2['sev'], say()), ('İzle', {'İzle'})); self.assertIn('hesaplanan: Acil', f2['aciklama'])
+        for et, m in (('Sıcaklık şüpheli', f'{ad} ({t} °C, Acil): x'), ('Yanlış alarm', f'{ad} ({t - 5} °C, Acil): x'), ('Yanlış alarm', 'genel bir not')):   # yalnız bilgi · sıcaklığı tutmayan · satırsız
+            self.not_ekle(i, sha, et, m); self.uret(); self.assertEqual((self.j()['shots'][0]['findings'][0]['sev'], say()), ('Acil', {'Acil'}), et)
+
+    def test_ayni_adli_iki_nokta_ayri_ayri_kapanir(self):
+        """S9 kapanınca sıradaki nokta S9 adını alır; adı ve sıcaklığı aynı olsa da işaretler birbirinin yerine geçmez."""
+        import elle
+        k = lambda x, et='Yanlış alarm', s='': elle.karar(et, f'S9 · yer (90.0 °C, Acil) · nokta [{x}, 5]{s}')  # noqa: E731
+        self.assertFalse(elle.ayni_satir(k(5), k(300))); self.assertTrue(elle.ayni_satir(k(5), k(5, elle.SEVIYE, ': seviye İzle'))); self.assertTrue(elle.ayni_satir(k(5), elle.karar('Yanlış alarm', 'S9 · yer (90.0 °C, Acil)'))); self.assertFalse(elle.ayni_satir(k(5), None))
+        i = ri.Index(); self.addCleanup(i.db.close); [i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES('s','Yanlış alarm',?,'x')", (f'S9 · yer (90.0 °C, Acil) · nokta [{x}, 5]',)) for x in (5, 300)]; i.db.commit(); self.assertEqual(sorted(e['nokta'] for e in elle.hepsi()['s']), [[5, 5], [300, 5]])
+
+    def test_elle_isaret_noktada_yerinden_bulunur(self):
+        """Sahipsiz nokta: adı (S sırası) değişse de yeri ve sıcaklığı tutuyorsa işaret geçerli; sınır altındaki tepeye seviye verilebilir."""
+        self.tespit = []; self.uret(); s = self.j()['shots'][0]; sha = s['sha']; p = s['spots'][0]; i = ri.Index(); self.addCleanup(i.db.close)
+        self.not_ekle(i, sha, 'Yanlış alarm', f"S7 · eski ad ({p['tmax']} °C, Acil) · nokta [{p['x']}, {p['y']}]: x"); self.uret(); self.assertNotIn(p['tmax'], [f['tmax'] for f in self.j()['shots'][0]['findings']])
+        self.assertEqual([(r['eleman'], r['sev']) for r in i.q("SELECT * FROM olcum WHERE aciklama LIKE 'elle işaret%'")], [('S7 · eski ad', 'Normal')])
+        self.not_ekle(i, sha, 'Yanlış alarm', f"S1 · x ({p['tmax']} °C, Acil) · nokta [{p['x'] + 40}, {p['y']}]: x"); self.uret(); self.assertEqual(self.j()['shots'][0]['findings'][0]['tmax'], p['tmax'])
+        an = dict(suspect=False, dets=[], spots=[], peaks=[dict(x=5, y=5, tmax=30.0, dt=2, owner=None)], kararlar=[dict(karar='seviye', sev='Öncelikli', ad='P1', tmax=30.0, nokta=[5, 5])])
+        import elle
+        elle.karar_isle(an, fr.SEV_ORDER); self.assertEqual((an['spots'][0]['sev'], an['elle_karar'][0]['eski'], 'sev' in an['peaks'][0]), ('Öncelikli', None, False))
 
     def test_elle_eklenen_is2_okunamazsa_girmis_sayilmaz(self):
         self.tespit = []; self.uret(); sha = self.j()['shots'][0]['sha']; i = ri.Index(); self.addCleanup(i.db.close)
