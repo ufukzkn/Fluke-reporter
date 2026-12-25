@@ -12,7 +12,7 @@ import ortak_esik as oe
 import rapor_index as ri
 
 TABLO = {'siniflar': {'_genel': {'mutlak': [60, 75, 90], 'ortam': False}, 'contactor': {'mutlak': [60, 75, 90], 'ortam': True},
-                      'mcb': {'mutlak': [55, 70, 85], 'ortam': True}, 'fan': {'mutlak': [50, 60, 70], 'ortam': True, 'benzer': False, 'faz': False}},
+                      'mcb': {'mutlak': [55, 70, 85], 'ortam': True}, 'capacitor': {'mutlak': [50, 55, 65], 'ortam': True, 'faz': False}, 'fan': {'mutlak': [50, 60, 70], 'ortam': True, 'benzer': False, 'faz': False}},
          'ortam': {'izle': 11, 'oncelikli': 21, 'acil': 41}, 'benzer': {'izle': 4, 'oncelikli': 8, 'acil': 15}, 'fark_dusur': True}
 
 
@@ -117,6 +117,16 @@ class Bulgular(Tablolu):
         D = [eleman('contactor', [100, 300, 200, 400], 80)]
         an, B = self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 70)]); self.assertEqual(len(B), 1); self.assertIn('altındaki kablo/bağlantı da 70 °C', an['findings'][0]['aciklama'])
         self.assertEqual([x[0] for x in self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 95)])[1]], ['Acil', 'Öncelikli'])   # daha kritik kablo ayrı kalır
+
+    def test_kondansator_ucu(self):
+        """Kutunun hemen üstündeki nokta kondansatörün ucudur: kendi sınırıyla (65 Acil) kendi satırına yazılır; işareti termalde kalır."""
+        K = [eleman('capacitor', [100, 300, 200, 400], 58.7)]; uc = nokta(150, 293, 86.6, near=0)
+        an, B = self.b(K, [uc]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 86.6)]); self.assertIn('bağlantı ucu (S1)', an['findings'][0]['aciklama'])
+        r = fr.measurement_rows(an)[0]; self.assertEqual((r[3], round(r[4], 1), r[5]), (86.6, 56.6, 'Acil')); self.assertIsNone(an['peaks'][0]['owner'])   # önbellekteki analiz değişmez
+        for D, p in ((K, nokta(150, 270, 86.6, near=0)), (K, nokta(210, 293, 86.6, near=0)), ([eleman('contactor', [100, 300, 200, 400], 58.7)], uc), ([eleman('capacitor', [100, 300, 200, 400], 90)], uc)):
+            self.assertFalse(any(s.get('uc') for s in self.b(D, [p])[0]['spots']))   # uzak, yanda, başka tür ya da gövde daha sıcak: eski kural
+        self.assertEqual(self.b(K, [uc], kararlar=[dict(karar='kapat', neden='yanlış alarm', ad='Kondansatör #1', tmax=58.7)])[1][0][::3], ('Acil', 86.6))   # gövdeye konmuş eski işaret ucu kapatmaz
+        self.assertEqual(self.b(K, [uc], kararlar=[dict(karar='kapat', neden='yanlış alarm', ad='Kondansatör #1', tmax=86.6)])[1], [])
 
     def test_dogrulanmamis_sicaklik(self):
         a = ([eleman('contactor', [0, 0, 50, 50], 95)], [nokta(20, 20, 95, owner=0)])

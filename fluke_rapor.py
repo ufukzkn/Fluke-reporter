@@ -489,6 +489,18 @@ def analyze(path, det, hazir=None):
 NOKTA_SINIR = 24   # çekim başına sıcak nokta (24.12.2026'ya dek 8). PDF'te İzle bulguları ayrıca yalnız sayfada kalan yere yazılır (sigmayan_izle)
 
 
+UC_PAY = 25   # px: kondansatörün üst bağlantı ucu tanıma kutusunun en çok bu kadar üstünde kalıyor (25.12.2026, 106 çekim: 15 px'te 12, 25'te 26 nokta)
+
+
+def kondansator_ucu(an, sp):
+    """Sahipsiz nokta bir kondansatör kutusunun hemen üstünde (bağlantı ucu) ve gövdesinden sıcaksa o kondansatörün sırası, yoksa None."""
+    if an['align'] != 'kabul' or sp['owner'] is not None or sp.get('sira') is not None:
+        return None
+    L = [(d['ir'][1] - sp['y'], k) for k, d in enumerate(an['dets']) if d['cls'] == 'capacitor' and d.get('ir') and 'tmax' in d
+         and d['ir'][0] - 6 <= sp['x'] <= d['ir'][2] + 6 and 0 < d['ir'][1] - sp['y'] <= UC_PAY and sp['tmax'] > d['tmax']]
+    return min(L)[1] if L else None
+
+
 def classify(an):
     """Güncel eşik tablosuyla kritiklik: elemanlar, tepe noktalarından süzülen sıcak noktalar (S1…), bulgular."""
     amb = an['amb']; gen = ESIK['siniflar']['_genel']['mutlak']; hizli = an['align'] == 'atlandi'
@@ -501,6 +513,8 @@ def classify(an):
         if p['tmax'] < amb + ESIK['ortam']['izle'] and p['tmax'] < gen[0] and (dt_f is None or dt_f < ESIK['benzer']['izle']):
             continue
         sp = dict(p)
+        if (u := kondansator_ucu(an, sp)) is not None:   # uç, kutunun dışında kalsa da kondansatörün kendi sınırıyla değerlendirilir
+            sp.update(owner=u, near=None, uc=True)
         if sp['owner'] is not None:
             d = an['dets'][sp['owner']]
             faz_ok = (ESIK['siniflar'].get(d['cls']) or ESIK['siniflar']['_genel']).get('faz', True)   # tek gövdeli cihazlarda (trafo, sürücü …) faz yok
@@ -558,7 +572,8 @@ def measurement_rows(an):
             if an.get('suspect'):
                 rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), 'Normal', 'sıcaklık doğrulanmadı (çözüm şüpheli)'))
                 continue
-            rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else kmap.get(k) or ('eleman elle eklendi' if d.get('elle') else '')))
+            t, dt = (f['tmax'], f['dt']) if f and 'bağlantı ucu (S' in f['aciklama'] else (d['tmax'], d.get('dt'))   # listede de raporla aynı derece
+            rows.append((k, d['cls'], d['ad'], t, dt, f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else kmap.get(k) or ('eleman elle eklendi' if d.get('elle') else '')))
     rows += [(None, '_nokta', e['ad'], e['tmax'], e['dt'], 'Normal', elle.karar_yazi(e)) for e in kapali if not e['no']]
     for f in an['findings']:
         if not f['no']:
@@ -579,7 +594,7 @@ def findings(a):
             if sp['owner'] in seen:
                 continue  # aynı elemanın ikinci sıcak noktası: en kötüsü zaten yazıldı
             d = a['dets'][sp['owner']]; seen.add(sp['owner'])
-            txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else '')
+            txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else f' · en sıcak yer üstteki bağlantı ucu (S{i})' if sp.get('uc') else '')
             if d.get('elle'):
                 txt += ' · eleman elle eklendi'
             if sp['alt'] is not None:
@@ -747,7 +762,7 @@ def draw_images(an, sha):
                 dt.rectangle(d['ir'], outline='white', width=1)
                 dt.text((d['ir'][0] + 3, d['ir'][1] + 2), str(k + 1), fill='white', font=fs, stroke_width=2, stroke_fill='black')
         for i, sp in enumerate(an['spots'], 1):
-            if not sp.get('sev') or sp['owner'] is not None:
+            if not sp.get('sev') or (sp['owner'] is not None and not sp.get('uc')):
                 continue   # elemana bağlı noktalar eleman numarasıyla zaten gösteriliyor
             x, y = sp['x'], sp['y']
             dt.ellipse([x - 11, y - 11, x + 11, y + 11], outline='#00e5ff', width=3)

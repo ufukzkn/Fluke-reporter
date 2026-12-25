@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.4 — 25.12.2026
+- Kondansatör: üstteki bağlantı ucu sıcaksa bu sıcaklık artık kondansatörün kendi satırında ve kendi sınırıyla yazılıyor. Önceden "yanındaki kablo/bağlantı" diye nota düşüyor, seviye gövdenin sıcaklığına göre kalıyordu.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
 ## 1.8.3 — 25.12.2026
 - PDF: hizalanamayan çekimlerin sayfasında altta boş kalan yere daha çok İzle bulgusu yazılıyor. Sayfa sayısı artmaz.
 - Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.

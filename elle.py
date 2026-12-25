@@ -80,7 +80,7 @@ def karar_isle(an, sira):
             if k is not None and max([dets[k]['tmax'], *(p['tmax'] for p in spots if p.get('owner') == k)]) - e['tmax'] > .11:
                 continue   # elemanın en sıcak yeri başka: bu nokta elemanın bulgusunu belirlemiyor
         if k is not None:
-            L = [p for p in spots if p.get('owner') == k]
+            L = [p for p in spots if p.get('owner') == k and not (p.get('uc') and p['tmax'] - e['tmax'] > .11)]   # gövdeye konmuş eski işaret daha sıcak bağlantı ucunu kapatmaz
             if not any(abs(t - e['tmax']) < .11 for t in [dets[k]['tmax'], *(p['tmax'] for p in L)]):
                 continue
             L = [dets[k], *L]
