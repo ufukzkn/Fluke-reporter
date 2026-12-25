@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.12 — 25.12.2026
+- Bulgu listesi ve Çekimler: tam taraması olmayan çekim varsa sayısı tek satırda yazar ve düğmesi Arşiv raporu sayfasını açar. Hepsi taranmışsa satır görünmez.
+
 ## 1.8.11 — 25.12.2026
 - Bulgu listesi: "Sıcak noktanın yeri" kutusundan hep boş liste getiren "Hızlı tarama noktası" seçeneği kaldırıldı. Hızlı tarama ve raporları aynı.
 

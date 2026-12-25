@@ -476,6 +476,8 @@ def make_handler(st):
                                 'etiketler': ETIKETLER})
             if p == '/api/ozet':
                 return self.js(st.ozet())
+            if p == '/api/tam_yok':
+                return self.js(st.tam_yok(a))
             if p == '/api/cekimler':
                 return self.js(st.cekimler(a))
             if p == '/api/incele':

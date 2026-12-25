@@ -75,6 +75,12 @@ class VeriSorgu:
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT {SATIR_SINIR}")   # envanterdeki toplamlar da eksiksiz listelensin
         return self.idx.q(sql, v)
 
+    def tam_yok(self, a):
+        """Tam taraması olmayan çekim sayısı (seçili yerde): Bulgu listesi ve Çekimler bunları gösteremez, sayfa söyler."""
+        ALAN_KANON.tazele(self.idx.db)
+        w, v = self._yer_kosulu(a)
+        return self.idx.q(f"SELECT COUNT(DISTINCT d.sha) n FROM dosya d WHERE d.sha!='' AND NOT EXISTS(SELECT 1 FROM analiz a WHERE a.sha=d.sha) AND {' AND '.join(w)}", v)[0]
+
     def envanter(self, metin=''):
         """Bulgular › Eleman envanteri: pano ve eleman türü başına adet. Sayılar Bulgu listesi'ndeki 'Elemanın kendisi' satırlarıdır
         (aynı koşullar), böylece sayıya tıklayınca aynı sayıda satır gelir."""

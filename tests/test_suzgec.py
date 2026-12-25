@@ -43,6 +43,12 @@ class Ara(Sorgu):
     def test_seviye(self):
         self.assertEqual({s: self.n(sev=s) for s in ('', 'b', A, Ö, N, '=Öncelikli', '=İzle')}, {'': 10, 'b': 7, A: 3, Ö: 5, N: 3, '=Öncelikli': 2, '=İzle': 2})
 
+    def test_tam_taramasi_olmayan(self):
+        n = lambda **a: self.v.tam_yok(a)['n']  # noqa: E731
+        self.assertEqual((n(), n(yerler=U2), n(yerler=ADP)), (1, 1, 0))   # s6; kopyalı s3 sayılmaz
+        self.ekle([('04/7- FIRIN/P4/6 (2).IS2', 's6', U2, '7- FIRIN', 'Ü2-4', '', '2026-08-02 00:00:00', '', None)]); self.assertEqual(n(), 1)   # kopya bir kez
+        self.ekle([('04/7- FIRIN/P4/6.IS2', 's6', U2, '7- FIRIN', 'Ü2-4', '', '2026-08-02 00:00:00', 'kabul', [])]); self.assertEqual(n(), 0)   # tarandı: satır kalkar
+
     def test_en_kotu_ve_en_sicak_once(self):
         self.assertEqual([(r['sev'], r['tmax']) for r in self.v.ara({})][:6], [(A, 97), (A, 95), (A, 70), (Ö, 80), (Ö, 76), (İ, 65)])
 
