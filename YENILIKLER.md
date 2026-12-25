@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.3 — 25.12.2026
+- PDF: hizalanamayan çekimlerin sayfasında altta boş kalan yere daha çok İzle bulgusu yazılıyor. Sayfa sayısı artmaz.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
 ## 1.8.2 — 25.12.2026
 - Pano sayfası: rapor birden çok dosyaya bölünmüşse yirmi düğme yerine tür başına tek düğme var; panonun bulunduğu dosyayı açar.
 - Pano sayfası: Üretim 4 panolarında, panoyu içermeyen fabrika raporu artık gösterilmiyor.

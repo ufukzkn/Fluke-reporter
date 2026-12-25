@@ -854,11 +854,16 @@ def satir_yuk(f):
     return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), 1)
 
 
+def gorunur_notlar(s):
+    """Çekimin altında yazılan notlar. Hizalama uyarısı başlıkta zaten yazdığı için aynı şeyi söyleyen not tekrarlanmaz."""
+    return [nt for nt in s.get('notes') or [] if not (s.get('align') != 'kabul' and nt.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal')))]
+
+
 def shot_yuk(s, fs=None):
     """Çekimin sayfada tuttuğu yer. Yalnız Acil ve Öncelikli bulgular yer ayırır; İzle kalan boşluğa yazılır (kullanıcı kararı 24.12.2026)."""
     fs = [f for f in s['findings'] if f['sev'] != 'İzle'] if fs is None else fs
-    return 84 + 6 + sum(map(satir_yuk, fs)) + (6 if any(map(disarida, fs)) else 0) + (6 if any(f['sev'] == 'İzle' for f in s['findings']) else 0) + (5 if s.get('notes') else 0) \
-        + (7 if s.get('hiza_yaklasik') or s.get('align', 'kabul') not in ('kabul', 'atlandi') else 0)   # uyarı, başlığı ikinci satıra taşırır
+    return 84 + 6 + sum(map(satir_yuk, fs)) + (6 if any(map(disarida, fs)) else 0) + (6 if any(f['sev'] == 'İzle' for f in s['findings']) else 0) + (5 if gorunur_notlar(s) else 0) \
+        + (7 if s.get('hiza_yaklasik') or s.get('align', 'kabul') not in ('kabul', 'atlandi') and (len(s.get('file', '')) > 12 or s['tmax'] >= 100) else 0)   # uyarı, uzun dosya adında başlığı ikinci satıra taşırır
 
 
 def sigmayan_izle(grup, alan):
@@ -1095,7 +1100,7 @@ def render_html(out, shots, meta, embed=True):
                          f'<span class="sub">{e(s["date"][:16])} · ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C{hz}</span></div>'
                          f'<div class="imgs"><div class="im"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}"></div>'
                          f'<div class="im"><img src="{_src(out, s["stem"] + "_t.jpg", embed)}" alt="termal"></div></div>')
-                notlar = [nt for nt in s['notes'] if not (s['align'] != 'kabul' and nt.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal')))]
+                notlar = gorunur_notlar(s)
                 if notlar:
                     h.append('<div class="notes">' + ' '.join(f'<span class="note">{e(nt)}</span>' for nt in notlar[:2]) + '</div>')
                 fs = s['findings']

@@ -196,6 +196,8 @@ class PanoOzeti(Tablolu):
                 self.assertTrue(all(f['sev'] == 'İzle' for f in s['findings'] if id(f) in x)); self.assertEqual([id(f) in x for f in s['findings']], sorted(id(f) in x for f in s['findings']))
         tam = next(k for k in range(10, 40) if fr.shot_yuk(C(0, 'P', *[on] * k, iz)) > fr.SAYFA); self.assertEqual(yaz([C(0, 'P', *[on] * tam, *[iz] * 3)], fr.SAYFA), [tam])   # taşma kesin değilse İzle sayfa açmaz
         self.assertEqual(yaz([C(0, 'P', *[on] * (tam + 5), *[iz] * 3)], fr.SAYFA), [tam + 8])   # sayfa zaten taştıysa İzle de yazılır
+        s = {**C(0, 'P', on), 'align': 'belirsiz'}; self.assertEqual(fr.shot_yuk({**s, 'notes': ['Fotoğraf termal görüntüyle hizalanamadı']}), fr.shot_yuk({**s, 'notes': []}))   # yazılmayan nota yer ayrılmaz
+        self.assertGreater(fr.shot_yuk({**s, 'notes': ['Görünür fotoğraf karanlık']}), fr.shot_yuk({**s, 'notes': []}))
 
 
 class TabloIslemleri(ortak.Gecici):
