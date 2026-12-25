@@ -122,7 +122,7 @@ class Bulgular(Tablolu):
         """Kutunun hemen üstündeki nokta kondansatörün ucudur: kendi sınırıyla (65 Acil) kendi satırına yazılır; işareti termalde kalır."""
         K = [eleman('capacitor', [100, 300, 200, 400], 58.7)]; uc = nokta(150, 293, 86.6, near=0)
         an, B = self.b(K, [uc]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 86.6)]); self.assertIn('bağlantı ucu (S1)', an['findings'][0]['aciklama'])
-        r = fr.measurement_rows(an)[0]; self.assertEqual((r[3], round(r[4], 1), r[5]), (86.6, 56.6, 'Acil')); self.assertIsNone(an['peaks'][0]['owner'])   # önbellekteki analiz değişmez
+        r = fr.measurement_rows(an)[0]; self.assertEqual((r[3], round(r[4], 1), r[5]), (86.6, 56.6, 'Acil')); self.assertEqual(an['dets'][0]['sev'], 'Acil'); self.assertIsNone(an['peaks'][0]['owner'])   # kutu rengi de Acil; önbellekteki analiz değişmez
         for D, p in ((K, nokta(150, 270, 86.6, near=0)), (K, nokta(210, 293, 86.6, near=0)), ([eleman('contactor', [100, 300, 200, 400], 58.7)], uc), ([eleman('capacitor', [100, 300, 200, 400], 90)], uc)):
             self.assertFalse(any(s.get('uc') for s in self.b(D, [p])[0]['spots']))   # uzak, yanda, başka tür ya da gövde daha sıcak: eski kural
         self.assertEqual(self.b(K, [uc], kararlar=[dict(karar='kapat', neden='yanlış alarm', ad='Kondansatör #1', tmax=58.7)])[1][0][::3], ('Acil', 86.6))   # gövdeye konmuş eski işaret ucu kapatmaz

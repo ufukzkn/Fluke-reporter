@@ -520,6 +520,8 @@ def classify(an):
             faz_ok = (ESIK['siniflar'].get(d['cls']) or ESIK['siniflar']['_genel']).get('faz', True)   # tek gövdeli cihazlarda (trafo, sürücü …) faz yok
             pd, kind = (d.get('dt_benzer'), 'benzerlerine göre') if d.get('dt_benzer') is not None else ((dt_f, 'faz komşularına göre') if faz_ok else (None, ''))
             sp['sev'], sp['neden'] = judge(d['cls'], sp['tmax'], amb, pd, kind)
+            if sp.get('uc') and SEV_ORDER[sp['sev']] < SEV_ORDER[d.get('sev')]:   # kutunun rengi ve eleman tablosu da bulguyla aynı seviyede
+                d['sev'], d['neden'] = sp['sev'], sp['neden']
         elif sp.get('sira') is not None:   # sıra kutusunun içinde: sıranın temel türü
             base = ROW_BASE.get(an['dets'][sp['sira']]['cls'], '_genel')
             faz_ok = (ESIK['siniflar'].get(base) or ESIK['siniflar']['_genel']).get('faz', True)
