@@ -26,6 +26,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import shutil
 import sys
 import time
@@ -508,7 +509,7 @@ def classify(an):
     for d in an['dets']:
         if 'tmax' in d:
             d['sev'], d['neden'] = judge(d['cls'], d['tmax'], amb, d.get('dt_benzer'))
-    spots = []
+    spots = []; govde = {}   # govde: bağlantı ucu bulgusu olan elemanın kendi seviyesi (notta ucun yanında yazar)
     for p in an['peaks']:
         dt_f = p.get('dt_faz')
         if p['tmax'] < amb + ESIK['ortam']['izle'] and p['tmax'] < gen[0] and (dt_f is None or dt_f < ESIK['benzer']['izle']):
@@ -521,6 +522,8 @@ def classify(an):
             faz_ok = (ESIK['siniflar'].get(d['cls']) or ESIK['siniflar']['_genel']).get('faz', True)   # tek gövdeli cihazlarda (trafo, sürücü …) faz yok
             pd, kind = (d.get('dt_benzer'), 'benzerlerine göre') if d.get('dt_benzer') is not None else ((dt_f, 'faz komşularına göre') if faz_ok else (None, ''))
             sp['sev'], sp['neden'] = judge('capacitor_ucu' if sp.get('uc') else d['cls'], sp['tmax'], amb, pd, kind)
+            if sp.get('uc'):
+                sp['govde_sev'] = govde.setdefault(sp['owner'], d.get('sev'))
             if sp.get('uc') and SEV_ORDER[sp['sev']] < SEV_ORDER[d.get('sev')]:   # kutunun rengi ve eleman tablosu da bulguyla aynı seviyede
                 d['sev'], d['neden'] = sp['sev'], sp['neden']
         elif sp.get('sira') is not None:   # sıra kutusunun içinde: sıranın temel türü
@@ -575,7 +578,7 @@ def measurement_rows(an):
             if an.get('suspect'):
                 rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), 'Normal', 'sıcaklık doğrulanmadı (çözüm şüpheli)'))
                 continue
-            t, dt = (f['tmax'], f['dt']) if f and 'bağlantı ucu (S' in f['aciklama'] else (d['tmax'], d.get('dt'))   # listede de raporla aynı derece
+            t, dt = (f['tmax'], f['dt']) if f and f['aciklama'].startswith('Bağlantı ucu (S') else (d['tmax'], d.get('dt'))   # listede de raporla aynı derece
             rows.append((k, d['cls'], d['ad'], t, dt, f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else kmap.get(k) or ('eleman elle eklendi' if d.get('elle') else '')))
     rows += [(None, '_nokta', e['ad'], e['tmax'], e['dt'], 'Normal', elle.karar_yazi(e)) for e in kapali if not e['no']]
     for f in an['findings']:
@@ -600,7 +603,10 @@ def findings(a):
             if sp.get('uc') and SEV_ORDER[d.get('sev')] < SEV_ORDER[sp['sev']]:
                 continue   # ucun sınırı daha yüksek ayarlanmışsa gövdenin daha ağır bulgusu kaybolmaz: satırı aşağıda gövde yazar
             seen.add(sp['owner'])
-            txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else f' · en sıcak yer üstteki bağlantı ucu (S{i})' if sp.get('uc') else '')
+            txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else '')
+            if sp.get('uc'):   # önce seviyeyi belirleyen uç, parantezde gövdenin kendi sıcaklığı ve seviyesi (kullanıcı isteği 25.12.2026)
+                g = '' if any(k['no'] == sp['owner'] + 1 for k in a.get('elle_karar') or []) else 'Öncelikli' if a.get('extrap') and sp['govde_sev'] == 'Acil' else sp['govde_sev'] or 'Normal'
+                txt = f"Bağlantı ucu (S{i}): {txt} (gövde {d['tmax']:.1f} °C{', ' + g if g else ''})"
             if d.get('elle'):
                 txt += ' · eleman elle eklendi'
             if sp['alt'] is not None:
@@ -640,7 +646,7 @@ def findings(a):
     for i, sp in enumerate(a['spots'], 1):   # satırı gövde yazdıysa daha sıcak olan ucun derecesi de notta görünür
         f = next((o for o in out if sp.get('uc') and sp['sev'] and o['no'] == sp['owner'] + 1), None)
         if f and sp['tmax'] > f['tmax']:
-            f['aciklama'] += f" · üstteki bağlantı ucu da {sp['tmax']:.0f} °C (S{i})"
+            f['aciklama'] += f" · üstteki bağlantı ucu da {sp['tmax']:.0f} °C, {sp['sev']} (S{i})"
     # bulgusu olan elemanın hattındaki (altı/üstü) sıcak kablo ayrı bulgu değil, o elemanın bulgusuna not olarak eklenir
     for f in [f for f in out if f.get('_hat')]:
         hd, yon = f.pop('_hat'); ana = next((o for o in out if o.get('no') == hd + 1), None)
@@ -846,7 +852,7 @@ td.k{white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums;
 .yorum{margin:5px 0 2px;padding:5px 9px;border-left:4px solid #2e7d32;background:var(--soft);font-size:12.5px;line-height:1.35}.yr{font-size:11.5px;color:var(--mut);line-height:1.3;margin-top:2px}
 h1.ek{font-size:20px;margin:0 0 6px}
 .shot{margin:8px 0 10px;padding-top:6px;border-top:1px solid var(--line)}.shot .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
-.shot h3{font-size:13.5px;margin:0}.warn{color:#b26a00;font-weight:600}.ok{color:#2e7d32}
+.shot h3{font-size:13.5px;margin:0}.warn{color:#b26a00;font-weight:600}.ok{color:#2e7d32}.gv{font-size:.85em;color:#666;white-space:nowrap}
 .imgs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:6px}.im{height:300px;background:#111;border-radius:3px;overflow:hidden}
 .im img{width:100%;height:100%;object-fit:contain;display:block}
 .ozl{display:grid;grid-template-columns:max-content max-content 1fr;gap:3px 10px;margin:14px 0 8px;padding:10px 0;border-block:1px solid var(--line);font-size:13.5px;align-items:baseline}
@@ -979,9 +985,14 @@ def pano_yorum(ss):
     yer = f0['eleman'].split(' · ', 1)[-1] if f0['eleman'].startswith('S') and ' · ' in f0['eleman'] else f0['eleman']
     if yer in ('eleman tanınamadı', 'hizalama yok', 'sıcak nokta'):
         yer = 'bir sıcak nokta'
-    neden = f0['aciklama'].split(' · ')[0].split('; ')[0]
+    neden = re.sub(r' \(gövde [^)]*\)', '', f0['aciklama']).split(' · ')[0].split('; ')[0].replace('Bağlantı ucu', 'bağlantı ucu')
     n = len(fs)
     return f0['sev'], (f"{YORUM_BASI[f0['sev']]}: {yer}, {neden}." + (f' Toplam {n} bulgu.' if n > 1 else '') + ek)
+
+
+def gerekce_html(t):
+    """Gerekçe metni; gövdenin kendi derecesi küçük yazılır (seviyeyi bağlantı ucu belirledi)."""
+    return re.sub(r'\(gövde [^)]*\)', r'<span class="gv">\g<0></span>', html.escape(t))
 
 
 def render_html(out, shots, meta, embed=True):
@@ -1058,7 +1069,7 @@ def render_html(out, shots, meta, embed=True):
         h.append(f'<h2>Acil bulgular ({len(acil)} çekim)</h2><div class="tbl"><table class="gr"><tr><th>Pano</th><th>Çekim</th><th>Eleman / yer</th><th class="c">Tmax</th><th class="c">ΔT ortam</th><th>Gerekçe</th></tr>')
         for s, f in acil[:15]:
             h.append(f'<tr><td><a href="#{s["anchor"]}"><b>{e(kod_okunur(s["panel"]))}</b></a><br><span class="sub">{e(s["title"] or "")}</span></td><td>{e(s["file"])}</td>'
-                     f'<td>{e(f["eleman"])}</td><td class="c">{f["tmax"]} °C</td><td class="c">{f["dt"]:+}</td><td>{e(f["aciklama"])}</td></tr>')
+                     f'<td>{e(f["eleman"])}</td><td class="c">{f["tmax"]} °C</td><td class="c">{f["dt"]:+}</td><td>{gerekce_html(f["aciklama"])}</td></tr>')
         h.append('</table></div>' + (f'<p class="sub">… ve {len(acil) - 15} çekimde daha acil bulgu (pano sayfalarında ve Excel\'de).</p>' if len(acil) > 15 else ''))
     tek_alan = len({(r[0], r[1]) for r in prow}) == 1   # tek alanlı raporda alan sütunu gereksiz (başlıkta yazıyor)
     def sv(k, v):
@@ -1093,7 +1104,7 @@ def render_html(out, shots, meta, embed=True):
                  '<tr><th>Kritiklik</th><th>Pano</th><th>Çekim</th><th>Eleman / yer</th><th>Tmax</th><th>Gerekçe</th></tr>')
         for s, f in sorted(allf, key=lambda t: (SEV_ORDER[t[1]['sev']], -t[1]['tmax'])):
             h.append(f'<tr><td>{pill(f["sev"])}</td><td><a href="#{s["anchor"]}">{e(s["panel"])}</a></td><td>{e(s["file"])}</td>'
-                     f'<td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td><td>{e(f["aciklama"])}</td></tr>')
+                     f'<td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td><td>{gerekce_html(f["aciklama"])}</td></tr>')
         h.append('</table></div></details>')
     # Pano sayfaları: sabit A4 sayfalar, sayfa başına en fazla 2 çekim; her sayfanın üst bandı konum + pano künyesi taşır
     # (sayfa tek başına okunabilsin). PDF kenar çubuğu (yer imleri) başlıklardan: h1 özet / alan / ek, h2 pano, h3 çekim.
@@ -1137,7 +1148,7 @@ def render_html(out, shots, meta, embed=True):
                         if dis and f is dis[0]:
                             h.append(f'<tr{npr if all(id(x) in gizli for x in dis) else ""}><td colspan="5" class="dis"><b>Eleman alanı dışında</b> · ' + e(DISARI_NOT.split(': ', 1)[1]) + '</td></tr>')
                         h.append(f'<tr{npr if id(f) in gizli else ""}><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
-                                 f'<td class="n">{f["dt"]:+}</td><td>{e(f["aciklama"].replace("; " + DISARI_NOT, ""))}</td></tr>')   # not, ara başlıkta yazıyor
+                                 f'<td class="n">{f["dt"]:+}</td><td>{gerekce_html(f["aciklama"].replace("; " + DISARI_NOT, ""))}</td></tr>')   # not, ara başlıkta yazıyor
                     h.append('</table>')
                     if gizli:
                         h.append(f'<div class="sub pdfde">+ {len(gizli)} İzle bulgusu daha (daha az kritik): programda{" ve raporun Excel dosyasında" if EXCEL else ""}.</div>')

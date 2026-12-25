@@ -122,7 +122,8 @@ class Bulgular(Tablolu):
     def test_kondansator_ucu(self):
         """Kutunun hemen üstündeki nokta kondansatörün ucudur: kendi sınırıyla (65 Acil) kendi satırına yazılır; işareti termalde kalır."""
         K = [eleman('capacitor', [100, 300, 200, 400], 58.7)]; uc = nokta(150, 293, 86.6, near=0)
-        an, B = self.b(K, [uc]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 86.6)]); self.assertIn('bağlantı ucu (S1)', an['findings'][0]['aciklama'])
+        an, B = self.b(K, [uc]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 86.6)]); self.assertEqual(an['findings'][0]['aciklama'], 'Bağlantı ucu (S1): 87 °C ≥ 65 °C sınırı (gövde 58.7 °C, Öncelikli)')
+        self.assertIn('<span class="gv">(gövde 58.7 °C, Öncelikli)</span>', fr.gerekce_html(an['findings'][0]['aciklama']))
         r = fr.measurement_rows(an)[0]; self.assertEqual((r[3], round(r[4], 1), r[5]), (86.6, 56.6, 'Acil')); self.assertEqual(an['dets'][0]['sev'], 'Acil'); self.assertIsNone(an['peaks'][0]['owner'])   # kutu rengi de Acil; önbellekteki analiz değişmez
         for D, p in ((K, nokta(150, 270, 86.6, near=0)), (K, nokta(210, 293, 86.6, near=0)), ([eleman('contactor', [100, 300, 200, 400], 58.7)], uc), ([eleman('capacitor', [100, 300, 200, 400], 90)], uc)):
             self.assertFalse(any(s.get('uc') for s in self.b(D, [p])[0]['spots']))   # uzak, yanda, başka tür ya da gövde daha sıcak: eski kural
@@ -134,7 +135,7 @@ class Bulgular(Tablolu):
         K = lambda t: [eleman('capacitor', [100, 300, 200, 400], t)]; uc = lambda t: nokta(150, 293, t, near=0)  # noqa: E731
         an, B = self.b(K(48), [uc(86.6)]); self.assertEqual(B, [('Öncelikli', 'Kondansatör #1', 1, 86.6)]); self.assertIn('80 °C sınırı', an['findings'][0]['aciklama'])
         self.assertEqual(self.b(K(48), [uc(92)])[1][0][0], 'Acil')
-        an, B = self.b(K(66), [uc(86.6)]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 66)]); self.assertIn('ucu da 87 °C (S1)', an['findings'][0]['aciklama'])   # gövdenin Acil'i kaybolmaz
+        an, B = self.b(K(66), [uc(86.6)]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 66)]); self.assertIn('ucu da 87 °C, Öncelikli (S1)', an['findings'][0]['aciklama'])   # gövdenin Acil'i kaybolmaz
         self.assertEqual(fr.measurement_rows(an)[0][3], 66)
 
     def test_eski_kayitta_uc_govdenin_siniriyla(self):

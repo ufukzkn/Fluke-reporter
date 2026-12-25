@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.6 — 25.12.2026
+- Kondansatör: seviyeyi bağlantı ucu belirlediyse notta önce uç yazıyor, gövdenin kendi derecesi ve seviyesi yanında küçük ve parantez içinde. Örnek: "Bağlantı ucu (S2): 87 °C ≥ 65 °C sınırı (gövde 58.7 °C, Öncelikli)".
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
 ## 1.8.5 — 25.12.2026
 - Eşikler: "Kondansatör bağlantı ucu" ayrı satır oldu, sınırları gövdeden bağımsız değiştirilebiliyor. Başlangıç değerleri gövdeyle aynı (50 / 55 / 65 °C), yani sonuçlar değişmedi.
 - Çekimler: hizalamayla ilgili seçenekler artık yalnız "Fotoğraf hizası" kutusunda ve birden çok seçilebiliyor. Kutu üst satıra alındı. "Görüntü sorunu" kutusunda aynı seçenekler tekrarlanmıyor.
