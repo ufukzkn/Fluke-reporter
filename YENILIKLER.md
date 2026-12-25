@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.9 — 25.12.2026
+- Bulgu listesi: "Sıcak noktanın yeri" kutusundaki "Hizalama yok" seçeneği kalktı. Aynı bulgular "Fotoğraf hizası" kutusunda "Hizalanamadı" seçenekleriyle bulunur; iki kutu aynı işi yapıyordu.
+
 ## 1.8.8 — 25.12.2026
 - Bulgu listesi: "Fotoğraf hizası" ayrı bir filtre oldu. "Yaklaşık konum" artık orada; "Sıcak noktanın yeri" ile birlikte seçilebiliyor.
 - Çekimler: "Hizalama şüpheli", "Görüntü sorunu"ndan "Fotoğraf hizası"na taşındı. Bu çekimler artık "Fotoğraf ve termal örtüşüyor" seçeneğinde sayılmıyor.
