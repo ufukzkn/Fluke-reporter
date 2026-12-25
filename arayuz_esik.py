@@ -20,7 +20,7 @@ def esik_dogrula(body):
         V = rapor_index.esik_degerleri(body)
     except (KeyError, TypeError, AttributeError):
         return None, 'Eşik tablosu eksik geldi; sayfayı yenileyip yeniden deneyin.'
-    tr = _fr().TR
+    tr = _fr().ESIK_AD
 
     def kontrol(ad, ucl):
         if len(ucl) != 3 or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and 0 < x < 1000 for x in ucl):

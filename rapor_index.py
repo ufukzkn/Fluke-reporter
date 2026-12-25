@@ -152,6 +152,8 @@ def esik_yukle():
     for k, v in (U.get('siniflar') or {}).items():
         if k in E['siniflar']:
             E['siniflar'][k].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
+            if k == 'capacitor' and 'capacitor_ucu' not in U['siniflar']:   # 1.8.5'ten önceki kayıt: uç, gövdenin sınırıyla değerlendiriliyordu
+                E['siniflar']['capacitor_ucu'].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
     return E
 
 

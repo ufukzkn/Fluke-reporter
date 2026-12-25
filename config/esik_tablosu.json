@@ -27,6 +27,7 @@
     "special_relay":       {"mutlak": [55, 70, 85],   "ortam": true,  "kaynak": "UZMAN"},
     "fuse":                {"mutlak": [70, 85, 100],  "ortam": true,  "kaynak": "UZMAN, NEC", "not": "Sigorta gövdesi yükte doğal olarak ısınır; tutucu/uç ve fazlar arası fark belirleyici"},
     "capacitor":           {"mutlak": [50, 55, 65],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Kompanzasyon kondansatörleri genelde 'D' sıcaklık kategorisi (en yüksek ortam ~55 °C); gövde sıcaklığı düşük tutulmalı"},
+    "capacitor_ucu":       {"mutlak": [50, 55, 65],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Kondansatörün üstündeki bağlantı ucu; gövdeden ayrı ayarlanır. Uca özel sınır doğrulanana kadar gövdeyle aynı"},
     "reactive_relay":      {"mutlak": [55, 65, 75],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Elektronik"},
     "plc":                 {"mutlak": [55, 65, 75],   "ortam": true, "faz": false,  "kaynak": "UZMAN", "not": "Elektronik; tipik çalışma ortamı ≤55–60 °C"},
     "psu":                 {"mutlak": [65, 80, 90],   "ortam": false, "faz": false, "kaynak": "UZMAN", "not": "Güç kaynağı gövdesi normalde sıcaktır; ortam farkı kullanılmaz"},

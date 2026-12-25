@@ -448,7 +448,7 @@ def make_handler(st):
             if p == '/api/ara':
                 return self.js(st.ara(a))
             if p == '/api/esik/ortak':   # ortak klasördeki eşiklerle eşit mi
-                return self.js({**st.esik_durum(), '_tr': _fr().TR})
+                return self.js({**st.esik_durum(), '_tr': _fr().ESIK_AD})
             if p == '/api/esik/tablolar':
                 return self.js(st.esik_tablolar())
             if p == '/api/liste':
@@ -532,7 +532,7 @@ def make_handler(st):
             if p == '/api/sistem':
                 return self.js(st.sistem)
             if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
-                return self.js({**rapor_index.esik_yukle(), '_tr': _fr().TR})
+                return self.js({**rapor_index.esik_yukle(), '_tr': _fr().ESIK_AD})
             if p.startswith('/zip/'):
                 b = st.zip(p[5:], a.get('tur', ''))
                 return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.dosya_yok()

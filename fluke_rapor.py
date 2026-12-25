@@ -132,6 +132,7 @@ TR = {'mcb': 'Otomat (MCB)', 'rcd': 'Kaçak akım rölesi', 'mccb': 'Kompakt şa
       'device_row': 'Cihaz sırası', 'mcb_row': 'Otomat sırası', 'contactor_row': 'Kontaktör sırası', 'unknown': 'Tanımsız eleman',
       'rcd_row': 'Kaçak akım rölesi sırası', 'mpcb_row': 'Motor koruma şalteri sırası', 'relay_row': 'Röle sırası',
       'fuse_row': 'Sigorta sırası', 'capacitor_row': 'Kondansatör sırası'}
+ESIK_AD = {**TR, 'capacitor_ucu': 'Kondansatör bağlantı ucu'}   # eşik tablosunun satır adları; ucun kendi sınırı var ama ayrı bir eleman türü değil
 
 
 def sev_color(name):
@@ -513,13 +514,13 @@ def classify(an):
         if p['tmax'] < amb + ESIK['ortam']['izle'] and p['tmax'] < gen[0] and (dt_f is None or dt_f < ESIK['benzer']['izle']):
             continue
         sp = dict(p)
-        if (u := kondansator_ucu(an, sp)) is not None:   # uç, kutunun dışında kalsa da kondansatörün kendi sınırıyla değerlendirilir
+        if (u := kondansator_ucu(an, sp)) is not None:   # uç, kutunun dışında kalsa da kondansatöre yazılır; sınırı eşik tablosunda ayrı satır
             sp.update(owner=u, near=None, uc=True)
         if sp['owner'] is not None:
             d = an['dets'][sp['owner']]
             faz_ok = (ESIK['siniflar'].get(d['cls']) or ESIK['siniflar']['_genel']).get('faz', True)   # tek gövdeli cihazlarda (trafo, sürücü …) faz yok
             pd, kind = (d.get('dt_benzer'), 'benzerlerine göre') if d.get('dt_benzer') is not None else ((dt_f, 'faz komşularına göre') if faz_ok else (None, ''))
-            sp['sev'], sp['neden'] = judge(d['cls'], sp['tmax'], amb, pd, kind)
+            sp['sev'], sp['neden'] = judge('capacitor_ucu' if sp.get('uc') else d['cls'], sp['tmax'], amb, pd, kind)
             if sp.get('uc') and SEV_ORDER[sp['sev']] < SEV_ORDER[d.get('sev')]:   # kutunun rengi ve eleman tablosu da bulguyla aynı seviyede
                 d['sev'], d['neden'] = sp['sev'], sp['neden']
         elif sp.get('sira') is not None:   # sıra kutusunun içinde: sıranın temel türü
@@ -595,7 +596,10 @@ def findings(a):
         if sp['owner'] is not None:
             if sp['owner'] in seen:
                 continue  # aynı elemanın ikinci sıcak noktası: en kötüsü zaten yazıldı
-            d = a['dets'][sp['owner']]; seen.add(sp['owner'])
+            d = a['dets'][sp['owner']]
+            if sp.get('uc') and SEV_ORDER[d.get('sev')] < SEV_ORDER[sp['sev']]:
+                continue   # ucun sınırı daha yüksek ayarlanmışsa gövdenin daha ağır bulgusu kaybolmaz: satırı aşağıda gövde yazar
+            seen.add(sp['owner'])
             txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else f' · en sıcak yer üstteki bağlantı ucu (S{i})' if sp.get('uc') else '')
             if d.get('elle'):
                 txt += ' · eleman elle eklendi'
@@ -633,6 +637,10 @@ def findings(a):
     for k, d in enumerate(a['dets']):
         if k not in seen and d.get('sev'):
             out.append(dict(sev=d['sev'], eleman=f"{d['ad']} #{k + 1}", no=k + 1, tmax=d['tmax'], dt=d['dt'], aciklama='; '.join(d['neden']) + (' · eleman elle eklendi' if d.get('elle') else '')))
+    for i, sp in enumerate(a['spots'], 1):   # satırı gövde yazdıysa daha sıcak olan ucun derecesi de notta görünür
+        f = next((o for o in out if sp.get('uc') and sp['sev'] and o['no'] == sp['owner'] + 1), None)
+        if f and sp['tmax'] > f['tmax']:
+            f['aciklama'] += f" · üstteki bağlantı ucu da {sp['tmax']:.0f} °C (S{i})"
     # bulgusu olan elemanın hattındaki (altı/üstü) sıcak kablo ayrı bulgu değil, o elemanın bulgusuna not olarak eklenir
     for f in [f for f in out if f.get('_hat')]:
         hd, yon = f.pop('_hat'); ana = next((o for o in out if o.get('no') == hd + 1), None)
@@ -1152,7 +1160,7 @@ def render_html(out, shots, meta, embed=True):
 
 def method_html():
     e = html.escape; o = ESIK['ortam']; b = ESIK['benzer']
-    rows = ''.join(f'<tr><td>{e(TR.get(k, "Eleman bulunamadı (genel kural)" if k == "_genel" else k))}</td>'
+    rows = ''.join(f'<tr><td>{e(ESIK_AD.get(k, "Eleman bulunamadı (genel kural)" if k == "_genel" else k))}</td>'
                    f'<td class="n">{v["mutlak"][0]}</td><td class="n">{v["mutlak"][1]}</td><td class="n">{v["mutlak"][2]}</td>'
                    f'<td>{"evet" if v["ortam"] else "hayır"}</td><td>{e(v.get("not", ""))}</td><td>{e(v["kaynak"])}</td></tr>'
                    for k, v in ESIK['siniflar'].items())
@@ -1248,7 +1256,7 @@ def render_xlsx(out, shots, base):
     # Eşik tablosu
     we.append(['Eleman türü', 'İzle ≥ °C', 'Öncelikli ≥ °C', 'Acil ≥ °C', 'Ortam farkı kullanılır', 'Not', 'Kaynak'])
     for k, v in ESIK['siniflar'].items():
-        we.append([TR.get(k, 'Genel (eleman yok)' if k == '_genel' else k), *v['mutlak'], 'evet' if v['ortam'] else 'hayır', v.get('not', ''), v['kaynak']])
+        we.append([ESIK_AD.get(k, 'Genel (eleman yok)' if k == '_genel' else k), *v['mutlak'], 'evet' if v['ortam'] else 'hayır', v.get('not', ''), v['kaynak']])
     we.append([]); we.append(['Ortam farkı (NETA)', ESIK['ortam']['izle'], ESIK['ortam']['oncelikli'], ESIK['ortam']['acil']])
     we.append(['Benzer eleman / faz farkı', ESIK['benzer']['izle'], ESIK['benzer']['oncelikli'], ESIK['benzer']['acil']])
     for k, v in ESIK['_kaynaklar'].items():

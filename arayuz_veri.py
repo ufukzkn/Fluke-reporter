@@ -96,23 +96,21 @@ class VeriSorgu:
             return "EXISTS(SELECT 1 FROM olcum o WHERE o.sha=a.sha AND o.sev!='Normal' AND " + PANO_DISI + ")", []
         if u == 'Kimlik':   # rapor üretilirken eklenen not veritabanında yok; eşleşme durumuna bakılır
             return "d.eslesme NOT IN ('', 'Excel eşleşti', 'Uygulamada seçildi')", []
-        if u.startswith('hiza:'):
-            return 'a.hiza=?', [u[5:]]
-        if u == YAKLASIK:   # notun başı aranır: başka notun içinde geçen söz karışmasın
-            return not_basi(YAKLASIK), []
         if u == 'karanlık':   # "Hizalama şüpheli" notunun metninde de "karanlık" geçer; yalnız fotoğrafın kendi notu aranır
             u = 'fotoğraf karanlık'
         return 'a.notlar LIKE ?', [f'%{u}%']
 
+    @staticmethod
+    def _hiza_kosulu(h):
+        if h in ('kabul', 'yaklasik'):   # yaklaşık konumun hizası da 'kabul' yazılıdır; 'kabul' seçimi onları getirmez. Notun başı aranır: başka notta geçen söz karışmasın
+            return f"(a.hiza='kabul' AND {'NOT ' if h == 'kabul' else ''}{not_basi(YAKLASIK)})", []
+        return 'a.hiza=?', [h]
+
     def cekimler(self, a):
         ALAN_KANON.tazele(self.idx.db)
         w, v = self._yer_kosulu(a)
-        if a.get('hiza') == 'yaklasik':   # hizası yalnız yaklaşık kabul edilen; 'kabul' seçimi bunları getirmez
-            w.append(f"a.hiza='kabul' AND {not_basi(YAKLASIK)}")
-        elif a.get('hiza'):
-            w.append('a.hiza=?'); v.append(a['hiza'])
-            if a['hiza'] == 'kabul':
-                w.append(f'NOT {not_basi(YAKLASIK)}')
+        if a.get('hiza'):
+            k, d = coklu_kosul(a['hiza'], self._hiza_kosulu); w.append(k); v += d
         if a.get('not') == '1':
             w.append("EXISTS(SELECT 1 FROM notlar n WHERE n.sha=a.sha AND n.durum='açık')")
         if a.get('uyari'):

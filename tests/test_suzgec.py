@@ -117,7 +117,7 @@ class Listeler(Sorgu):
 
     def test_cekimler_yer_ve_hiza(self):
         c = self.c; self.assertEqual((c(grup=ADP), c(grup=ADP, alan='ÖÇT'), c(grup=ADP, alan='ÖÇT', alt='TR99'), c(grup=U2, alan='ÖÇT')), (['s4', 's5'], ['s4'], ['s4'], []))
-        self.assertEqual({r['sha'] for r in self.v.ara({'grup': U2})}, set(c(grup=U2))); self.assertEqual((c(uyari='hiza:belirsiz'), c(uyari='hiza:uyumsuz|hiza:belirsiz'), c(uyari='!hiza:belirsiz')), (['s3'], ['s3'], ['s1', 's2', 's4', 's5']))
+        self.assertEqual({r['sha'] for r in self.v.ara({'grup': U2})}, set(c(grup=U2))); self.assertEqual((c(hiza='belirsiz'), c(hiza='uyumsuz|belirsiz'), c(hiza='!belirsiz')), (['s3'], ['s3'], ['s1', 's2', 's4', 's5']))
 
     def test_cekimler(self):
         c = self.c; self.assertEqual(c(), ['s1', 's2', 's3', 's4', 's5'])   # kopya ve analiz edilmemiş çekim yok
@@ -137,7 +137,8 @@ class Listeler(Sorgu):
         put = lambda sha, notes: self.v.idx.put_analysis(sha, 'a|M', {'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 9, 'dets': [], 'notes': notes})
         put('s5', ['Sıcaklık çözümü şüpheli: x', fr.YAKLASIK_NOT, fr.BULANIK_NOT_KABUL])
         put('s4', ['Kimlik/okuma: Yaklaşık konum: elle yazılmış'])
-        self.assertEqual((self.c(hiza='yaklasik'), self.c(hiza='kabul'), self.c(uyari='Yaklaşık konum:')), (['s5'], ['s1', 's2', 's4'], ['s5']))
+        self.assertEqual((self.c(hiza='yaklasik'), self.c(hiza='kabul'), self.c(hiza='yaklasik|belirsiz'), self.c(hiza='!kabul'), self.c(hiza='!yaklasik|kabul')), (['s5'], ['s1', 's2', 's4'], ['s3', 's5'], ['s3', 's5'], ['s3']))
+        self.assertEqual((self.c(hiza='yaklasik', uyari='Fotoğraf bulanık'), self.c(hiza='kabul', uyari='Fotoğraf bulanık')), (['s5'], []))   # iki kutu birlikte daraltır
         self.assertEqual((self.c(uyari='Fotoğraf bulanık'), self.c(uyari='Hizalama şüpheli'), self.c(uyari='karanlık')), (['s5'], [], ['s3']))
         self.assertEqual((self.n(yer='yaklasik'), self.n(yer='eleman'), self.n(yer='hizasiz')), (1, 6, 1))   # elemanı yine elemanda sayılır
 

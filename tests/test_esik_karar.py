@@ -2,6 +2,7 @@
 kural bozulunca kalsın."""
 import copy
 import json
+import tempfile
 import unittest
 from unittest import mock
 
@@ -12,7 +13,7 @@ import ortak_esik as oe
 import rapor_index as ri
 
 TABLO = {'siniflar': {'_genel': {'mutlak': [60, 75, 90], 'ortam': False}, 'contactor': {'mutlak': [60, 75, 90], 'ortam': True},
-                      'mcb': {'mutlak': [55, 70, 85], 'ortam': True}, 'capacitor': {'mutlak': [50, 55, 65], 'ortam': True, 'faz': False}, 'fan': {'mutlak': [50, 60, 70], 'ortam': True, 'benzer': False, 'faz': False}},
+                      'mcb': {'mutlak': [55, 70, 85], 'ortam': True}, 'capacitor': {'mutlak': [50, 55, 65], 'ortam': True, 'faz': False}, 'capacitor_ucu': {'mutlak': [50, 55, 65], 'ortam': True, 'faz': False}, 'fan': {'mutlak': [50, 60, 70], 'ortam': True, 'benzer': False, 'faz': False}},
          'ortam': {'izle': 11, 'oncelikli': 21, 'acil': 41}, 'benzer': {'izle': 4, 'oncelikli': 8, 'acil': 15}, 'fark_dusur': True}
 
 
@@ -127,6 +128,20 @@ class Bulgular(Tablolu):
             self.assertFalse(any(s.get('uc') for s in self.b(D, [p])[0]['spots']))   # uzak, yanda, başka tür ya da gövde daha sıcak: eski kural
         self.assertEqual(self.b(K, [uc], kararlar=[dict(karar='kapat', neden='yanlış alarm', ad='Kondansatör #1', tmax=58.7)])[1][0][::3], ('Acil', 86.6))   # gövdeye konmuş eski işaret ucu kapatmaz
         self.assertEqual(self.b(K, [uc], kararlar=[dict(karar='kapat', neden='yanlış alarm', ad='Kondansatör #1', tmax=86.6)])[1], [])
+
+    def test_kondansator_ucunun_kendi_siniri(self):
+        fr.ESIK['siniflar']['capacitor_ucu'] = {'mutlak': [60, 80, 90], 'ortam': True, 'faz': False}
+        K = lambda t: [eleman('capacitor', [100, 300, 200, 400], t)]; uc = lambda t: nokta(150, 293, t, near=0)  # noqa: E731
+        an, B = self.b(K(48), [uc(86.6)]); self.assertEqual(B, [('Öncelikli', 'Kondansatör #1', 1, 86.6)]); self.assertIn('80 °C sınırı', an['findings'][0]['aciklama'])
+        self.assertEqual(self.b(K(48), [uc(92)])[1][0][0], 'Acil')
+        an, B = self.b(K(66), [uc(86.6)]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 66)]); self.assertIn('ucu da 87 °C (S1)', an['findings'][0]['aciklama'])   # gövdenin Acil'i kaybolmaz
+        self.assertEqual(fr.measurement_rows(an)[0][3], 66)
+
+    def test_eski_kayitta_uc_govdenin_siniriyla(self):
+        yol = ri.ESIK_KULLANICI; V = ri.esik_yukle()['siniflar']; self.assertEqual(V['capacitor_ucu']['mutlak'], V['capacitor']['mutlak'])
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(ri, 'ESIK_KULLANICI', type(yol)(t) / 'e.json'):
+            for S, beklenen in (({'capacitor': {'mutlak': [1, 2, 3]}}, [1, 2, 3]), ({'capacitor': {'mutlak': [1, 2, 3]}, 'capacitor_ucu': {'mutlak': [4, 5, 6]}}, [4, 5, 6]), ({}, V['capacitor']['mutlak'])):
+                ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': S}), encoding='utf-8'); self.assertEqual(ri.esik_yukle()['siniflar']['capacitor_ucu']['mutlak'], beklenen)
 
     def test_dogrulanmamis_sicaklik(self):
         a = ([eleman('contactor', [0, 0, 50, 50], 95)], [nokta(20, 20, 95, owner=0)])
