@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.11 — 25.12.2026
+- Bulgu listesi: "Sıcak noktanın yeri" kutusundan hep boş liste getiren "Hızlı tarama noktası" seçeneği kaldırıldı. Hızlı tarama ve raporları aynı.
+
 ## 1.8.10 — 25.12.2026
 - Çekimler: "Görüntü sorunu" filtresinin adı "Uyarı" oldu; seçenekleri aynı.
 - Elle koyduğunuz işaret artık her yerde "Elle işaret" adıyla geçiyor (çekim sayfası, Bulgu listesi, Notlar).

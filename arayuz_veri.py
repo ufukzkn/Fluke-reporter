@@ -38,7 +38,6 @@ class VeriSorgu:
                'bagli': "o.tur='_nokta' AND (o.eleman LIKE '% içinde' OR o.eleman LIKE '% yanı' OR o.eleman LIKE '% altında' OR o.eleman LIKE '% üstünde')",
                'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
                'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
-               'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')",
                'pano_disi': PANO_DISI}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')

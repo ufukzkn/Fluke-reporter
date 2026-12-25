@@ -47,8 +47,8 @@ class Ara(Sorgu):
         self.assertEqual([(r['sev'], r['tmax']) for r in self.v.ara({})][:6], [(A, 97), (A, 95), (A, 70), (Ö, 80), (Ö, 76), (İ, 65)])
 
     def test_yer(self):
-        self.assertEqual({y: self.n(yer=y) for y in ('eleman', 'bagli', 'taninmadi', 'hizasiz', 'hizli', 'pano_disi')},
-                         {'eleman': 6, 'bagli': 1, 'taninmadi': 1, 'hizasiz': 1, 'hizli': 0, 'pano_disi': 1})
+        self.assertEqual({y: self.n(yer=y) for y in ('eleman', 'bagli', 'taninmadi', 'hizasiz', 'pano_disi')},
+                         {'eleman': 6, 'bagli': 1, 'taninmadi': 1, 'hizasiz': 1, 'pano_disi': 1})
         self.assertEqual(self.n(nokta='1'), 4)
 
     def test_sayi_tarih_metin_birlikte(self):
