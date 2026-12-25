@@ -9,6 +9,8 @@ Ortak klasörün en üstüne yalnız `ThermalReporter_Kurulum.cmd` dosyası konu
 - **Güncelleme:** programdaki Güncelle düğmesi, `tools\Guncelle.cmd` ya da kurulum dosyasını yeniden çalıştırmak. Kurulum dosyası var olan kurulumu bulur ve günceller; açık programı kapatmayı sorar, süren toplu üretimde güncellemez. Ayarlar ve önbellek korunur.
 - **Kaldırma:** `ThermalReporter_Kaldir.cmd` ya da Windows Ayarlar > Uygulamalar > ThermalReporter. Ortak klasördeki kayıtlar ve raporlar silinmez; ayarlar ve analiz önbelleği istenirse saklanır. Yalnız sihirbazla kurulmuş klasörü kaldırır.
 
+Şirket bilgisayarında çalıştırılan ölçme ve bakım araçlarının listesi: [docs/sirket_araclari.md](docs/sirket_araclari.md).
+
 Her adım ve tahmini süresi ekranda görünür. Program açıkken çıktı klasöründeki `_kurulumlar\` klasörüne bilgisayar, kullanıcı, program sürümü ve "şu an açık" bilgisi yazılır (yalnız bilgi; hiçbir işi engellemez).
 
 Program ortak klasörden çalıştırılmamalı: paketlerin ağdan yüklenmesi dakikalar sürüyor (teşhis 15.12.2026: torch 189 sn).
