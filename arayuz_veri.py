@@ -39,10 +39,11 @@ class VeriSorgu:
                'taninmadi': "o.tur='_nokta' AND o.eleman LIKE '%eleman tanınamadı'",
                'hizasiz': "o.tur='_nokta' AND o.eleman LIKE '%hizalama yok'",
                'hizli': "o.tur='_nokta' AND (o.eleman LIKE '%sıcak nokta' OR o.eleman LIKE '%sıcak bölge')",
-               'pano_disi': PANO_DISI,
-               'yaklasik': f"EXISTS(SELECT 1 FROM analiz a WHERE a.sha=o.sha AND {not_basi(YAKLASIK)})"}.get(a.get('yer', ''))
+               'pano_disi': PANO_DISI}.get(a.get('yer', ''))
         if yer:
             w.append(f'({yer})')
+        if a.get('hiza'):   # bulgunun çekimi; Çekimler'dekiyle aynı koşul
+            k, d = coklu_kosul(a['hiza'], self._hiza_kosulu); w.append(f'EXISTS(SELECT 1 FROM analiz a WHERE a.sha=o.sha AND {k})'); v += d
         if a.get('neden'):   # seviyeyi belirleyen ölçüt(ler): gerekçe metninden (fluke_rapor.judge); dört seçenek birbirini dışlar
             v_ = lambda *m: '(' + ' OR '.join(f"instr(o.aciklama,'{x}')>0" for x in m) + ')'  # noqa: E731
             sn, ort, fr_ = v_('°C sınırı'), v_('ortamın +'), v_('benzerlerine göre', 'faz komşularına göre')
@@ -102,8 +103,10 @@ class VeriSorgu:
 
     @staticmethod
     def _hiza_kosulu(h):
-        if h in ('kabul', 'yaklasik'):   # yaklaşık konumun hizası da 'kabul' yazılıdır; 'kabul' seçimi onları getirmez. Notun başı aranır: başka notta geçen söz karışmasın
-            return f"(a.hiza='kabul' AND {'NOT ' if h == 'kabul' else ''}{not_basi(YAKLASIK)})", []
+        yak, sup = not_basi(YAKLASIK), not_basi('Hizalama şüpheli')   # ikisinin hizası da 'kabul' yazılıdır; 'kabul' seçimi onları getirmez. Notun başı aranır: başka notta geçen söz karışmasın
+        kos = {'kabul': f'NOT {yak} AND NOT {sup}', 'yaklasik': yak, 'supheli': f'{sup} AND NOT {yak}'}.get(h)
+        if kos:
+            return f"(a.hiza='kabul' AND {kos})", []
         return 'a.hiza=?', [h]
 
     def cekimler(self, a):

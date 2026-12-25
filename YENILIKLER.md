@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.8 — 25.12.2026
+- Bulgu listesi: "Fotoğraf hizası" ayrı bir filtre oldu. "Yaklaşık konum" artık orada; "Sıcak noktanın yeri" ile birlikte seçilebiliyor.
+- Çekimler: "Hizalama şüpheli", "Görüntü sorunu"ndan "Fotoğraf hizası"na taşındı. Bu çekimler artık "Fotoğraf ve termal örtüşüyor" seçeneğinde sayılmıyor.
+- Çekimler: "Hiç eleman tanınmadı" adı yanıltıcıydı, "Eleman sonucu yok (bulunamadı ya da fotoğraf hizalanamadı)" oldu. Getirdiği çekimler aynı.
+
 ## 1.8.7 — 25.12.2026
 - Kurulum: sürüm paketi, arşivin yanındaki bir klasördeyse arşivi artık kendisi bulup öneriyor.
 

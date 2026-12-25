@@ -129,7 +129,7 @@ class Listeler(Sorgu):
     def test_karanlik_suzgeci_supheli_notuyla_karismaz(self):
         self.v.idx.put_analysis('s5', 'a|M', {'align': 'kabul', 'suspect': False, 'tmin': 1, 'tmax': 9, 'dets': [], 'notes': [
             'Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu']})
-        self.assertEqual((self.c(uyari='karanlık'), self.c(uyari='Hizalama şüpheli')), (['s3'], ['s5']))
+        self.assertEqual((self.c(uyari='karanlık'), self.c(hiza='supheli'), self.c(hiza='kabul')), (['s3'], ['s5'], ['s1', 's2', 's4']))
 
     def test_yaklasik_konum_suzgecleri(self):
         # yaklaşık konum: hiza 'kabul', notu "Yaklaşık konum:" ile başlar (önünde başka not olabilir); başka notun içinde geçen söz karışmaz
@@ -139,8 +139,8 @@ class Listeler(Sorgu):
         put('s4', ['Kimlik/okuma: Yaklaşık konum: elle yazılmış'])
         self.assertEqual((self.c(hiza='yaklasik'), self.c(hiza='kabul'), self.c(hiza='yaklasik|belirsiz'), self.c(hiza='!kabul'), self.c(hiza='!yaklasik|kabul')), (['s5'], ['s1', 's2', 's4'], ['s3', 's5'], ['s3', 's5'], ['s3']))
         self.assertEqual((self.c(hiza='yaklasik', uyari='Fotoğraf bulanık'), self.c(hiza='kabul', uyari='Fotoğraf bulanık')), (['s5'], []))   # iki kutu birlikte daraltır
-        self.assertEqual((self.c(uyari='Fotoğraf bulanık'), self.c(uyari='Hizalama şüpheli'), self.c(uyari='karanlık')), (['s5'], [], ['s3']))
-        self.assertEqual((self.n(yer='yaklasik'), self.n(yer='eleman'), self.n(yer='hizasiz')), (1, 6, 1))   # elemanı yine elemanda sayılır
+        self.assertEqual((self.c(uyari='Fotoğraf bulanık'), self.c(hiza='supheli'), self.c(uyari='karanlık')), (['s5'], [], ['s3']))
+        self.assertEqual((self.n(hiza='yaklasik'), self.n(yer='eleman'), self.n(yer='hizasiz'), self.n(hiza='yaklasik', yer='eleman'), self.n(hiza='belirsiz')), (1, 6, 1, 1, 1))   # Bulgu listesi: hiza ile yer birlikte daraltır
 
     def test_one_cikan_ve_notlu_once(self):
         db = self.v.idx.db; db.execute("INSERT INTO notlar(sha, etiket, metin) VALUES('s5','e','m')"); db.commit(); (self.out / '_one_cikan.txt').write_text('s3\n', encoding='utf-8')
