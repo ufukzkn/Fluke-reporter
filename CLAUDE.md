@@ -32,6 +32,7 @@ Yeni bir işlev, ekran ya da betik yazmadan önce aynı işi yapan var mı diye 
 - Arayüz sunucusunun süzgeç, ayar, günlük işleri: `arayuz_ortak.py`; pencere, süzgeç kutusu, tarih, tablo: `arayuz.html` (`dlg`, `coklu`, `gunTr`, `paged`)
 
 ## Kurallar
+- **Model eğitimi ya da veri seti işinden önce** `yerel/EGITIM_KURALLARI.md` dosyasını oku (kurallar ve bütün deney sonuçları; bu bilgisayarda, Git dışında). Eğitim fotoğrafı asla boyanmaz ya da kapatılmaz; eğitim yalnız önce seti denetleyen `egit.py` ile başlar.
 - Kaynak IS2/Excel dosyalarına asla yazma; salt okunur.
 - Sıcaklık/anomali iddialarını doğrulanmış radyometrik veriye dayandır; doğrulanmamışsa raporda açıkça "doğrulanmadı" de.
 - Emin olmadığın bölge/alan/pano eşleşmelerini kullanıcıya sor.
