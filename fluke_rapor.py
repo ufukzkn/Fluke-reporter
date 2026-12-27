@@ -659,11 +659,15 @@ def findings(a):
         if f and sp['tmax'] > f['tmax']:
             f['aciklama'] += f" · üstteki bağlantı ucu da {sp['tmax']:.0f} °C, {sp['sev']} (S{i})"
     # bulgusu olan elemanın hattındaki (altı/üstü) sıcak kablo ayrı bulgu değil, o elemanın bulgusuna not olarak eklenir
+    kablo = {}   # (satır, yön) → kablo sıcaklıkları: aynı elemanın aynı yönündeki kablolar tek notta, en sıcağıyla
     for f in [f for f in out if f.get('_hat')]:
         hd, yon = f.pop('_hat'); ana = next((o for o in out if o.get('no') == hd + 1), None)
         if ana and SEV_ORDER[f['sev']] >= SEV_ORDER[ana['sev']]:   # kablo elemandan daha kritikse ayrı kalır
-            ana['aciklama'] += f" · {dict(altında='altındaki', üstünde='üstündeki').get(yon, 'yanındaki')} kablo/bağlantı da {f['tmax']:.0f} °C"
+            kablo.setdefault((hd, yon), (ana, []))[1].append(f['tmax'])
             out.remove(f)
+    for (_, yon), (ana, t) in kablo.items():
+        ana['aciklama'] += (f" · {dict(altında='altındaki', üstünde='üstündeki').get(yon, 'yanındaki')} "
+                            + (f"kablo/bağlantı da {len(t)} noktada sıcak, en çok {max(t):.0f} °C" if len(t) > 1 else f"kablo/bağlantı da {t[0]:.0f} °C"))
     if a.get('extrap'):   # sıcaklık kalibrasyon aralığı dışında (doğrulanmadı): Acil verilmez
         for f in out:
             if f['sev'] == 'Acil' and 'elle verildi' not in f['aciklama']:

@@ -119,6 +119,11 @@ class Bulgular(Tablolu):
         an, B = self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 70)]); self.assertEqual(len(B), 1); self.assertIn('altındaki kablo/bağlantı da 70 °C', an['findings'][0]['aciklama'])
         self.assertEqual([x[0] for x in self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 95)])[1]], ['Acil', 'Öncelikli'])   # daha kritik kablo ayrı kalır
 
+    def test_ayni_yondeki_kablolar_tek_not(self):
+        D = [eleman('contactor', [100, 300, 200, 400], 80)]
+        an, B = self.b(D, [nokta(150, 350, 80, owner=0), nokta(150, 450, 66), nokta(120, 455, 70), nokta(150, 250, 68)]); self.assertEqual(len(B), 1)
+        x = an['findings'][0]['aciklama']; self.assertEqual(x.count('kablo/bağlantı'), 2); self.assertIn('altındaki kablo/bağlantı da 2 noktada sıcak, en çok 70 °C', x); self.assertIn('üstündeki kablo/bağlantı da 68 °C', x)
+
     def test_kondansator_ucu(self):
         """Kutunun hemen üstündeki nokta kondansatörün ucudur: kendi sınırıyla (65 Acil) kendi satırına yazılır; işareti termalde kalır."""
         K = [eleman('capacitor', [100, 300, 200, 400], 58.7)]; uc = nokta(150, 293, 86.6, near=0)
