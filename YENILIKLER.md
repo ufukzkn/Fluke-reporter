@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.14 — 28.12.2026
+- Pano içi ortamdan 28 °C ve daha sıcak olan eleman artık Öncelikli yazılıyor (önceden 30 °C). Sınırın hemen altında kaldığı için İzle görünen birkaç bulgu yükselir, listeden düşen bulgu olmaz.
+- Eşikler sayfasında kendi değerlerinizi kaydettiyseniz sizin değeriniz geçerli kalır.
+- Raporlar bir sonraki üretimde yenilenir, yeniden analiz gerekmez.
+
 ## 1.8.13 — 27.12.2026
 - Elemanın kendisi Öncelikli derecede sıcakken içindeki daha serin bir nokta yüzünden İzle yazılmıyor. Isı yandaki elemandan ya da kablodan geliyorsa bulgu orada yazılı kalıyor, iki kez yazılmıyor.
 - Bulgu listesi: elemanın yanında PDF'teki dereceyle aynı derece yazıyor. "Tmax" süzgeci ve sıralama da bu dereceye bakıyor.
