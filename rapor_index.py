@@ -52,7 +52,7 @@ OUT = pathlib.Path(_yerel) if _yerel else (
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
 ANALIZ_SURUM = 'a8-2026-12-19'   # a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r14-2026-12-25'   # r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+RAPOR_SURUM = 'r15-2026-12-27'   # r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -152,9 +152,14 @@ def esik_yukle():
     for k, v in (U.get('siniflar') or {}).items():
         if k in E['siniflar']:
             E['siniflar'][k].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
-            if k == 'capacitor' and 'capacitor_ucu' not in U['siniflar']:   # 1.8.5'ten önceki kayıt: uç, gövdenin sınırıyla değerlendiriliyordu
-                E['siniflar']['capacitor_ucu'].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
+    uc_tamamla(E['siniflar'], U.get('siniflar') or {})
     return E
+
+
+def uc_tamamla(hedef, kayit):
+    """1.8.5'ten önceki eşik kaydında kondansatör ucunun satırı yok; uç, gövdenin sınırıyla değerlendiriliyordu."""
+    if 'capacitor' in kayit and 'capacitor_ucu' in hedef and 'capacitor_ucu' not in kayit:
+        hedef['capacitor_ucu'] = {**hedef['capacitor_ucu'], **{x: kayit['capacitor'][x] for x in ('mutlak', 'ortam') if x in kayit['capacitor']}}
 
 
 def esik_saglam():

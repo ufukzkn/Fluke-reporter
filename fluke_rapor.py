@@ -578,7 +578,7 @@ def measurement_rows(an):
             if an.get('suspect'):
                 rows.append((k, d['cls'], d['ad'], d['tmax'], d.get('dt'), 'Normal', 'sıcaklık doğrulanmadı (çözüm şüpheli)'))
                 continue
-            t, dt = (f['tmax'], f['dt']) if f and f['aciklama'].startswith('Bağlantı ucu (S') else (d['tmax'], d.get('dt'))   # listede de raporla aynı derece
+            t, dt = (f['tmax'], f['dt']) if f else (d['tmax'], d.get('dt'))   # listede de raporla aynı derece
             rows.append((k, d['cls'], d['ad'], t, dt, f['sev'] if f else (d.get('sev') or 'Normal'), f['aciklama'] if f else kmap.get(k) or ('eleman elle eklendi' if d.get('elle') else '')))
     rows += [(None, '_nokta', e['ad'], e['tmax'], e['dt'], 'Normal', elle.karar_yazi(e)) for e in kapali if not e['no']]
     for f in an['findings']:
@@ -588,6 +588,17 @@ def measurement_rows(an):
 
 
 # ---------------------------------------------------------------- bulgular
+KOMSU_PAY = 48   # 768 IR pikseli
+
+
+def komsudan(a, k):
+    """Kutudaki en yüksek sıcaklık yandaki elemandan ya da kablodan mı taşıyor: kutunun içinde/dibinde, en az o kadar sıcak ve en az o
+    kadar ağır başka bir nokta zaten kendi satırında yazılıyor. (27.12.2026: 9 çekime gözle bakıldı, 8'inde böyleydi.)"""
+    d = a['dets'][k]; x0, y0, x1, y1 = d['ir']
+    return any(s['owner'] != k and s['sev'] and s['tmax'] >= d['tmax'] - .05 and SEV_ORDER[s['sev']] <= SEV_ORDER[d['sev']]
+               and x0 - KOMSU_PAY <= s['x'] <= x1 + KOMSU_PAY and y0 - KOMSU_PAY <= s['y'] <= y1 + KOMSU_PAY for s in a['spots'])
+
+
 def findings(a):
     """Rapor satırları (kısa): eleman/yer + gerekçe. Ne yapılacağı kritiklik seviyesinden okunur (rapor başındaki açıklama)."""
     out, seen = [], set()
@@ -600,8 +611,8 @@ def findings(a):
             if sp['owner'] in seen:
                 continue  # aynı elemanın ikinci sıcak noktası: en kötüsü zaten yazıldı
             d = a['dets'][sp['owner']]
-            if sp.get('uc') and SEV_ORDER[d.get('sev')] < SEV_ORDER[sp['sev']]:
-                continue   # ucun sınırı daha yüksek ayarlanmışsa gövdenin daha ağır bulgusu kaybolmaz: satırı aşağıda gövde yazar
+            if SEV_ORDER[d.get('sev')] < SEV_ORDER[sp['sev']] and (sp.get('uc') or not komsudan(a, sp['owner'])):
+                continue   # gövdenin sonucu daha ağır (ucun sınırı yüksek ya da bu nokta daha serin): satırı aşağıda gövde yazar, ağır bulgu kaybolmaz
             seen.add(sp['owner'])
             txt = '; '.join(sp['neden']) + (' · sıcak bölge kutunun dışına taşıyor' if sp.get('bolge') else '')
             if sp.get('uc'):   # önce seviyeyi belirleyen uç, parantezde gövdenin kendi sıcaklığı ve seviyesi (kullanıcı isteği 25.12.2026)

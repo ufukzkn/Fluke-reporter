@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.8.13 — 27.12.2026
+- Elemanın kendisi Öncelikli derecede sıcakken içindeki daha serin bir nokta yüzünden İzle yazılmıyor. Isı yandaki elemandan ya da kablodan geliyorsa bulgu orada yazılı kalıyor, iki kez yazılmıyor.
+- Bulgu listesi: elemanın yanında PDF'teki dereceyle aynı derece yazıyor. "Tmax" süzgeci ve sıralama da bu dereceye bakıyor.
+- Eşikler: kondansatör ucu satırı olmayan eski bir tablo yüklenince uç, tablodaki kondansatör sınırını alıyor.
+- Raporlar bir sonraki üretimde kendiliğinden yenilenir, yeniden analiz gerekmez.
+
 ## 1.8.12 — 25.12.2026
 - Bulgu listesi ve Çekimler: tam taraması olmayan çekim varsa sayısı tek satırda yazar ve düğmesi Arşiv raporu sayfasını açar. Hepsi taranmışsa satır görünmez.
 

@@ -138,6 +138,14 @@ class Bulgular(Tablolu):
         an, B = self.b(K(66), [uc(86.6)]); self.assertEqual(B, [('Acil', 'Kondansatör #1', 1, 66)]); self.assertIn('ucu da 87 °C, Öncelikli (S1)', an['findings'][0]['aciklama'])   # gövdenin Acil'i kaybolmaz
         self.assertEqual(fr.measurement_rows(an)[0][3], 66)
 
+    def test_agir_govde_serin_noktayla_dusmez(self):
+        """Kutunun kendi sonucu Öncelikli, içindeki nokta daha serin ve İzle: satır Öncelikli kalır, listedeki derece bulgununkidir."""
+        for t, p, sev, tmax in ((80, 55, 'Öncelikli', 80), (55, 80, 'Öncelikli', 80), (55, 95, 'Acil', 95)):
+            an, B = self.b([eleman('contactor', [100, 300, 200, 400], t)], [nokta(150, 350, p, owner=0)])
+            self.assertEqual(B, [(sev, 'Kontaktör #1', 1, tmax)]); r = fr.measurement_rows(an)[0]; self.assertEqual((r[3], r[5]), (tmax, sev))
+        D = [eleman('contactor', [100, 300, 200, 400], 80), eleman('contactor', [205, 300, 305, 400], 82)]   # ısı yandaki elemandan taşıyor, onun satırı var: iki kez yazılmaz
+        self.assertEqual([x[:3] for x in self.b(D, [nokta(150, 350, 55, owner=0), nokta(210, 350, 82, owner=1)])[1]], [('Öncelikli', 'Kontaktör #2', 2), ('İzle', 'Kontaktör #1', 1)])
+
     def test_eski_kayitta_uc_govdenin_siniriyla(self):
         yol = ri.ESIK_KULLANICI; V = ri.esik_yukle()['siniflar']; self.assertEqual(V['capacitor_ucu']['mutlak'], V['capacitor']['mutlak'])
         with tempfile.TemporaryDirectory() as t, mock.patch.object(ri, 'ESIK_KULLANICI', type(yol)(t) / 'e.json'):
@@ -252,6 +260,8 @@ class TabloIslemleri(ortak.Gecici):
         Y = {'siniflar': {'a': {'mutlak': [1, 2, 3], 'ortam': True}, 'b': {'mutlak': [4, 5, 6], 'ortam': False}}, 'ortam': {'izle': 1, 'oncelikli': 2, 'acil': 3}, 'benzer': {'izle': 1, 'oncelikli': 2, 'acil': 3}, 'fark_dusur': True}
         O = copy.deepcopy(Y); O['siniflar']['a']['mutlak'] = [7, 8, 9]; del O['siniflar']['b']; O['siniflar']['yeni'] = Y['siniflar']['a']; O['fark_dusur'] = False
         B = oe.birlestir(Y, O); self.assertEqual((B['siniflar'], B['fark_dusur']), ({'a': O['siniflar']['a'], 'b': Y['siniflar']['b']}, False))
+        Y2 = ri.esik_degerleri(ri.esik_yukle()); E2 = copy.deepcopy(Y2); E2['siniflar']['capacitor']['mutlak'] = [40, 45, 50]; del E2['siniflar']['capacitor_ucu']   # eski kayıt: uç satırı yok
+        self.assertEqual(oe.birlestir(Y2, E2)['siniflar']['capacitor_ucu']['mutlak'], [40, 45, 50]); self.assertEqual(oe.birlestir(Y2, Y2), Y2)
         self.assertEqual([x[:2] for x in oe.farklar(Y, O)], [('siniflar', 'a'), ('fark_dusur', '')]); self.assertEqual(oe.imza(Y), '03e1e40a8209'); self.assertEqual(oe.imza(dict(reversed(Y.items()))), oe.imza(Y))
 
 
