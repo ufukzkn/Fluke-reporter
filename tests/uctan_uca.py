@@ -59,7 +59,8 @@ def main():
     tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if not x.startswith('--')]
     yalniz = [s for x in sys.argv if x.startswith('--yalniz=') for s in x[9:].split(',')]
     arsiv = pathlib.Path(A[0] if A else KOK.parent / '2026 KAYITLARI').resolve()
-    t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')); hata = []; p = None
+    t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')).resolve()  # kullanıcı adında nokta varsa TEMP kısa adla gelir (UFUK~1.OZK), program uzun adı kullanır
+    hata = []; p = None
     gunluk = open(t / 'sunucu.txt', 'wb')
     try:
         k, a, Y = hazirla(t, arsiv); R = a / 'RAPORLAR'
