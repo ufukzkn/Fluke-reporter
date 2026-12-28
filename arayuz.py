@@ -423,7 +423,10 @@ def make_handler(st):
         def _zamanla(self, f):
             t = time.time(); self._yanitlandi = False
             try:
-                f()
+                if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):   # başka bir site bu bilgisayarın adresine yönlenip bulguları okuyamasın
+                    self.send(403, '{"hata":"yalnız yerel"}')
+                else:
+                    f()
             except Exception as ex:  # noqa: BLE001
                 # Yanıtsız kapanan bağlantı arayüzde "Bağlantı kesildi" gibi görünüyor, basılan düğme hiçbir şey yapmıyordu:
                 # hata günlüğe yazılır ve arayüze {hata} döner (J bunu bildirim olarak gösterir).
@@ -492,8 +495,11 @@ def make_handler(st):
                 r = st.pano(a.get('grup', ''), a.get('kod', ''))
                 return self.js(r) if r else self.send(404, '{"hata":"yok"}')
             if p == '/api/rimg':
+                e = st.rimg_imza(a.get('sha', ''), a.get('t', 'v'))   # eşik ya da işaret değişince eski renkli görsel kalmasın; değişmediyse yeniden çizilmez
+                if e and self.headers.get('If-None-Match') == e:
+                    return self.send(304, b'', 'image/jpeg', {'ETag': e, 'Cache-Control': 'no-cache'})
                 b = st.rimg(a.get('sha', ''), a.get('t', 'v'))
-                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'max-age=300'}) if b else self.send(404, '{"hata":"yok"}')
+                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'no-cache', 'ETag': e}) if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/tgrid':
                 r = st.tgrid(a.get('sha', ''))
                 return self.js(r) if r else self.send(404, '{"hata":"yok"}')
@@ -564,8 +570,6 @@ def make_handler(st):
                              '<p><a href="/#raporlar">← Raporlara dön</a></p>', 'text/html; charset=utf-8')
 
         def _do_POST(self):
-            if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):
-                return self.send(403, '{"hata":"yalnız yerel"}')
             o = self.headers.get('Origin', '')
             if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):
                 # başka bir web sitesi tarayıcı üzerinden bu yerel sunucuya istek atamasın (üretim, arşiv, eşik, güncelleme)
@@ -578,11 +582,13 @@ def make_handler(st):
                 except Exception as ex:  # noqa: BLE001
                     return self.js({'hata': str(ex)})
             if self.path == '/api/uret':
+                kilitli = False
                 try:
                     if not body.get('yer_tamam') and (t := st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')),
                                                                            bool(body.get('analiz')), str(body.get('cihaz') or 'oto'),
                                                                            bool(body.get('ensemble'))))['yetmez']:
                         return self.js({'hata': 'Diskte yer yetmiyor: ' + t['yetmez'] + '. Yer açıp yeniden deneyin ya da seçimi küçültün.'})
+                    kilitli = st.uret_kilit.acquire()   # aynı anda gelen iki istek: ikincisi birincinin işini görsün
                     if not body.get('cakisma_tamam') and (c := st.cakisan(body.get('yollar', []))):
                         return self.js({'cakisma': c})
                     if body.get('bol') and not body.get('analiz'):
@@ -597,6 +603,9 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+                finally:
+                    if kilitli:
+                        st.uret_kilit.release()
             if self.path.startswith('/api/toplu/') and self.path != '/api/toplu/kopya-kontrol':
                 st._toplu_son_t = 0   # başlat / duraklat / iptal / sıra: kart bir sonraki yoklamada yeni durumu göstersin
             if self.path == '/api/toplu/kopya-kontrol' and body.get('mod') == 'ikisi':   # hızlı + tam: tek tarama, tek kopya
@@ -781,7 +790,10 @@ def make_handler(st):
                     ids = [int(x) for x in body['id'][:5000]]; sh = {r['sha'] for i in ids for r in st.idx.q('SELECT sha FROM notlar WHERE id=?', (i,))}
                     st.notort.durum(ids, body.get('durum', 'çözüldü'))
                     for s in sh:
-                        st.elle_isle(s)
+                        try:
+                            st.elle_isle(s)
+                        except Exception as ex:  # noqa: BLE001   durum kaydedildi; bağlama arka planda yeniden denenir
+                            yavas_kaydet(f'ELLE işlenemedi {s[:12]}: {type(ex).__name__}: {ex}')
                     return self.js({'ok': True})
                 if body.get('id'):
                     n = st.idx.q('SELECT sha, etiket FROM notlar WHERE id=?', (int(body['id']),))

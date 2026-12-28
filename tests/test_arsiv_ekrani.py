@@ -28,6 +28,11 @@ def yaz(f, d='x'):
     f.parent.mkdir(parents=True, exist_ok=True); f.write_text(d if isinstance(d, str) else json.dumps(d, ensure_ascii=False), encoding='utf-8'); return f
 
 
+def eskit(*F):
+    for f in F:
+        os.utime(f, (time.time() - 3600,) * 2)
+
+
 class Ekran(ortak.Gecici):
     TARA = False
 
@@ -160,15 +165,17 @@ class Toplu(Ekran):
         s.toplu_baslat('hizli', [], False, 'oto'); self.assertEqual(s.toplu_iptal('hizli'), {'ok': True, 'calisiyor': True}); self.assertTrue((self.out / '_toplu/hizli/_iptal').exists()); self.assertIn('hata', s.toplu_iptal('x')); self.assertIn('hata', s.toplu_durdur('x'))
 
     def test_toparla(self):
-        self.dizin(self.kayit(A), self.kayit(B, mb=30, max_mb=40)); yaz(self.h / A / 'r.xlsx'); art = yaz(self.h / A / 'eski - Part 2.pdf', 'e'); yaz(self.h / A / 'not.txt'); ortak.is2_yap(self.a / A / 'Ü2-90001/IR_99.IS2', ek='y')
+        self.dizin(self.kayit(A), self.kayit(B, mb=30, max_mb=40)); yaz(self.h / A / 'r.xlsx'); art = yaz(self.h / A / 'eski - Part 2.pdf', 'e'); not_ = yaz(self.h / A / 'Bakım notlarım.xlsx'); yeni = yaz(self.h / A / 'yeni - Part 3.pdf'); eskit(art, not_); yaz(self.h / A / 'not.txt'); ortak.is2_yap(self.a / A / 'Ü2-90001/IR_99.IS2', ek='y')
         k = yaz(tr.sis(self.h) / '_calisanlar' / f'{BEN}_999999.json', {'pc': BEN, 'pid': 999999}); bas = yaz(tr.sis(self.h) / '_calisanlar' / 'BASKA_5.json', {'pc': 'BASKA', 'pid': 5}); self.yama(iy, 'surec_dogrula', lambda *a: None)
         p = self.s.toparla_plan('hizli'); self.assertEqual({k: p[k] for k in ('yeniden', 'artik', 'kayit')}, {'yeniden': [{'birim': B, 'neden': 'buyuk'}], 'artik': [f'{A}/eski - Part 2.pdf'], 'kayit': [{'pid': 999999, 'pc': BEN}]})   # yeni çekim Toparla'ya girmez
-        self.assertTrue(art.exists()); self.assertTrue(self.s.toparla('hizli')['ok']); self.assertFalse(art.exists()); self.assertEqual([f.read_text() for f in (self.h / '_eski').rglob('*.pdf')], ['e'])   # silinmez, taşınır
+        self.assertTrue(art.exists()); self.assertTrue(self.s.toparla('hizli')['ok']); self.assertFalse(art.exists()); self.assertTrue(not_.exists() and yeni.exists());   # kullanıcının dosyası ve az önce yazılan yerinde
+        self.assertEqual([f.read_text() for f in (self.h / '_eski').rglob('*.pdf')], ['e'])   # silinmez, taşınır
         self.assertEqual((k.exists(), bas.exists(), len(list((tr.sis(self.h) / '_kapanan').iterdir()))), (False, True, 1)); self.assertTrue((self.h / A / 'r.pdf').exists() and (self.h / A / 'r.xlsx').exists()); self.assertEqual(self.p[0].cmd[4], B); self.assertNotIn('--zorla', self.p[0].cmd)
 
     def test_toparla_oteki_arsivin_raporunu_tasimaz(self):   # ortak rapor klasörü iki arşivle
-        self.dizin(self.kayit(A), self.kayit(B)); yaz(self.h / A / 'oteki.pdf'); yaz(self.h / A / 'artik.pdf'); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki'})
-        self.assertEqual(self.s.toparla_plan('hizli')['artik'], [f'{A}/artik.pdf'])
+        self.dizin(self.kayit(A), self.kayit(B)); eskit(yaz(self.h / A / 'oteki - Part 1.pdf'), yaz(self.h / A / 'artik - Part 1.pdf')); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki - Part 1'})
+        self.assertEqual(self.s.toparla_plan('hizli')['artik'], [f'{A}/artik - Part 1.pdf'])
+        k = yaz(tr.sis(self.h) / '_kilit' / (tr.birim_ozeti(A) + '.json'), {'pc': 'BASKA', 'pid': 5}); self.assertEqual(self.s.toparla_plan('hizli')['artik'], []); k.unlink()   # başka bilgisayar o an yayımlıyor
 
     def test_arsiv_yokken_sira_bekler(self):
         """Ağ ya da disk yokken sıradaki iş düşmez; arşiv gelince başlar."""

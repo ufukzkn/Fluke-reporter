@@ -23,6 +23,7 @@ import random
 import re
 import sqlite3
 import time
+import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent
 
@@ -71,7 +72,7 @@ def model_anahtari(hizli=False, ensemble=False, sira=True):
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
 ANALIZ_SURUM = 'a10-2026-12-28'   # a10: kameranın bilinen bozuk pikseli onarılır; a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r21-2026-12-28'   # r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+RAPOR_SURUM = 'r22-2026-12-28'   # r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -96,8 +97,12 @@ def _ag_mi(p, _bilinen={}):
     return _bilinen[k]
 
 
+OKUNAMAYAN = {}   # okunamayan klasör → neden; okununca düşer. Silinmiş klasör buraya girmez
+
+
 def klasor_listesi(d):
-    """Tek klasörün doğrudan içeriği: ([(IS2 yolu, boyut, zaman)], [alt klasör yolları]). Okunamazsa ([], [])."""
+    """Tek klasörün doğrudan içeriği: ([(IS2 yolu, boyut, zaman)], [alt klasör yolları]). Okunamazsa ([], []) ve klasör
+    OKUNAMAYAN'a yazılır: üretim o klasörü "boş" sanıp eksiksiz eski raporu eksiğiyle değiştirmesin (28.12.2026)."""
     import os
     d = str(d)
     if LISTE_OMUR > 0 and _ag_mi(d):
@@ -115,10 +120,15 @@ def klasor_listesi(d):
                         alt.append(e.path)
                     elif pathlib.PurePath(e.name).suffix.lower() == '.is2':
                         st = e.stat(); dosya.append((e.path, st.st_size, st.st_mtime))
-                except OSError:
+                except FileNotFoundError:   # o arada silindi
                     pass
-    except OSError:
+    except OSError as ex:
+        if not isinstance(ex, FileNotFoundError) or getattr(ex, 'winerror', None) not in (None, 2, 3):   # Python kopuk ağı da "yok" sayar
+            OKUNAMAYAN[d] = ex.strerror or str(ex)
+        else:
+            OKUNAMAYAN.pop(d, None)
         return [], []
+    OKUNAMAYAN.pop(d, None)
     if k is not None:
         _LISTE[k] = (time.time(), (dosya, alt))
     return dosya, alt
@@ -441,6 +451,14 @@ def pc_adi():
     return (os.environ.get('COMPUTERNAME') or platform.node() or 'pc').strip() or 'pc'
 
 
+PROGRAM_ADI = re.compile(r'^(rapor|.* - Part \d+|.* - Termal (rapor|hızlı tarama) \d{4}-\d\d-\d\d)$')
+
+
+def program_adi(kok_ad):
+    """Dosya adını (uzantısız) bu program mı vermiş? Eski raporlar temizlenirken aynı klasöre konmuş başka dosyalar silinmesin."""
+    return bool(PROGRAM_ADI.match(unicodedata.normalize('NFC', kok_ad)))
+
+
 def yaz_atomik(yol, veri, deneme=40, kalici=False):
     """Dosyayı önce geçici adla yazar, sonra tek hamlede yerine koyar: okuyan yarım dosya görmez, yazma yarıda kesilirse eskisi kalır.
     Dosya o an başkasında açıksa (Windows reddeder) aralıklarla yeniden dener. Yerel dosyada deneme=5 yeter (≈1 sn).
@@ -665,8 +683,8 @@ class OrtakAnaliz:
             if key not in self._klasor_var:
                 d.mkdir(parents=True, exist_ok=True)
                 try:   # yalnız bilgi amaçlı (hangi anahtar); başkası aynı anda yazıyorsa önemli değil
-                    if not (d / '_anahtar.txt').exists():
-                        (d / '_anahtar.txt').write_text(key, encoding='utf-8')
+                    if not os.path.exists(d / '_anahtar.txt') or (d / '_anahtar.txt').read_text(encoding='utf-8', errors='replace') != key:   # yarım kalmış da olabilir
+                        yaz_atomik(d / '_anahtar.txt', key, 5)
                 except OSError:
                     pass
                 self._klasor_var.add(key)

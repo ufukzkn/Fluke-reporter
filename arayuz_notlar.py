@@ -1,10 +1,32 @@
 """Bilgisayarlar arasında paylaşılan notlar."""
+import datetime
 import json
 import rapor_index
 import re
 import threading
 import time
+import toplu_rapor
 from arayuz_ortak import yavas_kaydet
+
+ZAMAN = '%Y-%m-%d %H:%M:%S.%f'
+
+
+def _oku_zaman(z):   # kesirli (1.13.4+), saniyeli ya da dakikalı yazı → datetime; okunamazsa None
+    for b in (ZAMAN, ZAMAN[:-3], ZAMAN[:-6]):
+        try:
+            return datetime.datetime.strptime(z or '', b)
+        except ValueError:
+            pass
+    return None
+
+
+def _kaydir(z, fark, onceki=''):
+    """Yerel saatle yazılmış zamanı ortak klasörün saatine çevirir; bilinen son olaydan (onceki) mutlaka sonra olur."""
+    t = _oku_zaman(z)
+    if t is None:
+        return z
+    y = (t + datetime.timedelta(seconds=fark)).strftime(ZAMAN)[:-3]; o = _oku_zaman(onceki)
+    return y if not o or y > onceki else (o + datetime.timedelta(milliseconds=1)).strftime(ZAMAN)[:-3]
 
 
 # ---- Notlar ortak klasörde de tutulur (1.5.0): <rapor kökü>/_sistem/notlar/<bilgisayar>.jsonl
@@ -56,7 +78,7 @@ class NotOrtak:
 
     def durum(self, nid, durum):
         """nid: not numarası ya da numaralar (toplu geri alma)."""
-        db = self.st.idx.db; z = time.strftime('%Y-%m-%d %H:%M:%S')
+        db = self.st.idx.db; z = datetime.datetime.now().strftime(ZAMAN)[:-3]   # kesirli: aynı saniyedeki iki değişiklik karışmasın
         with db.islem():
             db.executemany('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', [(durum, z, n) for n in (nid if isinstance(nid, list) else [nid])])
         self.esitle_bekle(.5)
@@ -97,11 +119,20 @@ class NotOrtak:
             gon = self.st.idx.q('SELECT id, uid, sha, etiket, metin, olusma, pc, durum, durum_bekler, paylasildi FROM notlar '
                              'WHERE uid IS NOT NULL AND (paylasildi=0 OR durum_bekler IS NOT NULL)')
             if gon:
+                # saat ortak klasörünkü: saati ileri olan bilgisayarın eski kararı, ötekinin sonraki kararını ezmesin (28.12.2026)
+                self.dizin().mkdir(parents=True, exist_ok=True) if self.st.cikti_kok().parent.is_dir() else None
+                fark = toplu_rapor.simdi(self.dizin()) - time.time(); fark = fark if abs(fark) > 5 else 0.0
+                duzelen = []
+                if abs(fark) >= 30:
+                    for r in gon:
+                        if not r['paylasildi'] and r['pc'] == self.pc() and _oku_zaman(r['olusma']):
+                            r['olusma'] = _kaydir(r['olusma'], fark)[:16]; duzelen.append((r['olusma'], r['id']))
                 L = [{'tip': 'not', **{k: r[k] for k in ('uid', 'sha', 'etiket', 'metin', 'olusma', 'pc')}} for r in gon if not r['paylasildi']]
-                L += [{'tip': 'durum', 'uid': r['uid'], 'durum': r['durum'], 'zaman': r['durum_bekler'] or r['olusma'], 'pc': self.pc()}
+                L += [{'tip': 'durum', 'uid': r['uid'], 'durum': r['durum'], 'zaman': _kaydir(r['durum_bekler'], fark, self.olay.get(r['uid'], ('',))[0]) if r['durum_bekler'] else r['olusma'], 'pc': self.pc()}
                       for r in gon if r['durum_bekler'] or (r['durum'] or 'açık') != 'açık']
                 self._ekle_satir(L)
                 with db.islem():
+                    db.executemany('UPDATE notlar SET olusma=? WHERE id=?', duzelen)
                     db.executemany('UPDATE notlar SET paylasildi=1 WHERE id=?', [(r['id'],) for r in gon])
                     db.executemany('UPDATE notlar SET durum_bekler=NULL WHERE id=? AND durum_bekler=?', [(r['id'], r['durum_bekler']) for r in gon if r['durum_bekler']])
             d = self.dizin()

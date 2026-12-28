@@ -82,6 +82,10 @@ class RaporIsleri:
         mod = 'hizli' if hizli else 'tam'
         ilk = (self.jobs.get(jid) or {}).get('basla_ilk') or (self.jobs.get(jid) or {}).get('basla') if jid else None   # Devam et
         jid = jid or str(int(time.time() * 1000))
+        rp = f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}'
+        if any(x.get('rapor') == rp and (set(x.get('yollar') or []) != set(yollar) or self.baska_arsiv(x)) for x in self.jobs.values()):   # aynı ad, başka seçim: birbirinin raporunu ezmesin
+            import hashlib
+            ad += f" ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
                '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else sira_secenegi())) \

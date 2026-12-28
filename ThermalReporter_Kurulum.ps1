@@ -12,7 +12,7 @@ $MODELLER = @('models\runs\T_tam\weights\last.pt', 'models\runs\S_tam_n640\weigh
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
 $kaynak = if ($Kaynak) { [IO.Path]::GetFullPath($Kaynak).TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 # Deponun adı değişirse yeni adres de denenir (depo.py ile aynı liste)
-foreach ($d in @('Fluke-reporter', 'ThermalReporter')) {
+foreach ($d in $(if (Test-Path -LiteralPath (Join-Path $kaynak 'PAKET.txt')) { @() } else { @('Fluke-reporter', 'ThermalReporter') })) {   # sürüm paketinden kurulumda GitHub'a sorulmaz
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         [void](Invoke-WebRequest -UseBasicParsing -Method Head -TimeoutSec 15 "https://github.com/ufukzkn/$d"); $GITHUB = "https://github.com/ufukzkn/$d.git"; break } catch { }
 }
@@ -94,6 +94,10 @@ function KurulumFormu($yol, $arsiv) {
         if ($f.ShowDialog() -ne 'OK') { return $null }
         $y = $t1.Text.Trim().Trim('"')
         if (-not $y -or -not [IO.Path]::IsPathRooted($y)) { [void][System.Windows.Forms.MessageBox]::Show($f, 'Geçerli bir kurulum yeri seçin.', 'ThermalReporter kurulumu'); continue }
+        if ($y.TrimEnd('\') -ine $kaynak.TrimEnd('\') -and (Test-Path $y) -and (Get-ChildItem $y -Force | Select-Object -First 1) -and -not (Test-Path (Join-Path $y 'arayuz.py')) -and -not (Test-Path (Join-Path $y 'ciktilar\_ayarlar.json'))) {   # dolu klasör (ör. arşivin kendisi): program dosyaları karışmasın
+            $t1.Text = Join-Path $y 'ThermalReporter'
+            [void][System.Windows.Forms.MessageBox]::Show($f, "Seçilen klasörde başka dosyalar var:`n$y`n`nProgram karışmasın diye içinde ayrı bir klasör önerildi. Uygunsa yeniden Kur'a basın.", 'ThermalReporter kurulumu'); continue
+        }
         if ((AgYolu $y) -and [System.Windows.Forms.MessageBox]::Show($f, "Seçilen yer bir ağ klasörü; program buradan çok yavaş açılır. Bilgisayarın kendi diski önerilir.`n`nYine de buraya kurulsun mu?", 'ThermalReporter kurulumu', 'YesNo', 'Warning') -ne 'Yes') { continue }
         $a = $t2.Text.Trim().Trim('"')
         if ($a -and -not (Test-Path $a)) { [void][System.Windows.Forms.MessageBox]::Show($f, "Arşiv klasörü bulunamadı:`n$a`n`nDüzeltin ya da boş bırakın.", 'ThermalReporter kurulumu'); continue }
@@ -174,9 +178,9 @@ if ($yerinde -and -not $paket -and -not (Test-Path (Join-Path $Hedef '.venv-ml')
 if (AgYolu $Hedef) { Uyari "Seçilen yer bir ağ klasörü; program yavaş açılır." }
 $var = Test-Path (Join-Path $Hedef 'arayuz.py')
 if ($var) {   # açık program / süren toplu üretim: güncellemeden önce
-    $calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Hedef) }
-    if ($calisan | Where-Object { $_.CommandLine -match 'toplu_rapor\.py|--isci-modu' }) {
-        Mesaj "Bu bilgisayarda toplu rapor üretimi sürüyor.`n`nÜretim bitince bu dosyayı yeniden çalıştırın (yarıda kesilmesin diye güncelleme yapılmadı)." 'Warning'; exit 1
+    $calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($Hedef, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+    if ($calisan | Where-Object { $_.CommandLine -match 'toplu_rapor\.py|fluke_rapor\.py' }) {
+        Mesaj "Bu bilgisayarda rapor üretimi sürüyor.`n`nÜretim bitince bu dosyayı yeniden çalıştırın (yarıda kesilmesin diye güncelleme yapılmadı)." 'Warning'; exit 1
     }
     $arayuz = $calisan | Where-Object { $_.CommandLine -match 'arayuz\.py' }
     if ($arayuz) {
@@ -230,8 +234,9 @@ if (-not $yontem) {
     $s = Get-Date
     robocopy $kopyaKaynagi $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `
         /XD .venv .venv-ml .venv-ls venv ciktilar teshis models __pycache__ labelstudio_data data captures outputs RAPORLAR upload prelabels labels tests _klon .git `
-        /XF *.lnk kurulum_bilgisi.json *.log | Out-Null
+        /XF *.lnk kurulum_bilgisi.json *.log SURUM PAKET.txt | Out-Null
     $kod = $LASTEXITCODE
+    if ($kod -lt 8) { foreach ($f in 'SURUM', 'PAKET.txt') { $k = Join-Path $kopyaKaynagi $f; if (Test-Path -LiteralPath $k) { Copy-Item -LiteralPath $k (Join-Path $Hedef $f) -Force } } }   # en son: kopyalama yarım kalırsa sürüm yeni görünmesin
     $boy = (Get-ChildItem $Hedef -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum)
     Bilgi ("Kopyalandı: {0} dosya, {1:N0} MB, {2:N0} sn" -f $boy.Count, ($boy.Sum / 1MB), ((Get-Date) - $s).TotalSeconds)
     $LASTEXITCODE = $kod

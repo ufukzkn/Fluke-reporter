@@ -58,6 +58,39 @@ class NumaraDegisince(unittest.TestCase):
         self.assertEqual((a['findings'], [(e['karar'], e['eski']) for e in a['elle_karar']]), ([], [('kapat', 'Acil')]))
 
 
+class Seviye(NumaraDegisince):
+    def test_seviye_verince_derece_degismez(self):   # satırı cihazın ucundaki daha sıcak nokta yazmışsa gövdenin derecesine düşmesin
+        K = fr.TR['contactor']; a = an(('contactor', 80.0, 100)); a['peaks'] = [dict(x=125, y=210, tmax=119.1, dt=89.1, owner=0, near=None, alt=None)]; a['affine'] = (1, 0, 1, 0)
+        once = self.sinifla(a)['findings'][0]; self.assertEqual(once['tmax'], 119.1); son = self.sinifla(a, not_(f'{K} #1', 119.1, self.YER, elle.SEVIYE))['findings']; self.assertEqual([(f['tmax'], f['sev']) for f in son], [(119.1, 'İzle')])
+
+
+class HizliBirlesme(unittest.TestCase):
+    N = lambda s, x, t, sev, **k: dict(x=x, y=100, tmax=t, sev=sev, **k)  # noqa: E731
+
+    def test_kapatilan_nokta_komsusunu_yutmaz(self):
+        a, b, c = self.N(100, 95, None), self.N(110, 90, 'Acil'), self.N(115, 85, 'İzle'); L = fr.birlestir([a, b, c], {id(a): 'Acil', id(b): 'Acil', id(c): 'İzle'})
+        self.assertEqual([(x['tmax'], x.get('yakin')) for x in L], [(95, None), (90, 1)])
+
+    def test_elle_seviye_yutulmaz(self):
+        a, b = self.N(100, 95, 'Acil'), self.N(110, 90, 'Öncelikli', elle_sev=True); self.assertEqual(len(fr.birlestir([a, b], {id(a): 'Acil', id(b): 'İzle'})), 2)
+
+
+class Kenar(unittest.TestCase):
+    def test_gorunen_pay(self):
+        a = dict(W=1280, H=960, affine=(1, 0, 1, 0)); d = lambda x: dict(ir=[0, 0, 1, 1], xyxy=[x, 100, x + 100, 200])  # noqa: E731
+        self.assertEqual([round(fr.gorunen_pay(a, d(x)), 2) for x in (100, 718, 760)], [1, .5, .08]); self.assertEqual(fr.gorunen_pay(a, dict(d(760), elle=True)), 1)
+
+    def test_cogu_disarida_notu(self):
+        a = an(('contactor', 95.0, 100)); a['affine'] = (1, 0, 1, 0); a['dets'][0]['xyxy'] = [750, 100, 850, 200]; fr.classify(a); self.assertIn(fr.KENAR_NOT, a['findings'][0]['aciklama']); self.assertEqual(a['findings'][0]['sev'], 'Acil')
+
+    def test_supheli_cekim_normal_denmez(self):
+        s = lambda **k: dict(findings=[], tmax=40, med=30, dets=[], peaks=[], **k)  # noqa: E731
+        self.assertIn('doğrulanamadı', fr.pano_yorum([s(suspect=False), s(suspect=True)])[1]); self.assertIn('Normal', fr.pano_yorum([s(suspect=False)])[1])
+
+    def test_ikinci_yer_bilinmiyorsa_hiza_supheli(self):
+        a = dict(align='kabul', onizleme_benzerlik=.1, hiza_skor=.4, hiza_fark=1); self.assertTrue(fr.hiza_supheli(a)); self.assertFalse(fr.hiza_supheli(dict(a, hiza_ikinci=.1)))
+
+
 class KutununGoruntusu(unittest.TestCase):
     def ekle(self, metin, ekran):
         A = hiza_ek.ekran_affine() if ekran else (.9, -100, .9, -100)

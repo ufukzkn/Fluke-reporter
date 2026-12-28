@@ -1,7 +1,20 @@
 # ThermalReporter — Yenilikler
 
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
-Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
+Biçim: `## 1.13.4 — 28.12.2026
+- Açılamayan bir klasör artık boş sayılmıyor: o klasörün eski raporu yerinde kalıyor ve neden günlükte yazıyor.
+- Bozuk olduğu için rapora giremeyen çekimler raporun ilk sayfasında ve Excel'de yazıyor.
+- Birkaç bilgisayar aynı ortak klasörü kullanırken rapor listesinden kayıt düşmesi, işaretlerin eski hâline dönmesi ve yeni raporun eskisiyle ezilmesi önlendi.
+- Rapor klasörlerine elle konan PDF ve Excel dosyaları artık silinmiyor.
+- Seviye verilen satırın sıcaklığı değişmiyor.
+- Sıcaklığı doğrulanamayan çekimi olan pano “Normal” yerine “Doğrulanamadı” görünüyor.
+- Çoğu termal karenin dışında kalan cihazların satırında bu artık yazıyor.
+- Rapor üret: doğrudan fabrika klasöründeki panolar seçilince bütün fabrika rapora girmiyor; arka planda tarama bitince seçim silinmiyor.
+- Belirsizleri ayıkla: sayfa yenilenince kaldırılan işaretler geri gelmiyor.
+- Eşik ya da işaret değişince görseller hemen yeni renkleriyle geliyor.
+- Kaldırma ve kurulum yalnız programın kendi dosyalarına dokunuyor; yarım kalan güncelleme yeni sürüm gibi görünmüyor.
+
+## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
 ## 1.13.3 — 28.12.2026
 - Kurulum zip'inde artık tek bir kurulum dosyası ve yanında ThermalReporter klasörü var; program zip'in çıkarıldığı yerde kurulur. Bilgisayarda eski kurulum varsa o güncellenir.

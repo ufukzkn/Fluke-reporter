@@ -351,7 +351,11 @@ class TopluUretim:
                 beklenen.setdefault(tr.birim_of(x), set()).add(x['yol'].rsplit('/', 1)[-1].rsplit('.', 1)[0])
             for b, adlar in beklenen.items():
                 d = hedef / b
-                fazla = [f for f in (d.iterdir() if d.is_dir() else []) if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and not f.name.startswith('_')]
+                # yalnız programın verdiği adlar; başka bilgisayarın şu an yayımladığı klasöre ve son 10 dakikanın dosyasına dokunulmaz
+                fazla = [f for f in (d.iterdir() if d.is_dir() else []) if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and rapor_index.program_adi(f.stem)]
+                if fazla and tr.kilit_oku(tr.sis(hedef) / '_kilit' / (tr.birim_ozeti(b) + '.json')):
+                    continue
+                fazla = [f for f in fazla if tr.simdi(hedef) - f.stat().st_mtime > 600]
                 if fazla:
                     try:
                         oteki = tr.oteki_raporlar(hedef, b)
