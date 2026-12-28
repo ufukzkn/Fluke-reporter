@@ -1,7 +1,12 @@
 # ThermalReporter — Yenilikler
 
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
-Biçim: `## 1.14.0 — 28.12.2026
+Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
+
+## 1.15.0 — 28.12.2026
+- Pano sayfasında imleç görselin üstünde gezdirilince o noktanın derecesi ve cihazın adı görünüyor; ilgili tablo satırı ve kutular birlikte vurgulanıyor.
+
+## 1.14.0 — 28.12.2026
 - Kaldırma artık kurulum gibi bir pencere açıyor: ayarlar, üretilmiş raporlar ve klasördeki arşiv ayrı ayrı seçiliyor. İşaretlenmeyen hiçbir şey silinmiyor.
 - Kurulum her bilgisayarda aynı sürümü kuruyor ve daha az indiriyor. Ekran kartı desteği isteğe bağlı: Rapor üret sayfasındaki düğmeyle kuruluyor.
 - Program artık kameranın bozuk noktasını düzeltmeye çalışmıyor; ölçüm kameranın kaydettiği gibi kalıyor.
@@ -19,8 +24,6 @@ Biçim: `## 1.14.0 — 28.12.2026
 - Belirsizleri ayıkla: sayfa yenilenince kaldırılan işaretler geri gelmiyor.
 - Eşik ya da işaret değişince görseller hemen yeni renkleriyle geliyor.
 - Kaldırma ve kurulum yalnız programın kendi dosyalarına dokunuyor; yarım kalan güncelleme yeni sürüm gibi görünmüyor.
-
-## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
 ## 1.13.3 — 28.12.2026
 - Kurulum zip'inde artık tek bir kurulum dosyası ve yanında ThermalReporter klasörü var; program zip'in çıkarıldığı yerde kurulur. Bilgisayarda eski kurulum varsa o güncellenir.

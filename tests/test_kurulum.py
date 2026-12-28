@@ -90,6 +90,11 @@ class Kaldirma(unittest.TestCase):
 
 
 class PaketTest(unittest.TestCase):
+    def test_yenilikler_surumle_baslar(self):   # 1.14.0'ın başlığı biçim açıklamasının ortasına yazılmıştı: program o sürümü hiç göstermiyordu
+        import arayuz_guncelle
+        y = arayuz_guncelle.yenilikler((KOK / 'YENILIKLER.md').read_text(encoding='utf-8'), en_cok=1)[0]
+        self.assertEqual(y['surum'], (KOK / 'SURUM').read_text(encoding='utf-8').strip()); self.assertTrue(y['maddeler'])
+
     def test_paket_icerigi(self):
         """Sürüm paketi: programın kullandığı her dosya içinde, saha verisi / etiket / test / not dışında; kurulunca program yüklenir."""
         with tempfile.TemporaryDirectory(prefix='fluke_test_', ignore_cleanup_errors=True) as t:
