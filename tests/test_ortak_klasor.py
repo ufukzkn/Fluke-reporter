@@ -85,6 +85,18 @@ class NotSaati(ortak.Gecici):
             b.esitle(True)
         a.esitle(True); self.assertEqual(self.durum(a), ['çözüldü']); a.durum(1, 'açık'); a.esitle(True); b.esitle(True); self.assertEqual((self.durum(a), self.durum(b)), (['açık'], ['açık']))
 
+class HazirIsaret(NotSaati):
+    def test_iki_kez_calistirilir_ve_karar_ezilmez(self):
+        import sys
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'tools')); import pano_disi_isaretle as pd
+        k = self.t / 'arsiv' / 'RAPORLAR'; k.mkdir(parents=True); L = json.loads(pd.LISTE.read_text(encoding='utf-8')); a = self.pc('A'); bilinen = {x[0] for x in L[1:]}
+        yok = sum(x[0] == L[0][0] for x in L); bilinen.discard(L[0][0]); s, m = L[-1]
+        a.ekle(s, 'Yanlış alarm', m); a.esitle(True)   # bu satıra elle karar verilmiş: hazır işaret eklenmez
+        self.assertEqual(pd.ekle(k, bilinen, L), (len(L) - yok - 1, 1, yok)); self.assertEqual(pd.ekle(k, bilinen, L), (0, len(L) - yok, yok))
+        a.esitle(True); self.assertEqual(len(self.durum(a)), len(L) - yok); self.assertEqual({r['sha'] for r in a.st.idx.q('SELECT sha FROM notlar')}, bilinen)
+        self.assertTrue(all(pd.elle.karar(pd.ETIKET, m)['karar'] == 'kapat' for _, m in L))
+
+
 
 if __name__ == '__main__':
     unittest.main()
