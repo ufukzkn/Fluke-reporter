@@ -99,7 +99,7 @@ class PaketTest(unittest.TestCase):
         import ast
         import sys
         AD = {'PIL': 'pillow', 'cv2': 'opencv-python-headless', 'webview': 'pywebview'}; SECMELI = {'torch', 'ultralytics', 'System', 'clr'}   # ekran kartı desteği; pywebview'in .NET köprüsü
-        F = [*KOK.glob('*.py'), KOK / 'tools/is2_temp.py', KOK / 'tools/surecler.py', KOK / 'tools/teshis.py']; yerel = {f.stem for f in F}; kul = set()
+        F = [*KOK.glob('*.py'), KOK / 'tools/is2_temp.py', KOK / 'tools/surecler.py', KOK / 'tools/teshis.py']; yerel = {f.stem for f in [*F, *(KOK / "tools").glob("*.py")]}; kul = set()
         for f in F:
             for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
                 kul |= {a.name.split('.')[0] for a in n.names} if isinstance(n, ast.Import) else {n.module.split('.')[0]} if isinstance(n, ast.ImportFrom) and n.module and not n.level else set()
