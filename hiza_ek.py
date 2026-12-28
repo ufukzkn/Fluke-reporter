@@ -693,12 +693,11 @@ def ekran_konumu(ekran_rgb, T, vl=None):
     w0, h0 = 320, 240; o = EKRAN_OLCEK
     p = ekran_termal_soy(ekran_rgb, T)[0]; t = np.clip(T, *np.percentile(T, [2, 98])).astype(np.float32)
     P = _ekran_kenari(cv.resize(p, (w0, h0), interpolation=cv.INTER_AREA), 1.2) * cv.resize(ekran_maskesi(), (w0, h0))[..., None]
-    K = _ekran_kenari(cv.resize(t, (w0, h0), interpolation=cv.INTER_AREA), 1.2); kk = (K * K).sum(); b = []
-    for oy in range(-40, 41):
-        for ox in range(-7, 8):
-            w = cv.warpAffine(P, np.float32([[o, 0, (1 - o) * w0 / 2 + ox], [0, o, (1 - o) * h0 / 2 + oy]]), (w0, h0))
-            b.append((float((w * K).sum() / (np.sqrt((w * w).sum() * kk) + 1e-6)), 2 * ox, 2 * oy))
-    b.sort(reverse=True); s, x, y = b[0]
+    K = _ekran_kenari(cv.resize(t, (w0, h0), interpolation=cv.INTER_AREA), 1.2); kk = float((K * K).sum()); rx, ry = 7, 40
+    # fotoğraf bir kez küçültülür, bütün kaymalar tek taramada puanlanır (eskiden 1.215 ayrı kaydırma: çekim başına ~0,7 sn)
+    G = cv.warpAffine(P, np.float32([[o, 0, (1 - o) * w0 / 2 + rx], [0, o, (1 - o) * h0 / 2 + ry]]), (w0 + 2 * rx, h0 + 2 * ry))
+    puan = cv.matchTemplate(G, K, cv.TM_CCORR) / (np.sqrt(np.maximum(cv.matchTemplate(np.sum(G * G, axis=2), np.ones((h0, w0), np.float32), cv.TM_CCORR), 0) * kk) + 1e-6)
+    b = sorted(((float(puan[ry - oy, rx - ox]), 2 * ox, 2 * oy) for oy in range(-ry, ry + 1) for ox in range(-rx, rx + 1)), reverse=True); s, x, y = b[0]
     if s - next((q[0] for q in b if abs(q[1] - x) + abs(q[2] - y) > 16), 0) < EKRAN_FARK:
         if not vl or 16 not in vl:
             return None

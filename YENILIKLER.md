@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.18.1 — 28.12.2026
+- Fotoğrafı ısı görüntüsüne oturtulamayan çekimlerde analiz, çekim başına yaklaşık bir saniye daha hızlı. Sonuçlar aynı.
+
 ## 1.18.0 — 28.12.2026
 - Ayarlar › Bakım ve teşhis'e "PyTorch'u kaldır" eklendi: eski sürümlerden kalan, artık kullanılmayan paketi siler ve yer açar. Yalnız gereksizse görünür.
 - Yeni bilgisayara kurulumda eksik kalan bir paket (psutil) eklendi; eksikken kalan Edge'ler kapatılamıyor, toplu iş durdurulamıyordu.
