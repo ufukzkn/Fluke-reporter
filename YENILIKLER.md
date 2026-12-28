@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.9.2 — 28.12.2026
+- "İzle" etiketinin yazısı da "Acil" ve "Öncelikli" gibi beyaz; PDF'teki ve arşiv raporundaki başlıklar da öyle.
+- Aynı işi yapan eski adlı dosyalar kaldırıldı: "Fluke Reporter.cmd", "Fluke_Reporter_Kurulum.cmd", "Fluke_Reporter_Kaldir.cmd". Yerlerine ThermalReporter adlı olanlar var.
+
 ## 1.9.1 — 28.12.2026
 - Fotoğrafın termal görüntüye doğru oturduğundan emin olunamayan çekimlerde "hizalama şüpheli" uyarısı çıkıyor. Bu çekimlerin ve konumu yaklaşık olanların bulgularında "yeri kesin değil" yazıyor; Excel'de de görünüyor. Seviyeler değişmiyor.
 - Kameranın hep aynı yerde yanlış ölçen tek noktası artık yanlış uyarı üretmiyor. Yalnız o nokta, yalnız bütün komşularından 3 °C'den fazla sıcaksa düzeltiliyor.

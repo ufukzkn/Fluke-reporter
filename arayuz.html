@@ -279,7 +279,7 @@ tr.sel td{background:color-mix(in srgb,var(--acc) 18%,transparent)}tr.sel td:fir
 @keyframes flash{0%{background:color-mix(in srgb,var(--acc) 55%,transparent)}100%{background:color-mix(in srgb,var(--acc) 18%,transparent)}}tr.flash td{animation:flash 1.2s ease-out}
 .rd{position:absolute;pointer-events:none;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.2 system-ui;padding:3px 7px;border-radius:4px;white-space:nowrap;display:none;z-index:3;font-variant-numeric:tabular-nums}
 .figcap{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--mut);margin:4px 2px 0}.figcap b{color:var(--ink);font-variant-numeric:tabular-nums}
-.hzet{margin-left:2px;padding:0 6px;border-radius:999px;background:var(--tehlike);color:#fff;font-size:11px;font-weight:600;line-height:17px}.hzet.sar{background:#d9a400;color:#1b1e24}
+.hzet{margin-left:2px;padding:0 6px;border-radius:999px;background:var(--tehlike);color:#fff;font-size:11px;font-weight:600;line-height:17px}.hzet.sar{background:#d9a400}
 .itools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:10px 0}.itools .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 details.menu{position:relative}details.menu>summary{list-style:none}details.menu>summary::-webkit-details-marker{display:none}
 details.menu>div{position:absolute;z-index:6;top:36px;left:0;background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.25);min-width:260px;display:grid;gap:8px;font-size:13px}
@@ -347,7 +347,7 @@ const ykl=n=>!!n&&(' | '+n).includes(' | Yaklaşık konum:'),hzP=(h,y)=>y?pill('
 const SEVR={'Normal':0,'İzle':1,'Öncelikli':2,'Acil':3},HZR={'uyumsuz':0,'belirsiz':1,'kabul':2},STR={'Çekim yok':0,'Raporlanmadı':1,'Hızlı taramada':2,'Tam taramada':3};
 let D={durum:[]},OPT={},tab='durum',ENS=true;const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pill=(t,c)=>`<span class="pill" style="background:${c}${['#d9a400','#b9bfc8'].includes(c)?';color:#1b1e24':''}">${esc(t)}</span>`;   // açık zeminde beyaz yazı okunmuyordu
+const pill=(t,c)=>`<span class="pill" style="background:${c}${c==='#b9bfc8'?';color:#1b1e24':''}">${esc(t)}</span>`;   // açık gri zeminde beyaz yazı okunmuyordu
 const uniq=a=>[...new Set(a)].filter(x=>x!==''&&x!=null).sort((a,b)=>String(a).localeCompare(String(b),'tr'));
 const opts=(a,all,sel)=>`<option value="">${all}</option>`+a.map(x=>`<option${x==sel?' selected':''}>${esc(x)}</option>`).join('');
 // Tıklanan düğme, isteği bitene kadar "çalışıyor" görünür (dönen simge + üstte ilerleme çizgisi); arka plan yoklamaları etkilemez

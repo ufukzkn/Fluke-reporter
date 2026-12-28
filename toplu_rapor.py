@@ -1455,7 +1455,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         + '<div class="ust"><table class="top"><tr>'
         + ''.join(f'<th style="{st}">{ad}</th>' for ad, st in (('Rapor', ''), ('Pano', ''), ('Çekim', ''),
                   ('Acil', f'background:{renk["Acil"]};color:#fff'), ('Öncelikli', f'background:{renk["Öncelikli"]};color:#fff'),
-                  ('İzle', f'background:{renk["İzle"]};color:#1b1e24')))
+                  ('İzle', f'background:{renk["İzle"]};color:#fff')))
         + '</tr><tr>' + ''.join(f'<td style="color:{rk if v else "#bbb"}">{v:,}</td>'.replace(',', '.') for v, rk in (
             (len(dizin), '#1b1e24'), (sum(d['pano'] for d in dizin), '#1b1e24'), (sum(d['cekim'] for d in dizin), '#1b1e24'),
             (sum(d.get('Acil', 0) for d in dizin), renk['Acil']), (sum(d.get('Öncelikli', 0) for d in dizin), renk['Öncelikli']),
@@ -1463,7 +1463,7 @@ def dizin_html(hedef, dizin, mod, sure_dk=None, birim=None, par=None):
         + ('<div class="lej"><b style="color:#1a5fb4">●</b> son üretimde güncellendi<br><b style="color:#2e7d32">●</b> ilk kez üretildi<br>'
            '<b style="color:#c5ccd6">●</b> görüldü<br>Noktaya tıklayınca ne değiştiği görünür.</div>' if yeni else '') + '</div>'
         '<table id="dz"><tr><th>Grup</th><th>Alan</th><th>Pano</th><th>Çekim</th>'
-        + ''.join(f'<th style="background:{renk[k]};color:{"#1b1e24" if k == "İzle" else "#fff"}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
+        + ''.join(f'<th style="background:{renk[k]};color:#fff">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle'))
         + '<th>Boyut (MB)</th><th>Üretildi</th></tr>' + ''.join(rows) + '</table>' + SIRALA_JS + GORDUM_JS.replace('MOD', mod) + '</body></html>')
 
 

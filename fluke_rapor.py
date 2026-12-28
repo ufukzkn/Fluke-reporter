@@ -1199,7 +1199,7 @@ def render_html(out, shots, meta, embed=True):
                 if v else '<td class="c z">·</td>')
     h.append(f'<h2>Panolar ({len(prow)})</h2><div class="tbl"><table class="gr"><tr><th>Pano</th><th>Ad / değerlendirme</th>' + ('' if tek_alan else '<th>Alan</th>')
              + '<th class="c">Durum</th><th class="c">Çekim</th>'
-             + ''.join(f'<th class="c sv" style="background:{sev_color(k)}{";color:#1b1e24" if k == "İzle" else ""}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle')) + '</tr>')
+             + ''.join(f'<th class="c sv" style="background:{sev_color(k)}">{k}</th>' for k in ('Acil', 'Öncelikli', 'İzle')) + '</tr>')
     for g, sec, pan, ad, n, c, tm, anc, ss in prow:
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), None)
         dr = pill(ws) if ws else ('<span class="pill" style="background:#757575">Doğrulanamadı</span>' if all(x.get('suspect') for x in ss)

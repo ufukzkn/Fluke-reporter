@@ -96,7 +96,7 @@ KURULUM_ACILIS = time.time()
 def kisayol_duzelt(masaustu='', programlar='', kayit='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FlukeReporter'):
     """Programın adı ThermalReporter oldu (1.5.2). Bu kuruluma ait eski adlı masaüstü / Başlat menüsü kısayolları yeni adla
     yeniden yazılır, Windows Uygulamalar listesindeki ad da değişir. Başka kurulumun kısayoluna dokunulmaz; yeni kısayol
-    yazılamazsa eskisi kalır ("Fluke Reporter.cmd" duruyor, çalışmaya devam eder). Bir kez çalışır."""
+    yazılamazsa eskisi kalır. Bir kez çalışır."""
     if os.name != 'nt' or not (ROOT / 'ThermalReporter.cmd').exists() or \
             (ayar_oku().get('kisayol_ad') == str(ROOT) and not (ROOT / 'Fluke Reporter.lnk').exists()):   # eski sürümün Kur.ps1'i eski adla koyuyordu
         return
