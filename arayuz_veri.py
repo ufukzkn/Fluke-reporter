@@ -194,7 +194,7 @@ class VeriSorgu:
         fr = _fr(); an = self.analiz_oku(sha); L = elle.hepsi().get(sha)
         if not an or an.get('align') == 'atlandi':
             return 'çekim henüz analiz edilmemiş; analiz edilince eklenecek' if L else ''
-        fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an))
+        fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an)); elle.yer_sakla({sha: an})
         with self._elle_kilit:
             s = self._elle_oku(); s.pop(sha, None)
             if L:

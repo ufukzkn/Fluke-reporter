@@ -865,6 +865,12 @@ def ir_foto(x, y, W=1280):
     return ((cx - w / 2 + x * k) * W / 1280, (cy - 576 * k / 2 + y * k) * W / 1280)
 
 
+def foto_ir(x, y, W=1280):
+    """ir_foto'nun tersi."""
+    w, cx, cy = HIZLI_IZ; k = w / 768
+    return ((x * 1280 / W - cx + w / 2) / k, (y * 1280 / W - cy + 576 * k / 2) / k)
+
+
 def draw_images(an, sha):
     """Rapor görselleri (sade): yalnız bulgu veren elemanlar renkli ve numaralı; diğer ölçülen elemanlar ince çerçeve, yazısız.
     Termalde yalnız elemana bağlanamayan bulgu noktaları (S1 …) ve bulgu veren elemanların ince çerçevesi; değerler tabloda."""

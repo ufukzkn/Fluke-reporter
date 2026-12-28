@@ -676,6 +676,12 @@ def _ekran_kenari(a, sigma):
     return np.dstack([m * np.cos(o), m * np.sin(o)])
 
 
+def ekran_affine(x=0, y=0):
+    """Kamera ekranı (640×480) → termal; x, y: fotoğraf katmanının ekrandaki kayması."""
+    o = EKRAN_OLCEK
+    return .6 * o, 1.2 * ((1 - o) * 320 + x), .6 * o, 1.2 * ((1 - o) * 240 + y)
+
+
 def ekran_konumu(ekran_rgb, T):
     """Kamera ekranındaki fotoğraf katmanı ısı düzleminin neresinde? Ekrandaki ısı rengi önce sökülür (yoksa kaymasız yer kendini
     doğrular). Döner: ekran (640×480) kutularını termale taşıyan dönüşüm (analyze'daki affine biçimi) ya da emin değilse None."""
@@ -690,4 +696,4 @@ def ekran_konumu(ekran_rgb, T):
     b.sort(reverse=True); s, x, y = b[0]
     if s - next((q[0] for q in b if abs(q[1] - x) + abs(q[2] - y) > 16), 0) < EKRAN_FARK:
         return None
-    return .6 * o, 1.2 * ((1 - o) * 320 + x), .6 * o, 1.2 * ((1 - o) * 240 + y)
+    return ekran_affine(x, y)
