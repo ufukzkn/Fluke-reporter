@@ -233,6 +233,8 @@ dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;f
 .phead{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
 .shot{padding:12px 14px;margin:0 0 12px;scroll-margin-top:calc(var(--ust,56px) + 54px)}.pno{display:inline-block;min-width:22px;margin-right:6px;padding:1px 5px;border-radius:5px;background:var(--surf2);color:var(--mut);font-size:12px;font-weight:600;text-align:center}.fig.ri .st>img{object-fit:contain}.shot .tbl.kay{max-height:max(210px,30vh)}.blg .ist{width:1%}.blg .ist .hz{margin:0}@media(min-width:900px){.blg .ist .hz{flex-wrap:nowrap}.blg .ist button{white-space:nowrap}}
 .pserit{position:sticky;top:var(--ust,56px);z-index:4;display:flex;align-items:center;gap:10px;padding:7px 12px;margin:0 0 12px;background:var(--surf);border:1px solid var(--line);border-radius:8px}.pcip{position:relative;display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}.pcip button{flex:none;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;font:inherit;font-size:12.5px;cursor:pointer;border:1px solid var(--line2);border-radius:6px;background:var(--surf);color:var(--ink)}.pcip button.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}.pcip i{width:8px;height:8px;border-radius:50%}.pyan{display:flex;gap:6px;align-items:center;white-space:nowrap}
+/* gizliyken yapışmaz: yalnız önceki / sonraki ve geri açma düğmesi kalır */
+.pserit.kpl{position:static;background:none;border:0;padding:0;justify-content:flex-end}
 @media(max-width:700px){.pserit{flex-wrap:wrap}.pcip{order:3;flex-basis:100%}}
 .shot .hd{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
 .legend{display:grid;grid-template-columns:max-content 1fr;gap:4px 10px;font-size:12.5px;padding:10px 14px;margin-bottom:12px}
@@ -698,8 +700,10 @@ function panoKartHTML(s,i){const p=window._P,bas=`<span class="pno">${i+1}</span
 function panoSira(R){try{sessionStorage.setItem('panol',JSON.stringify(uniq(R.map(r=>r.grup+'|'+r.pano))))}catch(e){}}
 function panoYan(p){let L=[];try{L=JSON.parse(sessionStorage.getItem('panol'))||[]}catch(e){}const i=L.indexOf(p.grup+'|'+p.kod),h=k=>k==null?null:'pano/'+k.split('|').map(encodeURIComponent).join('/');return {i,n:L.length,onc:i>0?h(L[i-1]):null,son:i>=0&&i<L.length-1?h(L[i+1]):null,ad:i>=0&&L[i+1]?L[i+1].split('|')[1]:''}}
 const panoCip=(s,i)=>`<button onclick="panoGit(${i})" title="${esc(s.dosya)}${s.analiz?panoEn(s)?' · '+panoEn(s):' · bulgu yok':' · analiz edilmedi'}"><i style="background:${SC[panoEn(s)]||'var(--line2)'}"></i>${i+1}</button>`;
-function panoSerit(p,C){const y=panoYan(p);if(C.length<2&&y.i<0)return '';
- return `<div class="pserit"><b>${esc(p.kod)}</b><div class="pcip">${C.length>1?C.map(panoCip).join(''):''}</div>${y.i>=0?`<span class="pyan"><button class="btn sm" ${y.onc?`onclick="yerine('${y.onc}')"`:'disabled'} title="Listedeki önceki pano (← tuşu)">${IC.sol}Önceki pano</button><span class="sub">${y.i+1} / ${y.n}</span><button class="btn sm" ${y.son?`onclick="yerine('${y.son}')"`:'disabled'} title="Listedeki sonraki pano (→ tuşu)">Sonraki pano${IC.sag}</button></span>`:''}</div>`}
+const seritGizli=()=>{try{return localStorage.getItem('pserit')==='0'}catch(e){return false}};
+function seritSec(ac){try{localStorage.setItem('pserit',ac?'1':'0')}catch(e){}const S=$('.pserit');if(S)S.outerHTML=panoSerit(window._P,window._PC);panoIzle()}
+function panoSerit(p,C){const y=panoYan(p),g=seritGizli();if(C.length<2&&y.i<0)return '';
+ return `<div class="pserit${g?' kpl':''}">${g?'':`<b>${esc(p.kod)}</b><div class="pcip">${C.length>1?C.map(panoCip).join(''):''}</div>`}${y.i>=0?`<span class="pyan"><button class="btn sm" ${y.onc?`onclick="yerine('${y.onc}')"`:'disabled'} title="Listedeki önceki pano (← tuşu)">${IC.sol}Önceki pano</button><span class="sub">${y.i+1} / ${y.n}</span><button class="btn sm" ${y.son?`onclick="yerine('${y.son}')"`:'disabled'} title="Listedeki sonraki pano (→ tuşu)">Sonraki pano${IC.sag}</button></span>`:''}<button class="btn sm" onclick="seritSec(${g})" title="${g?'Çekim numaraları ve pano kodu, sayfa kaydırılırken üstte görünür':'Şerit sayfayla birlikte kaymaz; seçim hatırlanır'}">${g?'Şeridi göster':'Gizle'}</button></div>`}
 function panoSon(p){const y=panoYan(p);return y.son?`<div style="text-align:center;margin:18px 0"><button class="btn" onclick="yerine('${y.son}')">Sonraki pano: ${esc(y.ad)}${IC.sag}</button></div>`:''}
 function panoGit(i){$('#pk'+i)?.scrollIntoView({block:'start'})}
 let _pIz=null;function panoIzle(){document.documentElement.style.setProperty('--ust',cbUst()+'px');removeEventListener('scroll',_pIz);const bak=()=>{const S=$('.pserit');if(!S)return removeEventListener('scroll',_pIz);const alt=S.getBoundingClientRect().bottom+90,K=[...document.querySelectorAll('.shot')],B=S.querySelectorAll('.pcip button');if(!B.length)return;
@@ -950,7 +954,7 @@ async function il(){tamYok('#itam','#ig');cipCiz(ID,'i');$('#itm').hidden=!suzVa
  [null,r=>r.pano,...ES,r=>r.yol.split('/').pop(),r=>HZR[r.hiza],r=>r.en==null?null:SEVR[SEVN[r.en]],r=>r.tmax,r=>r.eleman,r=>r.notsay||0,null]);
  sepBar();PG.incl.gr=G;try{sessionStorage.setItem('incl',JSON.stringify(R.map(r=>r.sha)))}catch(e){}}
 /* Çekimler'de panoya göre grup: bir satır = bir pano; seçim kutusu panonun listedeki bütün çekimlerini seçer */
-const CKS=['<th class="n" title="Panonun bütün çekimleri. 3 / 24: listede 3, panoda 24 çekim">Çekim</th>',r=>r.pn],ckS=(n,t)=>`<td class="n">${n<t?`<span class="sub">${n} /</span> `:''}<b>${t}</b></td>`;   // panoya göre gruplanınca iki listede de görünen sütun
+const CKS=['<th class="n" title="Panonun bütün çekimleri. 3 / 24: listede 3, panoda 24 çekim">Çekim</th>',r=>r.pn],ckS=(n,t)=>`<td class="n"${n<t?` title="Listede ${n}, panoda ${t} çekim"`:''}>${n<t?`<span class="sub">${n} /</span> `:''}<b>${t}</b></td>`;   // panoya göre gruplanınca iki listede de görünen sütun
 function panoOzet(L){const sy=k=>L.reduce((t,r)=>t+(r[k]||0),0),en=L.map(r=>r.en).filter(x=>x!=null);return {...L[0],_L:L,en:en.length?Math.min(...en):null,tmin:Math.min(...L.map(r=>r.tmin)),tmax:Math.max(...L.map(r=>r.tmax)),eleman:Math.max(...L.map(r=>r.eleman||0)),notsay:sy('notsay')}}
 function sepG(k,on){(PG.incl.rows.find(r=>r.grup+'|'+r.pano===k)?._L||[]).forEach(r=>{if(on)SEP.c[r.sha]={y:r.yol,pano:r.pano};else delete SEP.c[r.sha]});sepYaz()}
 function panoSatir(r){const L=r._L,H={},T=uniq(L.map(x=>gunTr(x.tarih)).filter(Boolean));L.forEach(x=>{const h=hzP(x.hiza,ykl(x.notlar));H[h]=(H[h]||0)+1});
@@ -1887,7 +1891,7 @@ function kilavuz(){
  <div class="kv-g"><ol class="kv-ad">
  ${adim(1,'Okur.','IS2 dosyasından fotoğrafı, her noktanın sıcaklığını ve pano kodunu alır.')}
  ${adim(2,'Hizalar.','Fotoğraf ile termal görüntüyü çizgilerinden üst üste oturtur. Emin değilse zorlamaz; o çekimde elemana sıcaklık yazmaz.')}
- ${adim(3,'Tanır.','Model fotoğraftaki elemanları bulur (kontaktör, sigorta, klemens…). Kendi panolarımızın işaretli fotoğraflarıyla eğitildi; yanılabilir. Akım trafosu ve yük ayırıcıda zayıftır.')}
+ ${adim(3,'Tanır.','Model fotoğraftaki elemanları bulur (kontaktör, sigorta, klemens…). Kendi panolarımızın işaretli fotoğraflarıyla eğitildi; yanılabilir. Akım trafosu ve yük ayırıcıda zayıftır. 2026 çekimleriyle eğitildiği için onlarda, yeni çekilecek fotoğraflardakinden biraz daha başarılı görünebilir.')}
  ${adim(4,'Bağlar ve sınıflar.','Sıcak noktayı üstüne düştüğü elemana yazar. Seviyeyi model değil, Eşikler tablosu belirler.')}
  </ol>${s7}</div>
  <p class="sub">Hızlı tarama 2. ve 3. adımı atlar; bu yüzden daha kısa sürer, eleman adı vermez.</p></section>
