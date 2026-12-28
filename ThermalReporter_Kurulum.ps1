@@ -7,10 +7,10 @@ param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$Ortam
 # -KisayolYok: kısayol ve Windows "Uygulamalar" kaydı yapılmaz (deneme kurulumları için)
 $ErrorActionPreference = 'Continue'
 $GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'   # herkese açık repo (oturum gerekmez)
-$MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
+$MODELLER = @('models\runs\T_tam\weights\last.pt', 'models\runs\S_tam_n640\weights\last.pt', 'models\runs\X_duz_n\weights\last.pt', 'models\sira_sayac.pt', 'models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
 # Kaynak: başlatıcının (ThermalReporter_Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
-$kaynak = if ($Kaynak) { $Kaynak.TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$kaynak = if ($Kaynak) { [IO.Path]::GetFullPath($Kaynak).TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 # Deponun adı değişirse yeni adres de denenir (depo.py ile aynı liste)
 foreach ($d in @('Fluke-reporter', 'ThermalReporter')) {
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -55,7 +55,7 @@ function ArsivOner {
     $ka = Join-Path $kaynak 'ciktilar\_ayarlar.json'
     if (Test-Path $ka) { try { $o = (Get-Content $ka -Raw -Encoding UTF8 | ConvertFrom-Json).arsiv } catch {} }
     if (-not $o) {   # kurulum dosyası ortak klasördeyse yanındaki "2026 KAYITLARI" gibi klasör
-        $o = @($kaynak, (Split-Path $kaynak)) | ForEach-Object { Get-ChildItem $_ -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.Name -match '^\d{4} KAYITLARI$' } |
+        $o = @($kaynak, (Split-Path $kaynak), $(if ($paket -and (Split-Path $kaynak)) { Split-Path (Split-Path $kaynak) })) | Where-Object { $_ } | ForEach-Object { Get-ChildItem $_ -Directory -ErrorAction SilentlyContinue } | Where-Object { $_.Name -match '^\d{4} KAYITLARI$' } |
              Sort-Object Name | Select-Object -Last 1 | ForEach-Object { $_.FullName }
     }
     return $o
@@ -139,6 +139,7 @@ Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu 
 Adim "Kurulum yeri" "anında"
 # Varsayılan: %LOCALAPPDATA%\Programs\ThermalReporter (yönetici izni gerekmez, profille dolaşmaz; VS Code vb. kullanıcı kurulumlarının yeri)
 $varsay = Join-Path $env:LOCALAPPDATA 'Programs\ThermalReporter'
+if ($paket -and -not (AgYolu $kaynak)) { $varsay = $kaynak }   # sürüm paketi: program zip'in çıkarıldığı yerde kalır (ağ klasörüne çıkarıldıysa yukarıdaki yer)
 $secim = @{ arsiv = ''; masaustu = $true; baslat = $true; ac = $true }
 # Bu bilgisayarda zaten kurulu mu? (varsayılan yer ya da masaüstü/Başlat kısayolunun gösterdiği yerel klasör)
 $guncelle = $false
@@ -148,6 +149,7 @@ if (-not $Hedef) {
     # Eski ad (Fluke Reporter) ile yapılmış kurulumlar da bulunur ve yerinde güncellenir
     $adaylar = @($varsay, (Join-Path $env:LOCALAPPDATA 'Programs\FlukeReporter'), (Join-Path $env:USERPROFILE 'FlukeReporter')) + @($kl | ForEach-Object { foreach ($ad in 'ThermalReporter', 'Fluke Reporter') { (Join-Path $_ "$ad.lnk"), (Join-Path $_ "$ad\$ad.lnk") } } |
         Where-Object { Test-Path $_ } | ForEach-Object { try { $wsh.CreateShortcut($_).WorkingDirectory } catch {} })
+    $adaylar += "$((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FlukeReporter' -ErrorAction SilentlyContinue).InstallLocation)"   # kısayolu olmayan kurulum
     $mevcut = $adaylar | Where-Object { $_ -and -not (AgYolu $_) -and (Test-Path (Join-Path $_ 'arayuz.py')) -and (Test-Path (Join-Path $_ '.venv-ml')) } | Select-Object -First 1
     if ($mevcut) {
         Bilgi "Bu bilgisayarda kurulum bulundu: $mevcut"
@@ -168,7 +170,7 @@ if (-not $Hedef) {
 } elseif (-not $guncelle) { $secim.arsiv = ArsivOner }
 $Hedef = [IO.Path]::GetFullPath($Hedef)
 $yerinde = $Hedef.TrimEnd('\') -ieq $kaynak.TrimEnd('\')   # kurulumun kendi içindeki kurulum dosyası (git'siz kurulumu güncelleme)
-if ($yerinde -and -not (Test-Path (Join-Path $Hedef '.venv-ml'))) { Write-Host "  Kurulum yeri kurulum dosyasının kendi klasörü olamaz." -ForegroundColor Red; exit 1 }
+if ($yerinde -and -not $paket -and -not (Test-Path (Join-Path $Hedef '.venv-ml'))) { Write-Host "  Kurulum yeri kurulum dosyasının kendi klasörü olamaz." -ForegroundColor Red; exit 1 }
 if (AgYolu $Hedef) { Uyari "Seçilen yer bir ağ klasörü; program yavaş açılır." }
 $var = Test-Path (Join-Path $Hedef 'arayuz.py')
 if ($var) {   # açık program / süren toplu üretim: güncellemeden önce
@@ -221,6 +223,7 @@ if (-not $yontem -and -not $paket) {   # git yok ya da GitHub'dan klonlanamadı:
         Bilgi ("İndirildi: {0:N0} MB" -f ((Get-Item $zipDosya).Length / 1MB))
     } catch { Uyari "GitHub'dan indirilemedi: $($_.Exception.Message)"; if (-not $kaynakProgram -or $yerinde) { Write-Host "  Program dosyaları alınamadı." -ForegroundColor Red; exit 1 } }
 }
+if ($paket -and $yerinde) { $yontem = "sürüm paketi, çıkarıldığı yerde ($paketAdi)"; Bilgi 'Program dosyaları zaten yerinde; kopyalama gerekmiyor.' }
 if (-not $yontem) {
     if ($paket -and (Test-Path (Join-Path $Hedef '.git'))) { Bilgi "Önceki kurulum git'le yapılmış; .git kalır ama güncellemeler bundan sonra sürüm paketiyle." }
     Bilgi "Program dosyaları kuruluyor (etiket, test ve geçici klasörler hariç)..."
@@ -234,8 +237,8 @@ if (-not $yontem) {
     $LASTEXITCODE = $kod
     if ($LASTEXITCODE -ge 8) { Write-Host "  Kopyalama başarısız (robocopy kodu $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
     $yontem = $(if ($paket) { "sürüm paketi ($paketAdi)" } elseif ($kopyaKaynagi -eq $kaynak) { 'kopya (' + $kaynak + ')' } else { 'zip (GitHub)' })
-    if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 }
+if (-not $paket) { Remove-Item (Join-Path $Hedef 'PAKET.txt') -Force -ErrorAction SilentlyContinue }   # önceden paketle kurulmuş, şimdi GitHub'dan: Güncelle yeniden çalışsın
 $surum = ''
 if ($paket) { $surum = "paket $paketAdi" }
 elseif ($git -and (Test-Path (Join-Path $Hedef '.git'))) { $surum = (git -C $Hedef log -1 --format='%h - %cd' --date=format:'%d.%m.%Y %H:%M') }
@@ -244,18 +247,21 @@ else { $surum = 'kopya ' + (Get-Date -Format 'dd.MM.yyyy HH:mm') }
 Bilgi "Yöntem: $yontem | sürüm: $surum"
 YazJson (Join-Path $Hedef 'kurulum_bilgisi.json') ([ordered]@{ surum = $surum; yontem = $yontem; kaynak = $kaynak; kurulum = (Get-Date -Format 'dd.MM.yyyy HH:mm'); pc = $env:COMPUTERNAME; kullanici = $env:USERNAME })
 
-Adim "Model dosyaları" "her biri ~19 MB; ağdan 2-20 sn"
+Adim "Model dosyaları" "2-19 MB; ağdan 2-20 sn"
 $modelVar = $false
 foreach ($m in $MODELLER) {
     $k = Join-Path $kaynak $m; $h = Join-Path $Hedef $m
+    if ($kopyaKaynagi -ne $kaynak -and (Test-Path (Join-Path $kopyaKaynagi $m))) { $k = Join-Path $kopyaKaynagi $m }   # zip ile kurulum: programla gelen modeller zip'in içindedir
     if (-not (Test-Path $k) -and (Test-Path $h)) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
     if (-not (Test-Path $k)) { if ($m -eq $MODELLER[0] -and -not (Test-Path $h)) { Uyari "Ana model bu klasörde yok: $m (tam tarama çalışmaz; hızlı tarama çalışır)." }; continue }
-    if ((Test-Path $h) -and (Get-Item $h).Length -eq (Get-Item $k).Length) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
+    if ((Test-Path $h) -and (Get-Item $h).Length -eq (Get-Item $k).Length -and (Get-FileHash $h).Hash -eq (Get-FileHash $k).Hash) {   # boyutu aynı, içeriği yeni model olabilir
+        Bilgi "Hazır: $m"; $modelVar = $true; continue }
     New-Item -ItemType Directory -Force (Split-Path $h) | Out-Null
     $s = Get-Date; Copy-Item $k $h -Force
     Bilgi ("Kopyalandı: $m ({0:N1} MB, {1:N1} sn)" -f ((Get-Item $h).Length / 1MB), ((Get-Date) - $s).TotalSeconds); $modelVar = $true
 }
 if (-not $modelVar -and (Test-Path (Join-Path $Hedef $MODELLER[0]))) { $modelVar = $true }
+if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 
 Adim "Python ortamı ve paketler" "ilk kurulumda 5-20 dk (torch ~200 MB indirilir); kuruluysa 10-30 sn"
 if ($OrtamAtla) { Bilgi "Atlandı (-OrtamAtla)." }
@@ -321,9 +327,10 @@ else {
 Write-Host ""
 Write-Host ("Kurulum tamam ({0:N0} sn). Program: {1}" -f ((Get-Date) - $t0).TotalSeconds, $Hedef) -ForegroundColor Green
 if ($OrtamAtla -or $Acma -or -not $secim.ac -or -not (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'))) { Mesaj "ThermalReporter kurulumu tamamlandı.`n`nKonum: $Hedef" }
-Bilgi "Güncellemek için: programdaki Güncelle düğmesi, tools\Guncelle.cmd ya da ortak klasördeki 'ThermalReporter_Kurulum.cmd'."
+if ($paket) { Bilgi "Güncellemek için: yeni sürümün zip'ini başka bir klasöre çıkarıp içindeki 'ThermalReporter_Kurulum.cmd' dosyasını çalıştırın; ayarlar korunur." }
+else { Bilgi "Güncellemek için: programdaki Güncelle düğmesi, tools\Guncelle.cmd ya da ortak klasördeki 'ThermalReporter_Kurulum.cmd'." }
 Bilgi "Kaldırmak için: Windows Ayarlar > Uygulamalar > ThermalReporter ya da $(Join-Path $Hedef 'ThermalReporter_Kaldir.cmd')"
-if ($kaynakProgram) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
+if ($kaynakProgram -and -not $paket) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
 if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and $(if (-not $guncelle) { $secim.ac -and -not $Sessiz } else { Evet "ThermalReporter $(if ($guncelle) { 'güncellendi' } else { 'kurulumu tamamlandı' }).`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'ThermalReporter' kısayoluyla açabilirsiniz." })) {
     Start-Process (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe') -ArgumentList '-X', 'utf8', 'arayuz.py' -WorkingDirectory $Hedef
 }

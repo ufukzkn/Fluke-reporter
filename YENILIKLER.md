@@ -3,6 +3,200 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.13.3 — 28.12.2026
+- Kurulum zip'inde artık tek bir kurulum dosyası ve yanında ThermalReporter klasörü var; program zip'in çıkarıldığı yerde kurulur. Bilgisayarda eski kurulum varsa o güncellenir.
+- Kurulum dosyası zip açılmadan çalıştırılırsa ne yapılacağını söyler.
+
+## 1.13.2 — 28.12.2026
+- İki bilgisayar aynı çekimi farklı görmüşse artık her fark yakalanıyor; ortak klasördeki sonuç ikisinde de geçerli oluyor.
+- Ağ bir an kesilince ortak klasördeki sağlam sonuç artık ezilmiyor.
+- Yeni sürüme geçen bilgisayarın sonuçları öbür bilgisayarda da görünüyor.
+- Kurulum zip'i küçüldü: içinde yalnız program ve modeller var.
+
+## 1.13.1 — 28.12.2026
+- Pano sayfasında üstte kalan çekim şeridi gizlenebiliyor; seçim hatırlanır.
+- Bu bilgisayardaki analiz ortak klasördekinden farklıysa bütün farklı çekimler ortaktakiyle değiştirilir ve sayılar yenilenir (önce yalnız 20 örneğe bakılıyordu). Ortaktaki bozuk dosyalar da yenilenir.
+
+## 1.13.0 — 28.12.2026
+- Yanındaki kablo ya da bağlantı ucu cihazdan daha sıcaksa derecesi satırda, Tmax'ın altında da yazar (PDF, pano sayfası, Bulgu listesi). Seviyeler ve sayılar değişmedi.
+
+## 1.12.1 — 28.12.2026
+- "Yanlış alarm", "Pano dışı" ve elle verilen seviyeler, çekim yeni modelle yeniden analiz edilince de korunuyor; eleman aynı yerde bulunamazsa bulgu yeniden görünür. 1.9.0'dan beri eleman numarası değişince bir bölümü sessizce geçersiz kalıyordu.
+- Elemanları kamera ekranında bulunan çekimlerde: fotoğrafın üstünde okunan derece, "Termali fotoğrafta göster" ve eskiden çizilmiş "eksik eleman" kutuları artık doğru yeri gösteriyor. "Fotoğrafı göster" açıkken termal bindirme ve yeşil kenarlar kapanıyor.
+- Görsellerde kutunun rengi, tablodaki satırın seviyesiyle aynı. Acil yazan elemanın kutusu bazen sarı ya da turuncu çiziliyordu.
+- Git olmayan bilgisayarda kurulum ve güncelleme, tam taramanın modellerini de kuruyor.
+
+## 1.12.0 — 28.12.2026
+- Elle işaret raporlara henüz yansımadıysa Arşiv raporu ve pano sayfası bunu söyler. “Değişiklikleri incele” hangi çekimde ne işaretlendiğini gösterir, “Toparla” raporları yeniler.
+- Çekimler sayfasında “panoya göre grupla” filtrelerle aynı satırda.
+- PDF'te pano dışı işaretlenen yerlerin satırında “(elle işaretlendi)” yazar.
+
+## 1.11.1 — 28.12.2026
+- Panoya göre gruplanınca iki listede de “Çekim” sütunu çıkar: panoda kaç çekim var, kaçı listede. Sütuna göre sıralanabilir.
+- Pano sayfasında uzun bulgu listesi kendi kutusunda kayar; işaret düğmeleri satırın sağında.
+- Pano sayfasındaki çekim numaraları sabit: dosya sırasına göre verilir, işaret konunca değişmez. En ağır seviye, numaranın yanındaki renkte.
+
+## 1.11.0 — 28.12.2026
+- Pano sayfasında panonun bütün çekimleri alt alta; yanlış alarm, pano dışı, yansıma ve seviye işaretleri artık orada da konuyor.
+- Kaydırırken üstte kalan şerit hangi panoda ve kaçıncı çekimde olduğunuzu gösterir; önceki / sonraki panoya oradan (ya da ← → ile) geçilir.
+- Çekimler listesinde “panoya göre grupla”: bir satır bir pano, tıklayınca çekimleri alt alta açılır. Bulgu listesinde de panoya göre gruplanınca satır panoyu açar.
+- Pano dışı işaretlediğiniz sıcak yer bulgu aramalarında çıkmaz; PDF’te tek tek yazılmaz, kaç yerin sayılmadığı kısa bir satırda kalır.
+
+## 1.10.0 — 28.12.2026
+- Ayarlar'a "Hakkında" bölümü eklendi. "Sürüm kaydı"na tıklayınca bütün sürümlerde nelerin değiştiği okunuyor; internet gerekmiyor.
+
+## 1.9.2 — 28.12.2026
+- "İzle" etiketinin yazısı da "Acil" ve "Öncelikli" gibi beyaz; PDF'teki ve arşiv raporundaki başlıklar da öyle.
+- Aynı işi yapan eski adlı dosyalar kaldırıldı: "Fluke Reporter.cmd", "Fluke_Reporter_Kurulum.cmd", "Fluke_Reporter_Kaldir.cmd". Yerlerine ThermalReporter adlı olanlar var.
+
+## 1.9.1 — 28.12.2026
+- Fotoğrafın termal görüntüye doğru oturduğundan emin olunamayan çekimlerde "hizalama şüpheli" uyarısı çıkıyor. Bu çekimlerin ve konumu yaklaşık olanların bulgularında "yeri kesin değil" yazıyor; Excel'de de görünüyor. Seviyeler değişmiyor.
+- Kameranın hep aynı yerde yanlış ölçen tek noktası artık yanlış uyarı üretmiyor. Yalnız o nokta, yalnız bütün komşularından 3 °C'den fazla sıcaksa düzeltiliyor.
+- Bütün çekimler bir kez yeniden analiz edilir.
+
+## 1.9.0 — 28.12.2026
+- Cihazları tanıyan model yenilendi: yan yana duran cihazları artık tek tek buluyor. Test fotoğraflarında 100 cihazdan 94'ünü görüyor, önceki 85'ini görüyordu.
+- Tek tek seçilemeyecek kadar sıkışık sıraları ikinci, küçük bir model arıyor ve sırada yaklaşık kaç cihaz olduğunu yazıyor. Ayarlar › Üretim'den kapatılabilir.
+- Fotoğraf termal görüntüye oturmazsa cihazlar kameranın kendi ekranında aranıyor. Bulunursa o görüntü ve kutuları "yaklaşık konum" notuyla gösteriliyor.
+- Yan yana ısınan aynı tür cihazlar PDF'te ve pano sayfasında tek satırda toplanıyor; bütün numaralar ve sıcaklık aralığı yazıyor. Excel'de ve İnceleme sayfasında her cihaz ayrı satırda kalıyor.
+- Bütün çekimler bir kez yeniden analiz edilir; ilk tam tarama uzun sürer.
+
+## 1.8.15 — 28.12.2026
+- Bir elemanın yanında birkaç sıcak kablo noktası varsa aynı not art arda yazılmıyor; tek notta kaç noktada sıcak olduğu ve en yüksek sıcaklık yazıyor. Bulgular, seviyeler ve sıcaklıklar aynı.
+- Raporlar bir sonraki üretimde yenilenir, yeniden analiz gerekmez.
+
+## 1.8.14 — 28.12.2026
+- Pano içi ortamdan 28 °C ve daha sıcak olan eleman artık Öncelikli yazılıyor (önceden 30 °C). Sınırın hemen altında kaldığı için İzle görünen birkaç bulgu yükselir, listeden düşen bulgu olmaz.
+- Eşikler sayfasında kendi değerlerinizi kaydettiyseniz sizin değeriniz geçerli kalır.
+- Raporlar bir sonraki üretimde yenilenir, yeniden analiz gerekmez.
+
+## 1.8.13 — 27.12.2026
+- Elemanın kendisi Öncelikli derecede sıcakken içindeki daha serin bir nokta yüzünden İzle yazılmıyor. Isı yandaki elemandan ya da kablodan geliyorsa bulgu orada yazılı kalıyor, iki kez yazılmıyor.
+- Bulgu listesi: elemanın yanında PDF'teki dereceyle aynı derece yazıyor. "Tmax" süzgeci ve sıralama da bu dereceye bakıyor.
+- Eşikler: kondansatör ucu satırı olmayan eski bir tablo yüklenince uç, tablodaki kondansatör sınırını alıyor.
+- Raporlar bir sonraki üretimde kendiliğinden yenilenir, yeniden analiz gerekmez.
+
+## 1.8.12 — 25.12.2026
+- Bulgu listesi ve Çekimler: tam taraması olmayan çekim varsa sayısı tek satırda yazar ve düğmesi Arşiv raporu sayfasını açar. Hepsi taranmışsa satır görünmez.
+
+## 1.8.11 — 25.12.2026
+- Bulgu listesi: "Sıcak noktanın yeri" kutusundan hep boş liste getiren "Hızlı tarama noktası" seçeneği kaldırıldı. Hızlı tarama ve raporları aynı.
+
+## 1.8.10 — 25.12.2026
+- Çekimler: "Görüntü sorunu" filtresinin adı "Uyarı" oldu; seçenekleri aynı.
+- Elle koyduğunuz işaret artık her yerde "Elle işaret" adıyla geçiyor (çekim sayfası, Bulgu listesi, Notlar).
+
+## 1.8.9 — 25.12.2026
+- Bulgu listesi: "Sıcak noktanın yeri" kutusundaki "Hizalama yok" seçeneği kalktı. Aynı bulgular "Fotoğraf hizası" kutusunda "Hizalanamadı" seçenekleriyle bulunur; iki kutu aynı işi yapıyordu.
+
+## 1.8.8 — 25.12.2026
+- Bulgu listesi: "Fotoğraf hizası" ayrı bir filtre oldu. "Yaklaşık konum" artık orada; "Sıcak noktanın yeri" ile birlikte seçilebiliyor.
+- Çekimler: "Hizalama şüpheli", "Görüntü sorunu"ndan "Fotoğraf hizası"na taşındı. Bu çekimler artık "Fotoğraf ve termal örtüşüyor" seçeneğinde sayılmıyor.
+- Çekimler: "Hiç eleman tanınmadı" adı yanıltıcıydı, "Eleman sonucu yok (bulunamadı ya da fotoğraf hizalanamadı)" oldu. Getirdiği çekimler aynı.
+
+## 1.8.7 — 25.12.2026
+- Kurulum: sürüm paketi, arşivin yanındaki bir klasördeyse arşivi artık kendisi bulup öneriyor.
+
+## 1.8.6 — 25.12.2026
+- Kondansatör: seviyeyi bağlantı ucu belirlediyse notta önce uç yazıyor, gövdenin kendi derecesi ve seviyesi yanında küçük ve parantez içinde. Örnek: "Bağlantı ucu (S2): 87 °C ≥ 65 °C sınırı (gövde 58.7 °C, Öncelikli)".
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
+## 1.8.5 — 25.12.2026
+- Eşikler: "Kondansatör bağlantı ucu" ayrı satır oldu, sınırları gövdeden bağımsız değiştirilebiliyor. Başlangıç değerleri gövdeyle aynı (50 / 55 / 65 °C), yani sonuçlar değişmedi.
+- Çekimler: hizalamayla ilgili seçenekler artık yalnız "Fotoğraf hizası" kutusunda ve birden çok seçilebiliyor. Kutu üst satıra alındı. "Görüntü sorunu" kutusunda aynı seçenekler tekrarlanmıyor.
+
+## 1.8.4 — 25.12.2026
+- Kondansatör: üstteki bağlantı ucu sıcaksa bu sıcaklık artık kondansatörün kendi satırında ve kendi sınırıyla yazılıyor. Önceden "yanındaki kablo/bağlantı" diye nota düşüyor, seviye gövdenin sıcaklığına göre kalıyordu.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
+## 1.8.3 — 25.12.2026
+- PDF: hizalanamayan çekimlerin sayfasında altta boş kalan yere daha çok İzle bulgusu yazılıyor. Sayfa sayısı artmaz.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
+## 1.8.2 — 25.12.2026
+- Pano sayfası: rapor birden çok dosyaya bölünmüşse yirmi düğme yerine tür başına tek düğme var; panonun bulunduğu dosyayı açar.
+- Pano sayfası: Üretim 4 panolarında, panoyu içermeyen fabrika raporu artık gösterilmiyor.
+- Bulgular ve Çekimler: "Daha fazla" bölümü yumuşak açılıp kapanıyor.
+
+## 1.8.1 — 25.12.2026
+- Nasıl kullanılır: kaydırırken üstte kalan çubuk bulunduğunuz bölümü gösterir; oklarla ya da listeden başka bölüme geçilir.
+- "Daha fazla" düğmesi açıkken "Daha az" yazar, oku da yön değiştirir.
+- Eşikler: "uyarıyı hafiflet" seçeneğinin ne yaptığı sayfada örnekle yazıyor.
+
+## 1.8.0 — 24.12.2026
+- Ortam farkında Öncelikli sınırı 21 °C'den 30 °C'ye çıktı. Aradaki bulgular kaybolmaz, İzle olarak listelenir. Kendi eşik tablosunu kaydetmiş bilgisayarlarda o tablo geçerli kalır.
+- Bulgu listesi › Daha fazla'da Neden süzgeci: kendi sınırını aşan, yalnız ortamdan sıcak, yalnız benzerinden ya da komşusundan sıcak, ikisi birden.
+- PDF'e sığmayan İzle bulguları için yazan not, bunların daha az kritik olduğunu söylüyor.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
+## 1.7.28 — 24.12.2026
+- Grup / alan süzgecinde birden çok yer birlikte seçilebilir (ör. Üretim 3 spreyler + Üretim 4 havuzlar) ya da seçilenler hariç tutulabilir. Notlar'daki İşaret türü de çoklu oldu.
+- Seçilen her filtre ayrı etiket olarak görünür ve tek tek kaldırılır; hepsi için "Filtreleri temizle" var.
+- Bulgu listesinde "çekime göre grupla" ve "panoya göre grupla" yanında kaç çekim ve kaç pano olduğu yazar.
+- Açılır listeler programın kendi görünümünde.
+- Notlar'da tek süzgeç için duran "Daha fazla" düğmesi kalktı; Eleman türü doğrudan satırda.
+
+## 1.7.27 — 24.12.2026
+- PDF'te İzle bulguları artık sayfayı uzatmıyor. Sayfada yeri Acil ve Öncelikli bulgular belirliyor; İzle bulguları, en sıcaktan başlayarak kalan boşluğa yazılıyor. Sığmayanların sayısı altta yazıyor, hepsi programda ve üretiliyorsa Excel'de duruyor.
+- Eleman envanteri'nde Grup kutusunun yerine, öteki sayfalardaki gibi aranabilen Grup / alan kutusu geldi.
+- Eşikler sayfasında ortam ve benzer/faz farkı sınırları tablonun üstüne taşındı.
+- Eski raporlar bir kez "güncel değil" görünür; yenilemek yeniden analiz gerektirmez.
+
+## 1.7.26 — 24.12.2026
+
+- **Acil ve Öncelikli sıcak noktaların hepsi raporda görünür.** Önceden çekim başına en çok 8 sıcak nokta gösteriliyordu; artık İzle seviyesi de toplam 24'e kadar yazılır. Sığmazsa sonraki sayfaya devam eder. Raporlar yenilenince geçerli olur; yeni analiz gerekmez.
+- **Bulgu listesi, Çekimler ve Notlar'da süzgeçler sadeleşti:** en çok kullanılanlar üstte, gerisi "Daha fazla" düğmesinde. Seçtikleriniz üstte küçük etiket olarak görünür, çarpısına basınca kalkar.
+- **Grup, alan ve trafo tek kutuda** ve aranabilir. Çekimler ile Notlar'da da var.
+- Çekimler'deki elle konan işaretler (yanlış alarm, pano dışı gibi) süzgeci Notlar › İşaret türü'nde. "Görüntü sorunu" kutusuna hizalanamayan çekimler eklendi.
+
+## 1.7.25 — 24.12.2026
+
+- **Eski işaretleriniz de geçerli olur:** 1.7.17 ve öncesinde konmuş, hâlâ açık duran "yanlış alarm", "pano dışı" ve "yansıma" notları artık bulguyu sayımdan düşürür. İstemediğinizi Notlar'dan geri alabilirsiniz.
+- **Rapor klasörüne ulaşılamazken de sıra bekler.**
+- Üretim sürerken "RAPORLAR klasörüne dön" düğmesi neden çalışmadığını yazar.
+
+## 1.7.24 — 24.12.2026
+
+- **Çok sıcak noktalı çekimde işaretler karışmıyor:** adı ve sıcaklığı aynı iki nokta ayrı ayrı işaretlenir; "geri al" yalnız o satırın işaretini kaldırır.
+- **Arşive ulaşılamazken sıra bekler:** ağ ya da disk kopunca sıradaki üretimler kaybolmaz, bağlantı gelince kendiliğinden başlar.
+- **Üretim sürerken çıktı klasörü değiştirilemez** ve aynı rapor iki işte birden üretilemez; nedeni ekranda yazar.
+- **Sürdür:** hangi klasörlerle başladığı bilinmeyen bir üretim artık bütün arşivi başlatmaz, klasörleri seçmenizi ister.
+- **Toparla:** ortak rapor klasöründe öteki arşivin raporlarını taşımaz.
+
+## 1.7.23 — 24.12.2026
+
+- **Yarım kalan iş kendi arşivinde sürer:** duraklatılan ya da yarım kalan üretim, siz bu arada başka bir arşiv seçtiyseniz yanlış arşivde devam etmez; hangi arşivi seçmeniz gerektiği ekranda yazar.
+- **Rapor kopyalanırken arşiv değiştirilemez:** kopyalama bitince değiştirebilirsiniz.
+
+## 1.7.22 — 24.12.2026
+
+- **Elle işaretler hızlı raporda da güncel:** bir bulguyu işaretleyince ya da işareti geri alınca hızlı arşiv raporu da "güncel değil" görünür ve Güncelle ile yenilenir. Önceden işaret geri alınsa bile rapor eski sayıyla kalabiliyordu.
+- **Kapatılan bulgu yer tutmuyor:** bir çekimde en çok 8 sıcak nokta gösterilir; birini kapatınca sıradaki görünür. Önceden sıradaki sıcak nokta gizli kalabiliyordu.
+- **Ortak rapor klasörü:** ayrı bir rapor klasörü iki arşivle kullanıldığında bir arşivin üretimi ötekinin PDF ve Excel dosyalarını silmez.
+
+## 1.7.21 — 23.12.2026
+
+- **Arşiv değiştirme:** başka bir arşive geçince önceki arşivin raporları, analizleri ve sayıları olduğu gibi kalıyor; geri dönünce yeniden analiz gerekmiyor. Rapor üretimi sürerken arşiv değiştirilemez, nedeni ekranda yazar.
+- **Bozuk ölçüm satırı uyarısı** 155 °C'nin neden gerçek sıcaklık olmadığını açıklıyor.
+
+## 1.7.20 — 23.12.2026
+
+- **Elle işaretler artık sonucu değiştiriyor:** bir bulguyu "yanlış alarm", "pano dışı" ya da "yansıma" diye işaretleyince Acil / Öncelikli / İzle sayısından düşer. Arşiv yeniden taransa da öyle kalır; raporda not olarak yazar. Aynı çekimdeki benzer bulgular tek seferde işaretlenebilir.
+- **Seviyeyi siz verebilirsiniz:** bulgu, sıcak nokta ve eleman satırlarında "seviye ver" düğmesi.
+- **Notlar:** işaretler tek tek ya da seçilerek topluca geri alınır.
+- **Çekim sayfası:** bulgu tablosu dar pencereye de sığıyor; işaret düğmelerinin üstüne gelince ne işe yaradığı yazıyor.
+- **Görüntü sorunları daha belirgin:** her sorunun kendi simgesi var; hizalanamadı ve sıcaklık şüpheli mor, ötekiler sarı. "Pano dışı olabilir" de listede görünüyor.
+- **Yaklaşık konum:** fotoğrafı termale tam oturtulamayan çekimlerin bir bölümünde elemanlar artık yaklaşık yeriyle eşleşiyor, üstünde "yaklaşık konum" yazıyor. Daha önce analiz edilmiş çekimlerde yeniden analiz edilince geçerli olur.
+- Rapor üretiminden kalan geçici dosyalar daha çabuk temizleniyor.
+
+## 1.7.19 — 23.12.2026
+
+- Çekimler sayfasındaki "Karanlık fotoğraf" süzgeci düzeltildi: karanlık olmayan bazı çekimleri de getiriyordu.
+
+## 1.7.18 — 23.12.2026
+
+- Nasıl kullanılır sekmesi yenilendi: baştan sona beş adım, "Bir çekimi inceleyin" ve "Program arkada ne yapar" bölümleri eklendi; IS2 klasörleme ve eşik paylaşma da anlatılıyor.
+
 ## 1.7.17 — 23.12.2026
 
 - Kurulumun koyduğu kısayolun adı da ThermalReporter oldu.

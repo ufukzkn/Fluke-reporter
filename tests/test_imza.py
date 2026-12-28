@@ -102,8 +102,8 @@ class Guncel(ortak.Gecici):
         self.yaz(adlar={'liste': 'x', 'secim': 'baska'}); self.assertFalse(self.g()); self.yaz()
         (self.a / 'G/P/IR_2.IS2').write_bytes(b'2'); self.assertFalse(self.g())
 
-    def test_elle_eleman_yalniz_tam_raporu_eskitir(self):
-        with mock.patch.object(ri, '_elle_kapsam', return_value={'sha': 'anahtar'}):
+    def test_elle_isaret_raporu_eskitir(self):
+        with mock.patch.object(ri, '_elle_kapsam', side_effect=lambda kok, y, hizli=False: {} if hizli else {'sha': 'anahtar'}):   # yalnız eleman ekleme notu: hızlı taramaya girmez
             self.assertTrue(self.g())
             self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a)); self.assertFalse(self.g('A_v12_tum'))
             self.yaz(imza=ri.imza(self.y, 'A_v12_tum', self.a), elle={'sha': 'anahtar'}); self.assertTrue(self.g('A_v12_tum'))
@@ -157,6 +157,36 @@ class Klasor(ortak.Gecici):
         self.assertEqual(ri.klasor_sec('R', [r'D:\yerel\G\1'], r'D:\yerel').name[:3], 'R (')
         self.rapor('E', {}); self.assertEqual(ri.klasor_sec('E', B), self.out / 'E')   # kaynak kaydı olmayan eski rapor
 
+    def arsiv(self, ad, **dosya):
+        k = self.t / ad
+        for y, v in dosya.items():
+            f = k / 'G' / '1' / f'{y}.IS2'; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(v)
+        return k
+
+    def uret(self, ad, k, shots=True):
+        """Seçilen klasöre bu arşivin raporunu yazar; klasörün adını döndürür."""
+        d = ri.klasor_sec(ad, [str(k / 'G/1')], k); self.rapor(d.name, {'kaynak_yollar': [str(k / 'G/1')], 'kok': str(k)}); f = d / 'rapor.json'; r = json.loads(f.read_text(encoding='utf-8'))
+        r['shots'] = [{'source': x.relative_to(k).as_posix(), 'sha': hashlib.sha256(x.read_bytes()).hexdigest()} for x in sorted(k.rglob('*.IS2'))]
+        f.write_text(json.dumps(r if shots else {'meta': r['meta']}), encoding='utf-8'); return d.name
+
+    def test_baska_arsivin_raporu_ezilmez(self):
+        """23.12.2026: B arşivinde aynı panonun tekli raporu A'nınkini siliyordu; yol ve dosya adları iki arşivde aynı."""
+        a, b = self.arsiv('arsiv_a', a=b'1', b=b'2'), self.arsiv('arsiv_b', a=b'3', b=b'4'); self.assertEqual(self.uret('R', a), 'R'); y = self.uret('R', b); self.assertRegex(y, r'^R \([0-9a-f]{6}\)$')
+        self.assertEqual((self.uret('R', a), self.uret('R', b), self.uret('R', a)), ('R', y, 'R')); self.assertEqual({d.name for d in self.out.glob('R*')}, {'R', y})
+        c = self.arsiv('2028', z=b'5'); self.assertNotIn(self.uret('R', c), ('R', y))   # dosya adları da başka
+
+    def test_ayni_arsiv_baska_yoldan(self):
+        """Arşivi tanıtan yolu ya da adı değil içeriği: C:\\, eşlenmiş sürücü ve \\\\sunucu aynı rapora gider, ikinci yılın raporunda da."""
+        a, b = self.arsiv('arsiv_a', a=b'1', b=b'2'), self.arsiv('arsiv_b', a=b'3', b=b'4'); self.uret('R', a); y = self.uret('R', b)
+        a2, b2 = self.arsiv('sunucu/pay', a=b'1', b=b'2'), self.arsiv('sunucu/arsiv_b', a=b'3', b=b'4'); self.assertEqual((self.uret('R', a2), self.uret('R', b2)), ('R', y)); self.assertEqual(len(list(self.out.glob('R*'))), 2)
+        c = self.arsiv('baska/arsiv_a', a=b'degisti', b=b'2', c=b'yeni'); self.assertEqual(ri.klasor_sec('R', [str(c / 'G/1')], c), self.out / 'R')   # arşive çekim eklendi, biri değişti: yine aynı arşiv
+
+    def test_cekim_kaydi_olmayan_eski_rapor(self):
+        a, b = self.arsiv('arsiv_a', a=b'1'), self.arsiv('arsiv_b', a=b'3'); self.uret('R', a, shots=False); self.assertEqual(ri.klasor_sec('R', [str(b / 'G/1')], b), self.out / 'R')
+
+    def test_tek_arsivde_dosya_okunmaz(self):
+        a = self.arsiv('arsiv_a', a=b'1'); self.uret('R', a); self.yama(ri.pathlib.Path, 'read_bytes', mock.Mock(side_effect=AssertionError)); self.assertEqual(ri.klasor_sec('R', [str(a / 'G/1')], a), self.out / 'R')
+
     def test_yarim_kalan_klasor(self):
         a = self.t / 'a'; self.rapor('Y', kaynaklar=['G/1']); self.assertEqual(ri.klasor_sec('Y', [str(a / 'G/1')], a), self.out / 'Y')
         self.assertNotEqual(ri.klasor_sec('Y', [str(a / 'G/2')], a), self.out / 'Y')
@@ -196,6 +226,55 @@ class OrtakAnalizTest(ortak.Gecici):
         (d / 'yarim.json').write_text('{"surum"'); (d / 'eski.json').write_text(json.dumps({**self.AN, 'surum': 'a0'}))
         self.assertIsNone(o.oku('yarim', 'a1|M')); self.assertIsNone(o.oku('eski', 'a1|M')); o.yaz('x', 'a1|M', {'surum': 'a1'}); o.bekle(); self.assertFalse((d / 'x.json').exists())
 
+    def test_bozuk_dosya_yenilenir(self):   # ortakta yarım kalmış dosya: yeniden hesaplanan sonuç üzerine yazılır, bir dahaki bilgisayar bunu kullanır
+        o = ri.OrtakAnaliz(self.t / 'o'); d = o.klasor('a1|M'); d.mkdir(parents=True); (d / 's.json').write_text('{"surum"')
+        self.assertIsNone(o.oku('s', 'a1|M')); o.yaz('s', 'a1|M', {**self.AN, 'k': 7}); o.bekle(); self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('s', 'a1|M')['k'], 7)
+
+    def test_gecici_ag_hatasi_ortagi_ezdirmez(self):   # okunamayan dosya bozuk değildir; bozuksa da onu önce onaran bilgisayarınki kalır
+        A, B = (ri.OrtakAnaliz(self.t / 'o') for _ in 'ab'); k = 'a1|M'; A.yaz('s', k, {**self.AN, 'k': 1}); A.bekle(); B._listele(k, None); asil = pathlib.Path.read_text
+        with mock.patch.object(pathlib.Path, 'read_text', lambda p, *a, **kw: (_ for _ in ()).throw(PermissionError()) if p.name == 's.json' else asil(p, *a, **kw)):
+            self.assertIsNone(B.oku('s', k)); B.onden_oku(['s'], k)
+        self.assertIsNone(B.oku('s', k)); B.yaz('s', k, {**self.AN, 'k': 2}); B.bekle(); self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('s', k)['k'], 1)
+        (A.klasor(k) / 'b.json').write_text('{'); L = [ri.OrtakAnaliz(self.t / 'o') for _ in 'ab']; [o.oku('b', k) for o in L]
+        for n, o in enumerate(L):
+            o.yaz('b', k, {**self.AN, 'k': n}); o.bekle()
+        self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('b', k)['k'], 0)
+
+    def test_yereldeki_saglam_sonuc_bozugu_onarir(self):
+        i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / 'o'); k = 'a1|M'; d = o.klasor(k); d.mkdir(parents=True); (d / 's.json').write_text('{')
+        i.put_analysis('s', k, {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}, ortaga=False)
+        with mock.patch.object(ri, 'ortak_analiz', lambda: o):
+            self.assertTrue(i.analysis('s', k)); o.bekle()
+        self.assertTrue(o._dosya_oku(k, 's')[0])
+
+    def test_ayni_boyda_fark(self):
+        """Bir rakamı farklı sonuç dosyanın boyunu değiştirmez; yine de hepsi yakalanır. Kıyaslanan çift bir daha okunmaz."""
+        an = {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}; i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / 'o'); k = 'a1|M'; S = [f'{n:02d}cd' for n in range(60)]
+        for s in S:
+            i.put_analysis(s, k, {**an, 'k': 62.5}, ortaga=False); o.yaz(s, k, {**an, 'k': 63.1})
+        o.bekle(); ri.OrtakAnaliz(self.t / 'o').hazirla(k, i); self.assertEqual({i.load_analysis(s)['k'] for s in S}, {63.1})
+        y = ri.OrtakAnaliz(self.t / 'o')
+        with mock.patch.object(y, '_dosya_oku', wraps=y._dosya_oku) as m:
+            y.hazirla(k, i); self.assertEqual(m.call_count, 0); i.put_analysis(S[3], k, {**an, 'k': 60.0}, ortaga=False); y.liste.clear(); y.hazirla(k, i); self.assertEqual((m.call_count, i.load_analysis(S[3])['k']), (1, 63.1))
+
+    def test_surum_degisince_oteki_bilgisayarin_analizi(self):   # Bulgular, yeni sürümle öteki bilgisayarda yapılmış analizi eski yerel sonucun yerine alır
+        import ortak_kayit
+        an = {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}; i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / '_sistem' / 'analiz_ortak'); s = 'a' * 64
+        i.put_analysis(s, 'a0|M', {**an, 'surum': 'a0'}, ortaga=False); o.yaz(s, 'a1|M', an); o.bekle(); al = lambda: ortak_kayit.analizleri_al(i, self.t / '_sistem', 'a1', {s}, lambda s, a: [])  # noqa: E731
+        self.assertEqual((al(), al(), i.load_analysis(s)['surum']), (1, 0, 'a1'))
+
+    def test_yerel_ortaktan_farkliysa(self):
+        """Aynı model ve sürümle iki bilgisayar farklı sonuç bulmuşsa (ekran kartı / işlemci) ortaktaki geçerli; hepsi yakalanır, sayılar
+        yenilenir. Başka modelle yapılmış yerel sonuç eskidir: ortaktan okunur."""
+        an = {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}; i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / 'o'); k = 'a1|M'
+        S = [f'{n:02d}ab' for n in range(60)]
+        for s in S:
+            i.put_analysis(s, k, {**an, 'k': 10}, ortaga=False); o.yaz(s, k, {**an, 'k': 10 if s != S[7] else 12345})
+        i.put_analysis('eski', 'a0|M', an, ortaga=False); o.yaz('eski', k, {**an, 'k': 5}); o.bekle()
+        f = ri.OUT / '_olcum_imza.txt'; f.write_text('x'); y = ri.OrtakAnaliz(self.t / 'o'); y.hazirla(k, i)
+        self.assertEqual((i.load_analysis(S[7])['k'], i.load_analysis(S[8])['k'], f.exists()), (12345, 10, False))
+        y.onden_oku([*S, 'eski'], k, i); self.assertEqual([s for s, _ in y._onden], ['eski'])
+
     def test_yazilamazsa_kapanir(self):
         (self.t / 'dosya').write_text('x'); o = ri.OrtakAnaliz(self.t / 'dosya')   # klasör olamaz: her yazma hata
         for i in range(6):
@@ -231,10 +310,10 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a8-2026-12-19|r9-2026-12-22'
-ESIK_DOSYASI = 'a3fbf9398687'
+SURUM = b'a10-2026-12-28|r21-2026-12-28'
+ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
-MODEL = ['hizli', 'hizli', 'A_v12_tum', 'A_v12_tum+A_v13L+A_v15']
+MODEL = ['hizli', 'hizli', 'T_tam+sira', 'A_v12_tum+A_v13L+A_v15']
 TOPLU = ('258cd0fc4405b04926e1', ('523c29819af07e65454e', 3), '084a39caa1e127f7')
 
 if __name__ == '__main__':

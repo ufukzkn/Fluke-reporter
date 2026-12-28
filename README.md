@@ -27,7 +27,7 @@ cd Fluke-reporter
 
 **Sonra programı açmak için:** `Fluke-reporter` klasöründeki **ThermalReporter** kısayoluna çift tıkla. Kurulum sırasında "Masaüstüne de kısayol konsun mu?" sorusuna E dersen masaüstünde de olur. `Arayuz.cmd` de aynı şeyi açar. Bundan sonra her şey uygulamanın içinden yapılır; başka bir dosya çalıştırmak gerekmez.
 
-İlk açılışta: **Ayarlar** sekmesinden 2026 görüntü klasörünü seç, sonra **Toplu rapor** sekmesinden **Üret**'e bas.
+İlk açılışta: **Ayarlar** sekmesinden 2026 görüntü klasörünü seç, sonra **Arşiv raporu** sekmesinden **Üret**'e bas.
 
 
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
@@ -48,7 +48,7 @@ cd Fluke-reporter
 
 > Ek not: Git "detected dubious ownership" derse, hata mesajının sonundaki `git config --global --add safe.directory …` komutunu bir kez çalıştırıp tekrar dene.
 
-Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
+Tam taramanın modelleri depoda gelir: ana model `T_tam` (19 MB), sıra modeli `S_tam_n640` ve kamera ekranı modeli `X_duz_n` (5,5'er MB), sıra sayacı `models/sira_sayac.pt` (1,6 MB). `A_v12_tum`, 1.8.15'e kadarki modeldir. Diğer modeller Git dışındadır.
 
 ## Klasör başına raporlar (normal kullanım)
 
@@ -58,7 +58,7 @@ Program klasör adlarını bilmek zorunda değildir; seçilen klasörün ağacı
 - IS2 dışındaki dosyalar ve IS2'siz klasörler yok sayılır. Seçilen klasörün dışı okunmaz.
 - Klasörde `01-PANO LİSTELERİ` (pano kodu → pano adı Excel'leri) varsa raporlarda pano adları oradan alınır; yoksa panolar klasör adıyla anılır.
 
-Uygulamada **Toplu rapor** sekmesi: arşivdeki her alan klasörü için ayrı PDF (istenirse Excel de) üretir, arşivin `RAPORLAR\Hızlı tarama` ve `RAPORLAR\Tam tarama` klasörlerine aynı klasör yapısıyla yazar. 15 MB'ı aşan rapor (e-postaya sığsın diye) pano sınırından bölümlere ayrılır; yalnız değişen klasörler yeniden üretilir; durdurulan iş kaldığı yerden sürer. Birden çok klasör aynı anda işlenir (çekirdek sayısına göre: 16 iş parçacığında 4, 8'de 2).
+Uygulamada **Arşiv raporu** sekmesi: arşivdeki her alan klasörü için ayrı PDF (istenirse Excel de) üretir, arşivin `RAPORLAR\Hızlı tarama` ve `RAPORLAR\Tam tarama` klasörlerine aynı klasör yapısıyla yazar. 15 MB'ı aşan rapor (e-postaya sığsın diye) pano sınırından bölümlere ayrılır; yalnız değişen klasörler yeniden üretilir; durdurulan iş kaldığı yerden sürer. Birden çok klasör aynı anda işlenir (çekirdek sayısına göre: 16 iş parçacığında 4, 8'de 2).
 
 - **Hızlı tarama:** model yok, yalnız işlemci; sıcak noktaları bulur.
 - **Tam tarama (modelli):** eleman tanıma modeli ve fotoğraf hizalamasıyla; ekran kartı varsa onu kullanır.

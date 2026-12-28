@@ -75,6 +75,15 @@ def yenilikler(metin, sonra=None, en_cok=None):
     return out[:en_cok] if en_cok else out
 
 
+def hakkinda():
+    """Ayarlar › Hakkında: kurulu sürüm ve bütün sürümlerin kaydı (yerel dosyadan; git ya da internet gerekmez)."""
+    try:
+        kayit = yenilikler((ROOT / 'YENILIKLER.md').read_text(encoding='utf-8'))
+    except OSError:
+        kayit = []
+    return {'numara': surum_no(), 'surumler': kayit}
+
+
 def program_surumu():
     """Bu kurulumun sürümü: git varsa son commit (kısa kimlik · tarih), yoksa kurulum bilgisinden (sihirbazın yazdığı)."""
     try:
@@ -96,7 +105,7 @@ KURULUM_ACILIS = time.time()
 def kisayol_duzelt(masaustu='', programlar='', kayit='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FlukeReporter'):
     """Programın adı ThermalReporter oldu (1.5.2). Bu kuruluma ait eski adlı masaüstü / Başlat menüsü kısayolları yeni adla
     yeniden yazılır, Windows Uygulamalar listesindeki ad da değişir. Başka kurulumun kısayoluna dokunulmaz; yeni kısayol
-    yazılamazsa eskisi kalır ("Fluke Reporter.cmd" duruyor, çalışmaya devam eder). Bir kez çalışır."""
+    yazılamazsa eskisi kalır. Bir kez çalışır."""
     if os.name != 'nt' or not (ROOT / 'ThermalReporter.cmd').exists() or \
             (ayar_oku().get('kisayol_ad') == str(ROOT) and not (ROOT / 'Fluke Reporter.lnk').exists()):   # eski sürümün Kur.ps1'i eski adla koyuyordu
         return
@@ -180,7 +189,7 @@ def guncelleme_durum(getir):
     import shutil
     if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
         p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
-        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca ortak klasördeki yeni paketin içindeki '
+        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca zip dosyasını bir klasöre çıkarıp içindeki '
                          '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:

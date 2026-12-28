@@ -38,6 +38,28 @@ def paylas(idx, sis, pc, yollar):
     return True
 
 
+def kenara_al(idx):
+    """Arşiv değişiyor: eskisinin dosya kaydı silinmez, dosya_diger'e geçer. dosya yalnız seçili arşivi tutar; Özet, bulgular, çekim
+    listesi ve envanter onu sayar. İki arşivde aynı göreli yollar olabilir, bir arada durursa birbirini ezer."""
+    with idx.db.islem():
+        idx.db.execute(f"REPLACE INTO dosya_diger SELECT {','.join(ALAN)} FROM dosya"); idx.db.execute('DELETE FROM dosya')
+    _ONCEKI.clear()
+
+
+def geri_al(idx, yerel):
+    """Seçili arşivde olup kaydı eksik çekimlerden daha önce okunmuş olanları kenardan getirir. Arşivin adına ya da yoluna değil
+    göreli yol + boyut + değişme zamanına bakar: aynı arşiv C:\\ ile de \\\\sunucu ile de açılsa kaydı bulunur."""
+    ekle = []
+    for r in idx.q('SELECT * FROM dosya_diger') if yerel else ():
+        b = yerel.get(r['yol'])
+        if b and r['boyut'] == b[0] and abs(r['mtime'] - b[1]) <= 2:
+            ekle.append(tuple({**r, 'mtime': b[1]}[k] for k in ALAN))
+    if ekle:
+        with idx.db.islem():
+            idx.db.executemany(f"REPLACE INTO dosya({','.join(ALAN)}) VALUES({','.join('?' * len(ALAN))})", ekle)
+    return len(ekle)
+
+
 def dosyalari_al(idx, sis, pc, yerel):
     """Bu bilgisayarın hiç okumadığı çekimlerin kaydını öteki bilgisayarların listelerinden alır.
     yerel: {arşive göre yol: (boyut, zaman)}. Alınan satır sayısı."""
@@ -69,9 +91,9 @@ def dosyalari_al(idx, sis, pc, yerel):
 
 
 def analizleri_al(idx, sis, surum, shalar, isle, dur=lambda: False):
-    """Bu bilgisayarda olmayan tam analizleri ortak klasörden alır. isle(sha, analiz) → ölçüm satırları. Alınan çekim sayısı."""
+    """Bu bilgisayarda olmayan (ya da eski analiz sürümüyle duran) tam analizleri ortak klasörden alır. isle(sha, analiz) → ölçüm satırları. Alınan çekim sayısı."""
     kok = pathlib.Path(sis) / 'analiz_ortak'
-    var = {r['sha'] for r in idx.q('SELECT sha FROM analiz')}; eksik = {s for s in shalar if s and s not in var}
+    var = {r['sha'] for r in idx.q('SELECT sha, anahtar FROM analiz') if r['anahtar'].split('|')[0] == surum}; eksik = {s for s in shalar if s and s not in var}
     if not eksik or not kok.is_dir():
         return 0
     depo = []

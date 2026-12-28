@@ -2,7 +2,7 @@
 
 Kurgu ("bir kez analiz et, çok kez raporla"):
   - dosya   : arşivdeki her IS2 → (boyut, değişme zamanı) ile tanınır; SHA-256, pano kimliği/adı, tarih.
-              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama).
+              Boyut ve zaman değişmediyse dosya yeniden okunmaz (artımlı tarama). Yalnız seçili arşiv; ötekiler dosya_diger'de.
   - analiz  : SHA başına bir analiz (model + analiz sürümüyle). Ayrıntılar ve temel görseller önbellek klasöründe:
               ciktilar/onbellek/<sha[:2]>/<sha>/{analiz.json, v.jpg (görünür), k.jpg (kamera ekranı), t.jpg (termal)}.
               Aynı bayttaki "(2)" kopyalar aynı SHA'yı paylaşır, bir kez analiz edilir.
@@ -20,6 +20,7 @@ import pathlib
 import threading
 import platform
 import random
+import re
 import sqlite3
 import time
 
@@ -47,11 +48,30 @@ OUT = pathlib.Path(_yerel) if _yerel else (
     pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'FlukeReporter' / 'ciktilar' if _ag_yolu(ROOT) else ROOT / 'ciktilar')
 # Sürümler: rapor ve toplu imzaları kodun kendisini değil bunları içerir; böylece programın her güncellemesi bütün
 # raporları "eskimiş" saymaz (15.12.2026'ya dek fluke_rapor.py'nin baytları imzadaydı: her güncellemede tüm arşiv yeniden).
+# Tam taramada kullanılan modeller: adları yalnız burada yazar. Dosyaları depoda gelir.
+ANA_MODEL = 'T_tam'            # fotoğrafta her cihazı tek tek bulur
+SIRA_MODELI = 'S_tam_n640'     # ana modelin boş bıraktığı yerdeki sıkışık sıralar (Ayarlar › Sıkışık sıraları da ara)
+EKRAN_MODELI = 'X_duz_n'       # yalnız fotoğraf termale oturmadığında: cihazları kameranın kendi ekranında bulur
+UCLU = ('A_v12_tum', 'A_v13L', 'A_v15')   # "3 model birleşik": 1.8.15'e kadarki model ve yalnız eğitim makinesindeki iki model
+
+
+def model_yolu(ad):
+    return f'models/runs/{ad}/weights/' + ('best.pt' if ad in UCLU else 'last.pt')
+
+
+MODEL_DOSYALARI = [*map(model_yolu, (ANA_MODEL, SIRA_MODELI, EKRAN_MODELI)), 'models/sira_sayac.pt']   # programla birlikte gelenler
+
+
+def model_anahtari(hizli=False, ensemble=False, sira=True):
+    """Rapor ve analiz anahtarındaki model bölümü (fluke_rapor.main ve arayüz aynı metni kullanır)."""
+    return 'hizli' if hizli else '+'.join(UCLU) if ensemble else ANA_MODEL + ('+sira' if sira else '')
+
+
 # ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
-ANALIZ_SURUM = 'a8-2026-12-19'   # a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r9-2026-12-22'   # r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+ANALIZ_SURUM = 'a10-2026-12-28'   # a10: kameranın bilinen bozuk pikseli onarılır; a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+RAPOR_SURUM = 'r21-2026-12-28'   # r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -151,7 +171,14 @@ def esik_yukle():
     for k, v in (U.get('siniflar') or {}).items():
         if k in E['siniflar']:
             E['siniflar'][k].update({x: v[x] for x in ('mutlak', 'ortam') if x in v})
+    uc_tamamla(E['siniflar'], U.get('siniflar') or {})
     return E
+
+
+def uc_tamamla(hedef, kayit):
+    """1.8.5'ten önceki eşik kaydında kondansatör ucunun satırı yok; uç, gövdenin sınırıyla değerlendiriliyordu."""
+    if 'capacitor' in kayit and 'capacitor_ucu' in hedef and 'capacitor_ucu' not in kayit:
+        hedef['capacitor_ucu'] = {**hedef['capacitor_ucu'], **{x: kayit['capacitor'][x] for x in ('mutlak', 'ortam') if x in kayit['capacitor']}}
 
 
 def esik_saglam():
@@ -278,17 +305,59 @@ def konum_adi(items):
     return dosya_guvenli(base + (f' - {next(iter(ps))[1]}' if len(ps) == 1 else f' - {len(ps)} pano'))
 
 
+def bozuk_not(n):
+    return (f'Kamera kaydında bozuk sensör verisi var: görüntünün {n} satırına sıcaklık yerine anlamsız sayı yazılmış. Kamera ekranında bu satır '
+            '-30 ya da 155 °C görünebilir; bu gerçek bir sıcaklık değil, kameranın gösterebildiği en düşük ve en yüksek değerdir. Program o satırı '
+            'yanındaki satırın değerleriyle doldurdu: burada imleçle gezince 155 °C görmezsiniz. Görüntünün geri kalanı sağlam.')
+
+
+def bozuk_yenile(notlar):
+    """Eski analiz kaydındaki "imkânsız 155 °C" sözü yanıltıyordu: not, analiz tekrarlanmadan güncel metniyle gösterilir."""
+    return [bozuk_not((re.search(r'(\d+) satır', n) or [0, 1])[1]) if n.startswith('Kamera kaydında bozuk sensör verisi') else n for n in notlar]
+
+
+def _ayni_arsiv(r, kok):
+    """rapor.json bu arşivden mi üretilmiş? Yol ve ad yetmez: aynı arşiv C:\\ ile de \\\\sunucu ile de açılır, başka arşivde de aynı
+    klasör ve dosya adları vardır. Yol farklıysa rapordaki çekimlerin içeriğine bakılır; tutan ilk çekimde durur, en çok 3 dosya okur."""
+    import hashlib
+    if os.path.normcase(str(r['meta']['kok'])) == os.path.normcase(str(kok)):
+        return True
+    okunan, baska = 0, False
+    for s in r.get('shots') or []:
+        if not s.get('sha') or not s.get('source'):
+            continue
+        try:
+            if hashlib.sha256((pathlib.Path(kok) / s['source']).read_bytes()).hexdigest() == s['sha']:
+                return True
+        except FileNotFoundError:
+            baska = True; continue
+        except OSError:   # okunamadı: karar verilemez, eski davranış
+            return True
+        okunan += 1; baska = True
+        if okunan == 3:
+            break
+    return not baska   # çekim kaydı olmayan rapor: eski davranış
+
+
 def klasor_sec(ad, yollar, kok=None, mesgul=()):
-    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan üretilmiş bir rapor varsa
+    """Rapor klasörü: ciktilar/<konum adı>. Aynı adda ama başka kaynaklardan ya da başka arşivden üretilmiş bir rapor varsa
     ada seçimin kısa özeti eklenir (aynı seçim hep aynı klasöre gider, böylece güncel rapor yeniden kullanılır)."""
+    import glob
     import hashlib
     d = OUT / ad
     ozet = OUT / f"{ad} ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
     if ad in mesgul:   # bu adı başka seçimin süren ya da yarım işi kullanıyor (rapor.json henüz/artık yok)
         return ozet
+
+    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
+        k = pathlib.Path(k) if k else None
+        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
+
+    def ayni(r):
+        m = r['meta']; eski = set(m.get('kaynak_yollar') or [])
+        return eski == set(yollar) or bool(kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok) and _ayni_arsiv(r, kok))
     try:
-        m = json.loads((d / 'rapor.json').read_text(encoding='utf-8'))['meta']
-        eski = set(m.get('kaynak_yollar') or [])
+        r = json.loads((d / 'rapor.json').read_text(encoding='utf-8')); eski = r['meta'].get('kaynak_yollar')
     except Exception:  # noqa: BLE001
         try:   # rapor.json yok (üretim sürüyor, yarıda kaldı ya da iptal edildi): klasörün seçimi kaynaklar.txt'de (arşive göre göreli)
             ky = [x for x in (d / 'kaynaklar.txt').read_text(encoding='utf-8').splitlines() if x.strip()]
@@ -297,12 +366,13 @@ def klasor_sec(ad, yollar, kok=None, mesgul=()):
         if not kok or {str((pathlib.Path(kok) / x).resolve()) for x in ky} == {str(pathlib.Path(y).resolve()) for y in yollar}:
             return d
         return ozet
-
-    def gore(ys, k):   # arşive göre göreli: ağdaki arşivden ya da yerel kopyasından seçilen aynı klasörler eşit sayılır
-        k = pathlib.Path(k) if k else None
-        return {pathlib.Path(y).relative_to(k).as_posix() if k and pathlib.Path(y).is_relative_to(k) else str(y) for y in ys}
-    if not eski or eski == set(yollar) or (kok and m.get('kok') and gore(eski, m['kok']) == gore(yollar, kok)):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
+    if not eski or ayni(r):   # kaynak yolu kaydı olmayan eski rapor: aynı ad, aynı klasör (üzerine yazılır)
         return d
+    if not ozet.exists():   # özet tam yoldan: aynı arşiv başka yoldan açıldıysa ekli rapor başka özetle duruyor olabilir
+        for x in sorted(OUT.glob(glob.escape(ad) + ' (??????)')):
+            with contextlib.suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
+                if x.name not in mesgul and ayni(json.loads((x / 'rapor.json').read_text(encoding='utf-8'))):
+                    return x
     return ozet
 
 
@@ -326,7 +396,7 @@ def guncel_mi(out, yollar, model_anahtari, excel=True, pdf=True, kok=None):
         return False
     return (not pdf or rapor_dosya(out, '.pdf').exists()) and (not excel or rapor_dosya(out, '.xlsx').exists()) \
         and m.get('imza') == imza(yollar, model_anahtari, pathlib.Path(kok) if kok else None) \
-        and (model_anahtari.startswith('hizli') or (m.get('elle') or {}) == _elle_kapsam(kok, yollar)) \
+        and (m.get('elle') or {}) == _elle_kapsam(kok, yollar, model_anahtari.startswith('hizli')) \
         and _adlar_ayni(m.get('adlar'), kok, yollar)
 
 
@@ -339,15 +409,17 @@ def _adlar_ayni(eski, kok, yollar):
     return e.get('secim', '') == y['secim'] and ('liste' not in e or not y['liste'] or e['liste'] == y['liste'])   # boş: üretilirken liste okunamamıştı, adlar eksik olabilir
 
 
-def _elle_kapsam(kok, yollar):
+def _elle_kapsam(kok, yollar, hizli=False):
     import elle   # elle, bu modülü içe aktarır (döngü olmasın diye burada)
-    return elle.kapsam(kok, yollar)
+    return elle.kapsam(kok, yollar, hizli)
 
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS dosya(yol TEXT PRIMARY KEY, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
     ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT);
 CREATE INDEX IF NOT EXISTS dosya_sha ON dosya(sha);
+CREATE TABLE IF NOT EXISTS dosya_diger(yol TEXT, boyut INT, mtime REAL, sha TEXT, grup TEXT, alan TEXT, pano TEXT,
+    ad TEXT, tarih TEXT, kimlik TEXT, eslesme TEXT, okuma_notu TEXT, PRIMARY KEY(yol, boyut, mtime));
 CREATE TABLE IF NOT EXISTS analiz(sha TEXT PRIMARY KEY, anahtar TEXT, olusma TEXT, hiza TEXT, supheli INT, tmin REAL, tmax REAL,
     eleman INT, notlar TEXT);
 CREATE TABLE IF NOT EXISTS olcum(sha TEXT, no INT, tur TEXT, eleman TEXT, tmax REAL, dt REAL, sev TEXT, aciklama TEXT);
@@ -444,10 +516,10 @@ class OrtakAnaliz:
     ilk yazılan kalır (üzerine yazılmaz): iki bilgisayar aynı çekim için farklı sonuç (ör. GPU/CPU küçük farkı) kullanmaz.
     Ağa her çekimde sorulmaz: anahtar klasörü süreç başına bir kez listelenir. Ağ yoksa ya da bir yazma başarısız olursa
     o süreç için kapanır (yerel önbellek aynen çalışır)."""
-    ORNEK = 20   # her listelemede yerel ve ortak kopyası olan bu kadar çekim karşılaştırılır
 
     def __init__(self, kok):
         self.kok = pathlib.Path(kok); self.liste = {}; self.kapali = False
+        self._bozuk = set()   # okunamayan ortak dosyalar: yeni sonuç üzerine yazılır
         self._onden = {}; self._hav = None; self._isler = []; self._klasor_var = set()
         import threading
         self._kilit = threading.Lock()
@@ -476,17 +548,13 @@ class OrtakAnaliz:
         """Yerelde olmayan ama ortakta bulunan çekimleri paralel okur (sonra oku() bellekten verir)."""
         if self.kapali:
             return
-        var = self._listele(key, idx); iste = [s for s in shas if s in var and (s, key) not in self._onden]
+        var = self._listele(key, idx); bende = idx.anahtarli(key) if idx is not None else set()
+        iste = [s for s in shas if s in var and s not in bende and (s, key) not in self._onden]
         if not iste:
             return
 
-        def oku1(sha):
-            try:
-                return sha, json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                return sha, None
-        for sha, an in self._havuz().map(oku1, iste):
-            self._onden[(sha, key)] = an
+        for sha, x in zip(iste, self._havuz().map(lambda s: self._dosya_oku(key, s), iste)):
+            self._onden[(sha, key)] = x
 
     def klasor(self, key):
         import hashlib
@@ -495,33 +563,73 @@ class OrtakAnaliz:
     def _listele(self, key, idx):
         if key in self.liste:
             return self.liste[key]
-        d = self.klasor(key); ad = set()
+        d = self.klasor(key); ad = {}
         try:
             if d.is_dir():
-                ad = {e.name[:-5] for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}
+                ad = {e.name[:-5]: ((st := e.stat()).st_size, st.st_mtime_ns) for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}   # Windows'ta boyut ve zaman listeyle gelir, dosya başına ağ isteği yok
         except OSError as ex:
             self.kapali = True; _kayit(f'ORTAK ANALİZ okunamadı, bu süreçte kapalı: {ex}')
-        self.liste[key] = ad
+        self.liste[key] = set(ad)
         if ad and idx is not None:
             self._karsilastir(key, ad, idx)
-        return ad
+        return self.liste[key]
 
     def _karsilastir(self, key, ad, idx):
-        """Güvence: yerelde de bulunan rastgele ORNEK çekimin yerel ve ortak sonucu aynı mı. Farklıysa ortak olan geçerli."""
-        hizli = key.endswith('|hizli'); dosya = 'analiz_hizli.json' if hizli else 'analiz.json'
-        aday = [s for s in random.sample(sorted(ad), min(len(ad), 400)) if (cache_dir(s) / dosya).exists()][:self.ORNEK]
-        fark = 0
-        for sha in aday:
+        """Yerelde de bulunan çekimlerin yerel ve ortak sonucu aynı mı? Farklıysa ortak olan geçerli: iki bilgisayar aynı çekime farklı
+        sonuç göstermez. Her çift bir kez okunur, sonra yalnız dosyalarından biri değişince: içerik farkı boyu değiştirmeyebilir
+        (62.5 / 63.1), boya bakmak yetmiyordu (28.12.2026). Kıyaslananlar: OUT/_ortak_kiyas.json {anahtar: {sha: damga}}."""
+        hizli = key.endswith('|hizli'); dosya = 'analiz_hizli.json' if hizli else 'analiz.json'; kf = OUT / '_ortak_kiyas.json'
+
+        def oku(f):
             try:
-                yerel = json.loads((cache_dir(sha) / dosya).read_text(encoding='utf-8'))
-                ortak = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                continue
-            if yerel != ortak and self.gecerli(ortak, key):
-                fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False)
-        if aday:
-            _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(aday)} çekim, {fark} farklı'
+                return json_oku(f)
+            except OSError:   # o an başka süreç yazıyor
+                return None
+        eski = (oku(kf) or {}).get(key, {}); bak = {}; fark = 0
+
+        def damga(sha):
+            try:
+                st = (cache_dir(sha) / dosya).stat(); return f'{st.st_size} {st.st_mtime_ns} {ad[sha][0]} {ad[sha][1]}'
+            except OSError:
+                return None
+        for sha in sorted(idx.anahtarli(key) & set(ad)):
+            if (d := damga(sha)) and eski.get(sha) != d:
+                bak[sha] = d
+
+        def ikisi(sha):
+            return sha, oku(cache_dir(sha) / dosya), *self._dosya_oku(key, sha)
+        for sha, yerel, ortak, bozuk in self._havuz().map(ikisi, bak):
+            if bozuk:   # yereldeki sağlam sonuç üzerine yazılsın (analysis → yaz)
+                self._bozuk_isaretle(key, sha)
+            if ortak is None:   # bozuk ya da ağ hatası: kıyaslanmış sayılmaz
+                bak[sha] = None
+            elif yerel != ortak:
+                fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False); bak[sha] = damga(sha)
+        if fark and not hizli:   # Bulgular ve Özet de yeni sonuca göre yeniden sayılsın (arayuz_ortak.olcum_tazele)
+            (OUT / '_olcum_imza.txt').unlink(missing_ok=True)
+        if bak:
+            Y = {k: v for k, v in (oku(kf) or {}).items() if k.split('|')[0] == key.split('|')[0]}   # eski analiz sürümlerininki atılır
+            Y[key] = {s: d for s, d in {**eski, **bak}.items() if d}
+            try:
+                yaz_atomik(kf, json.dumps(Y), 5)
+            except OSError:
+                pass   # yazılamadı: sonraki süreç yeniden kıyaslar
+            _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(bak)} çekim, {fark} farklı'
                    + (' → yerel kopyalar ortakla değiştirildi' if fark else ''))
+
+    def _dosya_oku(self, key, sha):
+        """→ (analiz ya da None, bozuk mu). Ağ hatasında (None, False): okunamayan dosya bozuk sayılıp üzerine yazılmaz."""
+        try:
+            an = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+        except ValueError:
+            return None, True
+        except OSError:
+            return None, False
+        return (an, False) if self.gecerli(an, key) else (None, True)
+
+    def _bozuk_isaretle(self, key, sha):
+        _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı, yenisiyle değiştirilecek: {sha[:12]}')
+        self.liste[key].discard(sha); self._bozuk.add((key, sha))
 
     def hazirla(self, key, idx):
         if not self.kapali:
@@ -530,17 +638,9 @@ class OrtakAnaliz:
     def oku(self, sha, key):
         if self.kapali or sha not in self._listele(key, None):
             return None
-        if (sha, key) in self._onden:
-            an = self._onden.pop((sha, key))
-        else:
-            try:
-                an = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                an = None
-        if not self.gecerli(an, key):   # bozuk/yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
-            if an is not None or (self.klasor(key) / f'{sha}.json').exists():
-                _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı: {sha[:12]}')
-            return None
+        an, bozuk = self._onden.pop((sha, key), None) or self._dosya_oku(key, sha)
+        if bozuk:   # yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
+            self._bozuk_isaretle(key, sha)
         return an
 
     def yaz(self, sha, key, an):
@@ -572,7 +672,10 @@ class OrtakAnaliz:
                 self._klasor_var.add(key)
             tmp.write_text(veri, encoding='utf-8')
             try:
-                os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)
+                if (key, sha) in self._bozuk and self._dosya_oku(key, sha)[1]:   # hâlâ bozuksa: başka bilgisayar bu arada onarmış olabilir
+                    os.replace(tmp, d / f'{sha}.json'); self._bozuk.discard((key, sha))
+                else:
+                    os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)
             except (FileExistsError, PermissionError):
                 tmp.unlink(missing_ok=True)
             self._hata = 0
@@ -749,13 +852,17 @@ class Index:
         o = ortak_analiz()
         if o is None:
             return
-        o.hazirla(key, self)
-        ad = 'analiz_hizli.json' if key.endswith('|hizli') else 'analiz.json'
-        o.onden_oku([s for s in shas if not (cache_dir(s) / ad).exists()], key)
+        o.hazirla(key, self); o.onden_oku(shas, key, self)
 
     def ortak_bekle(self):
         if (o := ortak_analiz()) is not None:
             o.bekle()
+
+    def anahtarli(self, key):
+        """Bu bilgisayarda bu anahtarla (model + sürüm) sonucu olan çekimler."""
+        if key.endswith('|hizli'):
+            return {s for s, in self.db.execute('SELECT DISTINCT sha FROM dosya') if s and (cache_dir(s) / 'analiz_hizli.json').exists()}
+        return {s for s, in self.db.execute('SELECT sha FROM analiz WHERE anahtar=?', (key,)) if (cache_dir(s) / 'analiz.json').exists()}
 
     def _yerel_analiz(self, sha, key):
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz

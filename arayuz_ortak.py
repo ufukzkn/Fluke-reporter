@@ -33,6 +33,7 @@ def _git_yolu_ekle():
 _git_yolu_ekle()
 from rapor_index import AYAR, Index, OUT, cache_dir  # noqa: E402
 import rapor_index  # noqa: E402
+import elle  # noqa: E402
 
 
 
@@ -40,7 +41,16 @@ PY = sys.executable
 
 
 # olcum'da elemana bağlanamayan sıcak nokta (eleman metni: "S1 · eleman tanınamadı" vb.)
-PANO_DISI = "(o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%')"   # bulgu notunda pano dışı olabileceği yazan noktalar
+ELLE_DISI = "o.aciklama LIKE 'elle işaretlendi: pano dışı%'"   # elle pano dışı işaretlenen bulgu (elle.karar_yazi)
+PANO_DISI = "((o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%') AND NOT " + ELLE_DISI + ')'   # bulgu notunda pano dışı olabileceği yazan noktalar
+
+
+def not_basi(bas, tablo='a'):
+    """Analiz notlarından biri (notlar ' | ' ile birleşik) tam bu metinle başlıyorsa: başka notun içinde geçen aynı söz karışmaz."""
+    return f"(' | '||{tablo}.notlar) LIKE '% | {bas}%'"
+
+
+YAKLASIK = 'Yaklaşık konum:'   # fluke_rapor.YAKLASIK_NOT'un başı: hizası yalnız yaklaşık (dördüncü kademe) kabul edilen çekim
 
 
 BAGLANAMADI = ("(o.eleman LIKE '%eleman tanınamadı' OR o.eleman LIKE '%eleman alanı dışında' OR o.eleman LIKE '%hizalama yok' "
@@ -175,7 +185,6 @@ _OLCUM_KILIT = threading.Lock()
 
 def elle_uygula(idx, kok, an, sha, L):
     """Elle eklenen elemanları analize katar (elle.py); IS2'nin arşivdeki ilk bulunan kopyası okunur."""
-    import elle
     yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if (pathlib.Path(kok) / r['yol']).exists()), '')
     return elle.uygula(an, sha, L, yol)
 
@@ -185,7 +194,7 @@ def olcum_tazele(zorla=False):
     Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
     görünümünde/PDF'te başka, Özet'te başka sayılıyordu (39 çekim). İmza değişmediyse hiçbir şey yapmaz; IS2 okunmaz."""
     import hashlib
-    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum2').hexdigest()[:16]
+    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum3').hexdigest()[:16]
     f = OUT / '_olcum_imza.txt'
     if not _OLCUM_KILIT.acquire(blocking=False):
         return None
@@ -195,7 +204,7 @@ def olcum_tazele(zorla=False):
                 return None
         except OSError:
             pass
-        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; import elle; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''; isaretli = {}
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
             try:
                 an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
@@ -206,6 +215,9 @@ def olcum_tazele(zorla=False):
             if sha in E:
                 elle_uygula(idx, kok, an, sha, E[sha])
             fr.classify(an); yeni.append((sha, fr.measurement_rows(an))); n += 1
+            if sha in E:
+                isaretli[sha] = an
+        elle.yer_sakla(isaretli)
         with idx.db.islem():   # hesap bitince tek kısa işlem: eskiden yazma kilidi bütün hesap boyunca tutuluyor, not kaydı bekliyordu
             for sha, rows in yeni:
                 idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
@@ -356,7 +368,7 @@ TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve
 
 ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Yansıma (parlak yüzey)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
              'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Hizalama yanlış', 'Görüntü sorunu (bulanık / karanlık / açı)',
-             'Yanlış pano / klasör', 'Diğer']
+             'Yanlış pano / klasör', elle.SEVIYE, 'Diğer']
 
 
 AYAR_F = AYAR   # kullanıcı ayarları (arşiv kökü); ciktilar/ Git dışında
@@ -401,6 +413,15 @@ def ayar_oku():
             except OSError:
                 pass
             return {}
+
+
+def sira_acik():
+    """Ayarlar › Sıkışık sıraları da ara (varsayılan açık)."""
+    return ayar_oku().get('sira_modeli', True) is not False
+
+
+def sira_secenegi():   # rapor üreten komutlara eklenir
+    return [] if sira_acik() else ['--sirasiz']
 
 
 def ayar_yaz(**kw):

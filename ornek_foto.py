@@ -30,6 +30,8 @@ def adaylar(idx):
             a = json.loads((cache_dir(s) / 'analiz.json').read_text(encoding='utf-8')); W, H = a['W'], a['H']
         except (OSError, ValueError, KeyError):
             continue
+        if a.get('ekran_konum'):   # kutular fotoğrafta değil kamera ekranında
+            continue
         for d in a.get('dets') or []:
             tercih = s[:6] in TERCIH.get(d['cls'], ()); g = d.get('score') or 0
             if d['cls'].endswith('_row') or g < .7:

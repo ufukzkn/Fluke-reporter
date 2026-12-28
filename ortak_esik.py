@@ -63,7 +63,8 @@ def farklar(Y, O):
 
 def birlestir(Y, O):
     """O'daki değerler; O'da olmayan satırlar (başka sürümün türleri) Y'den kalır."""
-    return {**{g: O.get(g, Y[g]) for g in Y}, 'siniflar': {k: O['siniflar'].get(k, v) for k, v in Y['siniflar'].items()}}
+    S = {k: O['siniflar'].get(k, v) for k, v in Y['siniflar'].items()}; ri.uc_tamamla(S, O['siniflar'])
+    return {**{g: O.get(g, Y[g]) for g in Y}, 'siniflar': S}
 
 
 def durum(sis, paylas=True):

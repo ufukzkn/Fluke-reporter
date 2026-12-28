@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -17,7 +18,12 @@ import urllib.request
 import zipfile
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
-KAPI = 8795
+def _bos_kapi():   # iki sohbet aynı anda deneyince biri ötekinin sunucusuna bağlanıyordu (Windows aynı kapıyı ikisine de verir)
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
+
+
+KAPI = next((int(x[7:]) for x in sys.argv if x.startswith('--kapi=')), 0) or _bos_kapi()
 
 
 def hazirla(t, arsiv):
@@ -59,12 +65,15 @@ def main():
     tam = '--tam' in sys.argv; A = [x for x in sys.argv[1:] if not x.startswith('--')]
     yalniz = [s for x in sys.argv if x.startswith('--yalniz=') for s in x[9:].split(',')]
     arsiv = pathlib.Path(A[0] if A else KOK.parent / '2026 KAYITLARI').resolve()
-    t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')); hata = []; p = None
+    t = pathlib.Path(tempfile.mkdtemp(prefix='uctan_uca_')).resolve()  # kullanıcı adında nokta varsa TEMP kısa adla gelir (UFUK~1.OZK), program uzun adı kullanır
+    hata = []; p = None
     gunluk = open(t / 'sunucu.txt', 'wb')
     try:
         k, a, Y = hazirla(t, arsiv); R = a / 'RAPORLAR'
         if tam:
-            m = pathlib.Path('models/runs/A_v12_tum/weights/best.pt'); (k / m).parent.mkdir(parents=True); shutil.copy2(KOK / m, k / m)
+            sys.path.insert(0, str(KOK)); from rapor_index import MODEL_DOSYALARI
+            for m in MODEL_DOSYALARI:
+                (k / m).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(KOK / m, k / m)
         p = subprocess.Popen([sys.executable, '-X', 'utf8', str(k / 'arayuz.py'), '--port', str(KAPI), '--tarayici-acma'], cwd=k, stdout=gunluk, stderr=gunluk)
 
         def acik():
@@ -208,11 +217,11 @@ def main():
             sys.path.insert(0, str(KOK)); import rapor_index as ri
             for c in C:
                 x = next((k / 'ciktilar').rglob(c['sha'] + '/analiz.json')); z = ri.cache_dir(c['sha']) / 'analiz.json'
-                if z.exists():
+                if z.exists() and json.loads(z.read_bytes()).get('surum') == ri.ANALIZ_SURUM:   # eski sürümün analizi farklı olabilir
                     ayni += x.read_bytes() == z.read_bytes(); farkli += [c['sha'][:8]] if x.read_bytes() != z.read_bytes() else []
-            assert ayni and not farkli, (ayni, farkli); assert iste('/api/incele?sha=' + C[0]['sha'])
+            assert not farkli, (ayni, farkli); assert iste('/api/incele?sha=' + C[0]['sha'])
             bekle(lambda: (x := iste('/api/toplu/eksik?mod=tam')).get('birimler') == [] and not x.get('hesaplaniyor'), 30, 'güncel görünme')
-            return f"{len(C)} çekim, {len(list((R / 'Tam tarama').rglob('*.pdf')))} PDF; {ayni} analiz öncekiyle birebir aynı"
+            return f"{len(C)} çekim, {len(list((R / 'Tam tarama').rglob('*.pdf')))} PDF; {f'{ayni} analiz öncekiyle birebir aynı' if ayni else 'karşılaştırılacak eski analiz yok'}"
 
         bekle(acik, 60, 'açılış')
         for ad, f in (('Tam tarama', tam_tarama),) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),

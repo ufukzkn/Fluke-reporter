@@ -140,7 +140,9 @@ class Denetim177(unittest.TestCase):
         import arayuz_isler as ai
         self.assertEqual([ri.dosya_adi_temizle(x) for x in ('Kazan: 1. bakım', 'Ne oldu?', 'a/b\\c', 'nul', 'x. ', None)], ['Kazan- 1. bakım', 'Ne oldu-', 'a-b-c', 'nul raporu', 'x', ''])
         with mock.patch.object(ai, 'ayar_oku', lambda: {'hizalama': 'hassas'}):   # kaldırılan ayarın eski kaydı etkisiz
-            self.assertEqual((ai.model_anahtari(True, False), ai.model_anahtari(False, False)), ('hizli', 'A_v12_tum'))
+            self.assertEqual((ai.model_anahtari(True, False), ai.model_anahtari(False, False), ai.model_anahtari(False, True)), ('hizli', 'T_tam+sira', 'A_v12_tum+A_v13L+A_v15'))
+        with mock.patch('arayuz_ortak.ayar_oku', lambda: {'sira_modeli': False}):
+            self.assertEqual((ai.model_anahtari(False, False), ai.sira_secenegi()), ('T_tam', ['--sirasiz']))
 
     def test_imza_baslangictaki_esikle(self):
         self.assertEqual(ri.imza([], 'm'), ri.imza([], 'm', esik=ri.esik_baytlari())); self.assertNotEqual(ri.imza([], 'm'), ri.imza([], 'm', esik=b'eski'))
@@ -274,7 +276,7 @@ class Tarama173(unittest.TestCase):
 
     def test_eski_modelli_rapor_eldeki_analizle_yenilenir(self):
         import fluke_rapor as fr
-        tek, uclu = 'A_v12_tum', '+'.join(pathlib.Path(w).parent.parent.name for w in fr.MODELS)
+        tek, uclu = 'T_tam+sira', '+'.join(pathlib.Path(w).parent.parent.name for w in fr.MODELS)
         def cagri(anahtar, analizler, meta=None):
             with tempfile.TemporaryDirectory() as t:
                 m = {'kok': t, 'kaynak_yollar': [t], 'model_anahtari': anahtar, **(meta or {})}
@@ -282,9 +284,10 @@ class Tarama173(unittest.TestCase):
                 idx = mock.Mock(); idx.q.side_effect = lambda s, p: [{'anahtar': fr.ANALIZ_SURUM + '|' + analizler[int(p[0])]}]
                 with mock.patch.object(fr, 'Index', return_value=idx), mock.patch.object(fr, 'main') as g:
                     fr.rerender(t); return g.call_args[0][0]
-        self.assertIn(fr.MODELS[0], cagri('A_v12+A_v13L+A_v15', [tek, tek]))      # artık olmayan üçlü: eldeki tek modelli analiz
-        self.assertIn(fr.MODELS[0], cagri(uclu, [tek]))                           # 3 modelliydi, sonra tek modelle yeniden analiz edilmiş
-        self.assertIn('--ensemble', cagri(uclu, [uclu]))
+        self.assertIn(f'--model={fr.MODEL}', cagri('A_v12+A_v13L+A_v15', [tek, tek]))      # artık olmayan üçlü: eldeki tek modelli analiz
+        self.assertIn(f'--model={fr.MODEL}', cagri(uclu, [tek]))                           # 3 modelliydi, sonra tek modelle yeniden analiz edilmiş
+        self.assertIn('--ensemble', cagri(uclu, [uclu])); self.assertIn('--sirasiz', cagri('T_tam', ['T_tam'])); self.assertIn('--sirasiz', cagri(tek, ['T_tam']))
+        self.assertIn(fr.MODELS[0], cagri('A_v12_tum', ['A_v12_tum'])); self.assertIn(f'--model={fr.MODEL}', cagri('A_v12_tum', [tek]))   # 1.8.15'in raporu
         self.assertIn('--hizli', cagri('hizli', [tek]))
         with self.assertRaises(SystemExit):
             cagri('A_v12+A_v13L+A_v15', ['baska'])

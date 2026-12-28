@@ -2,6 +2,7 @@
 Baştan sona denemelerde rapor motoru aynı süreçte çalışır ve yalnız Excel üretilir (Edge gerekmez)."""
 import atexit
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -82,6 +83,16 @@ class Hazir(Ortak):
         self.assertTrue(self.h_(x, en_erken=100)); self.assertFalse(self.h_(x, en_erken=101))
         (self.h / 'G/B/r.xlsx').unlink(); self.assertFalse(self.h_(x)); self.assertTrue(self.h_(x, bicim=('.pdf',)))
 
+    def test_panonun_bolumu(self):
+        # Bölünmüş raporda pano sayfası yalnız panonun bulunduğu dosyayı göstermeli (on dosyanın onu birden değil)
+        a, b, c = self.kayit('G/B', 'r1', bolum=1, bolumler=2), self.kayit('G/B', 'r2', bolum=2, bolumler=2), self.kayit('G/C', 'r3'); y = {'G/B/P2'}
+        R = lambda *L: [x['yol'] for x, _ in tr.panonun_raporlari(L, y)]
+        self.assertEqual(R((a, ['G/B/P1']), (b, ['G/B/P2']), (c, None)), ['G/B/r2.pdf'])
+        self.assertEqual(R((a, None), (b, ['G/B/P2'])), ['G/B/r1.pdf', 'G/B/r2.pdf'])   # içeriği bilinmeyen bölüm: hepsi
+        self.assertEqual(R((a, ['G/B/P1']), (b, ['G/B/P3'])), ['G/B/r1.pdf', 'G/B/r2.pdf'])   # klasör adı değişmiş: gizlenmez
+        self.assertEqual(R((self.kayit('G', 'kok'), None), (a, ['G/B/P2'])), ['G/B/r1.pdf'])   # fabrikanın kök raporu alandaki panoya bağlanmaz
+        self.assertEqual(tr.bolum_klasorleri({**a, 'klasorler': ['G/B/P1']}, 'tam'), ['G/B/P1']); self.assertIsNone(tr.bolum_klasorleri({**a, 'pc': 'baska-pc'}, 'tam'))
+
     def test_bolumler(self):
         a, b = self.kayit('G/B', 'r1', bolumler=2), self.kayit('G/B', 'r2', bolumler=2); self.assertTrue(self.h_(a, b)); self.assertFalse(self.h_(a)); self.assertFalse(self.h_(a, {**b, 'oi': 'eski'}))
 
@@ -148,6 +159,10 @@ class Kilit(Ortak):
 
     def test_terk_edilen(self):
         k = yaz(tr.sis(self.h) / '_kilit' / 'x.json', {'pc': 'BASKA', 'pid': 7}); self.assertEqual(tr.kilit_al(k)['pc'], 'BASKA'); yaz(tr.terk_yolu(self.h, 'BASKA', 7), '{}'); self.assertIsNone(tr.kilit_al(k)); self.assertEqual(tr.kilit_oku(k)['pc'], platform.node())
+
+    def test_devralinan_kilit_silinmez(self):   # uzun uykudan dönen bilgisayar
+        f = self.t / '_kilit' / 'k.json'; f.parent.mkdir(exist_ok=True); f.write_text(json.dumps({'pc': 'BASKA', 'pid': 5}), encoding='utf-8'); tr.kilit_birak(f); self.assertTrue(f.exists())
+        f.write_text(json.dumps({'pc': tr.platform.node(), 'pid': os.getpid()}), encoding='utf-8'); tr.kilit_birak(f); self.assertFalse(f.exists())
 
     def test_eski_surum_kilidi(self):
         k = yaz(tr.sis(self.h) / '_kilit.json', {'pc': 'BASKA', 'pid': 7}); self.assertFalse(tr.eski_kilit(k)['bende']); self.assertIn('hata', tr.eski_durdur(k)); self.assertTrue(k.exists())
@@ -280,6 +295,28 @@ class BastanSona(Ortak):
         self.calistir(); ortak.is2_yap(self.a / B / 'Ü3-91001/IR_90011.IS2', 30, ((99, 99, 92),), ek='y'); self.assertEqual(self.calistir(), [B]); x = next(x for x in tr.dizin_oku(self.h) if x['birim'] == B)
         self.assertEqual((x['cekim'], x['Acil'], x['degisim']['neden'], x['degisim']['once']['cekim']), (2, 1, '1 yeni çekim', 1)); w = load_workbook(self.h / x['yol']); self.assertEqual(len(list(w['Çekimler'].values)), 3)
         ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); self.assertEqual(self.calistir(), [A, B]); self.assertEqual([(x['Acil'], x['degisim']['neden']) for x in tr.dizin_oku(self.h)], [(0, 'eşikler değişti')] * 2)
+
+    def test_elle_isaret_hizli_raporu_da_yeniler(self):
+        """Yanlış alarm işareti hızlı arşiv raporunda da Acil'i düşürür, geri alınınca Acil döner; eleman ekleme notu hızlı raporu eskitmez."""
+        self.calistir(); f = self.a / A / 'Ü2-90001/IR_90001.IS2'; sha = hashlib.sha256(f.read_bytes()).hexdigest(); i = ri.Index(); self.addCleanup(i.db.close); acil = lambda: next(x['Acil'] for x in tr.dizin_oku(self.h) if x['birim'] == A)  # noqa: E731
+
+        def not_(etiket, metin):
+            i.db.execute("UPDATE notlar SET durum='çözüldü'"); metin and i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,?,?,'x')", (sha, etiket, metin)); i.db.commit()
+        self.assertEqual(acil(), 1); not_('Eksik eleman', 'kutu [150, 150, 200, 200] · tür: Kontaktör (contactor)'); self.assertEqual(self.calistir(), [])
+        not_('Yanlış alarm', 'S1 · sıcak bölge (95.0 °C, Acil): x'); self.assertEqual((self.calistir(), acil()), ([A], 0)); self.assertEqual(self.calistir(), [])
+        not_('', ''); self.assertEqual((self.calistir(), acil()), ([A], 1)); self.assertEqual(self.calistir(), [])
+
+    def test_ortak_cikti_klasorunde_oteki_arsivin_raporu_silinmez(self):
+        """Ayrı bir rapor klasörü iki arşivle kullanılınca B'nin üretimi A'nın dosyalarını silmez; arşivin kendi eski dosyası yine temizlenir."""
+        a, b = self.a, ortak.arsiv_yap(self.t / 'arsiv_b', {f'{A}/Ü2-90001': [(31, ()), (32, ())]}); self.r = self.t / 'cikti'; self.h = self.r / 'Hızlı tarama'; h = f'--hedef={self.r}'
+        for f in b.rglob('*.IS2'):
+            ortak.is2_yap(f, 33, ek=f.name, tarih='2026:11:05 10:00:00', zaman=ortak.ZAMAN - 9)
+        self.calistir(h); ilk = {p: p.read_bytes() for p in self.h.rglob('*.xlsx')}; self.assertEqual(len(ilk), 2)
+        self.a = b; self.assertEqual(self.calistir(h), [A]); iki = {p: p.read_bytes() for p in self.h.rglob('*.xlsx')}; self.assertEqual(len(iki), 3); self.assertEqual({p: iki.get(p) for p in ilk}, ilk)
+        self.a = a; self.calistir(h); self.assertEqual(set(self.h.rglob('*.xlsx')), set(iki))
+        ortak.is2_yap(a / A / 'Ü2-90002/IR_90020.IS2', ek='s', tarih='2026:12:09 10:00:00'); self.calistir(h); son = set(self.h.rglob('*.xlsx')); self.assertEqual(len(son), 3); self.assertEqual(len(set(iki) - son), 1)   # A'nın kendi eski dosyası gitti, B'ninki duruyor
+        self.assertTrue(set(iki) - set(ilk) <= son); oteki = {p.stem for p in set(iki) - set(ilk)}; self.assertEqual(tr.oteki_raporlar(self.h, A), oteki)   # Toparla da dokunmasın diye yazılı
+        self.a = b; self.calistir(h, '--zorla'); self.assertEqual(tr.oteki_raporlar(self.h, A) & oteki, set())   # B üretince onunkiler artık "öteki" değil
 
     def test_hatali_klasor_otekileri_durdurmaz(self):
         self.calistir(); once = self.raporlar(); (self.a / B / 'Ü3-91001/IR_90004.IS2').write_bytes(b'yarim'); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z')

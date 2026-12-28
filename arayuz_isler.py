@@ -1,5 +1,8 @@
 """Raporlar sayfasındaki tek rapor işleri: başlatma, durdurma, ilerleme."""
+import contextlib
 import cpu_sinir
+import hashlib
+import itertools
 import json
 import os
 import pathlib
@@ -10,15 +13,13 @@ import subprocess
 import threading
 import time
 import toplu_rapor as tr
-from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, yavas_kaydet
+from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, sira_acik, sira_secenegi, yavas_kaydet
 from rapor_index import OUT, dosya_adi_temizle, guncel_mi, klasor_sec, konum_adi, rapor_dosya
 
 
 def model_anahtari(hizli, ensemble):
-    """Rapor ve analiz anahtarındaki model bölümü; fluke_rapor.main ile aynı metin olmalı."""
-    if hizli:
-        return 'hizli'
-    return 'A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum'
+    """Rapor ve analiz anahtarındaki model bölümü, bu bilgisayarın ayarıyla."""
+    return rapor_index.model_anahtari(hizli, ensemble, sira_acik())
 
 
 class RaporIsleri:
@@ -52,6 +53,23 @@ class RaporIsleri:
         return {(p['grup'], p['alan'], p['kod']) for p in self.status for py in p['yollar'] for y in yollar
                 if py == y or py.startswith(y.rstrip('/') + '/') or y.startswith(py + '/')}
 
+    def arsiv_izi(self, yollar):
+        """İş kaydına: hangi arşivde başladı. Arşiv sonra başka yoldan (ağ, sürücü harfi) açılırsa ilk 3 çekimin içeriğinden tanınır."""
+        ornek = []
+        with contextlib.suppress(OSError):
+            for f in itertools.islice((f for y in yollar or [''] for p in [self.root / y] for f in ([p] if p.is_file() else p.rglob('*.[iI][sS]2'))), 3):
+                ornek.append({'source': f.relative_to(self.root).as_posix(), 'sha': hashlib.sha256(f.read_bytes()).hexdigest()})
+        return {'arsiv': str(self.root), 'ornek': ornek}
+
+    def baska_arsiv(self, j):
+        """İş seçili arşivde başlamadıysa kullanıcıya gösterilecek uyarı; aynı arşivse ya da kayıtta arşiv yoksa (eski kayıt) boş."""
+        a = j.get('arsiv')
+        if not a or os.path.normcase(a) == os.path.normcase(str(self.root)) \
+                or (j.get('ornek') and rapor_index._ayni_arsiv({'meta': {'kok': a}, 'shots': j['ornek']}, self.root)):
+            return ''
+        ad = pathlib.Path(a).name
+        return f"Bu iş {ad if ad and ad != self.root.name else a} arşivinde başladı; önce o arşivi seçin."
+
     def start_bol(self, yollar, kapsam, ensemble, zorla, cihaz, hizli, pdf, excel, jid=None):
         """Seçimi kaynak klasör yapısını koruyarak alan klasörü başına ayrı raporlara böler (toplu üretim motoru), ama
         çıktı ortak klasöre değil bu bilgisayardaki ciktilar/Klasör raporları altına yazılır. Ağdaki arşivde önce yerel kopya."""
@@ -66,12 +84,12 @@ class RaporIsleri:
         jid = jid or str(int(time.time() * 1000))
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
-               '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
+               '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else sira_secenegi())) \
             + (['--zorla'] + (['--en-erken', str(ilk)] if ilk else []) if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else []) + ['--max-mb', str(self.bicim_ayar()['max_mb'])]
         j = {'id': jid, 'tur': 'bol', 'basla_ilk': ilk or time.time(), 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
              'kapsam': (kapsam or ad) + ' · klasörlere bölünmüş', 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': False,
-             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'bol': True, 'basla': time.time(), 'log': str(out / 'uretim.log')}
+             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'bol': True, 'basla': time.time(), 'log': str(out / 'uretim.log'), **self.arsiv_izi(yollar)}
         self._surec_baslat(jid, j, cmd, out, 'w')
         return jid
 
@@ -94,12 +112,14 @@ class RaporIsleri:
             ad = dosya_adi_temizle(ad)
             kok_ad = (ad or (konum_adi(kon) if kon else 'Seçim')) + (' - hızlı tarama' if hizli else '')
             mesgul = {x['rapor'] for x in self.jobs.values() if x.get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor', 'duraklatildi', 'yarim')
-                      and set(x.get('yollar') or []) != set(yollar)}   # aynı adlı klasörü başka seçimin süren/yarım işi tutuyor
+                      and (set(x.get('yollar') or []) != set(yollar) or self.baska_arsiv(x))}   # aynı adlı klasörü başka seçimin ya da başka arşivin süren/yarım işi tutuyor
             out = klasor_sec(kok_ad, abs_y, self.root, mesgul); name = out.name
             ek = name[len(kok_ad):]   # aynı adla başka seçim varsa klasöre eklenen " (abc123)": dosya adına da (PDF'ler tek yerde toplanınca çakışmasın)
+            if any(x is not self.jobs.get(jid) and x.get('rapor') == name for x in [*self.calisanlar(), *(x for x in list(self.jobs.values()) if x.get('durum') == 'kopyalaniyor')]):
+                raise ValueError('Bu rapor şu anda başka bir işte üretiliyor; o bitince yeniden deneyin.')   # iki süreç aynı klasöre yazmasın
         mkey = model_anahtari(hizli, ensemble)
         j = {'id': jid, 'rapor': name, 'kapsam': kapsam or name, 'yollar': yollar, 'ensemble': ensemble, 'hizli': hizli, 'analiz': analiz,
-             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'parca': parca, 'ad': ad, 'basla': time.time(), 'log': str(out / 'uretim.log')}
+             'zorla': zorla, 'cihaz': cihaz, 'pdf': pdf, 'excel': excel, 'parca': parca, 'ad': ad, 'basla': time.time(), 'log': str(out / 'uretim.log'), **self.arsiv_izi(yollar)}
         mmb = self.bicim_ayar()['max_mb'] if parca and pdf and not analiz else 0
         if not zorla and not analiz and guncel_mi(out, abs_y, mkey, excel, pdf, self.root) and not rapor_index.parca_eksik(out, mmb):
             j.update(durum='guncel', bitis=time.time())
@@ -111,7 +131,7 @@ class RaporIsleri:
         (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
                '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
-            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
+            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else sira_secenegi()) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
             + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) + (['--max-mb', str(mmb)] if mmb else []) + (['--ad', ad] if ad and not analiz else []) \
             + (['--ad-ek', ek] if not analiz and ek else [])
         if self.yerel_kopya_acik():   # ağdaki arşiv: seçilen çekimler önce bu bilgisayara kopyalanır (toplu üretimdeki gibi)
@@ -153,7 +173,10 @@ class RaporIsleri:
             yaz('IPTAL kopyalama bitti, üretim başlatılmadı (kullanıcı iptal etti)')
             j.update(durum='iptal', bitis=time.time()); self._isler_yaz(); return
         cmd = list(cmd); cmd[cmd.index('--kok') + 1] = str(ayna)
-        self._surec_baslat(jid, j, cmd, out, 'a', ayna)
+        try:
+            self._surec_baslat(jid, j, cmd, out, 'a', ayna)
+        except Exception as e:  # noqa: BLE001   iş "kopyalanıyor"da takılı kalmasın
+            yaz(f'HATA üretim başlatılamadı: {e}'); j.update(durum='hata', bitis=time.time()); self._isler_yaz(); return
         if j.get('iptal'):   # İptal, bayrak denetimiyle üretimin başlaması arasındaki anda basıldıysa
             self.iptal(jid)
 
@@ -256,6 +279,8 @@ class RaporIsleri:
         j = self.jobs[jid]
         if j.get('durum') in ('calisiyor', 'duraklatiliyor', 'kopyalaniyor'):
             return jid
+        if (m := self.baska_arsiv(j)):
+            raise ValueError(m)
         if j.get('tur') == 'bol':
             return self.start_bol(j['yollar'], j['kapsam'].replace(' · klasörlere bölünmüş', ''), j['ensemble'], j.get('zorla', False), j.get('cihaz', 'oto'),
                                   j.get('hizli', False), j.get('pdf', True), j.get('excel', True), jid)

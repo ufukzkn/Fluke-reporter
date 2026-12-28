@@ -55,9 +55,10 @@ class NotOrtak:
         return uid
 
     def durum(self, nid, durum):
-        db = self.st.idx.db
+        """nid: not numarası ya da numaralar (toplu geri alma)."""
+        db = self.st.idx.db; z = time.strftime('%Y-%m-%d %H:%M:%S')
         with db.islem():
-            db.execute('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', (durum, time.strftime('%Y-%m-%d %H:%M:%S'), nid))
+            db.executemany('UPDATE notlar SET durum=?, durum_bekler=? WHERE id=?', [(durum, z, n) for n in (nid if isinstance(nid, list) else [nid])])
         self.esitle_bekle(.5)
 
     def surekli(self, ara=60):

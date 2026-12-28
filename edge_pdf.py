@@ -16,6 +16,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 
 import edge_temizlik
@@ -148,7 +149,7 @@ class EdgeSureci:
         exe = edge_yolu()
         if not exe:
             raise CDPHata('Edge bulunamadı')
-        edge_temizlik.profilleri_sil()
+        threading.Thread(target=edge_temizlik.profilleri_sil, daemon=True).start()   # eskiler arkada silinir, PDF beklemez
         self.prof = tempfile.mkdtemp(prefix=edge_temizlik.ONEK)
         edge_temizlik.sahip_yaz(self.prof)
         self.job = _is_bos(); askida = 0x4 if self.job else 0   # CREATE_SUSPENDED: işe konmadan alt süreç açamasın

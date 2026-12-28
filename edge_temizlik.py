@@ -4,6 +4,7 @@ Yalnız geçici "fluke_edge_…" profiliyle açılmış Edge süreçlerine bakar
 diğer programlar bu profili kullanmaz, onlara dokunulmaz. "Kalmış" sayılan: açan rapor süreci artık çalışmıyor. Süren bir üretimin
 Edge'i kapatılmaz. Açan süreç, profil klasöründeki _sahip.json'dan bilinir; eski sürümlerin bıraktıklarında bu dosya yoktur, orada
 o Edge'den önce başlamış bir rapor süreci hâlâ varsa kullanımda sayılır."""
+import contextlib
 import json
 import os
 import pathlib
@@ -55,12 +56,45 @@ def oldur(hedef, sure=5):
     return len(psutil.wait_procs(hedef, timeout=sure)[0])
 
 
+def _sahip(prof):
+    """Klasörü açan rapor süreci çalışıyor mu? True / False; bilinmiyorsa (sahip dosyası yok ya da okunamıyor) None."""
+    try:
+        import psutil
+        s = json.loads((pathlib.Path(prof) / '_sahip.json').read_text(encoding='utf-8'))
+    except (ImportError, OSError, ValueError):
+        return None
+    try:   # başlangıç zamanı da tutmalı: süreç numarası başka bir programa geçmiş olabilir
+        return abs(psutil.Process(int(s['pid'])).create_time() - s['t']) < 1
+    except (psutil.Error, KeyError, ValueError, TypeError):
+        return False
+
+
+def _klasor_sil(d):
+    """Silinebileni siler. Kapanan Edge'in son dosyaları bir süre kilitli kalabiliyor: sahip kaydı en sona bırakılır, kalanı sonraki
+    temizlik tamamlar."""
+    kalan = False
+    for x in list(pathlib.Path(d).iterdir()):
+        if x.name != '_sahip.json':
+            if x.is_dir():
+                shutil.rmtree(x, ignore_errors=True)
+            else:
+                with contextlib.suppress(OSError):
+                    x.unlink()
+            kalan = kalan or x.exists()
+    if not kalan:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def profilleri_sil(haric=()):
-    """1 saatten eski geçici Edge profil klasörlerini siler; kullanımdaysa Windows izin vermez."""
+    """Açan rapor süreci bitmiş geçici Edge klasörlerini siler (her raporda ≈5-10 MB); süren üretiminkine dokunmaz. Sahibi
+    bilinmiyorsa 1 saatten eskiyse siler. 23.12.2026: hepsi 1 saat bekliyordu, süren üretiminki de 1 saati geçince yarım siliniyordu."""
     for d in pathlib.Path(tempfile.gettempdir()).glob(ONEK + '*'):
         try:
-            if os.path.normcase(str(d)) not in haric and time.time() - d.stat().st_mtime > 3600:
-                shutil.rmtree(d, ignore_errors=True)
+            if os.path.normcase(str(d)) in haric:
+                continue
+            s = _sahip(d)
+            if s is False or (s is None and time.time() - d.stat().st_mtime > 3600):
+                _klasor_sil(d)
         except OSError:
             pass
 
@@ -81,15 +115,8 @@ def uretenler():
 
 
 def _sahip_canli(prof, baslangic, uretenler):
-    import psutil
-    try:
-        s = json.loads((pathlib.Path(prof) / '_sahip.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        return any(t <= baslangic + 1 for t in uretenler)
-    try:   # başlangıç zamanı da tutmalı: süreç numarası başka bir programa geçmiş olabilir
-        return abs(psutil.Process(int(s['pid'])).create_time() - s['t']) < 1
-    except (psutil.Error, KeyError, ValueError, TypeError):
-        return False
+    s = _sahip(prof)
+    return any(t <= baslangic + 1 for t in uretenler) if s is None else s
 
 
 def bul():
@@ -188,7 +215,8 @@ def temizle():
     kapanan = oldur(hedef)
     profilleri_sil(haric={x['prof'] for x in L if not x['kalmis']})
     for x in k:
-        shutil.rmtree(x['prof'], ignore_errors=True)
+        with contextlib.suppress(OSError):
+            _klasor_sil(x['prof'])
     return {'kalmis': len(k), 'kalmis_surec': len(hedef), 'kalmis_mb': round(sum(x['mb'] for x in k)), 'kullanimda': len(L) - len(k), 'kapanan': kapanan,
             'sekme': sekme_kayitlarini_sil()}
 

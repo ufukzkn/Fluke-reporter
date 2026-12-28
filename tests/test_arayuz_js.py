@@ -1,4 +1,5 @@
 """arayuz.html'deki saf işlevler gerçek dosyadan alınıp node ile çalıştırılır (node yoksa atlanır)."""
+import pathlib
 import json
 import re
 import shutil
@@ -11,7 +12,7 @@ import arayuz_ortak as ao
 
 NODE = shutil.which('node')
 HTML = (KOK / 'arayuz.html').read_text(encoding='utf-8')
-SIRA = ('esc', 'uniq', 'opts', 'qs', 'pdfu', 'TRC', 'sirala', 'ckAyir', 'trDuz', 'coklu', 'ozetSay', 'farkYaz', 'plUy', 'gunTr', 'tarAra', 'sure', 'dkYaz')
+SIRA = ('esc', 'uniq', 'opts', 'qs', 'pdfu', 'TRC', 'sirala', 'ckAyir', 'ckUst', 'yerD', 'yerTam', 'yerUy', 'yerSade', 'trDuz', 'coklu', 'ozetSay', 'farkYaz', 'plUy', 'gunTr', 'tarAra', 'sure', 'dkYaz')
 
 
 def tanim(ad):
@@ -61,11 +62,31 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
         self.assertEqual(self.js('''esc(`<a href="x">&'`)''', 'esc(null)', 'esc(0)', "qs({a:'',b:null,c:0,d:'ü &'})", "pdfu('A/B ü')", "opts(['<x>','y'],'Hepsi','y')", "uniq(['ş','s','','z',null,'s','ç'])"),
                          ['&lt;a href=&quot;x&quot;&gt;&amp;&#39;', '', '0', 'c=0&d=%C3%BC+%26', 'rapor/A%2FB%20%C3%BC/rapor.pdf', '<option value="">Hepsi</option><option>&lt;x&gt;</option><option selected>y</option>', ['ç', 's', 'ş', 'z']])
 
+    def test_isaret_elemanin_yerini_yazar(self):   # çekim ve pano sayfası aynı tabloyu kullanır; yer yazılmazsa işaret yeni modelde kaybolur (elle.py)
+        kod = '\n'.join(map(tanim, ('esc', 'nktUy', 'isrVar', 'satirAn', 'yerY', 'yanDerece', 'bulguTablo'))) + """
+const pill=x=>x,SC={},gerekce=x=>x,isrD=()=>'',isrSev=()=>'';
+const a={spots:[],dets:[{},{ir:[1,2,3,4]}],findings:[{sev:'Acil',eleman:'Kontaktör #2',no:2,tmax:80,aciklama:''}],elle_karar:[{karar:'seviye',no:2,ad:'Kontaktör #2',not_ad:'Kontaktör #7'}]};
+return [false,true].map(dt=>bulguTablo('s',a,[{durum:'açık',etiket:'Seviye',metin:'Kontaktör #7 (80 °C, İzle): seviye Acil'}],undefined,dt)).map(h=>[h.includes('data-m="Kontaktör #2 (80 °C, Acil) · yer [1, 2, 3, 4]"'),h.includes('✓ Seviye')])"""
+        self.assertEqual(self.calistir(kod), [[True, True], [True, True]])
+
     def test_coklu_secim_sunucuyla_ayni(self):
         d = ('', 'a', 'a|b', '!a', '!a|b', '!', 'yok'); js = self.js(*[f"['a','b','c'].filter(ckUy({json.dumps(x)}))" for x in d]); db = sqlite3.connect(':memory:'); self.addCleanup(db.close); db.execute('CREATE TABLE t(k)'); db.executemany('INSERT INTO t VALUES(?)', [('a',), ('b',), ('c',)])
         for x, j in zip(d, js):
             q, a = ao.coklu_kosul(x, lambda y: ('k=?', [y])); self.assertEqual([r[0] for r in db.execute(f'SELECT k FROM t WHERE {q} ORDER BY k', a)], j, x)
         self.assertEqual(self.js("ckTek('a')", "ckTek('!a')", "ckTek('a|b')", "ckTek('')"), [True, False, False, False]); h = self.js("coklu('ab','Alan',['x<',['d','Ad'],[null,'Başlık']])")[0]; [self.assertIn(p, h) for p in ('id="ab"', 'data-d="x&lt;"', '<div class="ck-b">Başlık</div>', 'data-q="ad"')]
+
+    def test_yer_secimi(self):
+        on = "const OPT={alanlar:[['A','x','1'],['A','x','2'],['A','x',''],['A','y',''],['B','z','']]};const say=v=>OPT.alanlar.filter(r=>yerUy(v)(...r)).length;"
+        D = ('', 'A', 'A>x', 'A>x>1', 'A>x>', 'A>x>1|B', '!A', '!A>x>1', 'A>y|B>z', 'A>'); self.assertEqual(self.js(*[f'say({v!r})' for v in D], on=on), [5, 4, 3, 1, 1, 2, 1, 4, 2, 0])
+        self.assertEqual(self.js("yerSade(OPT.alanlar)", "yerSade(OPT.alanlar.slice(0,4))", "yerSade(OPT.alanlar.slice(0,3))", "yerSade(OPT.alanlar.slice(1,3))", "yerSade([['A','x','1'],['B','z','']])", "yerD('A','','')", "yerD('A','x','1')", "yerD('','','')", "['A>x','A>x>1','B'].filter((x,_,S)=>!ckUst(x,S))", on=on),
+                         ['', 'A', 'A>x', 'A>x>2|A>x>', 'A>x>1|B', 'A', 'A>x>1', '', ['A>x', 'B']])
+
+    def test_kilavuz_cubugu_bolumlerle_ayni(self):
+        """Üstte kalan çubuğun bölümleri sayfadakilerle aynı sırada; bölüm eklenip çubukta unutulursa yanlış yere gider."""
+        s = (pathlib.Path(__file__).resolve().parents[1] / 'arayuz.html').read_text(encoding='utf-8')
+        kv = re.search(r"const KV=(\[\[.*?\]\]);", s).group(1); cubuk = re.findall(r"\['(kv-\w)',", kv)
+        self.assertEqual(cubuk, re.findall(r'<section id="(kv-\w)">', s)); self.assertGreater(len(cubuk), 5)
+        self.assertLessEqual(set(re.findall(r"\['(kv-\w)','", s)), set(cubuk))
 
     def test_arama_katlamasi_sunucuyla_ayni(self):
         M = ['FIRIN', 'fırın', 'Ü2-90001', 'ÖÇŞĞ öçşğ', 'İzle', 'çift  boşluk\t', 'â î û']; js = self.js(*[f'trDuz({json.dumps(m)})' for m in M]); self.assertEqual(js, ['firin', 'firin', 'u2-90001', 'ocsg ocsg', 'izle', 'cift bosluk', 'a i u'])
@@ -85,6 +106,11 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
 
 
 class Sozlesme(Node):
+    def test_derece_okuma_olcegi(self):   # kutular kamera ekranındaysa W=640'tır, dönüşüm yine 1280×960'a göredir (fluke_rapor.to_ir)
+        kod = """let ok=[];const bos=()=>{},rd={style:{}},st={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})},f={addEventListener:bos,querySelector:s=>s==='.st'?st:rd,parentNode:{querySelector:()=>null},getBoundingClientRect:()=>({left:0,top:0})};
+const sicaklik=(x,y)=>{ok=[x,y];return null},IX={hz:1,a:{W:640,H:480,affine:[.6,10,.6,20]}};""" + tanim('figBagla') + "\nfigBagla(f,'v');f.onmousemove({clientX:50,clientY:50});return ok.map(Math.round)"
+        self.assertEqual(self.calistir(kod), [394, 308])
+
     def test_betik_derlenir(self):
         for i, k in enumerate(re.findall(r'<script>(.*?)</script>', HTML, re.S)):
             with self.subTest(i):
