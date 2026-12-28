@@ -16,7 +16,7 @@ import rapor_index
 
 ETIKET = 'Eksik eleman'
 _DORT = r' \[\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\]'
-_KUTU, _EKRAN, _YER = re.compile('kutu' + _DORT), re.compile('ekran kutusu' + _DORT), re.compile(r'\byer' + _DORT)   # yer: elemanın termaldeki kutusu (1.11.1'ten beri)
+_KUTU, _EKRAN, _YER = re.compile('kutu' + _DORT), re.compile('ekran kutusu' + _DORT), re.compile(r'\byer' + _DORT)   # yer: elemanın termaldeki kutusu (1.11.2'ten beri)
 FOTO = (1280, 960)   # px: görünür fotoğraf; "kutu" bununla yazılır
 _NOKTA = re.compile(r'nokta \[\s*(\d+)\s*,\s*(\d+)\s*\]')
 _TUR = re.compile(r'tür: [^·]*\(([a-z0-9_]+)\)')   # son küçük harfli parantez: adın kendisinde de parantez olabilir, "Otomatik sigorta (MCB) (mcb)"
