@@ -48,7 +48,7 @@ if ((Test-Path $venvPy) -and (Uygun $venvPy)) {
 }
 
 Adim "Paketler"
-& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, onnxruntime" 2>$null
+& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, psutil, onnxruntime" 2>$null
 if ($LASTEXITCODE -eq 0) {
     Bilgi "Hepsi kurulu — indirme yapılmadı"
 } else {
@@ -56,6 +56,8 @@ if ($LASTEXITCODE -eq 0) {
     & $venvPy -m pip install --disable-pip-version-check -r requirements.txt
     if ($LASTEXITCODE) { throw "Paketler kurulamadı (şirket ağı engelliyorsa BT'den pypi.org erişimi isteyin)." }
 }
+& $venvPy -c "import onnxruntime" 2>$null
+if ($LASTEXITCODE) { Write-Warning "Tanıma paketi (onnxruntime) açılamadı: Microsoft Visual C++ 2015-2022 (x64) kurun (https://aka.ms/vs/17/release/vc_redist.x64.exe), sonra Kur.cmd'yi yeniden çalıştırın. O olmadan tam tarama çalışmaz." }
 & $venvPy -c "import webview" 2>$null
 if ($LASTEXITCODE) { Bilgi "Not: pywebview yok; uygulama Edge penceresinde açılır." }
 

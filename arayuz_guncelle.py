@@ -189,7 +189,7 @@ def guncelleme_durum(getir):
     import shutil
     if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
         p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
-        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca zip dosyasını bir klasöre çıkarıp içindeki '
+        return {'bilgi': f'Uygulama final sürümünde; sürüm paketinden kuruldu ({p}). Yeni sürüm çıkarsa zip dosyasını bir klasöre çıkarıp içindeki '
                          '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:
@@ -197,11 +197,11 @@ def guncelleme_durum(getir):
         except Exception:  # noqa: BLE001
             k = ''
         if k:
-            return {'hata': f'Bu kurulum git olmadan yapıldı. Güncellemek için {k} klasöründeki "ThermalReporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
+            return {'hata': f'Bu kurulum git olmadan yapıldı, uygulama içinden güncellenemez. Yeni sürüm çıkarsa {k} klasöründeki "ThermalReporter_Kurulum.cmd" dosyasını yeniden çalıştırın; ayarlar ve önbellek korunur.'}
         return {'hata': 'Bu bilgisayarda git yok; güncelleme için git kurulmalı. Kurmak için Başlat menüsünde "cmd" açıp şunu yazın '
                          '(yönetici izni gerekmez, yalnız bu kullanıcıya kurar): winget install --id Git.Git -e --source winget --scope user '
                          '— sonra programı kapatıp açın.' if not shutil.which('git') else
-                'Program git ile kurulmamış (klonlanmamış); uygulama içinden güncellenemez.'}
+                'Uygulama içinden güncellenemez: program git ile kurulmamış. Yeni sürüm çıkarsa sürüm paketindeki "ThermalReporter_Kurulum.cmd" ile kurulur; ayarlar ve önbellek korunur.'}
     if getir:
         k, _, e = _git('fetch', '-q', 'origin')
         if k and _depo_kapali(e) and (y := depo.origin_duzelt(_git)):   # deponun adı değişmiş: yeni adresten sürer

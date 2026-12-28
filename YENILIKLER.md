@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.18.0 — 28.12.2026
+- Ayarlar › Bakım ve teşhis'e "PyTorch'u kaldır" eklendi: eski sürümlerden kalan, artık kullanılmayan paketi siler ve yer açar. Yalnız gereksizse görünür.
+- Yeni bilgisayara kurulumda eksik kalan bir paket (psutil) eklendi; eksikken kalan Edge'ler kapatılamıyor, toplu iş durdurulamıyordu.
+- Üretim sürerken raporu çoktan bitmiş bir klasöre işaret konursa Toparla onu artık sıraya ekliyor; "zaten yenileniyor" deyip atlıyordu.
+- Tanıma paketi açılamazsa ya da model dosyası bozuksa program ne yapılacağını yazıyor; ekran kartı paketi bozuksa işlemciyle sürüyor.
+- GitHub kapalıyken ya da zip ile kurulunca Ayarlar › Program "final sürüm" olduğunu ve yeni sürümün nasıl kurulacağını yazıyor.
+- tools\Pano_Disi_Isaretle.cmd: tek tek bakılmış 10 çekimde panonun arkasındaki fırın ve boru gibi 37 sıcak noktayı ortak notlara "pano dışı" diye ekler. Notlar'dan geri alınır.
+
 ## 1.17.0 — 28.12.2026
 - Program daha hafif: yeni kurulumda 531 MB yerine 52 MB tanıma paketi iniyor, rapor üretirken bellek yaklaşık yarıya iniyor. Bulunan cihazlar aynı.
 - Bu güncellemeden sonra program bir kez küçük bir paket kurmak ister; hazır analizler ve raporlar geçerli kalır.

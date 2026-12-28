@@ -160,23 +160,29 @@ def cihaz_sec(istek='oto'):
     except metadata.PackageNotFoundError:
         var = False
     if var:
-        import torch
-        if torch.cuda.is_available():
-            return 0, 'GPU · ' + torch.cuda.get_device_name(0)
+        try:
+            import torch
+            if torch.cuda.is_available():
+                return 0, 'GPU · ' + torch.cuda.get_device_name(0)
+        except Exception as e:  # noqa: BLE001   bozuk kurulum: işlemci onsuz da çalışır
+            print(f'UYARI ekran kartı paketi açılamadı ({type(e).__name__}); işlemci kullanılıyor.', flush=True)
     if istek == 'gpu':
         print('UYARI GPU istendi ama bu Python ortamında ekran kartı desteği yok; CPU kullanılıyor.', flush=True)
     return 'cpu', 'CPU'
 
 
 def model_ac(yol, device):
-    """İşlemcide .onnx (hafif, torch'suz); ekran kartında, .onnx'i olmayan modelde ya da onnxruntime kurulu değilse torch + ultralytics."""
-    f = tespit.onnx_yolu(yol)
+    """İşlemcide .onnx (hafif, torch'suz); ekran kartında ya da .onnx açılamıyorsa torch + ultralytics."""
+    f = tespit.onnx_yolu(yol); neden = 'dosya yok'
     if device == 'cpu' and f.exists():
         try:
             return tespit.Model(f)
-        except ImportError:   # program güncellendi ama yeni paket daha kurulmadı
-            pass
-    from ultralytics import YOLO
+        except Exception as e:  # noqa: BLE001   paket yok ya da açılamıyor, dosya yarım inmiş: varsa .pt ile sürer
+            neden = f'{type(e).__name__}: {str(e)[:200]}'; print(f'UYARI {f.name} açılamadı ({neden}); torch deneniyor', flush=True)
+    try:
+        from ultralytics import YOLO
+    except ImportError as e:
+        raise RuntimeError(f'Tanıma modeli açılamadı: {f} ({neden}). Program klasöründeki Kur.cmd dosyasını çalıştırın; düzelmezse programı yeniden kurun.') from e
     return YOLO(str(yol))
 
 

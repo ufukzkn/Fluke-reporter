@@ -95,6 +95,17 @@ class Kaldirma(unittest.TestCase):
 
 
 class PaketTest(unittest.TestCase):
+    def test_kullanilan_her_paket_listede(self):   # psutil yalnız ultralytics ile geliyordu: torch kalkınca yeni kurulumda eksik kaldı
+        import ast
+        import sys
+        AD = {'PIL': 'pillow', 'cv2': 'opencv-python-headless', 'webview': 'pywebview'}; SECMELI = {'torch', 'ultralytics', 'System', 'clr'}   # ekran kartı desteği; pywebview'in .NET köprüsü
+        F = [*KOK.glob('*.py'), KOK / 'tools/is2_temp.py', KOK / 'tools/surecler.py', KOK / 'tools/teshis.py']; yerel = {f.stem for f in [*F, *(KOK / "tools").glob("*.py")]}; kul = set()
+        for f in F:
+            for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
+                kul |= {a.name.split('.')[0] for a in n.names} if isinstance(n, ast.Import) else {n.module.split('.')[0]} if isinstance(n, ast.ImportFrom) and n.module and not n.level else set()
+        liste = {re.split(r'[<>=]', s)[0].strip().lower() for s in (KOK / 'requirements.txt').read_text(encoding='utf-8').splitlines() if s.strip() and not s.startswith('#')}
+        self.assertEqual({AD.get(k, k).lower() for k in kul - yerel - SECMELI - set(sys.stdlib_module_names)} - liste, set())
+
     def test_yenilikler_surumle_baslar(self):   # 1.14.0'ın başlığı biçim açıklamasının ortasına yazılmıştı: program o sürümü hiç göstermiyordu
         import arayuz_guncelle
         y = arayuz_guncelle.yenilikler((KOK / 'YENILIKLER.md').read_text(encoding='utf-8'), en_cok=1)[0]

@@ -342,6 +342,39 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
         threading.Thread(target=isle, daemon=True).start()
 
+    TORCH_PAKET = ('torch', 'torchvision', 'ultralytics', 'ultralytics-thop', 'polars', 'polars-runtime-32')   # 1.17.0'dan önce kurulanlar; opencv-python kalır (cv2'yi headless ile paylaşır)
+
+    def torch_durum(self):
+        """Ayarlar › Bakım: eski sürümden kalan PyTorch gereksiz mi? Ekran kartı onu kullanıyorsa ya da yeni paket eksikse dokunulmaz."""
+        import tespit
+        from importlib import metadata
+        b = 0
+        for p in self.TORCH_PAKET:
+            try:
+                b += sum((f.size or 0) for f in metadata.distribution(p).files or [])
+            except metadata.PackageNotFoundError:
+                continue
+        try:
+            metadata.version('onnxruntime'); hazir = all((ROOT / tespit.onnx_yolu(rapor_index.model_yolu(m))).exists() for m in (rapor_index.ANA_MODEL, rapor_index.SIRA_MODELI, rapor_index.EKRAN_MODELI))
+        except metadata.PackageNotFoundError:
+            hazir = False
+        S = self.sistem
+        return {'gb': b / 1e9, 'kaldirilabilir': bool(b) and hazir and not S.get('denetleniyor') and not S.get('hata') and not S.get('cuda') and S.get('kurulum') != 'calisiyor'}
+
+    def torch_kaldir(self):
+        if self._is_suruyor():
+            return {'hata': 'Rapor üretimi sürüyor; bitince yeniden deneyin.'}
+        d = self.torch_durum()
+        if not d['kaldirilabilir']:
+            return {'hata': 'PyTorch kaldırılmadı: kurulu değil ya da bu bilgisayarda kullanılıyor.'}
+        r = subprocess.run([PY, '-X', 'utf8', '-m', 'pip', 'uninstall', '-y', '--disable-pip-version-check', *self.TORCH_PAKET], capture_output=True, text=True, encoding='utf-8',
+                           errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self._paket_tamam = False; self.sistem_denetle(); kalan = self.torch_durum()['gb']
+        yavas_kaydet(f"BAKIM PyTorch kaldırıldı: {d['gb'] - kalan:.2f} GB, çıkış {r.returncode} {r.stderr.strip()[-300:]}")
+        if r.returncode or kalan:
+            return {'hata': 'PyTorch tam kaldırılamadı (dosyası açık olabilir). Programı kapatıp açın, sonra yeniden deneyin; program çalışmayı sürdürür.'}
+        return {'ok': True, 'gb': d['gb']}
+
     def onbellek_sil(self):
         """Ayarlar › Bakım › Önbelleği sil: bu bilgisayardaki bütün görüntüler. Analiz sonuçları kalır (yeniden analiz ayrı düğme)."""
         if self._is_suruyor():
@@ -531,6 +564,8 @@ def make_handler(st):
             if p == '/api/edge':
                 import edge_temizlik
                 return self.js(edge_temizlik.durum())
+            if p == '/api/torch':
+                return self.js(st.torch_durum())
             if p == '/api/onbellek':   # Ayarlar: yerel önbelleğin şu anki boyutu
                 return self.js(onbellek_boyut())
             if p == '/api/ayar_ozet':   # Ayarlar sayfası: toplu durum hesabını beklemez
@@ -685,6 +720,8 @@ def make_handler(st):
                 return self.js(st.klasor_deneme())
             if self.path == '/api/liste-ac':
                 return self.js(st.liste_ac(body))
+            if self.path == '/api/torch-kaldir':
+                return self.js(st.torch_kaldir())
             if self.path == '/api/onbellek-sil':
                 return self.js(st.onbellek_sil())
             if self.path in ('/api/klasorle', '/api/secim'):
