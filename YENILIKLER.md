@@ -3,6 +3,13 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.9.0 — 28.12.2026
+- Cihazları tanıyan model yenilendi: yan yana duran cihazları artık tek tek buluyor. Test fotoğraflarında 100 cihazdan 94'ünü görüyor, önceki 85'ini görüyordu.
+- Tek tek seçilemeyecek kadar sıkışık sıraları ikinci, küçük bir model arıyor ve sırada yaklaşık kaç cihaz olduğunu yazıyor. Ayarlar › Üretim'den kapatılabilir.
+- Fotoğraf termal görüntüye oturmazsa cihazlar kameranın kendi ekranında aranıyor. Bulunursa o görüntü ve kutuları "yaklaşık konum" notuyla gösteriliyor.
+- Yan yana ısınan aynı tür cihazlar PDF'te ve pano sayfasında tek satırda toplanıyor; bütün numaralar ve sıcaklık aralığı yazıyor. Excel'de ve İnceleme sayfasında her cihaz ayrı satırda kalıyor.
+- Bütün çekimler bir kez yeniden analiz edilir; ilk tam tarama uzun sürer.
+
 ## 1.8.15 — 28.12.2026
 - Bir elemanın yanında birkaç sıcak kablo noktası varsa aynı not art arda yazılmıyor; tek notta kaç noktada sıcak olduğu ve en yüksek sıcaklık yazıyor. Bulgular, seviyeler ve sıcaklıklar aynı.
 - Raporlar bir sonraki üretimde yenilenir, yeniden analiz gerekmez.

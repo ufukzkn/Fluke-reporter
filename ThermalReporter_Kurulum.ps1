@@ -7,7 +7,7 @@ param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$Ortam
 # -KisayolYok: kısayol ve Windows "Uygulamalar" kaydı yapılmaz (deneme kurulumları için)
 $ErrorActionPreference = 'Continue'
 $GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'   # herkese açık repo (oturum gerekmez)
-$MODELLER = @('models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
+$MODELLER = @('models\runs\T_tam\weights\last.pt', 'models\runs\S_tam_n640\weights\last.pt', 'models\runs\X_duz_n\weights\last.pt', 'models\sira_sayac.pt', 'models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
 # Kaynak: başlatıcının (ThermalReporter_Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
 $kaynak = if ($Kaynak) { [IO.Path]::GetFullPath($Kaynak).TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -244,7 +244,7 @@ else { $surum = 'kopya ' + (Get-Date -Format 'dd.MM.yyyy HH:mm') }
 Bilgi "Yöntem: $yontem | sürüm: $surum"
 YazJson (Join-Path $Hedef 'kurulum_bilgisi.json') ([ordered]@{ surum = $surum; yontem = $yontem; kaynak = $kaynak; kurulum = (Get-Date -Format 'dd.MM.yyyy HH:mm'); pc = $env:COMPUTERNAME; kullanici = $env:USERNAME })
 
-Adim "Model dosyaları" "her biri ~19 MB; ağdan 2-20 sn"
+Adim "Model dosyaları" "2-19 MB; ağdan 2-20 sn"
 $modelVar = $false
 foreach ($m in $MODELLER) {
     $k = Join-Path $kaynak $m; $h = Join-Path $Hedef $m

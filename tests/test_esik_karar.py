@@ -59,6 +59,30 @@ class Karar(Tablolu):
         self.assertEqual(fr.judge('contactor', 40, 35), (None, []))
 
 
+class SatirToplama(unittest.TestCase):
+    """Yan yana ısınan aynı tür cihazlar tek satırda gösterilir; hiçbir numara, derece ya da not kaybolmaz."""
+    def topla(self, *L, ek=()):   # L: (x, tür, seviye, derece, gerekçe)
+        D = [{'cls': c, 'ad': c, 'ir': [x, 100, x + 40, 200]} for x, c, *_ in L] + list(ek)
+        F = [dict(sev=s, eleman=f'{c} #{k}', no=k, tmax=t, dt=1, aciklama=a) for k, (x, c, s, t, a) in enumerate(L, 1)]
+        return [(f['eleman'], fr.derece_yazi(f), f['aciklama']) for f in fr.satir_topla({'dets': D}, F)]
+
+    def test_birlesir(self):
+        self.assertEqual(self.topla((0, 'relay', 'Öncelikli', 60.0, 'x · kablo da 70 °C'), (45, 'relay', 'Öncelikli', 63.0, 'y'), (90, 'relay', 'Öncelikli', 61.0, 'z')),
+                         [('relay #1, #2, #3', '60.0–63.0 °C', 'yan yana 3 cihaz, en sıcağı #2: y · #1: kablo da 70 °C')])
+
+    def test_birlesmez(self):
+        A = (0, 'relay', 'Öncelikli', 60.0, 'x')
+        for B in ((45, 'fuse', 'Öncelikli', 60.0, 'y'), (45, 'relay', 'Acil', 60.0, 'y'), (45, 'relay', 'Öncelikli', 65.1, 'y'), (90, 'relay', 'Öncelikli', 60.0, 'y'),
+                  (45, 'relay', 'Öncelikli', 60.0, 'y · seviye elle verildi')):
+            self.assertEqual(len(self.topla(A, B)), 2, B)
+        self.assertEqual(len(self.topla((0, 'relay', 'İzle', 60.0, 'x'), (45, 'relay', 'İzle', 60.0, 'y'))), 2)
+        self.assertEqual(len(self.topla(A, (70, 'relay', 'Öncelikli', 60.0, 'y'))), 1)   # aradaki boşluk dar
+        self.assertEqual(len(self.topla(A, (70, 'relay', 'Öncelikli', 60.0, 'y'), ek=[{'cls': 'fuse', 'ad': 'fuse', 'ir': [42, 100, 68, 200]}])), 2)   # arada başka cihaz
+
+    def test_zincirleme_yok(self):
+        self.assertEqual([x[0] for x in self.topla((0, 'relay', 'Acil', 60.0, 'x'), (45, 'relay', 'Acil', 64.0, 'y'), (90, 'relay', 'Acil', 68.0, 'z'))], ['relay #1, #2', 'relay #3'])
+
+
 class GercekTablo(unittest.TestCase):
     def test_her_turun_kendi_siniri(self):
         """Programla gelen tabloda her tür, kendi üç sınırında tam o seviyeyi alır; sınırlar artan sıradadır."""
@@ -206,8 +230,9 @@ class NoktaSiniri(Tablolu):
 
 class PanoOzeti(Tablolu):
     def cekim(self, no, pano, *sev, **k):
-        return {'group': 'G', 'section': 'B', 'panel': pano, 'title': '', 'stem': f'{no:04d}', 'med': 30, 'amb': 30, 'tmax': 50, 'suspect': False, 'notes': [],
-                'findings': [dict(sev=s, eleman='S1 · eleman tanınamadı', no=None, tmax=t, dt=1, aciklama='gerekçe; ikinci') for s, t in sev], **k}
+        s = {'group': 'G', 'section': 'B', 'panel': pano, 'title': '', 'stem': f'{no:04d}', 'med': 30, 'amb': 30, 'tmax': 50, 'suspect': False, 'notes': [],
+                'findings': [dict(sev=v, eleman='S1 · eleman tanınamadı', no=None, tmax=t, dt=1, aciklama='gerekçe; ikinci') for v, t in sev], **k}
+        return {**s, 'satirlar': s['findings']}
 
     def test_en_kotu_once(self):
         r = fr.panel_summary([self.cekim(0, 'P1', ('İzle', 61)), self.cekim(1, 'P2', ('Acil', 95), ('İzle', 60)), self.cekim(2, 'P1'), self.cekim(3, 'P0')])

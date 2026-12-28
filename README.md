@@ -48,7 +48,7 @@ cd Fluke-reporter
 
 > Ek not: Git "detected dubious ownership" derse, hata mesajının sonundaki `git config --global --add safe.directory …` komutunu bir kez çalıştırıp tekrar dene.
 
-Varsayılan model (`models/runs/A_v12_tum/weights/best.pt`, 19 MB) depoda gelir; diğer modeller Git dışındadır.
+Tam taramanın modelleri depoda gelir: ana model `T_tam` (19 MB), sıra modeli `S_tam_n640` ve kamera ekranı modeli `X_duz_n` (5,5'er MB), sıra sayacı `models/sira_sayac.pt` (1,6 MB). `A_v12_tum`, 1.8.15'e kadarki modeldir. Diğer modeller Git dışındadır.
 
 ## Klasör başına raporlar (normal kullanım)
 

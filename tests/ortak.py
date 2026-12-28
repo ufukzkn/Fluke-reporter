@@ -219,5 +219,5 @@ TESPIT = [('contactor', [150, 150, 200, 200], .9), ('mcb', [300, 150, 350, 200],
 def sahte_model(test, det):
     """Tam tarama modelsiz: tespitleri det(görüntü) verir, hizalama birebir (fotoğraf → termal .6)."""
     import fluke_rapor as fr
-    test.yama(fr, 'detektor', lambda w, c='oto': det); test.yama(fr.ta, 'hot_device_confirm', lambda *a: None)
+    test.yama(fr, 'detektor', lambda w, c='oto', s=False: det); test.yama(fr.sira_sayac, 'say', lambda *a: 3); test.yama(fr.ta, 'hot_device_confirm', lambda *a: None)
     test.yama(fr.ta, 'align', lambda v, k, T: dict(status='kabul', reason='', affine=(.6, 0, .6, 0), direct=None))

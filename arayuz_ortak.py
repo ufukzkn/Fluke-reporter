@@ -411,6 +411,15 @@ def ayar_oku():
             return {}
 
 
+def sira_acik():
+    """Ayarlar › Sıkışık sıraları da ara (varsayılan açık)."""
+    return ayar_oku().get('sira_modeli', True) is not False
+
+
+def sira_secenegi():   # rapor üreten komutlara eklenir
+    return [] if sira_acik() else ['--sirasiz']
+
+
 def ayar_yaz(**kw):
     # 20.12.2026: eşzamanlı iki kayıt (ya da yazma sırasında okuma) bütün ayarları silebiliyordu: kilit + geçici dosya + os.replace
     with _AYAR_KILIT:

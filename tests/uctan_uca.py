@@ -65,7 +65,9 @@ def main():
     try:
         k, a, Y = hazirla(t, arsiv); R = a / 'RAPORLAR'
         if tam:
-            m = pathlib.Path('models/runs/A_v12_tum/weights/best.pt'); (k / m).parent.mkdir(parents=True); shutil.copy2(KOK / m, k / m)
+            sys.path.insert(0, str(KOK)); from rapor_index import MODEL_DOSYALARI
+            for m in MODEL_DOSYALARI:
+                (k / m).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(KOK / m, k / m)
         p = subprocess.Popen([sys.executable, '-X', 'utf8', str(k / 'arayuz.py'), '--port', str(KAPI), '--tarayici-acma'], cwd=k, stdout=gunluk, stderr=gunluk)
 
         def acik():
@@ -209,7 +211,7 @@ def main():
             sys.path.insert(0, str(KOK)); import rapor_index as ri
             for c in C:
                 x = next((k / 'ciktilar').rglob(c['sha'] + '/analiz.json')); z = ri.cache_dir(c['sha']) / 'analiz.json'
-                if z.exists():
+                if z.exists() and json.loads(z.read_bytes()).get('surum') == ri.ANALIZ_SURUM:   # eski sürümün analizi farklı olabilir
                     ayni += x.read_bytes() == z.read_bytes(); farkli += [c['sha'][:8]] if x.read_bytes() != z.read_bytes() else []
             assert not farkli, (ayni, farkli); assert iste('/api/incele?sha=' + C[0]['sha'])
             bekle(lambda: (x := iste('/api/toplu/eksik?mod=tam')).get('birimler') == [] and not x.get('hesaplaniyor'), 30, 'güncel görünme')

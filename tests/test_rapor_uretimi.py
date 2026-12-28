@@ -319,14 +319,30 @@ class Tam(Uretim):
     def test_eleman_bulgusu_ve_indeks(self):
         self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman'], f['no'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 1, 95.0)])
         self.assertEqual([(d['cls'], d.get('tmax')) for d in s['dets']], [('contactor', 95.0), ('mcb', 30.0), ('mcb_row', None)]); m = self.j()['meta']
-        self.assertEqual((m['model'], m['model_anahtari'], m['dosya_adi']), ('A_v12_tum', 'A_v12_tum', 'Üretim 2 - Deneme Bölgesi - 2 pano - Termal rapor 2026-12-01'))
+        self.assertEqual((m['model'], m['model_anahtari'], m['dosya_adi']), ('T_tam + sira', 'T_tam+sira', 'Üretim 2 - Deneme Bölgesi - 2 pano - Termal rapor 2026-12-01'))
         i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual([(r['tur'], r['tmax'], r['sev']) for r in i.q('SELECT * FROM olcum WHERE sha=? ORDER BY no', (s['sha'],))], [('contactor', 95, 'Acil'), ('mcb', 30, 'Normal')])
-        self.assertEqual({(r['hiza'], r['anahtar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', ri.ANALIZ_SURUM + '|A_v12_tum')})
+        self.assertEqual({(r['hiza'], r['anahtar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', ri.ANALIZ_SURUM + '|T_tam+sira')})
 
     def test_hizli_ve_tam_karismaz(self):
         self.uret(); n = self.det; self.assertEqual(n, 3); self.assertIn('0 yeni analiz', self.uret('--zorla')); self.assertEqual(self.det, n)
         r, self.r = self.r, self.out / 'H'; self.TUR = ['--hizli']; self.uret(); self.assertEqual(self.bulgular()[0], ('Ü2-90001', [('Acil', 95.0)])); self.assertEqual(self.j()['shots'][0]['dets'], [])
         i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual(len(i.q("SELECT * FROM olcum WHERE tur='contactor'")), 3); self.r = r; self.assertEqual(self.det, n)
+
+    def test_kamera_ekranindan_bulunan(self):
+        """Fotoğraf oturmazsa elemanlar kamera ekranında aranır; ekran modeli yalnız o zaman çalışır."""
+        import hiza_ek; kez = []
+
+        class Det:
+            def __call__(s, im):
+                return []
+
+            def ekran(s, im):
+                kez.append(im.shape); return [('contactor', [150, 150, 200, 200], .9)]
+        ortak.sahte_model(self, Det()); self.yama(fr, 'ekran_doymus', lambda im: False); self.yama(hiza_ek, 'ekran_konumu', lambda e, T: (.6, 0, .6, 0))
+        self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='x', affine=None, direct=None)); self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None)
+        self.uret(); s = self.j()['shots'][0]; self.assertEqual(kez[0], (480, 640, 3))
+        self.assertEqual([(f['sev'], f['eleman'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 95.0)]); self.assertTrue(s['hiza_yaklasik'] and s['ekran'])
+        self.assertTrue(any(n.startswith('Yaklaşık konum: fotoğraf termal kareye oturmadı') for n in s['notes']))
 
     def test_hizalanamayan(self):
         self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='', affine=None, direct=None)); import hiza_ek

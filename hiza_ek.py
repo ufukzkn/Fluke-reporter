@@ -664,3 +664,30 @@ def yaklasik_konum(vis_b, thumb_b, T, ilk_durum, netlik, sharp_t, doymus, vl):
     A = (A[0], A[1], A[2], A[3] + dy)
     return {'status': 'kabul', 'affine': A, 'yaklasik': True, 'fit': fit, 'ref': None,
             'reason': f'yaklaşık konum: kamera ekranı kesiti + optik eksen' + (f', dikey {dy:+d} px düzeltildi' if dy else '')}, ayr
+
+
+# ---------------------------------------------------------------- kamera ekranı (son yedek)
+EKRAN_OLCEK, EKRAN_FARK = .941, .05   # ekrandaki fotoğraf katmanının ısı düzlemine oranı; en iyi yerin ikinciye en az farkı (28.12.2026: 86 çekimde 2 yanlış)
+
+
+def _ekran_kenari(a, sigma):
+    gx, gy = cv.Sobel(a := cv.GaussianBlur(a.astype(np.float32), (0, 0), sigma), 5, 1, 0), cv.Sobel(a, 5, 0, 1)
+    m = np.hypot(gx, gy); o = np.arctan2(gy, gx) * 2; m = np.minimum(m, np.percentile(m, 95)); m /= m.max() + 1e-6
+    return np.dstack([m * np.cos(o), m * np.sin(o)])
+
+
+def ekran_konumu(ekran_rgb, T):
+    """Kamera ekranındaki fotoğraf katmanı ısı düzleminin neresinde? Ekrandaki ısı rengi önce sökülür (yoksa kaymasız yer kendini
+    doğrular). Döner: ekran (640×480) kutularını termale taşıyan dönüşüm (analyze'daki affine biçimi) ya da emin değilse None."""
+    w0, h0 = 320, 240; o = EKRAN_OLCEK
+    p = ekran_termal_soy(ekran_rgb, T)[0]; t = np.clip(T, *np.percentile(T, [2, 98])).astype(np.float32)
+    P = _ekran_kenari(cv.resize(p, (w0, h0), interpolation=cv.INTER_AREA), 1.2) * cv.resize(ekran_maskesi(), (w0, h0))[..., None]
+    K = _ekran_kenari(cv.resize(t, (w0, h0), interpolation=cv.INTER_AREA), 1.2); kk = (K * K).sum(); b = []
+    for oy in range(-40, 41):
+        for ox in range(-7, 8):
+            w = cv.warpAffine(P, np.float32([[o, 0, (1 - o) * w0 / 2 + ox], [0, o, (1 - o) * h0 / 2 + oy]]), (w0, h0))
+            b.append((float((w * K).sum() / (np.sqrt((w * w).sum() * kk) + 1e-6)), 2 * ox, 2 * oy))
+    b.sort(reverse=True); s, x, y = b[0]
+    if s - next((q[0] for q in b if abs(q[1] - x) + abs(q[2] - y) > 16), 0) < EKRAN_FARK:
+        return None
+    return .6 * o, 1.2 * ((1 - o) * 320 + x), .6 * o, 1.2 * ((1 - o) * 240 + y)

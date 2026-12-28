@@ -48,11 +48,30 @@ OUT = pathlib.Path(_yerel) if _yerel else (
     pathlib.Path(os.environ.get('LOCALAPPDATA', pathlib.Path.home())) / 'FlukeReporter' / 'ciktilar' if _ag_yolu(ROOT) else ROOT / 'ciktilar')
 # Sürümler: rapor ve toplu imzaları kodun kendisini değil bunları içerir; böylece programın her güncellemesi bütün
 # raporları "eskimiş" saymaz (15.12.2026'ya dek fluke_rapor.py'nin baytları imzadaydı: her güncellemede tüm arşiv yeniden).
+# Tam taramada kullanılan modeller: adları yalnız burada yazar. Dosyaları depoda gelir.
+ANA_MODEL = 'T_tam'            # fotoğrafta her cihazı tek tek bulur
+SIRA_MODELI = 'S_tam_n640'     # ana modelin boş bıraktığı yerdeki sıkışık sıralar (Ayarlar › Sıkışık sıraları da ara)
+EKRAN_MODELI = 'X_duz_n'       # yalnız fotoğraf termale oturmadığında: cihazları kameranın kendi ekranında bulur
+UCLU = ('A_v12_tum', 'A_v13L', 'A_v15')   # "3 model birleşik": 1.8.15'e kadarki model ve yalnız eğitim makinesindeki iki model
+
+
+def model_yolu(ad):
+    return f'models/runs/{ad}/weights/' + ('best.pt' if ad in UCLU else 'last.pt')
+
+
+MODEL_DOSYALARI = [*map(model_yolu, (ANA_MODEL, SIRA_MODELI, EKRAN_MODELI)), 'models/sira_sayac.pt']   # programla birlikte gelenler
+
+
+def model_anahtari(hizli=False, ensemble=False, sira=True):
+    """Rapor ve analiz anahtarındaki model bölümü (fluke_rapor.main ve arayüz aynı metni kullanır)."""
+    return 'hizli' if hizli else '+'.join(UCLU) if ensemble else ANA_MODEL + ('+sira' if sira else '')
+
+
 # ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
-ANALIZ_SURUM = 'a8-2026-12-19'   # a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r16-2026-12-28'   # r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+ANALIZ_SURUM = 'a9-2026-12-28'   # a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+RAPOR_SURUM = 'r17-2026-12-28'   # r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'

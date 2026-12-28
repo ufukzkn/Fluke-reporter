@@ -626,14 +626,16 @@ def hizkiyas():
         for ad in os.listdir(arsiv):   # pano listeleri (rapordaki adlar için)
             if ad.startswith('01') and os.path.isdir(os.path.join(arsiv, ad)):
                 shutil.copytree(os.path.join(arsiv, ad), yerel / ad)
-        model = pathlib.Path('models/runs/A_v12_tum/weights')
+        sys.path.insert(0, str(KOK)); from rapor_index import MODEL_DOSYALARI
         for s in ('eski', 'yeni'):
             h = g / s; h.mkdir()
             for f in KOK.iterdir():
                 if f.is_file() and f.suffix in ('.py', '.json', '.html') or f.name == 'SURUM':
                     shutil.copy2(f, h)
-            for d_ in ('config', 'assets', 'tools', str(model)):
+            for d_ in ('config', 'assets', 'tools'):
                 shutil.copytree(KOK / d_, h / d_, ignore=shutil.ignore_patterns('__pycache__'))
+            for m in MODEL_DOSYALARI:
+                (h / m).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(KOK / m, h / m)
         r = subprocess.run(['git', 'apply', '--ignore-whitespace', str(KOK / 'tools' / 'hiz_denemesi.patch')], cwd=g / 'yeni', capture_output=True, text=True,
                            creationflags=NW, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(g)))
         if r.returncode or (g / 'yeni/fluke_rapor.py').read_bytes() == (g / 'eski/fluke_rapor.py').read_bytes():

@@ -13,15 +13,13 @@ import subprocess
 import threading
 import time
 import toplu_rapor as tr
-from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, yavas_kaydet
+from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, sira_acik, sira_secenegi, yavas_kaydet
 from rapor_index import OUT, dosya_adi_temizle, guncel_mi, klasor_sec, konum_adi, rapor_dosya
 
 
 def model_anahtari(hizli, ensemble):
-    """Rapor ve analiz anahtarındaki model bölümü; fluke_rapor.main ile aynı metin olmalı."""
-    if hizli:
-        return 'hizli'
-    return 'A_v12_tum+A_v13L+A_v15' if ensemble else 'A_v12_tum'
+    """Rapor ve analiz anahtarındaki model bölümü, bu bilgisayarın ayarıyla."""
+    return rapor_index.model_anahtari(hizli, ensemble, sira_acik())
 
 
 class RaporIsleri:
@@ -86,7 +84,7 @@ class RaporIsleri:
         jid = jid or str(int(time.time() * 1000))
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
-               '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else [])) \
+               '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else sira_secenegi())) \
             + (['--zorla'] + (['--en-erken', str(ilk)] if ilk else []) if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else []) + ['--max-mb', str(self.bicim_ayar()['max_mb'])]
         j = {'id': jid, 'tur': 'bol', 'basla_ilk': ilk or time.time(), 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
@@ -133,7 +131,7 @@ class RaporIsleri:
         (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
                '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
-            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else []) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
+            + (['--hizli'] if hizli else ['--ensemble'] if ensemble else sira_secenegi()) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
             + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) + (['--max-mb', str(mmb)] if mmb else []) + (['--ad', ad] if ad and not analiz else []) \
             + (['--ad-ek', ek] if not analiz and ek else [])
         if self.yerel_kopya_acik():   # ağdaki arşiv: seçilen çekimler önce bu bilgisayara kopyalanır (toplu üretimdeki gibi)

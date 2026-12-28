@@ -3,7 +3,7 @@
 Bir arşiv klasöründeki (fabrika, alan ya da tek pano) IS2 çekimlerini alır ve tek komutla:
   1. pano kimliği: klasör adı + IS2 içindeki QR kimliği → Excel pano listesindeki ad (termal_pilot)
   2. görünür fotoğraf, kamera ekranı ve piksel başına sıcaklık (tools/is2_temp)
-  3. elemanları görünür fotoğrafta bulur (YOLO; --ensemble ile 3 model WBF)
+  3. elemanları görünür fotoğrafta bulur (YOLO; yanında küçük sıra modeli, --sirasiz ile kapanır; --ensemble ile 3 model WBF)
   4. fotoğrafı termal kareye hizalar (thermal_alignment.align + sıcak-cihaz teyidi)
   5. cihaz bazlı kritiklik (config/esik_tablosu.json): mutlak sınır + ortam farkı + benzer eleman/faz farkı;
      eleman bulunamazsa genel sıcaklık yorumlayıcı (termal tepe noktaları + faz karşılaştırması)
@@ -46,11 +46,12 @@ import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
 import elle  # noqa: E402
 import pano_secim  # noqa: E402
+import sira_sayac  # noqa: E402
 from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
 
-MODELS = ['models/runs/A_v12_tum/weights/best.pt', 'models/runs/A_v13L/weights/best.pt', 'models/runs/A_v15/weights/best.pt']
 CONF = 0.35
 import rapor_index as _ri  # noqa: E402
+MODEL, MODELS = _ri.model_yolu(_ri.ANA_MODEL), [_ri.model_yolu(m) for m in _ri.UCLU]   # MODELS: "3 model birleşik"
 ESIK = _ri.esik_yukle()   # cihaz bazlı TASLAK eşikler (varsayılan + Eşikler sayfasında kaydedilenler)
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]
 SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
@@ -164,34 +165,62 @@ def cihaz_sec(istek='oto'):
 _DET = {}   # kalıcı işçide model bir kez yüklenir: (ağırlıklar, cihaz) → Detector
 
 
-def detektor(weights, cihaz='oto'):
-    k = (tuple(weights), cihaz)
+def detektor(weights, cihaz='oto', sira=False):
+    k = (tuple(weights), cihaz, sira)
     if k not in _DET:
-        _DET[k] = Detector(weights, cihaz)
+        _DET[k] = Detector(weights, cihaz, sira)
     else:
         print('CIHAZ ' + _DET[k].ad + ' (model zaten yüklü)', flush=True)
     return _DET[k]
 
 
 class Detector:
-    def __init__(self, weights, cihaz='oto'):
+    def __init__(self, weights, cihaz='oto', sira=False):
         from ultralytics import YOLO
         self.models = [YOLO(str(ROOT / w)) for w in weights]
+        self.sira = YOLO(str(ROOT / _ri.model_yolu(_ri.SIRA_MODELI))) if sira else None; self._ekran = None
         self.device, self.ad = cihaz_sec(cihaz)
         print('CIHAZ ' + self.ad, flush=True)
 
+    def _bul(self, m, img, boy, sinir=CONF):   # "yoksay": eğitimde seçilemeyen eleman işareti, tespit değildir
+        r = m.predict(img, imgsz=boy, conf=sinir, verbose=False, device=self.device)[0]
+        return [(m.names[int(c)], b, float(s)) for c, b, s in zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())
+                if m.names[int(c)] != 'yoksay']
+
+    def ekran(self, img):
+        """Kamera ekranında (640×480 RGB dizi) eleman tespiti; model ilk gerektiğinde yüklenir."""
+        if self._ekran is None:
+            from ultralytics import YOLO
+            if not (f := ROOT / _ri.model_yolu(_ri.EKRAN_MODELI)).exists():
+                return []
+            self._ekran = YOLO(str(f))
+        g = cv2.createCLAHE(3, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY))   # model gri ve kontrastı açılmış ekranla eğitildi
+        return _sirala(self._bul(self._ekran, cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 640))
+
     def __call__(self, img):
-        per = []
-        for m in self.models:
-            r = m.predict(img, imgsz=960, conf=0.05 if len(self.models) > 1 else CONF, verbose=False, device=self.device)[0]
-            per.append([(m.names[int(c)], b, float(s)) for c, b, s in
-                        zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())])
+        per = [self._bul(m, img, 960, 0.05 if len(self.models) > 1 else CONF) for m in self.models]
         if len(per) == 1:
             out = per[0]
         else:
             from eval_unmasked import wbf
             out = [p for p in wbf(per) if p[2] >= CONF]
-        return sorted(((c, [round(v) for v in b], round(s, 2)) for c, b, s in out), key=lambda t: -t[2])
+        out = _sirala(out)
+        if self.sira:   # sıra kutusu yalnız ana modelin boş bıraktığı yere eklenir; tek tek bulunan cihazların yerine geçmez
+            var = [b for _, b, _ in out]
+            out += [d for d in _sirala(self._bul(self.sira, img, 640)) if ortulen(d[1], var) < .5]
+        return out
+
+
+def _sirala(L):
+    return sorted(((c, [round(v) for v in b], round(s, 2)) for c, b, s in L), key=lambda t: -t[2])
+
+
+def ortulen(b, kutular):
+    """b kutusunun öteki kutularca örtülen payı (40×20 ızgara)."""
+    xs = np.linspace(b[0], b[2], 42)[1:-1]; ys = np.linspace(b[1], b[3], 22)[1:-1]; m = np.zeros((20, 40), bool)
+    for q in kutular:
+        m |= ((ys >= q[1]) & (ys <= q[3]))[:, None] & ((xs >= q[0]) & (xs <= q[2]))[None, :]
+    return float(m.mean())
 
 
 # ---------------------------------------------------------------- tek çekim analizi (eşikten bağımsız; önbelleğe girer)
@@ -420,6 +449,14 @@ def analyze(path, det, hazir=None):
                     preds = det(vis)
         if al['status'] == 'uyumsuz':
             preds = []
+    ekran_konum = False
+    # beşinci kademe: fotoğraf oturmadı; kamera ekranı termalle aynı anda çekilmiştir, elemanlar onun üstünde aranır (28.12.2026)
+    if not hizli and al['status'] != 'kabul' and not doymus and float(T.min()) <= TMIN_PLAUSIBLE and hasattr(det, 'ekran'):
+        import hiza_ek
+        e = np.asarray(thumb.resize((640, 480)))
+        if (A := hiza_ek.ekran_konumu(e, T)) and (bulunan := det.ekran(e)):
+            preds, (W, H), ekran_konum = bulunan, (640, 480), True   # kutular bundan sonra ekran pikselinde
+            al = {**al, 'status': 'kabul', 'affine': A, 'reason': 'elemanlar kamera ekranından bulundu; fotoğraf: ' + al['reason']}
     ok = al['status'] == 'kabul'
 
     def to_ir(b, A):
@@ -439,6 +476,8 @@ def analyze(path, det, hazir=None):
                 d['dt'] = round(d['tmax'] - amb, 1)
         elif ok:
             d['ir_sira'] = to_ir(b, al['affine'])   # sıra kutusu: sıcaklığı ölçülmez, sahipsiz tepeleri toplar
+            if (n := sira_sayac.say(vis, c, b)) is not None:
+                d['adet'] = n
         elif cand is not None and c not in NO_TEMP:
             d['ir_aday'] = to_ir(b, cand)   # yalnız inceleme modunda gösterilir (aday hizalamayla nereye düşerdi)
         dets.append(d)
@@ -456,11 +495,13 @@ def analyze(path, det, hazir=None):
                      'yalnız genel sıcaklık kuralı uygulandı, kamera ekran görüntüsü gösteriliyor.')
     elif not ok and not hizli:
         notes.append('Fotoğraf termal kareye güvenle hizalanamadı; elemanlara sıcaklık atanmadı, yalnız genel sıcaklık kuralı uygulandı.')
+    elif ekran_konum:
+        notes.append(EKRAN_NOT)
     elif al.get('ucuncu_deneme'):
         notes.append('Hizalama şüpheli: fotoğraf termal kareye ancak ek denemeyle (karanlık/düz/zayıf görüntü) oturtuldu; eleman eşleşmesini görselden kontrol edin.')
     elif al.get('yaklasik'):
         notes.append(YAKLASIK_NOT)
-    if bright < DARK and not hizli:
+    if bright < DARK and not hizli and not ekran_konum:
         notes.append(f'Görünür fotoğraf karanlık ({bright:.0f}/255); eleman tanıma güvenilmez.')
     sharp = thermal_sharpness(T)
     if sharp < BLUR_T:
@@ -483,7 +524,7 @@ def analyze(path, det, hazir=None):
               onizleme_benzerlik=(al.get('fit') or {}).get('similarity'), aday_var=bool(al.get('fallback')),
               kamera_doymus=doymus, bright=round(bright), sharp=round(sharp, 4), dets=dets, peaks=tepe, notes=notes, emis=info.get('emissivity'),
               verified=not (info.get('extrapolated') or suspect), suspect=suspect, extrap=bool(info.get('extrapolated')),
-              netlik=round(netlik, 4), bozuk_satir=info.get('bozuk_satir', 0), **({'hiza_yaklasik': True} if al.get('yaklasik') else {}))
+              netlik=round(netlik, 4), bozuk_satir=info.get('bozuk_satir', 0), **({'hiza_yaklasik': True} if al.get('yaklasik') or ekran_konum else {}), **({'ekran_konum': True} if ekran_konum else {}))
     foto_notu(an)
     return _js(an), imgs
 
@@ -633,6 +674,8 @@ def findings(a):
                 n = sum(1 for o in a['spots'] if o.get('sira') == sp['sira'] and o['owner'] is None and o['sev'])
                 if n > 1:
                     txt += f' · sırada {n} sıcak nokta'
+                if rd.get('adet'):
+                    txt += f" · sırada yaklaşık {rd['adet']} cihaz"
             elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
@@ -675,6 +718,50 @@ def findings(a):
     return sorted(out, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
 
 
+TOPLA_FARK = 5   # °C
+
+
+def satir_topla(a, F):
+    """Gösterim satırları: aynı sırada yan yana duran, aynı tür ve aynı seviyedeki (Acil / Öncelikli) bulgular tek satır olur. Satırda
+    bütün numaralar, en düşük ve en yüksek derece kalır; en sıcağın gerekçesi ve ötekilerin notları yazar. Sayılar ve Excel değişmez.
+    Gruptaki derece farkı en çok TOPLA_FARK'tır; arada gruba girmeyen bir cihaz varsa birleşmez."""
+    D = a['dets']; ir = lambda f: D[f['no'] - 1]['ir']; alan = lambda q: (q[2] - q[0]) * (q[3] - q[1])  # noqa: E731
+    uygun = [f for f in F if f['no'] and f['sev'] in ('Acil', 'Öncelikli') and 'ir' in D[f['no'] - 1] and 'elle' not in f['aciklama']]
+    G = []
+
+    def yan(g, f):
+        p, q = ir(g[-1]), ir(f); h = min(p[3] - p[1], q[3] - q[1]); t = [x['tmax'] for x in [*g, f]]
+        if (g[-1]['sev'], D[g[-1]['no'] - 1]['cls']) != (f['sev'], D[f['no'] - 1]['cls']) or max(t) - min(t) > TOPLA_FARK \
+                or abs(p[1] + p[3] - q[1] - q[3]) / 2 >= h / 2 or max(p[0], q[0]) - min(p[2], q[2]) >= min(p[2] - p[0], q[2] - q[0]):
+            return False
+        no = {x['no'] for x in g} | {f['no']}; x0, x1, y = (p[0] + p[2]) / 2, (q[0] + q[2]) / 2, (p[1] + p[3] + q[1] + q[3]) / 4
+        return not any(k not in no and (z := d.get('ir')) and x0 < (z[0] + z[2]) / 2 < x1 and abs((z[1] + z[3]) / 2 - y) < h / 2
+                       and alan(z) > .3 * min(alan(p), alan(q)) for k, d in enumerate(D, 1))
+    for f in sorted(uygun, key=lambda f: ir(f)[0]):
+        g = next((g for g in G if yan(g, f)), None)
+        if g:
+            g.append(f)
+        else:
+            G.append([f])
+    yer = {id(max(g, key=lambda f: f['tmax'])): g for g in G if len(g) > 1}; gizli = {id(f) for g in yer.values() for f in g}; out = []
+    for f in F:
+        if g := yer.get(id(f)):
+            g = sorted(g, key=lambda x: x['no']); notlar = {}   # not metni → numaralar: aynı not bir kez yazılır
+            for x in g:
+                for p in x['aciklama'].split(' · ')[1:]:
+                    notlar.setdefault(p, []).append(f"#{x['no']}")
+            out.append({**f, 'eleman': f"{D[f['no'] - 1]['ad']} " + ', '.join(f"#{x['no']}" for x in g), 'nolar': [x['no'] for x in g],
+                        'tmin': min(x['tmax'] for x in g), 'aciklama': ' · '.join([f"yan yana {len(g)} cihaz, en sıcağı #{f['no']}: {f['aciklama'].split(' · ')[0]}",
+                                                                                  *(f"{', '.join(k)}: {p}" for p, k in notlar.items())])})
+        elif id(f) not in gizli:
+            out.append(f)
+    return out
+
+
+def derece_yazi(f):
+    return f"{f['tmin']}–{f['tmax']} °C" if f.get('tmin', f['tmax']) != f['tmax'] else f"{f['tmax']} °C"
+
+
 # ---------------------------------------------------------------- görseller
 def _fonts():
     return ImageFont.truetype('arialbd.ttf', 20), ImageFont.truetype('arialbd.ttf', 16), ImageFont.truetype('arial.ttf', 14)
@@ -712,13 +799,15 @@ BULANIK_NOT = 'Fotoğraf bulanık; hizalama güvenilmez.'
 BULANIK_NOT_KABUL = 'Fotoğraf bulanık; hizalama kabul edildi ama eleman tanıma ve konum daha az kesin.'   # hizası kabul edilmiş çekimde
 YAKLASIK_NOT = ('Yaklaşık konum: fotoğraf termal kareye yalnız kamera ekranı ve kamera optiğiyle oturtuldu; elemanlara atanan '
                 'sıcaklıklar yaklaşık, eleman eşleşmesini görselden kontrol edin.')
+EKRAN_NOT = ('Yaklaşık konum: fotoğraf termal kareye oturmadı; elemanlar kameranın kendi ekranında bulundu ve o görüntünün üstünde '
+             'gösteriliyor. Eleman sıcaklıkları yaklaşık, görselden kontrol edin.')
 
 
 def foto_notu(an, sha=None):
     """Görünür fotoğraf bulanıksa analiz notuna ekler (yerinde). Netlik eski önbellek kayıtlarında yoksa önbellekteki
     fotoğraftan (v.jpg, 880 px) hesaplanır: orijinalden %5 içinde aynı. Hızlı taramada (hizalama yok) eklenmez."""
     an['notes'] = _ri.bozuk_yenile(an['notes'])
-    if an.get('align') == 'atlandi':
+    if an.get('align') == 'atlandi' or an.get('ekran_konum'):   # elemanlar fotoğraftan alınmadı
         return an
     if an.get('netlik') is None and sha:
         try:
@@ -742,8 +831,9 @@ def kamera_doymus(an, sha):
 
 
 def ekran_mi(an, sha):
-    """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (fotoğraf uyumsuz ya da sıcaklık şüpheli; ekran doymamışsa)."""
-    return (an['align'] == 'uyumsuz' or an['suspect']) and not kamera_doymus(an, sha)
+    """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (elemanlar ekranda bulunduysa, fotoğraf uyumsuz ya da sıcaklık
+    şüpheliyse; ekran doymamışsa)."""
+    return bool(an.get('ekran_konum')) or (an['align'] == 'uyumsuz' or an['suspect']) and not kamera_doymus(an, sha)
 
 
 # Hızlı taramada fotoğraf hizalanmaz; sıcak noktaların fotoğraftaki YAKLAŞIK yeri, termal karenin fotoğraftaki ortalama
@@ -765,7 +855,7 @@ def draw_images(an, sha):
     show_thumb = ekran_mi(an, sha)
     im = Image.open(cd / ('k.jpg' if show_thumb else 'v.jpg')).convert('RGB'); dr = ImageDraw.Draw(im, 'RGBA')
     flagged = {k for k, d in enumerate(an['dets']) if d.get('sev')} | {sp['owner'] for sp in an['spots'] if sp.get('sev') and sp['owner'] is not None}
-    if not show_thumb:
+    if not show_thumb or an.get('ekran_konum'):   # ekran_konum: kutular kamera ekranının pikselinde
         r = im.width / an['W']
         for k, d in enumerate(an['dets']):
             if d['cls'] in NO_TEMP or 'tmax' not in d or d.get('yaklasik'):   # yaklasik: hizalama yok, elle eklenenin fotoğraftaki yeri kesin değil
@@ -811,7 +901,7 @@ def debug_images(an, sha, src_path=None):
     """İnceleme modu görselleri (her şey görünür): tüm tespitler + güven, tüm tepe noktaları, kamera ekranı,
     hizalama bindirmesi (görünür fotoğraf kenarları termalin üstünde; kabul edilmemişse aday hizalamayla)."""
     f, fs, fsm = _fonts(); cd = cache_dir(sha); out = {}
-    im = Image.open(cd / 'v.jpg').convert('RGB'); dr = ImageDraw.Draw(im, 'RGBA'); r = im.width / an['W']
+    im = Image.open(cd / ('k.jpg' if an.get('ekran_konum') else 'v.jpg')).convert('RGB'); dr = ImageDraw.Draw(im, 'RGBA'); r = im.width / an['W']
     for k, d in enumerate(an['dets'], 1):
         b = [v * r for v in d['xyxy']]; row = d['cls'] in NO_TEMP
         col = (180, 180, 180, 200) if row else ((41, 182, 246, 255) if 'tmax' in d else (255, 193, 7, 255))
@@ -830,7 +920,7 @@ def debug_images(an, sha, src_path=None):
         dt.ellipse([p['x'] - 8, p['y'] - 8, p['x'] + 8, p['y'] + 8], outline='#00e5ff', width=2)
         dt.text((p['x'] + 10, p['y'] - 8), f"P{i} {p['tmax']:.0f}°", fill='#00e5ff', font=fsm, stroke_width=2, stroke_fill='black')
     out['t'] = scale_bar(th, an['lo'], an['hi'])
-    A = an.get('affine') or an.get('aday_affine')
+    A = None if an.get('ekran_konum') else an.get('affine') or an.get('aday_affine')
     if A and src_path:
         z = zipfile.ZipFile(src_path)
         main = max((n for n in z.namelist() if n.startswith('Images/Main/') and n.endswith('.jpg')), key=lambda n: z.getinfo(n).file_size)
@@ -897,7 +987,7 @@ SAYFA, SAYFA_ILK = 250, 228   # kullanılabilir yükseklik: bant + pano başlı�
 
 def satir_yuk(f):
     """Bulgu satırının PDF'teki yüksekliği (mm, üstten yuvarlanmış): gerekçe ya da eleman adı alt satıra kayarsa artar."""
-    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), 1)
+    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), 2 if 'nolar' in f else 1)   # derece aralığı iki satırdır
 
 
 def gorunur_notlar(s):
@@ -907,7 +997,7 @@ def gorunur_notlar(s):
 
 def shot_yuk(s, fs=None):
     """Çekimin sayfada tuttuğu yer. Yalnız Acil ve Öncelikli bulgular yer ayırır; İzle kalan boşluğa yazılır (kullanıcı kararı 24.12.2026)."""
-    fs = [f for f in s['findings'] if f['sev'] != 'İzle'] if fs is None else fs
+    fs = [f for f in s['satirlar'] if f['sev'] != 'İzle'] if fs is None else fs
     return 84 + 6 + sum(map(satir_yuk, fs)) + (6 if any(map(disarida, fs)) else 0) + (6 if any(f['sev'] == 'İzle' for f in s['findings']) else 0) + (5 if gorunur_notlar(s) else 0) \
         + (7 if s.get('hiza_yaklasik') or s.get('align', 'kabul') not in ('kabul', 'atlandi') and (len(s.get('file', '')) > 12 or s['tmax'] >= 100) else 0)   # uyarı, uzun dosya adında başlığı ikinci satıra taşırır
 
@@ -920,7 +1010,7 @@ def sigmayan_izle(grup, alan):
         kalan = 0
     while kalan < 0:
         kalan += SAYFA
-    bekle = [[f for f in s['findings'] if f['sev'] == 'İzle'] for s in grup]; dis = [any(disarida(f) for f in s['findings'] if f['sev'] != 'İzle') for s in grup]
+    bekle = [[f for f in s['satirlar'] if f['sev'] == 'İzle'] for s in grup]; dis = [any(disarida(f) for f in s['satirlar'] if f['sev'] != 'İzle') for s in grup]
     while any(bekle):
         yazildi = False
         for i, L in enumerate(bekle):
@@ -1154,7 +1244,7 @@ def render_html(out, shots, meta, embed=True):
                 notlar = gorunur_notlar(s)
                 if notlar:
                     h.append('<div class="notes">' + ' '.join(f'<span class="note">{e(nt)}</span>' for nt in notlar[:2]) + '</div>')
-                fs = s['findings']
+                fs = s['satirlar']
                 if fs:
                     h.append('<table class="bt"><colgroup><col style="width:22mm"><col style="width:52mm"><col style="width:17mm"><col style="width:17mm"><col></colgroup>'
                              '<tr><th>Kritiklik</th><th>Eleman / yer</th><th class="n">Tmax</th><th class="n">ΔT ortam</th><th>Gerekçe</th></tr>')
@@ -1162,7 +1252,7 @@ def render_html(out, shots, meta, embed=True):
                     for f in [f for f in fs if not disarida(f)] + dis:   # bütün bulgular (15.12.2026'ya dek 5 / 12'de kesiliyordu; kalanlar yalnız Excel'deydi)
                         if dis and f is dis[0]:
                             h.append(f'<tr{npr if all(id(x) in gizli for x in dis) else ""}><td colspan="5" class="dis"><b>Eleman alanı dışında</b> · ' + e(DISARI_NOT.split(': ', 1)[1]) + '</td></tr>')
-                        h.append(f'<tr{npr if id(f) in gizli else ""}><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td>'
+                        h.append(f'<tr{npr if id(f) in gizli else ""}><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{derece_yazi(f).replace("–", "–<br>")}</td>'
                                  f'<td class="n">{f["dt"]:+}</td><td>{gerekce_html(f["aciklama"].replace("; " + DISARI_NOT, ""))}</td></tr>')   # not, ara başlıkta yazıyor
                     h.append('</table>')
                     if gizli:
@@ -1328,7 +1418,7 @@ def shot_record(row, an, stem):
          'source': row['yol'], 'file': pathlib.Path(row['yol']).name, 'sha': row['sha'], 'stem': stem, 'anchor': 'c' + stem}
     foto_notu(an, row['sha'])
     s.update({k: an[k] for k in ('med', 'amb', 'verified', 'suspect', 'tmax', 'tmin', 'align', 'dets', 'spots', 'notes', 'emis', 'findings')})
-    s['hiza_yaklasik'] = bool(an.get('hiza_yaklasik'))
+    s['hiza_yaklasik'] = bool(an.get('hiza_yaklasik')); s['satirlar'] = satir_topla(an, an['findings'])
     if an.get('sharp') is not None and an['sharp'] >= BLUR_GUCLU:   # hafif yumuşak kareler okunur; not yalnız belirgin bulanıkta
         s['notes'] = [n for n in s['notes'] if not n.startswith('Termal görüntü bulanık')]
     if an['align'] == 'atlandi' and an.get('bright') is not None and an['bright'] < DARK:
@@ -1422,7 +1512,8 @@ def main(argv=None):
     import os
     ap.add_argument('--kok', help='arşiv kökü (verilmezse 01-PANO LİSTELERİ klasörü aranır)')
     ap.add_argument('--isci', type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)), help='hizalama için işçi süreç sayısı (1: paralel yok)')
-    ap.add_argument('--model', default=MODELS[0])
+    ap.add_argument('--model', default=MODEL)
+    ap.add_argument('--sirasiz', action='store_true', help='küçük sıra modelini çalıştırma (Ayarlar › Sıkışık sıraları da ara kapalıyken)')
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme (yalnız PDF; HTML ara dosya olarak kalır)')
@@ -1451,9 +1542,11 @@ def main(argv=None):
         raise SystemExit('PDF ve Excel ikisi birden kapatılamaz; en az biri seçilmeli.')
     weights = MODELS if a.ensemble else [a.model]
     if a.ensemble and not all((ROOT / w).exists() for w in MODELS):   # ek modeller depoda yok (yalnız eğitim makinesinde)
-        print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle (A_v12_tum) devam ediliyor.', flush=True)
-        weights = [MODELS[0]]
-    mkey = ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)) + (f'|limit{a.limit}' if a.limit else '')
+        print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle devam ediliyor.', flush=True)
+        weights = [MODEL]
+    sira = weights == [MODEL] and not a.sirasiz and (ROOT / _ri.model_yolu(_ri.SIRA_MODELI)).exists()
+    model_ad = _ri.model_anahtari(sira=sira) if weights == [MODEL] else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
+    mkey = ('hizli' if a.hizli else model_ad) + (f'|limit{a.limit}' if a.limit else '')
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
             and not parca_eksik(out, a.max_mb):
         return guncel_cikis(out, not a.onbellekten)
@@ -1470,7 +1563,7 @@ def main(argv=None):
         if not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
             and not parca_eksik(out, a.max_mb):
             return guncel_cikis(out)
-    key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else '+'.join(pathlib.Path(w).parent.parent.name for w in weights))
+    key = ANALIZ_SURUM + '|' + ('hizli' if a.hizli else model_ad)
     det, items, t0, yeni = None, [], time.time(), 0
     global DURAKLAT
     dur = DURAKLAT = out / '_duraklat'   # arayüzün "Duraklat" isteği; dosyayı başlatmadan önce arayüz siler. Burada silinmez:
@@ -1519,7 +1612,7 @@ def main(argv=None):
         if an is None:
             kay = 'yeni'
             if det is None and not a.hizli:
-                det = detektor(weights, a.cihaz)
+                det = detektor(weights, a.cihaz, sira)
             try:
                 hz = None
                 if havuz:
@@ -1553,7 +1646,7 @@ def main(argv=None):
         return
     meta = {'kapsam': a.kapsam or ' + '.join(pathlib.Path(s).resolve().relative_to(root).as_posix() for s in sources[:6])
             + (f' … (+{len(sources) - 6})' if len(sources) > 6 else ''),
-            'model': 'yok (hızlı tarama)' if a.hizli else ' + '.join(pathlib.Path(w).parent.parent.name for w in weights),
+            'model': 'yok (hızlı tarama)' if a.hizli else model_ad.replace('+', ' + '),
             'kaynak_yollar': sources, 'model_anahtari': mkey, 'parca': a.parca, 'ad': a.ad, 'ad_ek': a.ad_ek}
     meta['imza'] = imza_b; meta['kok'] = str(root); meta['adlar'] = adlar
     if not items:
@@ -1700,15 +1793,15 @@ def rerender(out):
     if not kaynak:
         raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
     anahtar, _, limit = (m.get('model_anahtari') or 'A_v12_tum').partition('|limit')
-    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tek = pathlib.Path(MODELS[0]).parent.parent.name
+    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tekler = [_ri.model_anahtari(sira=x) for x in (True, False)]
     if anahtar != 'hizli':   # üretildiği modelin analizi artık yoksa (eski üçlü) eldeki tek modelli analizle yenilenir ve öyle damgalanır
         idx = Index(); var = {r['anahtar'].removeprefix(ANALIZ_SURUM + '|') for s in d.get('shots', []) for r in idx.q('SELECT anahtar FROM analiz WHERE sha=?', (s['sha'],))}
-        if anahtar not in var and tek in var:
-            anahtar = tek
+        if anahtar not in var:
+            anahtar = next((x for x in tekler if x in var), anahtar)
     arsiv = (_ri.json_oku(_ri.AYAR) or {}).get('arsiv'); kok = m.get('kok') or arsiv   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
     if arsiv and kok != arsiv and _ayna_mi(kok, arsiv):   # ağdaki arşivin yerel kopyasından üretilmiş; kopya iş bitince silinir
         kaynak = [str(pathlib.Path(arsiv) / pathlib.Path(k).relative_to(kok)) if pathlib.Path(k).is_relative_to(kok) else k for k in kaynak]; kok = arsiv
-    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
+    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble'], tekler[0]: [f'--model={MODEL}'], tekler[1]: ['--sirasiz']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
     if tur is None:
         raise SystemExit(f'Raporun modeli ({anahtar}) bu bilgisayarda yok; yeniden üretin.')
     pdf, excel = (rapor_dosya(out, x).exists() for x in ('.pdf', '.xlsx'))
