@@ -707,3 +707,92 @@ def ekran_konumu(ekran_rgb, T, vl=None):
             return None
         _, x, y = max(yakin)
     return ekran_affine(x, y)
+
+# ---------------------------------------------------------------- fotoğraf ↔ kamera ekranı eşleşmesi (29.12.2026)
+# Fotoğraf ile ısı karesi arasında kamera oynarsa ısıya bakan aramalar benzer bir komşu sıraya oturabiliyor. Kamera ekranı ısıyla aynı anda
+# çekildiği ve içinde fotoğraf da olduğu için hakemdir: fotoğraf → ekran (aynı tür görüntü, nokta nokta) → ısı (ekran_konumu).
+KOPRU_SAPMA = 48   # programın yeri, kameranın dosyaya yazdığı yerden en çok bu kadar ekran pikseli sapabilir (sağlam 160 çekimde en çok 44; kaymış 45 çekimde 50–335)
+KOPRU_NOKTA, KOPRU_YENI = 15, 20   # denetim için ve oturmamış fotoğrafı oturtmak için en az ortak nokta
+KOPRU_HATA = 16   # dönmeyi tutmayan dönüşümün bırakabileceği en çok hata (termal piksel, %90'lık)
+
+
+def ekran_rengi_sok(e, T, m):
+    """Kamera ekranından ısı rengini çıkarır: ısı → renk eşlemesi ekrandaki renk çubuğunun sırasına göre görüntünün kendisinden bulunur. Döner: 480×640 gri uint8."""
+    cr = lambda x: x - x.mean(-1, keepdims=True); e = e.astype(np.float32)
+    s = np.median(e[84:384, 614:622], axis=1)[::-1]; s = np.stack([cv.medianBlur(np.ascontiguousarray(s[:, i:i + 1]), 5)[:, 0] for i in range(3)], 1)
+    P = np.stack([np.interp(np.linspace(0, len(s) - 1, 256), np.arange(len(s)), s[:, i]) for i in range(3)], 1).astype(np.float32)[::2]; n = len(P)
+    t = cv.resize(np.asarray(T, np.float32), (640, 480)); k = (slice(None, None, 2),) * 2; mk = m[k]; u = t[k][mk]; B = cr(e[k])[mk]; z = np.sort(u)
+    kn = np.unique(np.r_[np.quantile(z, np.linspace(0, 1, 33)), np.linspace(z[0], z[-1], 33)])
+    if len(kn) < 3:
+        return cv.cvtColor(e.astype(np.uint8), cv.COLOR_RGB2GRAY)
+    b = np.clip(np.searchsorted(kn, u, 'right') - 1, 0, len(kn) - 2); w = np.bincount(b, minlength=len(kn) - 1).astype(np.float32); ok = np.flatnonzero(w >= 12)
+    C = np.stack([np.median(B[b == i], 0) for i in ok]); W = np.sqrt(w[ok]); mid = np.array([np.median(u[b == i]) for i in ok]); Q = cr(P); en = None
+    for a in np.arange(.1, 1., .05):   # a: ısı renginin karışım payı; ısı arttıkça renk çubukta geri gidemez
+        D = np.abs(C[:, None] - a * Q[None]).sum(-1) * W[:, None]; yol = np.zeros(D.shape, int)
+        for i in range(1, len(D)):
+            yol[i] = j = np.maximum.accumulate(np.where(D[i - 1] == np.minimum.accumulate(D[i - 1]), np.arange(n), 0)); D[i] += D[i - 1][j]
+        r = D[-1].min() + .4 * a * W.sum()
+        if en is None or r < en[0]:
+            I = [int(D[-1].argmin())]
+            for i in range(len(D) - 1, 0, -1):
+                I.append(int(yol[i][I[-1]]))
+            en = (r, float(a), np.array(I[::-1], np.float32))
+    _, a, I = en; a = min(a, .9); q = np.interp(t, mid, I); i0 = np.floor(q).astype(int); wf = (q - i0)[..., None]
+    f = (e - a * ((1 - wf) * P[i0] + wf * P[np.minimum(i0 + 1, n - 1)])) / (1 - a); lo, hi = np.percentile(f[m], [1, 99])
+    return cv.cvtColor(np.clip((f - lo) / (hi - lo + 1e-6) * 255, 0, 255).astype(np.uint8), cv.COLOR_RGB2GRAY)
+
+
+def ekran_eslesmesi(vis_b, thumb_b, T):
+    """Fotoğraf (640×480) → kamera ekranı (640×480) dönüşümü ve onu tutan ortak nokta sayısı; güvenilir değilse None. Önce küçük boyda (~0,2 s), tutmazsa bir kez tam boyda."""
+    v = np.asarray(Image.open(io.BytesIO(vis_b)).convert('L').resize((640, 480), Image.BOX)); m = ekran_maskesi() > .5
+    f = ekran_rengi_sok(np.asarray(Image.open(io.BytesIO(thumb_b)).convert('RGB').resize((640, 480))), T, m); C = cv.createCLAHE(3, (8, 8)); v, f = C.apply(v), C.apply(f)
+    mm = cv.erode(m.astype(np.uint8), np.ones((9, 9))) * 255
+    for n, q in ((1500, .75), (4000, 1)):
+        S = cv.SIFT_create(n, contrastThreshold=.015); r = (lambda im, i: im) if q == 1 else (lambda im, i: cv.resize(im, None, fx=q, fy=q, interpolation=i))
+        k1, b = S.detectAndCompute(r(v, cv.INTER_AREA), None); k2, d = S.detectAndCompute(r(f, cv.INTER_AREA), r(mm, cv.INTER_NEAREST))
+        if b is None or d is None or len(b) < 8 or len(d) < 8:
+            continue
+        D = np.maximum((d * d).sum(1)[:, None] + (b * b).sum(1)[None] - 2 * (d @ b.T), 0); i = D.argmin(1); j = np.arange(len(D)); en = D[j, i].copy(); D[j, i] = np.inf
+        ok = np.flatnonzero(en < .64 * D.min(1))   # en yakın nokta ikinciden açıkça yakın (oran 0,8)
+        if len(ok) < 6:
+            continue
+        cv.setRNGSeed(1)
+        A, ic = cv.estimateAffinePartial2D(np.float32([k1[i[x]].pt for x in ok]) / q, np.float32([k2[x].pt for x in ok]) / q, method=cv.RANSAC, ransacReprojThreshold=5, maxIters=3000)
+        if A is not None and ic.sum() >= KOPRU_NOKTA and .7 < np.hypot(*A[:, 0]) < 2.5 and abs(math.degrees(math.atan2(A[1, 0], A[0, 0]))) < 12:
+            return A, int(ic.sum())
+    return None
+
+
+def kopru_sapmasi(A, affine, vl):
+    """Programın yeri doğruysa fotoğraf katmanı ekranda nerede olmalıydı; kameranın dosyaya yazdığı yerden ne kadar uzak (ekran pikseli)?"""
+    X = np.array([[x, y, 1] for x in (160, 480) for y in (120, 360)], float).T; o = EKRAN_OLCEK
+    P = np.array([affine[0] * 2 * X[0] + affine[1], affine[2] * 2 * X[1] + affine[3]]) / 1.2
+    g = (P - (o * (A @ X) + (1 - o) * np.array([[320], [240]]))).mean(1)
+    return float(np.hypot(g[0] - EKRAN_X, g[1] - EKRAN_Y[0] - EKRAN_Y[1] * vl[16]))
+
+
+def kopru_affine(A, B, alan=.5):
+    """Fotoğraf → ekran (A) ve ekran → termal (B, ekran_konumu) zincirinin dönmesiz karşılığı (1280×960 → 768×576); dönme fazlaysa ya da fotoğraf ısı karesinin 'alan' payından azını kaplıyorsa None."""
+    gy, gx = np.mgrid[0:960:40, 0:1280:40]; X, Y = gx.ravel().astype(float), gy.ravel().astype(float); E = A @ np.array([X / 2, Y / 2, np.ones(X.size)])
+    x, y = B[0] * 2 * E[0] + B[1], B[2] * 2 * E[1] + B[3]; ok = (x >= 0) & (x < 768) & (y >= 0) & (y < 576); s = 2 * B[0] * float(np.hypot(*A[:, 0])) / 2
+    if ok.sum() * 1600 * s * s < alan * 768 * 576:
+        return None
+    a, b = np.polyfit(X[ok], x[ok], 1), np.polyfit(Y[ok], y[ok], 1); e = np.hypot(a[0] * X[ok] + a[1] - x[ok], b[0] * Y[ok] + b[1] - y[ok])
+    return tuple(float(q) for q in (a[0], a[1], b[0], b[1])) if np.percentile(e, 90) <= KOPRU_HATA else None
+
+
+def kopru_denetimi(al, es, thumb_b, T, vl):
+    """Son kademe ve hakem. Oturmuş fotoğrafın yeri kameranın yazdığı yerle açıkça çelişiyorsa yeri düzeltir, düzeltilemiyorsa kabulü geri alır;
+    oturmamış fotoğrafı güçlü eşleşmeyle oturtur. Öteki her durumda al aynen döner."""
+    if not es or not vl or 16 not in vl:
+        return al
+    A, n = es; kabul = al['status'] == 'kabul'
+    if kabul and kopru_sapmasi(A, al['affine'], vl) < KOPRU_SAPMA or not kabul and n < KOPRU_YENI:
+        return al
+    B = ekran_konumu(np.asarray(Image.open(io.BytesIO(thumb_b)).convert('RGB').resize((640, 480))), T, vl)
+    yeni = kopru_affine(A, B, .5 if kabul else .8) if B else None   # oturmamışta fotoğraf kareyi az kaplıyorsa kamera ekranı daha çok cihaz görür
+    if yeni and kopru_sapmasi(A, yeni, vl) < KOPRU_SAPMA:
+        return {'status': 'kabul', 'affine': yeni, 'fit': al.get('fit'), 'ref': None, 'kopru': True, 'reason': f'fotoğraf kamera ekranı üzerinden oturtuldu ({n} ortak nokta)'}
+    if kabul:
+        return {'status': 'belirsiz', 'affine': None, 'fit': al.get('fit'), 'ref': None, 'reason': 'fotoğraf ile ısı karesi arasında kamera oynamış; önceki yer geri alındı: ' + al['reason']}
+    return al

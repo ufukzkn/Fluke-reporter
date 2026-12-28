@@ -442,7 +442,11 @@ def hazirla(path, hizli=False):
         # ölçümden çizilen termal konur; ekran yazıları (Fluke logosu vb.) olmadığından eşleşme yalnız daha temiz olur.
         thumb = olcumden_ekran(T)
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
-    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path),
+    es = None
+    if not (hizli or doymus):
+        import hiza_ek
+        es = hiza_ek.ekran_eslesmesi(vis_b, thumb_b, T)
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path), eslesme=es,
                 al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
 
 
@@ -506,6 +510,12 @@ def analyze(path, det, hazir=None):
                 al = al4
                 if not preds:
                     preds = det(vis)
+        # hakem: fotoğraf ↔ kamera ekranı eşleşmesi (kaymış yeri düzeltir ya da geri alır, oturmamışı oturtur)
+        if hz.get('eslesme'):
+            import hiza_ek
+            al = hiza_ek.kopru_denetimi(al, hz['eslesme'], thumb_b, T, hz.get('vl'))
+            if al['status'] == 'kabul' and not preds:
+                preds = det(vis)
         if al['status'] == 'uyumsuz':
             preds = []
     ekran_konum = False

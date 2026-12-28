@@ -8,6 +8,7 @@ import ortak  # noqa: F401  (yol ayarı)
 import fluke_rapor as fr
 import hiza_ek
 import numpy as np
+from PIL import Image
 
 
 def _varint(n):
@@ -35,6 +36,42 @@ class VL(unittest.TestCase):
 
     def test_ekran_maskesi(self):
         m = hiza_ek.ekran_maskesi(); self.assertEqual(m.shape, (480, 640)); self.assertTrue(0 < m.mean() < 1)
+
+
+class Kopru(unittest.TestCase):
+    A = np.array([[1.6, 0, -190.], [0, 1.6, -150.]]); VL = {16: 150}
+
+    def dogru(self):   # kameranın yazdığı yerle tam uyuşan dönüşüm
+        y = hiza_ek.EKRAN_Y[0] + hiza_ek.EKRAN_Y[1] * 150; return hiza_ek.ekran_affine(hiza_ek.EKRAN_X, y), hiza_ek.kopru_affine(self.A, hiza_ek.ekran_affine(hiza_ek.EKRAN_X, y))
+
+    def test_sapma(self):
+        B, d = self.dogru(); self.assertLess(hiza_ek.kopru_sapmasi(self.A, d, self.VL), .5)
+        self.assertAlmostEqual(hiza_ek.kopru_sapmasi(self.A, (d[0], d[1], d[2], d[3] + 120), self.VL), 100, delta=.5)
+
+    def test_donuk_fotograf_oturtulmaz(self):
+        c, s = np.cos(.12), np.sin(.12); A = self.A.copy(); A[:, :2] = 1.6 * np.array([[c, -s], [s, c]])
+        self.assertIsNone(hiza_ek.kopru_affine(A, self.dogru()[0]))
+
+    def test_denetim(self):
+        from unittest import mock
+        B, d = self.dogru(); b = io.BytesIO(); Image.new('RGB', (640, 480)).save(b, 'PNG'); den = lambda al, es, vl=self.VL: hiza_ek.kopru_denetimi(al, es, b.getvalue(), None, vl)
+        iyi, kotu, yok = ({'status': s, 'affine': a, 'reason': 'x'} for s, a in (('kabul', d), ('kabul', (d[0], d[1], d[2], d[3] - 150)), ('belirsiz', None)))
+        with mock.patch.object(hiza_ek, 'ekran_konumu', return_value=B):
+            for al, es, vl in ((iyi, (self.A, 90), self.VL), (kotu, None, self.VL), (kotu, (self.A, 90), {}), (yok, (self.A, 17), self.VL)):
+                self.assertIs(den(al, es, vl), al)   # sağlam yer, eşleşme yok, mercek bilgisi yok, az nokta: dokunulmaz
+            for al in (kotu, yok):
+                r = den(al, (self.A, 90)); self.assertEqual(r['status'], 'kabul'); np.testing.assert_allclose(r['affine'], d, atol=.01)
+        with mock.patch.object(hiza_ek, 'ekran_konumu', return_value=None):
+            self.assertEqual(den(kotu, (self.A, 90))['status'], 'belirsiz'); self.assertIs(den(yok, (self.A, 90)), yok)
+
+    def test_eslesme(self):   # aynı desenin büyütülmüş, kaydırılmış ve renklendirilmiş hâli bulunur; düz görüntüde None
+        import cv2
+        r = np.random.default_rng(3); g = cv2.GaussianBlur((r.random((960, 1280)) * 255).astype(np.uint8), (0, 0), 5); g = cv2.normalize(g, None, 0, 255, cv2.NORM_MINMAX)
+        e = cv2.warpAffine(cv2.resize(g, (640, 480), interpolation=cv2.INTER_AREA), self.A, (640, 480)); T = np.tile(np.linspace(20, 60, 256, dtype=np.float32), (192, 1)); T = cv2.resize(T, (768, 576))
+        def png(x):
+            b = io.BytesIO(); Image.fromarray(x).save(b, 'PNG'); return b.getvalue()
+        A, n = hiza_ek.ekran_eslesmesi(png(g), png(np.dstack([e] * 3)), T); self.assertGreaterEqual(n, 20); np.testing.assert_allclose(A[:, 2], self.A[:, 2], atol=4)
+        self.assertIsNone(hiza_ek.ekran_eslesmesi(png(np.full((960, 1280), 90, np.uint8)), png(np.dstack([e] * 3)), T))
 
 
 class BulanikNot(unittest.TestCase):
