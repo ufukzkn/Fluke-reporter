@@ -324,9 +324,10 @@ else {
 Write-Host ""
 Write-Host ("Kurulum tamam ({0:N0} sn). Program: {1}" -f ((Get-Date) - $t0).TotalSeconds, $Hedef) -ForegroundColor Green
 if ($OrtamAtla -or $Acma -or -not $secim.ac -or -not (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe'))) { Mesaj "ThermalReporter kurulumu tamamlandı.`n`nKonum: $Hedef" }
-Bilgi "Güncellemek için: programdaki Güncelle düğmesi, tools\Guncelle.cmd ya da ortak klasördeki 'ThermalReporter_Kurulum.cmd'."
+if ($paket) { Bilgi "Güncellemek için: yeni sürümün zip'ini açıp içindeki 'ThermalReporter_Kurulum.cmd' dosyasını çalıştırın; ayarlar korunur." }
+else { Bilgi "Güncellemek için: programdaki Güncelle düğmesi, tools\Guncelle.cmd ya da ortak klasördeki 'ThermalReporter_Kurulum.cmd'." }
 Bilgi "Kaldırmak için: Windows Ayarlar > Uygulamalar > ThermalReporter ya da $(Join-Path $Hedef 'ThermalReporter_Kaldir.cmd')"
-if ($kaynakProgram) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
+if ($kaynakProgram -and -not $paket) { Bilgi "Ortak klasördeki program kopyasına dokunulmadı; herkes yerel kurulum yapınca o klasör kaldırılabilir." }
 if (-not $Acma -and -not $OrtamAtla -and (Test-Path (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe')) -and $(if (-not $guncelle) { $secim.ac -and -not $Sessiz } else { Evet "ThermalReporter $(if ($guncelle) { 'güncellendi' } else { 'kurulumu tamamlandı' }).`n`nProgram şimdi açılsın mı?" "Sonra masaüstündeki 'ThermalReporter' kısayoluyla açabilirsiniz." })) {
     Start-Process (Join-Path $Hedef '.venv-ml\Scripts\pythonw.exe') -ArgumentList '-X', 'utf8', 'arayuz.py' -WorkingDirectory $Hedef
 }
