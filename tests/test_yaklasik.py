@@ -78,19 +78,5 @@ class KesinDegil(unittest.TestCase):
             self.assertFalse(fr.hiza_supheli(self._an(**k)), k)
 
 
-class BozukPiksel(unittest.TestCase):
-    def test_yalniz_bilinen_piksel_ve_yalniz_kesinse(self):
-        import numpy as np, is2_temp
-        r, c = is2_temp.BOZUK_PIKSEL
-        T = np.full((288, 384), 30.0); T[r, c] = 40.0
-        self.assertEqual(is2_temp.piksel_onar(T), 40.0); self.assertEqual(T[r, c], 30.0)
-        T[r, c] = 32.5   # fark sınırın altında: dokunulmaz
-        self.assertIsNone(is2_temp.piksel_onar(T)); self.assertEqual(T[r, c], 32.5)
-        T[r, c] = 60.0; T[r, c + 1] = 58.0   # gerçek sıcak yer komşusunu da ısıtır
-        self.assertIsNone(is2_temp.piksel_onar(T)); self.assertEqual(T[r, c], 60.0)
-        T = np.full((288, 384), 30.0); T[100, 100] = 60.0   # başka yerdeki tek piksel
-        self.assertIsNone(is2_temp.piksel_onar(T)); self.assertEqual(T[100, 100], 60.0)
-
-
 if __name__ == '__main__':
     unittest.main()

@@ -33,7 +33,7 @@ cd Fluke-reporter
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
   1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
   2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.
-  3. **torch:** kuruluysa atlar; değilse NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümünü kurar.
+  3. **torch:** kuruluysa atlar; değilse işlemci sürümünü kurar. Ekran kartı desteği isteğe bağlıdır; programda Rapor üret sayfasından eklenir.
   4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
   5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "ThermalReporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
 - İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).

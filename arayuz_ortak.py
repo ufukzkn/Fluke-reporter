@@ -370,7 +370,7 @@ SIRA_F = OUT / '_toplu_sira.json'   # toplu iş sırası (kalıcı); ortak klas�
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
 
 
-ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Yansıma (parlak yüzey)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
+ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
              'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Hizalama yanlış', 'Görüntü sorunu (bulanık / karanlık / açı)',
              'Yanlış pano / klasör', elle.SEVIYE, 'Diğer']
 

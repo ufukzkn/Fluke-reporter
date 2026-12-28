@@ -32,6 +32,7 @@ def ayikla(metin):
 
 
 SEVIYE = 'Seviye (elle verildi)'
+# 'Yansıma' 28.12.2026'da 'Yanlış alarm'a katıldı (hiç kullanılmamıştı); eski bir işaret varsa geçerli kalır
 KAPATAN = {'Yanlış alarm': 'yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)': 'pano dışı', 'Yansıma (parlak yüzey)': 'yansıma'}
 _SATIR = re.compile(r'(.+?) \((-?\d+(?:\.\d+)?) °C')   # hızlı işaret metni satırın adı ve sıcaklığıyla başlar: "S1 · Klemens #5 yanı (128 °C, Acil) …"
 _ELEMAN = re.compile(r'(?!S\d+ ·)(.+) #(\d+)')   # satır bir elemanın: "Sigorta #2"; "S1 · …" ise sahipsiz nokta

@@ -63,6 +63,14 @@ class Kaldirma(unittest.TestCase):
             t = pathlib.Path(t); h = self.kur(t); r = self.calistir(t, '-Hedef', str(h)); self.assertEqual(r.returncode, 0, r.stdout[-800:])
             self.assertEqual(self.kalan(h), {'2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx'})
 
+    def test_arsiv_sil_secilirse(self):   # kullanıcı pencerede açıkça seçerse klasördeki arşiv de gider; komşu klasöre dokunulmaz
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); (t / 'Baska').mkdir(); (t / 'Baska' / 'IR_9.IS2').write_text('x')
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(h / 'bag'), str(t / 'Baska')], capture_output=True)   # bağlı klasörün içi silinmez, yalnız bağ
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(h / '2026 KAYITLARI' / 'ic bag'), str(t / 'Baska')], capture_output=True); self.assertTrue((h / '2026 KAYITLARI' / 'ic bag' / 'IR_9.IS2').exists())
+            r = self.calistir(t, '-Hedef', str(h), '-ArsivSil'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            self.assertFalse(h.exists()); self.assertTrue((t / 'Baska' / 'IR_9.IS2').exists())
+
     def test_ayarlar_sakla(self):
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t); h = self.kur(t); r = self.calistir(t, '-Hedef', str(h), '-AyarSakla'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
