@@ -310,7 +310,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
 
     # -- sistem: GPU denetimi ve (istenirse) CUDA'lı torch kurulumu
     def sistem_denetle(self):
-        kod = ('import json,torch;c=torch.cuda.is_available();print(json.dumps({"torch":torch.__version__,"cuda":c,'
+        kod = ('import importlib.util as u,json,sys;u.find_spec("torch") or sys.exit(print("{}"));import torch;c=torch.cuda.is_available();print(json.dumps({"torch":torch.__version__,"cuda":c,'
                '"cuda_surum":torch.version.cuda,"gpu":torch.cuda.get_device_name(0) if c else None}))')
         d = {'torch': None, 'cuda': False, 'gpu': None, 'nvidia': None}
         try:
@@ -335,8 +335,10 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
 
         def isle():
             with open(log, 'w', encoding='utf-8') as f:
-                r = subprocess.run([PY, '-m', 'pip', 'install', '--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL],
-                                   stdout=f, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                for paket in (['--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL], ['ultralytics>=8.3,<9']):   # ayrı ayrı: birlikte istenirse pip ekran kartsız torch'u seçebilir
+                    r = subprocess.run([PY, '-m', 'pip', 'install', *paket], stdout=f, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                    if r.returncode:
+                        break
             self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
         threading.Thread(target=isle, daemon=True).start()
 
@@ -1012,7 +1014,7 @@ def main():
     st = State(pathlib.Path(a.arsiv).resolve() if a.arsiv else '')
     srv.RequestHandlerClass = make_handler(st)
     # analiz modülünü (torch vb.) önceden yükle: ilk inceleme/analiz beklemesin. Ama pencere ekrana gelince: program ağ
-    # klasöründeyken torch'un yüklenmesi dakikalar sürüyor ve pencereyi o süre boyunca göstermiyordu (15.12.2026 teşhis:
+    # klasöründeyken torch'un yüklenmesi (28.12.2026'ya kadar gerekiyordu) dakikalar sürüyor ve pencereyi o süre boyunca göstermiyordu (15.12.2026 teşhis:
     # torch 189 s, ultralytics 175 s; sayfa 26 s'de hazırken pencere açılmadı).
     def _on_yukle():
         PENCERE_HAZIR.wait(90)

@@ -304,6 +304,22 @@ class Indeks(ortak.Gecici):
         self.assertEqual(i.anahtarli(y + '|M'), {'aa' * 32, 'cc' * 32, 'dd' * 32}); self.assertEqual(i.load_analysis('bb' * 32)['surum'], e)
         i.put_analysis('aa' * 32, e + '|hizli', {**an, 'align': 'atlandi'}, ortaga=False); self.assertEqual(i.analysis('aa' * 32, y + '|hizli')['surum'], y)
 
+    def test_o_an_acik_dosya_taramayi_durdurmaz(self):
+        """Analiz dosyası o an yazılıyor ya da açık: kısa sürerse beklenir, sürerse yalnız o çekim atlanır, sonra tamamlanır."""
+        e, y = ri.ONCEKI_ANALIZ, ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close); an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[], align='kabul'); A, B = 'aa' * 32, 'bb' * 32
+        for s in (A, B):
+            i.put_analysis(s, e + '|M', an, ortaga=False)
+        oku = pathlib.Path.read_text; sayac = []
+
+        def kilitli(f, *a, **k):
+            if f.name == 'analiz.json' and f.parent.name == A and len(sayac) < kac:
+                sayac.append(1); raise PermissionError(13, 'kullanımda')
+            return oku(f, *a, **k)
+        self.yama(ri.time, 'sleep', lambda s: None); self.yama(pathlib.Path, 'read_text', kilitli)
+        kac = 99; self.assertEqual(i.tasi(), 1); kac = len(sayac) + 2; self.assertEqual(i.analysis(A, y + '|M')['surum'], y)   # ikincisinde iki kez reddedilip açıldı
+        i.put_analysis(A, e + '|hizli', {**an, 'align': 'atlandi'}, ortaga=False)
+        self.yama(ri, 'yaz_atomik', mock.Mock(side_effect=PermissionError(5, 'açık'))); self.assertEqual(i.analysis(A, y + '|hizli')['surum'], y)
+
     def test_islem_ya_hep_ya_hic(self):
         i = self.i; i.put_measurements('s', [(1, 'mcb', 'Otomat', 50, 5, 'İzle', '')])
         with self.assertRaises(Exception):

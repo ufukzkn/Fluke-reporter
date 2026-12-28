@@ -3,7 +3,7 @@
 # klasöre dokunmaz. Ortak klasördeki termal kayıtlar ve raporlar silinmez. Klasörde yalnız programın kendi dosyaları silinir:
 # içine sonradan konmuş klasör ve dosyalar (ör. termal arşiv) yerinde kalır ve sonunda listelenir.
 # Neyin silineceği pencerede tek tek seçilir; kutular boş gelir (yalnız program silinir). -ArsivSil: klasördeki kullanıcı dosyaları da.
-param([string]$Hedef = '', [switch]$Sessiz, [switch]$AyarSakla, [switch]$ArsivSil, [string]$Goruntu = '')
+param([string]$Hedef = '', [switch]$Sessiz, [switch]$AyarSakla, [switch]$RaporSakla, [switch]$ArsivSil, [string]$Goruntu = '')
 $ErrorActionPreference = 'Continue'
 Set-Location $env:TEMP
 Add-Type -AssemblyName System.Windows.Forms
@@ -39,7 +39,10 @@ $kullanici = @(foreach ($o in Get-ChildItem $Hedef -Force) {
     if (-not (BagMi $o) -and $o.Name -notin 'ciktilar', '.venv-ml', '.git') { $dolu = $true; try { $dolu = KullaniciVar $o.FullName } catch {}; if ($dolu) { $o } }
 })
 $raporlar = @(Get-ChildItem (Join-Path $Hedef 'ciktilar\*\rapor.json') -ErrorAction SilentlyContinue | ForEach-Object { $_.Directory })
-$ayarSil = -not $AyarSakla; $raporSil = -not $AyarSakla
+$raporSay = $raporlar.Count
+$bolunen = Get-Item (Join-Path $Hedef 'ciktilar\Klasör raporları') -ErrorAction SilentlyContinue   # "klasörlere göre ayrı raporlar": içinde rapor.json yok, PDF/Excel var
+if ($bolunen) { $bd = @(Get-ChildItem $bolunen.FullName -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.pdf', '.xlsx' } | ForEach-Object { $_.DirectoryName } | Select-Object -Unique).Count; $raporlar += $bolunen; $raporSay += [Math]::Max($bd, 1) }
+$ayarSil = -not $AyarSakla; $raporSil = -not ($AyarSakla -or $RaporSakla)
 function KaldirmaFormu {
     $f = New-Object System.Windows.Forms.Form -Property @{ Text = $B; Width = 640; Height = 430; StartPosition = 'CenterScreen'; FormBorderStyle = 'FixedDialog'; MaximizeBox = $false; MinimizeBox = $false; TopMost = $true; Font = New-Object System.Drawing.Font('Segoe UI', 9) }
     $ico = Join-Path $Hedef 'assets\fluke_reporter.ico'; if (Test-Path $ico) { try { $f.Icon = New-Object System.Drawing.Icon $ico } catch {} }
@@ -50,7 +53,7 @@ function KaldirmaFormu {
     $c0 = K 'Program dosyaları ve Python paketleri' 75 $false; $c0.Checked = $true
     [void](E 'Bunlar da silinsin (işaretlemediğiniz yerinde kalır):' 20 110 590)
     $c1 = K 'Ayarlarım, sıcaklık sınırlarım ve analiz önbelleği' 134
-    $c2 = K $(if ($raporlar.Count) { "Bu bilgisayarda üretilmiş raporlar ($($raporlar.Count) rapor)" } else { 'Bu bilgisayarda üretilmiş raporlar (yok)' }) 162 ([bool]$raporlar.Count)
+    $c2 = K $(if ($raporlar.Count) { "Bu bilgisayarda üretilmiş raporlar ($raporSay rapor)" } else { 'Bu bilgisayarda üretilmiş raporlar (yok)' }) 162 ([bool]$raporlar.Count)
     $c3 = K $(if ($kullanici.Count) { 'Bu klasöre konmuş termal arşiv ve öteki dosyalarım' } else { 'Bu klasöre konmuş termal arşiv ve öteki dosyalarım (yok)' }) 190 ([bool]$kullanici.Count)
     if ($kullanici.Count) { [void](E ('İçindekiler: ' + ((@($kullanici | ForEach-Object { $_.Name }) | Select-Object -First 5) -join ', ') + $(if ($kullanici.Count -gt 5) { " ve $($kullanici.Count - 5) öğe daha" })) 38 215 570 36 'DimGray') }
     [void](E "Başka yerdeki arşive (ağ ya da ortak klasör) ve oradaki raporlara hiçbir durumda dokunulmaz." 20 268 590)
@@ -128,6 +131,6 @@ Bilgi ("Silme {0:N0} sn sürdü." -f ((Get-Date) - $s).TotalSeconds)
 
 Adim 4 'Sonuç' 'anında'
 if ($kalan.Count) { Mesaj "Bazı dosyalar silinemedi (açık olabilir): $($kalan.Count) öğe.`n`n$Hedef`n`nBilgisayarı yeniden başlattıktan sonra bu klasörü elle silebilirsiniz." 'Warning'; Bitir 1 }
-Mesaj ("ThermalReporter kaldırıldı." + $(if (-not $ayarSil) { "`n`nAyarlar, sıcaklık sınırları ve analiz önbelleği saklandı:`n$Hedef" } else { '' }) + $(if ($raporlar.Count -and -not $raporSil) { "`n`n$($raporlar.Count) rapor saklandı:`n$(Join-Path $Hedef 'ciktilar')" } else { '' }) +
+Mesaj ("ThermalReporter kaldırıldı." + $(if (-not $ayarSil) { "`n`nAyarlar, sıcaklık sınırları ve analiz önbelleği saklandı:`n$Hedef" } else { '' }) + $(if ($raporlar.Count -and -not $raporSil) { "`n`n$raporSay rapor saklandı:`n$(Join-Path $Hedef 'ciktilar')" } else { '' }) +
     $(if ($kullanici.Count) { "`n`nKlasördeki size ait öğelere dokunulmadı: $((@($kullanici | ForEach-Object { $_.Name }) | Select-Object -First 8) -join ', ')`n$Hedef" } else { '' }) + "`n`nOrtak klasördeki kayıtlar ve raporlar yerinde duruyor.")
 Bitir 0

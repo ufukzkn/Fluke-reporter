@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.17.0 — 28.12.2026
+- Program daha hafif: yeni kurulumda 531 MB yerine 52 MB tanıma paketi iniyor, rapor üretirken bellek yaklaşık yarıya iniyor. Bulunan cihazlar aynı.
+- Bu güncellemeden sonra program bir kez küçük bir paket kurmak ister; hazır analizler ve raporlar geçerli kalır.
+- Toparla, süren ya da sırada bekleyen işi ikinci kez başlatmıyor; durumu şeritte yazıyor. Rapor dosyası Excel'de açık olduğu için yenilenemediyse bunu da söylüyor.
+- İşlemci ayarı tek çubuk oldu: "Maksimum işlemci kullanımı".
+- Bir analiz dosyası o an açık olsa da arşiv taraması ve rapor üretimi durmuyor.
+- Program kaldırılırken "raporlar kalsın" denince klasörlere göre ayrı üretilmiş raporlar da kalıyor.
+
 ## 1.16.0 — 28.12.2026
 - Fotoğrafı ısıya oturmayan çekimlerin çoğunda cihazlar artık kameranın kendi ekranında bulunuyor ve derecesi ölçülüyor. Bu çekimlerde "yaklaşık konum" notu var.
 - Güncellemeden sonra yalnız bu çekimler yeniden analiz edilir; ötekiler hazır kalır.

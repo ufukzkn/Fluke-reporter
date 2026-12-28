@@ -33,10 +33,9 @@ cd Fluke-reporter
 - `Kur.cmd` (ayrıntılar `Kur.ps1` içinde) yeniden çalıştırılabilir, hazır olanı atlar:
   1. **Python:** 3.10–3.13 arası bir Python varsa onu kullanır; yoksa winget ile Python 3.12 kurar.
   2. **Ortam:** `.venv-ml` varsa ve çalışıyorsa korur; yoksa oluşturur.
-  3. **torch:** kuruluysa atlar; değilse işlemci sürümünü kurar. Ekran kartı desteği isteğe bağlıdır; programda Rapor üret sayfasından eklenir.
-  4. **Paketler:** hepsi kuruluysa hiçbir şey indirmez; eksik varsa `requirements.txt`'den kurar.
-  5. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "ThermalReporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
-- İnternet gerekir: github.com, pypi.org, download.pytorch.org (şirket ağı engellerse BT'den izin iste).
+  3. **Paketler:** eksik olanları kurar (yaklaşık 120 MB; torch gerekmez). Ekran kartı desteği isteğe bağlıdır; programda Rapor üret sayfasından eklenir.
+  4. **Denetim:** model dosyası ve Edge'i (PDF için) denetler; `Fluke-reporter` klasörüne "ThermalReporter" kısayolu koyar; masaüstüne konup konmayacağını sorar.
+- İnternet gerekir: github.com, pypi.org (şirket ağı engellerse BT'den izin iste).
 - **Program takılırsa / güncelleme sonrası eski gibi davranırsa:** klasördeki `Temiz_Baslat.cmd`'ye çift tıkla (açık arayüzü kapatır, günceller, yeniden açar).
 - **Güncellemek:** uygulamada **Ayarlar → Program güncellemesi → Güncelle**, ardından **Yeniden başlat**. (Elle: klasörde `git pull`.) Paket listesi değiştiyse uygulama söyler; o zaman `.\Kur.cmd`'yi bir kez çalıştır.
 - **İlk açılışta:** üstte "Termal görüntü klasörü seçilmedi" uyarısı çıkar. **Ayarlar** sekmesinde **Değiştir…** ile `2026 KAYITLARI` klasörünü (içinde `01-PANO LİSTELERİ` olan) seç. Seçim saklanır; başka yılların klasörleri okunmaz. Raporların yazılacağı klasör ve yapısı da aynı yerden değişir.

@@ -268,7 +268,7 @@ foreach ($m in $MODELLER) {
 if (-not $modelVar -and (Test-Path (Join-Path $Hedef $MODELLER[0]))) { $modelVar = $true }
 if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 
-Adim "Python ortamı ve paketler" "ilk kurulumda 5-20 dk (torch ~200 MB indirilir); kuruluysa 10-30 sn"
+Adim "Python ortamı ve paketler" "ilk kurulumda 1-5 dk (yaklaşık 120 MB indirilir); kuruluysa 10-30 sn"
 if ($OrtamAtla) { Bilgi "Atlandı (-OrtamAtla)." }
 else {
     Bilgi "Kur.ps1 çalıştırılıyor; her adımı aşağıda görünür, pencereyi kapatmayın..."

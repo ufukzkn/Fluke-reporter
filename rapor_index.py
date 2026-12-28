@@ -60,7 +60,8 @@ def model_yolu(ad):
     return f'models/runs/{ad}/weights/' + ('best.pt' if ad in UCLU else 'last.pt')
 
 
-MODEL_DOSYALARI = [*map(model_yolu, (ANA_MODEL, SIRA_MODELI, EKRAN_MODELI)), 'models/sira_sayac.pt']   # programla birlikte gelenler
+MODEL_DOSYALARI = [*map(model_yolu, (ANA_MODEL, SIRA_MODELI, EKRAN_MODELI)), 'models/sira_sayac.pt']   # programla birlikte gelenler (.pt: ekran kartıyla çalışırken)
+MODEL_DOSYALARI += [str(m)[:-3] + '.onnx' for m in MODEL_DOSYALARI]   # işlemcide kullanılanlar; model değişince tools/onnx_cevir.py üretir
 
 
 def model_anahtari(hizli=False, ensemble=False, sira=True):
@@ -485,11 +486,17 @@ def yaz_atomik(yol, veri, deneme=40, kalici=False):
 
 
 def json_oku(f):
-    """Dosya yoksa ya da bozuksa (yazarken kesilmiş) None: çağıran yeniden hesaplar."""
-    try:
-        return json.loads(pathlib.Path(f).read_text(encoding='utf-8'))
-    except (FileNotFoundError, ValueError):
-        return None
+    """Dosya yoksa ya da bozuksa (yazarken kesilmiş) None: çağıran yeniden hesaplar. Dosya o an yenisiyle değiştiriliyorsa (Windows
+    okumayı kısa süre reddeder) biraz beklenir; yine açılamıyorsa hata çağırana gider."""
+    for i in range(6):
+        try:
+            return json.loads(pathlib.Path(f).read_text(encoding='utf-8'))
+        except (FileNotFoundError, ValueError):
+            return None
+        except PermissionError:
+            if i == 5:
+                raise
+            time.sleep(.05)
 
 
 KAYITTAN = 'güncel sayılmayacak'   # eşik yenilemesi arşive bakamadıysa çıktısında geçer; Eşikler sayfası bunu sayar
@@ -887,7 +894,11 @@ class Index:
     def _tasi(sha, anahtar):
         """Önceki sürümün bu sürümde aynı çıkacak analizi (fotoğrafı oturan ya da sıcaklığı şüpheli çekim) yeniden hesaplanmaz, sürümü
         güncellenir. Döner: yeni anahtar (indekse çağıran yazar); taşınamazsa eskisi. Yarıda kesilirse sonraki okuma tamamlar."""
-        f = cache_dir(sha) / 'analiz.json'; an = json_oku(f)
+        f = cache_dir(sha) / 'analiz.json'
+        try:
+            an = json_oku(f)
+        except OSError:   # dosya başka programda açık: sonraki okumada taşınır, tarama durmasın
+            return anahtar
         if not an or an.get('surum') not in (ONCEKI_ANALIZ, ANALIZ_SURUM) or not (an.get('align') == 'kabul' or an.get('suspect')):
             return anahtar
         if an['surum'] == ONCEKI_ANALIZ:
@@ -919,7 +930,9 @@ class Index:
             f = cache_dir(sha) / 'analiz_hizli.json'
             an = json_oku(f)
             if an and an.get('surum') == ONCEKI_ANALIZ and key.startswith(ANALIZ_SURUM):   # hızlı tarama bu sürümde değişmedi
-                an['surum'] = ANALIZ_SURUM; yaz_atomik(f, json.dumps(an, ensure_ascii=False, default=str), 5)
+                an['surum'] = ANALIZ_SURUM
+                with contextlib.suppress(OSError):   # dosya açık: analiz elde, sürüm yazısı sonraki okumada güncellenir
+                    yaz_atomik(f, json.dumps(an, ensure_ascii=False, default=str), 5)
             return an if an and an.get('surum') == key.split('|')[0] else None
         r = self.db.execute('SELECT anahtar FROM analiz WHERE sha=?', (sha,)).fetchone()
         f = cache_dir(sha) / 'analiz.json'; a = r and r['anahtar']

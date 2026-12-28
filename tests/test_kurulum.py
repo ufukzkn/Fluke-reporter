@@ -76,6 +76,11 @@ class Kaldirma(unittest.TestCase):
             t = pathlib.Path(t); h = self.kur(t); r = self.calistir(t, '-Hedef', str(h), '-AyarSakla'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
             self.assertEqual(self.kalan(h), {'2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx', 'ciktilar/_ayarlar.json', 'ciktilar/R/rapor.json', 'config/esik_kullanici.json', 'config/esik_tablolari.json'})
 
+    def test_yalniz_raporlar_sakla(self):   # klasörlere göre ayrı üretilenlerin yanında rapor.json yok: ayarlarla birlikte siliniyordu
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); f = h / 'ciktilar/Klasör raporları/Ü3/a/b.pdf'; f.parent.mkdir(parents=True); f.write_text('x'); r = self.calistir(t, '-Hedef', str(h), '-RaporSakla'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            self.assertEqual(self.kalan(h), {'2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx', 'ciktilar/R/rapor.json', 'ciktilar/Klasör raporları/Ü3/a/b.pdf'})
+
     def test_temiz_kurulum_tamamen_silinir(self):
         with tempfile.TemporaryDirectory() as t:
             t = pathlib.Path(t); h = self.kur(t); [(h / f).unlink() for f in ('2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx')]; (h / '2026 KAYITLARI' / 'A').rmdir(); (h / '2026 KAYITLARI').rmdir()

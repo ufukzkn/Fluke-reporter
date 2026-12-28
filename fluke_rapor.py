@@ -47,6 +47,7 @@ from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
 import elle  # noqa: E402
 import pano_secim  # noqa: E402
 import sira_sayac  # noqa: E402
+import tespit  # noqa: E402
 from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, konum_adi, klasor_sec, rapor_dosya, alan_adi, kod_okunur  # noqa: E402
 
 CONF = 0.35
@@ -153,13 +154,30 @@ def find_root(p):
 # ---------------------------------------------------------------- tespit
 def cihaz_sec(istek='oto'):
     """YOLO'nun çalışacağı cihaz: 'gpu' / 'cpu' / 'oto' (CUDA varsa GPU). (cihaz, okunur ad) döner."""
-    import torch
-    var = torch.cuda.is_available()
-    if istek == 'gpu' and not var:
-        print('UYARI GPU istendi ama bu Python ortamında CUDA yok (torch ' + torch.__version__ + '); CPU kullanılıyor.', flush=True)
-    if var and istek != 'cpu':
-        return 0, 'GPU · ' + torch.cuda.get_device_name(0)
+    from importlib import metadata, util
+    try:   # ekran kartı destekli torch yoksa torch hiç yüklenmez (açılışı birkaç saniye, ağ klasöründe dakikalar)
+        var = istek != 'cpu' and '+cu' in metadata.version('torch') and util.find_spec('ultralytics') is not None
+    except metadata.PackageNotFoundError:
+        var = False
+    if var:
+        import torch
+        if torch.cuda.is_available():
+            return 0, 'GPU · ' + torch.cuda.get_device_name(0)
+    if istek == 'gpu':
+        print('UYARI GPU istendi ama bu Python ortamında ekran kartı desteği yok; CPU kullanılıyor.', flush=True)
     return 'cpu', 'CPU'
+
+
+def model_ac(yol, device):
+    """İşlemcide .onnx (hafif, torch'suz); ekran kartında, .onnx'i olmayan modelde ya da onnxruntime kurulu değilse torch + ultralytics."""
+    f = tespit.onnx_yolu(yol)
+    if device == 'cpu' and f.exists():
+        try:
+            return tespit.Model(f)
+        except ImportError:   # program güncellendi ama yeni paket daha kurulmadı
+            pass
+    from ultralytics import YOLO
+    return YOLO(str(yol))
 
 
 _DET = {}   # kalıcı işçide model bir kez yüklenir: (ağırlıklar, cihaz) → Detector
@@ -176,13 +194,14 @@ def detektor(weights, cihaz='oto', sira=False):
 
 class Detector:
     def __init__(self, weights, cihaz='oto', sira=False):
-        from ultralytics import YOLO
-        self.models = [YOLO(str(ROOT / w)) for w in weights]
-        self.sira = YOLO(str(ROOT / _ri.model_yolu(_ri.SIRA_MODELI))) if sira else None; self._ekran = None
         self.device, self.ad = cihaz_sec(cihaz)
+        self.models = [model_ac(ROOT / w, self.device) for w in weights]
+        self.sira = model_ac(ROOT / _ri.model_yolu(_ri.SIRA_MODELI), self.device) if sira else None; self._ekran = None
         print('CIHAZ ' + self.ad, flush=True)
 
     def _bul(self, m, img, boy, sinir=CONF):   # "yoksay": eğitimde seçilemeyen eleman işareti, tespit değildir
+        if isinstance(m, tespit.Model):
+            return [d for d in m.bul(img, boy, sinir) if d[0] != 'yoksay']
         r = m.predict(img, imgsz=boy, conf=sinir, verbose=False, device=self.device)[0]
         return [(m.names[int(c)], b, float(s)) for c, b, s in zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())
                 if m.names[int(c)] != 'yoksay']
@@ -190,10 +209,9 @@ class Detector:
     def ekran(self, img):
         """Kamera ekranında (640×480 RGB dizi) eleman tespiti; model ilk gerektiğinde yüklenir."""
         if self._ekran is None:
-            from ultralytics import YOLO
             if not (f := ROOT / _ri.model_yolu(_ri.EKRAN_MODELI)).exists():
                 return []
-            self._ekran = YOLO(str(f))
+            self._ekran = model_ac(f, self.device)
         g = cv2.createCLAHE(3, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY))   # model gri ve kontrastı açılmış ekranla eğitildi
         return _sirala(self._bul(self._ekran, cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 640))
 

@@ -309,7 +309,9 @@ details.tech{margin-top:16px;padding:10px 14px}details.tech>summary{cursor:point
 #toast .toast-x:hover{opacity:1}
 /* Ayarlar: gruplu ayar satırları (sol: ad + kısa açıklama, sağ: denetim) */
 .ay{max-width:880px}.ay h1{margin-bottom:2px}.ay>.lead{margin:0 0 18px}
-.cpu-k{display:inline-flex;align-items:center;gap:6px}.cpu-e{display:inline-flex;align-items:center;gap:3px;color:var(--ink)}.cpu-e[hidden]{display:none}.cpu-e input{width:62px}.cpu-l{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}.filters .cpu-l{align-items:flex-start;gap:2px;font-size:12px}.dlg-cpu{margin:12px 0 0}
+.cpu-k{display:inline-flex;align-items:center;gap:10px;height:32px}.cpu-k b{min-width:58px;color:var(--ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.cpu-k input{-webkit-appearance:none;appearance:none;width:150px;height:18px;margin:0;padding:0;border:0;background:none;cursor:pointer}.cpu-k input::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--d),var(--line) var(--d))}.cpu-k input::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;margin-top:-6px;border-radius:50%;background:var(--surf);border:2px solid var(--acc);box-sizing:border-box;box-shadow:0 1px 3px #0003}.cpu-k input:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:9px}
+.cpu-l{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--mut)}.filters .cpu-l{align-items:flex-start;gap:2px;font-size:12px}.dlg-cpu{margin:12px 0 0}
 .ay-g{margin:0 0 18px}.ay-gb{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin:0 0 6px 4px}
 .ay-k{background:var(--surf);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh)}
 .ay-s{display:flex;align-items:center;gap:16px;padding:12px 16px;min-height:56px}.ay-s+.ay-s{border-top:1px solid var(--line)}
@@ -1412,7 +1414,7 @@ async function toplu(T0){clearTimeout(window._tpT);if(!window._SYS||window._SYS.
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam tarama; tüm arşiv. Tam taramada kartındaki yöntem ve cihaz kullanılır.">${IC.oynat}Hızlı tarama + tam tarama, sırayla</button><label class="sub" title="Güncel sayılan raporlar da baştan üretilir"><input type="checkbox" id="tz_ikisi" ${window._tzIkisi?'checked':''} onchange="window._tzIkisi=this.checked"> güncel olsa da yeniden üret</label>${cpuSec(T.cpu_sinir,1)}</div>${siraKart(T)}
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>
  <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> ${window._isyOzet||'<span class="sub">çalışan, takılan ya da yarım kalan işler</span>'}</summary><div id="isyg">${window._isy?isyCiz(window._isy,true):'<p class="sub">Yükleniyor…</p>'}</div></details>`;
- if($('#tpbas')){yamala($('#main'),_tpHtml);if(!document.activeElement?.closest('.cpu-k'))cpuGoster(T.cpu_sinir||0)}else $('#main').innerHTML=_tpHtml;tpHizala();   // yarım bırakılan "Elle gir…" kayıtlı değere döner
+ if($('#tpbas')){yamala($('#main'),_tpHtml);if(!document.activeElement?.closest('.cpu-k'))cpuGoster(T.cpu_sinir||0)}else $('#main').innerHTML=_tpHtml;tpHizala();
  tpEksik(T);elleSerit('#tpelle');if(isyAcik()&&!window._isyT)isyYukle();
  if(mesgul||T.kuyruk.length||T.guncelleniyor||T.hesaplaniyor)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus-within,.tp-km[open]'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
 /* İş yönetimi: hiçbir şey silinmez; başka bilgisayarda gerçekten çalışan işe dokunulmaz (sunucu da yeniden denetler) */
@@ -1504,25 +1506,29 @@ function tpPlanAyrinti(mod,x){const li=a=>a.map(t=>`<li>${t}</li>`).join('');con
 async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._tpPY=window._tpPY||{};if(!zorla&&P[mod]&&Date.now()-P[mod].t<15000)return tpPlanCiz(mod);
  if(Y[mod]){if(!zorla)return P[mod]&&tpPlanCiz(mod);await Y[mod]}   // yanıt gelmeden yenisi gönderilmez (ağda istekler üst üste birikiyordu)
  const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),x};tpPlanCiz(mod)}
+const tpSuren=x=>x.suren&&x.suren.length?`<span class="cip" title="${esc(x.suren.map(b=>b.birim).join('\n'))}">${x.suren.some(b=>b.durum==='calisiyor')?'Toparlanıyor':'Toparlama sırada'}: ${x.suren.length} klasör</span>`:'';
 function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
- const h=n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'';
+ const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x);
  (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h){yamala(el,h);tpHizala()}}
-async function toparla(mod){await tpPlan(mod,true);const p=(window._tpP||{})[mod];
- if(!p||Date.now()-p.t>5000)return toast('Toparla planı alınamadı (ortak klasöre ulaşılamıyor olabilir); birazdan yeniden deneyin',7000);   /* eski planla onay penceresi açılmasın */
- const x=p.x,say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
- const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
-  x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak']:null,x.kayit.length?[x.kayit.length,'sahipsiz kayıt kapatılacak']:null].filter(Boolean);
- if(!L.length)return toast('Toparlanacak bir şey yok');
- if(!await dlg({baslik:'Toparla · '+TPA[mod][0],ozet:L.map(([v,t])=>[v,t]),not:'Ayrıntılı liste kartta “Toparla ne yapacak?” altında. Hiçbir dosya silinmez: kenara alınan dosyalar _eski klasörüne taşınır. Yeni çekim gelen klasörlere dokunulmaz (onlar için Güncelle).',tamam:'Toparla'}))return;
- const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});if(r.hata)return toast(r.hata,7000);
- toast(r.yapilan.length?r.yapilan.join(' · '):'Rapor listesi yenilendi',7000);delete window._tpP[mod];isIzle();setTimeout(()=>toplu(),1200)}
+async function toparla(...modlar){const L=[],is=[];let suren=0;
+ for(const mod of modlar){await tpPlan(mod,true);const p=(window._tpP||{})[mod];
+  if(!p||Date.now()-p.t>5000)return toast('Toparla planı alınamadı (ortak klasöre ulaşılamıyor olabilir); birazdan yeniden deneyin',7000);   /* eski planla onay penceresi açılmasın */
+  const x=p.x,say={},on=modlar.length>1?TPA[mod][0]+': ':'';suren+=x.suren.length;x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
+  const S=[x.yeniden.length?[x.yeniden.length,on+'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
+   x.artik.length?[x.artik.length,on+'artık rapor dosyası kenara alınacak']:null,x.kayit.length?[x.kayit.length,on+'sahipsiz kayıt kapatılacak']:null].filter(Boolean);
+  if(S.length){L.push(...S);is.push(mod)}}
+ if(!L.length)return toast(suren?'Bu iş zaten sürüyor ya da sırada; bitince raporlar yenilenmiş olur':'Toparlanacak bir şey yok',6000);
+ if(!await dlg({baslik:'Toparla · '+is.map(m=>TPA[m][0]).join(' ve '),ozet:L,not:'Bu klasörlerin PDF ve Excel’i, rapor listesi (Dizin.html) ve programdaki sayılar yenilenir. Hiçbir dosya silinmez; kenara alınanlar _eski klasörüne taşınır. Yeni çekim gelen klasörler için Güncelle.',tamam:'Toparla'}))return;
+ for(const mod of is){const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
+  toast(TPA[mod][0]+': '+(r.hata||(r.yapilan.length?r.yapilan.join(' · '):'rapor listesi yenilendi')),7000);delete window._tpP[mod]}
+ isIzle();if(tab==='toplu')toplu()}
 /* Elle işaret kondu ya da geri alındı, raporlar henüz eski: ne değiştiğini gösterir, Toparla'ya götürür */
 async function elleSerit(id,kod){let L=[];try{L=(await J('api/toplu/elle')).cekim||[]}catch(e){}window._EL=L;const B=kod?L.filter(c=>c.grup===kod[0]&&c.pano===kod[1]):L,k=$(id);
- const h=B.length?`<div class="tamyok"><span><b>${B.length.toLocaleString('tr')} çekimin</b> elle işareti raporlara henüz yansımadı.</span><button class="btn sm" onclick="elleIncele(${kod?1:0})">Değişiklikleri incele</button>${kod?`<button class="btn sm" onclick="go('toplu')">Arşiv raporu’na git</button>`:`<button class="btn sm pr" onclick="elleTopla()" title="Bu klasörlerin raporlarını yeniler">Toparla</button>`}</div>`:'';
+ const sur=B.length&&B.every(c=>c.mod.every(m=>c.is[m])),hat=((window._T&&window._T.modlar)||[]).flatMap(m=>m.hatalar||[]).find(x=>B.some(c=>c.birim===x.birim.replaceAll('\\','/'))),h=B.length?`<div class="tamyok"><span><b>${B.length.toLocaleString('tr')} çekimin</b> elle işareti ${sur?(B.some(c=>c.mod.some(m=>c.is[m]==='calisiyor'))?'raporlara işleniyor; iş bitince bu satır kalkar.':'için toparlama sırada; çalışan iş bitince başlar.'):'raporlara henüz yansımadı.'+(hat?' Son denemede olmadı: '+esc(hat.mesaj):'')}</span><button class="btn sm" onclick="elleIncele(${kod?1:0})">Değişiklikleri incele</button>${kod?`<button class="btn sm" onclick="go('toplu')">Arşiv raporu’na git</button>`:sur?'':`<button class="btn sm pr" onclick="elleTopla()" title="Bu klasörlerin raporlarını yeniler">Toparla</button>`}</div>`:'';
  if(!kod)window._elHTML=h;if(k&&k.innerHTML!==h)k.innerHTML=h}
 async function elleIncele(p){const L=(window._EL||[]).filter(c=>!p||c.grup===window._P.grup&&c.pano===window._P.kod),n=new Set(L.map(c=>c.birim)).size;
  if(await dlg({baslik:'Raporlara yansımamış işaretler',metin:`${L.length} çekim, ${n} rapor klasörü. Toparla bu klasörlerin raporlarını yeniler.`,notHtml:`<div class="tbl" style="max-height:40vh"><table><tr><th>Pano</th><th>Çekim</th><th>İşaret</th></tr>${L.map(c=>`<tr><td><b>${esc(c.pano)}</b></td><td>${esc(c.dosya)}</td><td>${esc(c.ne.join(', '))}</td></tr>`).join('')}</table></div>`,tamam:p?'Arşiv raporu’na git':'Toparla',iptalYazi:'Kapat'}))p?go('toplu'):elleTopla()}
-async function elleTopla(){for(const m of Object.keys(TPA))if((window._EL||[]).some(c=>c.mod.includes(m)))await toparla(m)}
+const elleTopla=()=>toparla(...Object.keys(TPA).filter(m=>(window._EL||[]).some(c=>c.mod.includes(m))));
 async function uyariGizle(k){await J('api/toplu/uyari-gizle',{anahtar:k});toast('Uyarı kapatıldı; aynı durum için bir daha gösterilmez');toplu()}
 async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>b.neden!=='surum').map(b=>b.birim);if(!B.length)return;
  const x=await topluBaslat({mod,kapsam:B,zorla:false,cihaz:TPS.tam.c,ensemble:mod==='tam'&&TPS.tam.e==='1'});
@@ -1625,7 +1631,7 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(tab!=='ayarlar')ret
    `<label class="anahtar" title="Üretim bitince Toparla'yı kendiliğinden çalıştırsın"><input type="checkbox" role="switch" ${T.oto_toparla!==false?'checked':''} onchange="J('api/cikti',{oto_toparla:this.checked}).then(()=>{if(window._T)window._T.oto_toparla=this.checked;toast(this.checked?'Üretim bitince Toparla önerilecek ve 10 sn sonra kendiliğinden çalışacak':'Toparla yalnız elle çalışacak');route()}).catch(e=>{route();throw e})"></label>`)
   +aySatir('Sıkışık sıraları da ara'+ONERI('açık'),'Yan yana dizili röle, sigorta gibi cihazları tek tek seçilemediğinde sıra olarak bulur ve yaklaşık kaç cihaz olduğunu yazar. Çekim başına bir saniyeden az sürer. Değişiklik bundan sonra üretilen raporlarda geçerlidir; hazır arşiv raporları güncel sayılmaya devam eder.',
    `<label class="anahtar" title="Sıkışık sıraları ayrı küçük modelle de ara"><input type="checkbox" role="switch" ${T.sira_modeli!==false?'checked':''} onchange="J('api/cikti',{sira_modeli:this.checked}).then(()=>{toast(this.checked?'Sıkışık sıralar da aranacak':'Sıkışık sıralar aranmayacak');route()}).catch(e=>{route();throw e})"></label>`)
-  +aySatir('İşlemci kullanımı'+ONERI('sınırsız'),`Rapor üretilirken bilgisayarın işlemcisinin en çok ne kadarının kullanılacağı. Listeden seçin ya da “Elle gir…” ile 10–99 arası bir yüzde yazın.
+  +aySatir('Maksimum işlemci kullanımı'+ONERI('sınırsız'),`Rapor üretilirken bilgisayarın işlemcisinin en çok ne kadarının kullanılacağı.
    <details class="ay-nasil"><summary>Hangisini seçmeliyim?</summary><div class="ay-nb"><div>• <b>Sınırsız:</b> En hızlısı. Bilgisayarı o sırada kullanmayacaksanız bunu seçin.</div><div>• <b>%70:</b> Üretim sürerken e-posta, tarayıcı, Excel gibi işler için.</div><div>• <b>%50 ve altı:</b> Bilgisayar ısınıyor ya da takılıyorsa. Üretim belirgin biçimde uzar; %50’de yaklaşık iki katına çıkabilir.</div><div>• Sınır açıkken diğer programlar önce gelir. Değişiklik çalışan işe de hemen uygulanır; Rapor üret, Arşiv raporu ve burada aynı ayardır.</div></div></details>`,
    cpuSec(T.cpu_sinir))
   +aySatir('Önbellek sınırı'+ONERI('4 GB'),`Bu bilgisayarda saklanan analiz sonuçları ve küçük görüntüler en çok bu kadar yer kaplar. <span id="onb-b"></span>
@@ -1665,14 +1671,14 @@ async function gunDurum(getir){const G=await J('api/guncelleme'+(getir?'?getir=1
  <div class="sub" style="margin-top:4px">Son denetim ${new Date().toLocaleTimeString('tr-TR')} · ${G.geride?`<b>${G.yeni_numara&&G.yeni_numara!==G.numara?'Sürüm '+esc(G.yeni_numara)+' hazır':G.geride+' yeni değişiklik var'}.</b>${(G.gelecek||[]).length?ynHTML(G.gelecek):G.yeniler.length?'<br>'+G.yeniler.map(esc).join('<br>'):''}`:gec?'Kararlı dala (main) geçilmesi gerekiyor.':'Güncel.'}</div>${!G.geride&&(G.notlar||[]).length?`<details class="ay-nasil"><summary>Yenilikler</summary>${ynHTML(G.notlar)}</details>`:''}</div>
  <button class="btn" onclick="gunDurum(true)">Denetle</button>${G.geride||gec?`<button class="btn pr" onclick="gunYap()">${gec?'Kararlı dala geç ve güncelle':'Güncelle'}</button>`:''}`}
 /* İşlemci kullanım sınırı seçimi: Ayarlar › Üretim, Arşiv raporu ve Rapor üret'te aynı ayar (çalışan işe de anında uygulanır) */
-const CPU_SEC=[[0,'Sınırsız'],[80,'En çok %80'],[70,'En çok %70'],[50,'En çok %50'],[30,'En çok %30']];const CPU_IP='Rapor üretilirken bilgisayarın işlemcisinin en çok bu kadarı kullanılır. Düşük değer bilgisayarı rahatlatır ama üretimi uzatır. Bilgisayarı kullanmayacaksanız Sınırsız en hızlısıdır. Bütün rapor üretimleri için ortak ayardır; çalışan işe de hemen uygulanır.';
-function cpuSec(v,etiket){if(v==null)v=(window._T&&window._T.cpu_sinir)||0;const hz=CPU_SEC.some(([x])=>x===v);
- const o=CPU_SEC.map(([x,a])=>`<option value="${x}" ${v===x?'selected':''}>${a}</option>`).join('')+`<option value="elle" ${hz?'':'selected'}>Elle gir…</option>`;
- const sel=`<span class="cpu-k" title="${CPU_IP}"><select class="cpu-sec" aria-label="İşlemci kullanımı" onchange="cpuDeg(this)">${o}</select><span class="cpu-e" ${hz?'hidden':''}>%<input type="number" class="cpu-n" min="10" max="99" step="1" value="${v||60}" aria-label="İşlemci kullanımı yüzdesi" onkeydown="if(event.key==='Enter'){event.preventDefault();cpuYaz(this.value)}" onchange="cpuYaz(this.value)"></span></span>`;
- return etiket?`<label class="cpu-l"><span>İşlemci kullanımı</span>${sel}</label>`:sel}
-function cpuGoster(v){const hz=CPU_SEC.some(([x])=>x===v);document.querySelectorAll('.cpu-k').forEach(k=>{k.querySelector('select').value=hz?String(v):'elle';k.querySelector('.cpu-e').hidden=hz;if(v)k.querySelector('input').value=v})}
-function cpuDeg(el){if(el.value!=='elle')return cpuYaz(el.value);const e=el.parentElement.querySelector('.cpu-e');e.hidden=false;const n=e.querySelector('input');n.focus();n.select();toast('10–99 arası bir yüzde yazıp Enter’a basın')}
-async function cpuYaz(d){let v=Math.round(+d);if(!isFinite(v)||v<0||(v>0&&v<10)||v>100||String(d).trim()===''){toast('İşlemci kullanımı 10 ile 99 arasında olmalı; sınır istemiyorsanız Sınırsız’ı seçin',5000);return cpuYukle()}
+const CPU_IP='Rapor üretilirken bilgisayarın işlemcisinin en çok bu kadarı kullanılır. Düşük değer bilgisayarı rahatlatır ama üretimi uzatır. Bilgisayarı kullanmayacaksanız Sınırsız en hızlısıdır. Bütün rapor üretimleri için ortak ayardır; çalışan işe de hemen uygulanır.';
+const cpuAd=v=>v&&v<100?'%'+v:'Sınırsız';
+function cpuSec(v,etiket){if(v==null)v=(window._T&&window._T.cpu_sinir)||0;
+ const sel=`<span class="cpu-k" title="${CPU_IP}"><input type="range" min="10" max="100" step="5" value="${v||100}" aria-label="Maksimum işlemci kullanımı" aria-valuetext="${cpuAd(v)}" style="--d:${((v||100)-10)/.9}%" oninput="cpuCiz(this.parentElement,+this.value)" onchange="cpuYaz(this.value)"><b>${cpuAd(v)}</b></span>`;
+ return etiket?`<label class="cpu-l"><span>Maksimum işlemci kullanımı</span>${sel}</label>`:sel}
+function cpuCiz(k,v){const n=k.querySelector('input');n.value=v||100;n.style.setProperty('--d',((v||100)-10)/.9+'%');n.setAttribute('aria-valuetext',cpuAd(v));k.querySelector('b').textContent=cpuAd(v)}
+function cpuGoster(v){document.querySelectorAll('.cpu-k').forEach(k=>cpuCiz(k,v))}
+async function cpuYaz(d){let v=+d;if(v>=100)v=0;
  try{const x=await J('api/cikti',{cpu_sinir:v});v=x.cpu_sinir;if(window._T)window._T.cpu_sinir=v;cpuGoster(v);
  toast(v?'Rapor üretimi işlemcinin en çok yüzde '+v+' kadarını kullanacak'+(x.uygulanan?' (çalışan işe de uygulandı)':''):'İşlemci sınırı kaldırıldı')}catch(e){cpuYukle();throw e}}
 async function cpuYukle(){const T=await J('api/ayar_ozet').catch(()=>null);if(!T)return;if(window._T)window._T.cpu_sinir=T.cpu_sinir;cpuGoster(T.cpu_sinir||0)}
@@ -1816,7 +1822,7 @@ function kilavuz(){
  <p>Yalnız birkaç pano, bir alan ya da kendi seçtiğiniz bir karışım için ayrı rapor isterseniz: <b>Raporlar › Rapor üret / İşler</b>.</p>
  <ol class="kv-ad">
  ${adim(1,'Ağaçtan fabrika, alan ya da pano seçin.','Üstteki arama kutusu pano kodu ya da adıyla bulur. Seçim altta "N pano · N çekim seçili" diye sayılır; yanında kaç çekimin yeni analiz edileceği, <b>tahmini süre</b> ve <b>gereken disk yeri</b> yazar. Yer yetmiyorsa kırmızı uyarı çıkar ve iş başlatılmaz.')}
- ${adim(2,'İsterseniz bir Rapor adı yazın, seçenekleri belirleyin.','Yazdığınız ad raporun klasör ve dosya adı olur (boş bırakırsanız konum adı). <b>Tarama</b> (Tam tarama modellidir ve elemanları tanır; Hızlı tarama modelsizdir, çok hızlıdır), <b>Cihaz</b>, <b>İşlemci kullanımı</b> (bilgisayarı kullanmaya devam edecekseniz %70 gibi bir sınır; hazır değerlerden seçilir ya da elle yazılır) ve çıktılar (varsayılan yalnız PDF).')}
+ ${adim(2,'İsterseniz bir Rapor adı yazın, seçenekleri belirleyin.','Yazdığınız ad raporun klasör ve dosya adı olur (boş bırakırsanız konum adı). <b>Tarama</b> (Tam tarama modellidir ve elemanları tanır; Hızlı tarama modelsizdir, çok hızlıdır), <b>Cihaz</b>, <b>Maksimum işlemci kullanımı</b> (bilgisayarı kullanmaya devam edecekseniz çubuğu %70 gibi bir değere çekin) ve çıktılar (varsayılan yalnız PDF).')}
  ${adim(3,'"klasörlere göre ayrı raporlar" kutusuna karar verin (varsayılan kapalı).','İşaretliyse seçim, arşivdeki alan klasörlerine göre ayrı PDF’lere bölünür ve bir rapor listesi yazılır (Arşiv raporu gibi). İşaretsizse hepsi tek PDF olur; büyük bir seçimi e-postayla göndermek için <b>PDF’i parçalara böl</b> kutusunu işaretleyin (varsayılan kapalı): tek PDF, PDF parça sınırını (15 MB) aşarsa ayrıca pano sınırından "… - Part 1, Part 2…" dosyalarına bölünür, tam PDF de kalır.')}
  ${adim(4,'"Seçilenlerden rapor üret"e basın.','İlerleme aynı sayfadaki <b>İşler</b> kartında görünür. Bitince sağ altta bildirim çıkar; <b>Konumu aç</b> raporun klasörünü açar.')}
  </ol>

@@ -1,9 +1,9 @@
 ﻿# ThermalReporter kurulumu (Kur.cmd çağırır). Yeniden çalıştırmak güvenlidir: hazır olanı atlar.
 #  1. Uygun Python (3.10–3.13) arar; varsa onu kullanır, yoksa winget ile Python 3.12 kurar.
 #  2. .venv-ml ortamı varsa ve çalışıyorsa korur; yoksa oluşturur.
-#  3. torch: yüklü değilse işlemci sürümünü kurar. Ekran kartı desteği (~2,5 GB) istenirse programdan eklenir: Rapor üret > GPU desteğini kur.
-#  4. Diğer paketler: hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
-#  5. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "ThermalReporter" kısayolu konur, masaüstü için sorulur.
+#  3. Paketler (yaklaşık 120 MB): hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
+#     Ekran kartı desteği (~3 GB) istenirse programdan eklenir: Rapor üret > GPU desteğini kur.
+#  4. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "ThermalReporter" kısayolu konur, masaüstü için sorulur.
 param([switch]$KisayolYok, [switch]$Masaustu)
 $ErrorActionPreference = 'Continue'   # yerel komutların stderr çıktısı hata sayılmasın; hatalar throw ile
 $kok = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -47,22 +47,12 @@ if ((Test-Path $venvPy) -and (Uygun $venvPy)) {
     if ($LASTEXITCODE) { throw "Python ortamı oluşturulamadı." }
 }
 
-Adim "torch (model çalıştırıcısı)"
-$tv = & $venvPy -c "import torch;print(torch.__version__, torch.version.cuda or 'cpu')" 2>$null
-if ($LASTEXITCODE -eq 0 -and $tv) {
-    Bilgi "Kurulu: torch $tv — atlanıyor"
-} else {
-    $url = 'https://download.pytorch.org/whl/cpu'
-    Bilgi ("torch indiriliyor (~200 MB); ağ hızına göre 5-20 dk sürebilir, pencereyi kapatmayın...")
-    & $venvPy -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url $url
-    if ($LASTEXITCODE) { throw "torch kurulamadı (şirket ağı engelliyorsa BT'den download.pytorch.org erişimi isteyin)." }
-}
-
-Adim "Diğer paketler"
-& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, yaml, ultralytics" 2>$null
+Adim "Paketler"
+& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, onnxruntime" 2>$null
 if ($LASTEXITCODE -eq 0) {
     Bilgi "Hepsi kurulu — indirme yapılmadı"
 } else {
+    Bilgi "Paketler indiriliyor (yaklaşık 120 MB); ağ hızına göre 1-5 dk, pencereyi kapatmayın..."
     & $venvPy -m pip install --disable-pip-version-check -r requirements.txt
     if ($LASTEXITCODE) { throw "Paketler kurulamadı (şirket ağı engelliyorsa BT'den pypi.org erişimi isteyin)." }
 }

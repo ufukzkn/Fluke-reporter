@@ -172,6 +172,12 @@ class Toplu(Ekran):
         self.assertEqual([f.read_text() for f in (self.h / '_eski').rglob('*.pdf')], ['e'])   # silinmez, taşınır
         self.assertEqual((k.exists(), bas.exists(), len(list((tr.sis(self.h) / '_kapanan').iterdir()))), (False, True, 1)); self.assertTrue((self.h / A / 'r.pdf').exists() and (self.h / A / 'r.xlsx').exists()); self.assertEqual(self.p[0].cmd[4], B); self.assertNotIn('--zorla', self.p[0].cmd)
 
+    def test_toparla_ayni_isi_ikinci_kez_baslatmaz(self):   # ikinci tık: süren ya da sırada bekleyen klasör yeniden istenmez
+        s = self.s; self.dizin(self.kayit(A), self.kayit(B, mb=30, max_mb=40)); s.toparla('hizli'); self.assertEqual(len(self.p), 1); p = s.toparla_plan('hizli')
+        self.assertEqual((p['yeniden'], p['suren']), ([], [{'birim': B, 'durum': 'calisiyor'}])); r = s.toparla('hizli'); self.assertEqual((len(self.p), s.kuyruk), (1, [])); self.assertIn('zaten yenileniyor', r['yapilan'][-1])
+        s._eks = {}; (self.h / A / 'r.pdf').unlink(); s.toparla('hizli'); self.assertEqual([k['kapsam'] for k in s.kuyruk], [[A]]); s.toparla('hizli'); self.assertEqual(len(s.kuyruk), 1)   # başka klasör sıraya girer, bir kez
+        self.assertEqual({x['birim']: x['durum'] for x in s.toparla_plan('hizli')['suren']}, {A: 'sirada', B: 'calisiyor'})
+
     def test_toparla_oteki_arsivin_raporunu_tasimaz(self):   # ortak rapor klasörü iki arşivle
         self.dizin(self.kayit(A), self.kayit(B)); eskit(yaz(self.h / A / 'oteki - Part 1.pdf'), yaz(self.h / A / 'artik - Part 1.pdf')); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki - Part 1'})
         self.assertEqual(self.s.toparla_plan('hizli')['artik'], [f'{A}/artik - Part 1.pdf'])
