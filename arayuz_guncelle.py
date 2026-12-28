@@ -189,7 +189,7 @@ def guncelleme_durum(getir):
     import shutil
     if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
         p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
-        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca ortak klasördeki yeni paketin içindeki '
+        return {'bilgi': f'Bu kurulum sürüm paketinden yapıldı ({p}). Yeni sürüm çıkınca zip dosyasını bir klasöre çıkarıp içindeki '
                          '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:

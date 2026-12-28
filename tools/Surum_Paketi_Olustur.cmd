@@ -5,8 +5,8 @@ rem  Programin o anki surumunu (git'e islenmis dosyalar, model dahil)
 rem  tek zip yapar: ThermalReporter-<surum>.zip
 rem  Kullanim:  Surum_Paketi_Olustur.cmd [hedef klasor]
 rem  Hedef verilmezse programin "dist" klasorune yazilir.
-rem  Zipin icinde ThermalReporter-<surum>\ThermalReporter_Kurulum.cmd
-rem  kurulumu baslatir; GitHub kullanmaz (PAKET.txt isareti). Python paketleri kurulumda internetten iner.
+rem  Zipin icinde yalniz ThermalReporter_Kurulum.cmd ve yaninda ThermalReporter klasoru vardir. Cmd
+rem  programi cikarildigi klasorde kurar; GitHub kullanmaz (PAKET.txt isareti). Python paketleri kurulumda internetten iner.
 rem  Yalniz programin calismasi icin gerekenler girer: cekim, etiket, test, not, ayar, cikti ve islenmemis degisiklik girmez.
 rem  Asagidaki liste tests\test_kurulum.py ile denetlenir.
 rem ================================================================
@@ -33,11 +33,16 @@ set LISTE=":(glob)*.py" ":(glob)*.cmd" ":(glob)*.ps1" ":(exclude)Etiketle.cmd" S
 set LISTE=%LISTE% tools/is2_temp.py tools/temp_model.json tools/sample_report.py tools/eval_unmasked.py tools/build_dataset.py tools/build_v2.py tools/class_map.py
 set LISTE=%LISTE% tools/sistem_duzenle.py tools/surecler.py tools/Surecleri_Goster.cmd tools/Toplu_Uretimi_Durdur.cmd tools/Kalan_Edge_Kapat.cmd
 if exist "%ZIP%" del "%ZIP%"
-git archive --format=zip --prefix=ThermalReporter-%SURUM%/ "--add-virtual-file=ThermalReporter-%SURUM%/PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD -- %LISTE% || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
+set "GECICI=%TEMP%\tr_paket_%RANDOM%%RANDOM%"
+mkdir "%GECICI%"
+git cat-file --filters HEAD:ThermalReporter_Kurulum.cmd > "%GECICI%\ThermalReporter_Kurulum.cmd"
+git archive --format=zip --prefix= "--add-file=%GECICI%\ThermalReporter_Kurulum.cmd" --prefix=ThermalReporter/ "--add-virtual-file=ThermalReporter/PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD -- %LISTE% || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
+del "%GECICI%\ThermalReporter_Kurulum.cmd"
+rmdir "%GECICI%"
 
 echo [3/3] Denetim (aninda)
 for %%z in ("%ZIP%") do echo        %%~nxz - %%~zz bayt
-echo        Kurulum: zipi acin, ThermalReporter-%SURUM%\ThermalReporter_Kurulum.cmd
+echo        Kurulum: zipi programin duracagi yere cikarin, ThermalReporter_Kurulum.cmd dosyasina cift tiklayin
 echo.
 echo Bitti: %ZIP%
 if "%~1"=="" pause
