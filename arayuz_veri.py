@@ -75,7 +75,7 @@ class VeriSorgu:
                f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
                f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT {SATIR_SINIR}")   # envanterdeki toplamlar da eksiksiz listelensin
-        return self.idx.q(sql, v)
+        return self._pano_cekim(self.idx.q(sql, v))
 
     def tam_yok(self, a):
         """Tam taraması olmayan çekim sayısı (seçili yerde): Bulgu listesi ve Çekimler bunları gösteremez, sayfa söyler."""
@@ -157,6 +157,13 @@ class VeriSorgu:
         for r in R:
             if r['notlar']:
                 r['notlar'] = ' | '.join(rapor_index.bozuk_yenile(r['notlar'].split(' | ')))
+        return self._pano_cekim(R)
+
+    def _pano_cekim(self, R):
+        """Satıra panosunun bütün çekim sayısını ekler (pn): panoya göre gruplanınca gösterilir."""
+        S = {(x['grup'], x['pano']): x['n'] for x in self.idx.q('SELECT grup, pano, COUNT(DISTINCT sha) n FROM dosya GROUP BY grup, pano')} if R else {}
+        for r in R:
+            r['pn'] = S.get((r['grup'], r['pano']), 0)
         return R
 
     def ozet(self):
@@ -281,7 +288,7 @@ class VeriSorgu:
                            notes=an['notes'], satirlar=fr.satir_topla(an, an['findings']), elle_karar=an.get('elle_karar') or [],
                            spots=[{'x': p['x'], 'y': p['y']} for p in an.get('spots', [])], notlar=self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)), ekran=fr.ekran_mi(an, sha))
             shots.append(rec)
-        shots.sort(key=lambda r: (min((fr.SEV_ORDER[f['sev']] for f in r.get('findings', [])), default=3), r['dosya']))
+        shots.sort(key=lambda r: (r['dosya'], r['yol']))   # çekim numarası sabit kalsın: işaret konunca ya da eşik değişince sıra oynamaz; seviye şeritteki renkten görünür
         return {'pano': info, 'cekimler': shots, 'aksiyon': fr.AKSIYON}
 
     def analiz_tek(self, yol):

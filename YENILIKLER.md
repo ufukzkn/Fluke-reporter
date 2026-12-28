@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.11.1 — 28.12.2026
+- Panoya göre gruplanınca iki listede de “Çekim” sütunu çıkar: panoda kaç çekim var, kaçı listede. Sütuna göre sıralanabilir.
+- Pano sayfasında uzun bulgu listesi kendi kutusunda kayar; işaret düğmeleri satırın sağında.
+- Pano sayfasındaki çekim numaraları sabit: dosya sırasına göre verilir, işaret konunca değişmez. En ağır seviye, numaranın yanındaki renkte.
+
 ## 1.11.0 — 28.12.2026
 - Pano sayfasında panonun bütün çekimleri alt alta; yanlış alarm, pano dışı, yansıma ve seviye işaretleri artık orada da konuyor.
 - Kaydırırken üstte kalan şerit hangi panoda ve kaçıncı çekimde olduğunuzu gösterir; önceki / sonraki panoya oradan (ya da ← → ile) geçilir.
