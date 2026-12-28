@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import unittest
+import zipfile
 
 from openpyxl import load_workbook
 
@@ -443,6 +444,9 @@ class Okuma(ortak.Gecici):
 
     def test_bozuk_satir(self):
         import numpy as np
+        with zipfile.ZipFile(ortak.is2_yap(self.t / 'a.IS2', 25)) as z: ic = dict(fr.is2_temp._fields(z.read('CalTempDataRex.gpbenc')))[4]   # toplu okuma, tek tek okumayla aynı; sayı dışında alan varsa eski yola döner
+        no, d = fr.is2_temp._toplu_oku(ic); self.assertEqual(list(zip(no.tolist(), d.tolist())), list(fr.is2_temp._fields(ic)))
+        self.assertEqual([x.tolist() for x in fr.is2_temp._toplu_oku(b'\x58' + b'\xff' * 9 + b'\x01')], [[11], [-1]]); self.assertIsNone(fr.is2_temp._toplu_oku(b'\x62\x01\x05')); self.assertIsNone(fr.is2_temp._toplu_oku(ic + b'\x80'))
         p = np.arange(12).reshape(4, 3); p[3, 1] = 32000; o, n = fr.is2_temp.bozuk_onar(p); self.assertEqual((n, o[3].tolist(), o[:3].tolist()), (1, [6, 7, 8], p[:3].tolist())); self.assertEqual(p[3, 1], 32000)
 
 
