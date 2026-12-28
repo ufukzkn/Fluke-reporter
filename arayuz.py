@@ -531,6 +531,8 @@ def make_handler(st):
                 return self.js(st.toplu_gunluk(a.get('mod', ''), a.get('birim', '')))
             if p == '/api/toplu/eksik':   # ?mod=hizli|tam → güncel olmayan klasörler ve nedeni
                 return self.js(st.toplu_eksik(a.get('mod', '')))
+            if p == '/api/toplu/elle':   # işareti rapora henüz yansımamış çekimler
+                return self.js(st.elle_bekleyen())
             if p == '/api/isler':
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
             if p == '/api/sistem':
