@@ -124,17 +124,16 @@ def main():
         def ayni_satir():
             sha, m, ad, sev = D['satir'][0]; A.notlar(); B.notlar()
             A.isaretle(sha, KAPAT, m, ': gerçek bir bulgu değil'); B.iste('/api/not', {'sha': sha, 'etiket': SEVIYE, 'metin': m + ': seviye Acil'})
-            time.sleep(1); A.notlar(); B.notlar(); time.sleep(1)
-            assert karar(A, sha) == karar(B, sha) and len(karar(A, sha)) == 1, (karar(A, sha), karar(B, sha)); assert A.bulgu(sha) == B.bulgu(sha); return f'{ad}: iki bilgisayarda da {karar(A, sha)}'
+            u.bekle(lambda: (A.notlar(), B.notlar(), karar(A, sha) == karar(B, sha) and len(karar(A, sha)) == 1)[-1], 20, 'iki bilgisayarda karar farklı kaldı'); assert A.bulgu(sha) == B.bulgu(sha); return f'{ad}: iki bilgisayarda da {karar(A, sha)}'
 
         def oburunde_geri_al():
             sha, m, ad, sev = D['satir'][0]
             for n in [n for n in B.notlar() if n['durum'] == 'açık']:   # A'nınki de B'den kaldırılır
                 B.iste('/api/not', {'id': n['id'], 'durum': 'çözüldü'})
-            time.sleep(1); acik = [n['metin'] for n in A.notlar() if n['durum'] == 'açık']; time.sleep(.5); assert not acik, acik
+            u.bekle(lambda: not [n for n in A.notlar() if n['durum'] == 'açık'], 20, "B'de kaldırılan işaret A'da açık kaldı"); time.sleep(.5)   # defter arka planda paylaşılır; dolu bilgisayarda 1 saniyeyi aşabiliyor
             assert not karar(A, sha) and A.bulgu(sha) == B.bulgu(sha) and A.bulgu(sha).get(ad) == sev, (A.bulgu(sha), B.bulgu(sha))
-            i = [n for n in A.notlar() if n['etiket'] == KAPAT][0]; A.iste('/api/not', {'id': i['id'], 'durum': 'açık'}); time.sleep(1); assert [n for n in B.notlar() if n['uid'] == i['uid']][0]['durum'] == 'açık', 'yeniden açılan işaret B\'ye gelmedi'
-            A.iste('/api/not', {'id': i['id'], 'durum': 'çözüldü'}); time.sleep(1); assert not [n for n in B.notlar() if n['durum'] == 'açık']
+            i = [n for n in A.notlar() if n['etiket'] == KAPAT][0]; A.iste('/api/not', {'id': i['id'], 'durum': 'açık'}); t0 = time.time(); u.bekle(lambda: [n for n in B.notlar() if n['uid'] == i['uid']][0]['durum'] == 'açık', 20, 'yeniden açılan işaret B\'ye gelmedi'); s = time.time() - t0
+            A.iste('/api/not', {'id': i['id'], 'durum': 'çözüldü'}); u.bekle(lambda: not [n for n in B.notlar() if n['durum'] == 'açık'], 20, "A'da kaldırılan işaret B'de açık kaldı"); return f'yeniden açılan işaret {s:.1f} sn içinde geldi'
 
         def ag_yok():
             sha, m, ad, sev = D['satir'][-1]; g = t / 'uzakta'; u.bekle(lambda: tasindi(a, g), 20, 'arşiv kenara alınamadı')
