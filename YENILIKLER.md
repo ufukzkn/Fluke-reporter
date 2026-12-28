@@ -7,6 +7,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Ayarlar › Bakım ve teşhis'e "PyTorch'u kaldır" eklendi: eski sürümlerden kalan, artık kullanılmayan paketi siler ve yer açar. Yalnız gereksizse görünür.
 - Yeni bilgisayara kurulumda eksik kalan bir paket (psutil) eklendi; eksikken kalan Edge'ler kapatılamıyor, toplu iş durdurulamıyordu.
 - GitHub kapalıyken ya da zip ile kurulunca Ayarlar › Program "final sürüm" olduğunu ve yeni sürümün nasıl kurulacağını yazıyor.
+- tools\Pano_Disi_Isaretle.cmd: tek tek bakılmış 10 çekimde panonun arkasındaki fırın ve boru gibi 37 sıcak noktayı ortak notlara "pano dışı" diye ekler. Notlar'dan geri alınır.
 
 ## 1.17.0 — 28.12.2026
 - Program daha hafif: yeni kurulumda 531 MB yerine 52 MB tanıma paketi iniyor, rapor üretirken bellek yaklaşık yarıya iniyor. Bulunan cihazlar aynı.
