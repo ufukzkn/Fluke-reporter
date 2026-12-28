@@ -3,6 +3,12 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.13.2 — 28.12.2026
+- İki bilgisayar aynı çekimi farklı görmüşse artık her fark yakalanıyor; ortak klasördeki sonuç ikisinde de geçerli oluyor.
+- Ağ bir an kesilince ortak klasördeki sağlam sonuç artık ezilmiyor.
+- Yeni sürüme geçen bilgisayarın sonuçları öbür bilgisayarda da görünüyor.
+- Kurulum zip'i küçüldü: içinde yalnız program ve modeller var.
+
 ## 1.13.1 — 28.12.2026
 - Pano sayfasında üstte kalan çekim şeridi gizlenebiliyor; seçim hatırlanır.
 - Bu bilgisayardaki analiz ortak klasördekinden farklıysa bütün farklı çekimler ortaktakiyle değiştirilir ve sayılar yenilenir (önce yalnız 20 örneğe bakılıyordu). Ortaktaki bozuk dosyalar da yenilenir.
