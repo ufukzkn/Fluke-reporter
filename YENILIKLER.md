@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.13.1 — 28.12.2026
+- Pano sayfasında üstte kalan çekim şeridi gizlenebiliyor; seçim hatırlanır.
+- Bu bilgisayardaki analiz ortak klasördekinden farklıysa bütün farklı çekimler ortaktakiyle değiştirilir ve sayılar yenilenir (önce yalnız 20 örneğe bakılıyordu). Ortaktaki bozuk dosyalar da yenilenir.
+
 ## 1.13.0 — 28.12.2026
 - Yanındaki kablo ya da bağlantı ucu cihazdan daha sıcaksa derecesi satırda, Tmax'ın altında da yazar (PDF, pano sayfası, Bulgu listesi). Seviyeler ve sayılar değişmedi.
 
