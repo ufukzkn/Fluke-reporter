@@ -1,7 +1,7 @@
 @echo off
 rem Yeni surumu (GitHub'daki dev dali) kurulu programa dokunmadan bu bilgisayarda dener. Tek basina calisir: herhangi bir klasore kaydedip cift tiklayin.
 rem Kurulu program, ayarlar, raporlar ve arsiv degismez; arsivden 6 cekim gecici klasore kopyalanir, is bitince silinir. Toplam sure: 5-15 dk.
-rem Sonuc: <program klasoru>\teshis\surum_deneme_<PC>_<tarih>.txt
+rem Sonuc: <program klasoru>\teshis\surum_deneme_<PC>_<tarih>.txt; bitince GitHubdaki ayri "teshis" dalina kendisi gonderir.
 chcp 65001 >nul
 title Yeni surumu dene
 set "BU=%~f0"
@@ -46,5 +46,7 @@ exit /b
     $son = if ($sorun) { 'SONUÇ: SORUN VAR. Bu sürüme henüz geçmeyin.' } else { "SONUÇ: sürüm $surum bu bilgisayarda sorunsuz çalıştı." }
     [void]$sat.Add($son); [IO.File]::WriteAllLines($rapor, [string[]]$sat, (New-Object Text.UTF8Encoding $true))
     Write-Host ''; Write-Host $son; Write-Host "Ayrıntı: $rapor"
+    Write-Host ''; Write-Host "Sonuç GitHub'a (ayrı teshis dalı) gönderiliyor..."; Push-Location -LiteralPath $kok
+    & $py -X utf8 -c 'import sys, teshis_gonder as t; ok, m = t.gonder(sys.argv[1]); print(''Gönderildi:'' if ok else ''GÖNDERİLEMEDİ (dosya yukarıdaki yerde duruyor):'', m)' $rapor; Pop-Location
   } finally { Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue }
 }

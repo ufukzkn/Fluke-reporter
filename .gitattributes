@@ -1,0 +1,3 @@
+# cmd.exe, satir sonu yalniz LF olan dosyayi yanlis okuyabiliyor (28.12.2026)
+*.cmd text eol=crlf
+*.bat text eol=crlf
