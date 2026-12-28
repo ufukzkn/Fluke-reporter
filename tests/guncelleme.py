@@ -56,7 +56,7 @@ def main():
         p = ac(k); once = u.iste('/api/guncelleme')['numara']
         r = u.iste('/api/uret', {'yollar': yol[:2], 'kapsam': 'Eski rapor', 'hizli': False, 'pdf': True, 'excel': True}); assert not r.get('hata'), r
         j = u.bekle(lambda: next((x for x in u.iste('/api/isler') if x['id'] == r['is'] and x['durum'] == 'bitti'), None), 120, 'eski sürümde rapor')
-        T = u.iste('/api/esik'); T.pop('_tr'); T['siniflar']['capacitor']['mutlak'] = [51, 61, 71]; assert not u.iste('/api/esik', {**T, '_kendi': True}).get('hata')
+        T = u.iste('/api/esik'); T.pop('_tr'); uc = T['siniflar'].get('capacitor_ucu', {'mutlak': [51, 61, 71]})['mutlak']; T['siniflar']['capacitor']['mutlak'] = [51, 61, 71]; assert not u.iste('/api/esik', {**T, '_kendi': True}).get('hata')
         sha = u.bekle(lambda: u.iste('/api/cekimler'), 30, 'çekim listesi')[0]['sha']
         n = u.iste('/api/not', {'sha': sha, 'etiket': 'Diğer', 'metin': 'güncelleme denemesi'}); assert not (n or {}).get('hata'), n
         eski_cekim = {c['sha'] for c in u.iste('/api/cekimler')}
@@ -66,7 +66,7 @@ def main():
         kapat(p); p = ac(k)
         assert u.iste('/api/guncelleme')['numara'] == (KOK / 'SURUM').read_text().strip()
         T = u.iste('/api/esik')['siniflar']; assert T['capacitor']['mutlak'] == [51, 61, 71], T['capacitor']
-        assert T.get('capacitor_ucu', T['capacitor'])['mutlak'] == [51, 61, 71], T['capacitor_ucu']
+        assert T.get('capacitor_ucu', T['capacitor'])['mutlak'] == uc, T['capacitor_ucu']   # eski sürümde ayrı satır yoksa gövdenin değerini alır
         assert any(x['metin'] == 'güncelleme denemesi' for x in u.iste('/api/notlar')), 'not kayboldu'
         assert any(x.get('ad') == j['rapor'] for x in u.iste('/api/raporlar')), 'rapor listeden düştü'
         assert u.iste(f"/rapor/{urllib.parse.quote(j['rapor'])}/rapor.pdf")[:4] == b'%PDF'
