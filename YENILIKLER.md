@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.10.0 — 28.12.2026
+- Ayarlar'a "Hakkında" bölümü eklendi. "Sürüm kaydı"na tıklayınca bütün sürümlerde nelerin değiştiği okunuyor; internet gerekmiyor.
+
 ## 1.9.2 — 28.12.2026
 - "İzle" etiketinin yazısı da "Acil" ve "Öncelikli" gibi beyaz; PDF'teki ve arşiv raporundaki başlıklar da öyle.
 - Aynı işi yapan eski adlı dosyalar kaldırıldı: "Fluke Reporter.cmd", "Fluke_Reporter_Kurulum.cmd", "Fluke_Reporter_Kaldir.cmd". Yerlerine ThermalReporter adlı olanlar var.

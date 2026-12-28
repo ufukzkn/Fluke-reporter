@@ -82,7 +82,7 @@ AYAR = 'arsiv arsiv_var arsiv_secili yeniden_baslat ensemble_var cikti cikti_oze
 PANO = 'grup alan kod ad yollar alan_yol grup_yol anahtar cekim raporlu analizli raporlar toplu tam hizli durum'
 # GET adresi → arayüzün okuduğu alanlar ("ad: alt alanlar" ilk ögenin alanları). Yeni alan eklenebilir; eksilen alan testi kaldırır.
 GET = {
-    '/api/kurulumlar': {'': 'kurulumlar'}, '/api/guncelleme': {}, '/api/guncelleme?getir=1': {},
+    '/api/kurulumlar': {'': 'kurulumlar'}, '/api/guncelleme': {}, '/api/hakkinda': {'': 'numara surumler', 'surumler': 'surum tarih maddeler'}, '/api/guncelleme?getir=1': {},
     '/api/durum': {'': 't durum guncelleniyor tarama', 'durum': PANO, 'tarama': 'ag kopya son_sn'},
     '/api/ara': {'*': 'sha no tur eleman tmax dt sev aciklama yol grup alan pano ad tarih isaret'},
     '/api/esik': {'': 'siniflar benzer ortam fark_dusur _tr'}, '/api/esik/ortak': {'': 'durum fark sorun kendi _tr'}, '/api/esik/tablolar': {'': 'tablolar hata', 'tablolar': 'ad zaman sabit fark'},
