@@ -229,10 +229,7 @@ class Detector:
             from eval_unmasked import wbf
             out = [p for p in wbf(per) if p[2] >= CONF]
         out = _sirala(out)
-        if self.sira:   # sıra kutusu yalnız ana modelin boş bıraktığı yere eklenir; tek tek bulunan cihazların yerine geçmez
-            var = [b for _, b, _ in out]
-            out += [d for d in _sirala(self._bul(self.sira, img, 640)) if ortulen(d[1], var) < .5]
-        return out
+        return siralari_ekle(out, _sirala(self._bul(self.sira, img, 640, SIRA_CONF))) if self.sira else out
 
 
 def _sirala(L):
@@ -245,6 +242,42 @@ def ortulen(b, kutular):
     for q in kutular:
         m |= ((ys >= q[1]) & (ys <= q[3]))[:, None] & ((xs >= q[0]) & (xs <= q[2]))[None, :]
     return float(m.mean())
+
+
+SIRA_CONF = .25   # sıra modelinin güven sınırı
+
+
+def _bos_parcalar(b, var):
+    """Sıra kutusunun, tek tek bulunan cihazlarca (var) kaplanmayan parçaları, komşu cihazların genişliği (komşu yoksa None) ve uzun ekseni."""
+    e = 0 if b[2] - b[0] >= b[3] - b[1] else 1; k = 1 - e; kisa = b[k + 2] - b[k]
+    ic = [q for q in var if min(b[e + 2], q[e + 2]) > max(b[e], q[e]) and min(b[k + 2], q[k + 2]) - max(b[k], q[k]) >= .35 * min(kisa, q[k + 2] - q[k])]
+    if not ic:
+        return [b], None, e
+    w = min(float(np.median([q[e + 2] - q[e] for q in ic])), 1.2 * kisa); out, x = [], b[e]
+    for a, c in [*sorted((max(b[e], q[e]), min(b[e + 2], q[e + 2])) for q in ic), (b[e + 2], b[e + 2])]:
+        if a - x >= max(w, .4 * kisa):
+            q = list(b); q[e], q[e + 2] = x, a; out.append(q)
+        x = max(x, c)
+    return out, w, e
+
+
+def siralari_ekle(tekler, siralar):
+    """Sıra kutusu yalnız ana modelin boş bıraktığı yere eklenir: tek tek bulunan cihazların kapladığı yer çıkarılır, kalan her
+    boş parça ayrı sıra olur. Bir cihazlık parça sıra değil, o türün tek cihazıdır; karışık sıranınki atılır (türü belli değil)."""
+    var, ek = [b for _, b, _ in tekler], []
+    for c, b, s in siralar:
+        if c not in ROW_BASE:
+            continue
+        parca, w, e = _bos_parcalar(b, var)
+        for q in parca:
+            if ortulen(q, var + [x[1] for x in ek]) >= .5:
+                continue
+            if w and q != b and q[e + 2] - q[e] < 1.6 * w:
+                if ROW_BASE[c] != '_genel':
+                    ek.append((ROW_BASE[c], q, s))
+            else:
+                ek.append((c, q, s))
+    return tekler + ek
 
 
 # ---------------------------------------------------------------- tek çekim analizi (eşikten bağımsız; önbelleğe girer)
