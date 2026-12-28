@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.13.3 — 28.12.2026
+- Kurulum zip'inde artık tek bir kurulum dosyası ve yanında ThermalReporter klasörü var; program zip'in çıkarıldığı yerde kurulur. Bilgisayarda eski kurulum varsa o güncellenir.
+- Kurulum dosyası zip açılmadan çalıştırılırsa ne yapılacağını söyler.
+
 ## 1.13.2 — 28.12.2026
 - İki bilgisayar aynı çekimi farklı görmüşse artık her fark yakalanıyor; ortak klasördeki sonuç ikisinde de geçerli oluyor.
 - Ağ bir an kesilince ortak klasördeki sağlam sonuç artık ezilmiyor.

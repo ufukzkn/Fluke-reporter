@@ -60,7 +60,7 @@ class PaketTest(unittest.TestCase):
             def kur(cmd, hedef):
                 return subprocess.run(f'"{cmd}" -Hedef "{hedef}" -Sessiz -OrtamAtla -KisayolYok -Acma', stdin=subprocess.DEVNULL, capture_output=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
             (k / 'ciktilar').mkdir(exist_ok=True); (k / 'ciktilar' / '_ayarlar.json').write_text('{"arsiv": "C:/yok"}')
-            r = kur(t / 'a b' / 'ThermalReporter_Kurulum.cmd', k); self.assertIn('yerinde', (k / 'kurulum_bilgisi.json').read_text(encoding='utf-8'), r.stdout[-800:])   # çıkarıldığı yerde kurulum
+            r = kur(t / 'a b' / 'ThermalReporter_Kurulum.cmd', k); self.assertIn('çıkarıldığı yerde', (k / 'kurulum_bilgisi.json').read_text(encoding='utf-8'), r.stdout[-800:])   # çıkarıldığı yerde kurulum
             h = t / 'eski'; (h / 'ciktilar').mkdir(parents=True); (h / 'arayuz.py').write_text('eski'); (h / 'ciktilar' / '_ayarlar.json').write_text('{"arsiv": "C:/yok"}')   # var olan kurulumun güncellenmesi
             kur(t / 'a b' / 'ThermalReporter_Kurulum.cmd', h); self.assertEqual((h / 'arayuz.py').read_bytes(), (k / 'arayuz.py').read_bytes()); self.assertTrue((h / 'PAKET.txt').exists())
             for y in (h, k):
