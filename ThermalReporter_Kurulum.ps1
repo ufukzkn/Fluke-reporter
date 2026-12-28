@@ -234,7 +234,6 @@ if (-not $yontem) {
     $LASTEXITCODE = $kod
     if ($LASTEXITCODE -ge 8) { Write-Host "  Kopyalama başarısız (robocopy kodu $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
     $yontem = $(if ($paket) { "sürüm paketi ($paketAdi)" } elseif ($kopyaKaynagi -eq $kaynak) { 'kopya (' + $kaynak + ')' } else { 'zip (GitHub)' })
-    if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 }
 $surum = ''
 if ($paket) { $surum = "paket $paketAdi" }
@@ -248,6 +247,7 @@ Adim "Model dosyaları" "2-19 MB; ağdan 2-20 sn"
 $modelVar = $false
 foreach ($m in $MODELLER) {
     $k = Join-Path $kaynak $m; $h = Join-Path $Hedef $m
+    if ($kopyaKaynagi -ne $kaynak -and (Test-Path (Join-Path $kopyaKaynagi $m))) { $k = Join-Path $kopyaKaynagi $m }   # zip ile kurulum: programla gelen modeller zip'in içindedir
     if (-not (Test-Path $k) -and (Test-Path $h)) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
     if (-not (Test-Path $k)) { if ($m -eq $MODELLER[0] -and -not (Test-Path $h)) { Uyari "Ana model bu klasörde yok: $m (tam tarama çalışmaz; hızlı tarama çalışır)." }; continue }
     if ((Test-Path $h) -and (Get-Item $h).Length -eq (Get-Item $k).Length) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
@@ -256,6 +256,7 @@ foreach ($m in $MODELLER) {
     Bilgi ("Kopyalandı: $m ({0:N1} MB, {1:N1} sn)" -f ((Get-Item $h).Length / 1MB), ((Get-Date) - $s).TotalSeconds); $modelVar = $true
 }
 if (-not $modelVar -and (Test-Path (Join-Path $Hedef $MODELLER[0]))) { $modelVar = $true }
+if ($kopyaKaynagi -ne $kaynak) { Remove-Item -Recurse -Force $zipKlasor, $zipDosya -ErrorAction SilentlyContinue }
 
 Adim "Python ortamı ve paketler" "ilk kurulumda 5-20 dk (torch ~200 MB indirilir); kuruluysa 10-30 sn"
 if ($OrtamAtla) { Bilgi "Atlandı (-OrtamAtla)." }
