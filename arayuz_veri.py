@@ -1,6 +1,7 @@
 """Bulgular, çekimler, envanter ve inceleme görüntüleri: okuma işleri."""
 import io
 import json
+import os
 import pathlib
 import rapor_index
 import subprocess
@@ -228,6 +229,7 @@ class VeriSorgu:
         return f"{ad} · {d['tmax']:.0f} °C · " + (f'{n} sıcak nokta bu elemana bağlandı' if n else 'yakınında eşik üstü sıcak nokta yok')
 
     _elle_kilit = threading.RLock()
+    uret_kilit = threading.Lock()
 
     def _elle_f(self):
         return OUT / '_elle.json'
@@ -286,7 +288,8 @@ class VeriSorgu:
                 fr.classify(an); fr.foto_notu(an, sha)
                 rec.update(align=an['align'], yaklasik=bool(an.get('hiza_yaklasik')), amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
                            notes=an['notes'], satirlar=fr.satir_topla(an, an['findings']), elle_karar=an.get('elle_karar') or [],
-                           spots=[{'x': p['x'], 'y': p['y']} for p in an.get('spots', [])], dets=[{'ir': d['ir']} if 'ir' in d else {} for d in an['dets']], notlar=self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)), ekran=fr.ekran_mi(an, sha))
+                           spots=[{'x': p['x'], 'y': p['y']} for p in an.get('spots', [])], dets=[{k: d[k] for k in ('ir', 'xyxy', 'ad', 'tmax', 'yaklasik') if d.get(k) is not None} for d in an['dets']],
+                           W=an['W'], H=an['H'], affine=an.get('affine'), ekran_konum=bool(an.get('ekran_konum')), suspect=bool(an['suspect']), notlar=self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)), ekran=fr.ekran_mi(an, sha))
             shots.append(rec)
         shots.sort(key=lambda r: (r['dosya'], r['yol']))   # çekim numarası sabit kalsın: işaret konunca ya da eşik değişince sıra oynamaz; seviye şeritteki renkten görünür
         return {'pano': info, 'cekimler': shots, 'aksiyon': fr.AKSIYON}
@@ -305,6 +308,16 @@ class VeriSorgu:
             raise ValueError('analiz başarısız: ' + (r.stdout + r.stderr).strip().splitlines()[-1][:200] if (r.stdout + r.stderr).strip() else 'analiz başarısız')
         return sha
 
+    def rimg_imza(self, sha, t):
+        """Görselin bağlı olduğu her şey: analiz, eşikler, sınıflama/çizim kodu, elle işaretler."""
+        import hashlib
+        import elle
+        try:
+            z = os.stat(cache_dir(sha) / 'analiz.json').st_mtime_ns
+        except OSError:
+            return None
+        return '"' + hashlib.sha1(b'|'.join((f'{sha}|{t}|{z}|{elle.anahtar(elle.hepsi().get(sha) or [])}'.encode(), rapor_index.esik_baytlari(), rapor_index.SURUM_IMZASI))).hexdigest() + '"'
+
     def rimg(self, sha, t):
         """Rapor görseli (sade, güncel eşiklerle)."""
         fr = _fr(); an = self.analiz_oku(sha)
@@ -317,12 +330,12 @@ class VeriSorgu:
         """Çekimin sıcaklık matrisi (sensör çözünürlüğü, °C×10, int16, base64): canlı °C okuma ve palet için. Bellekte önbelleklenir."""
         if sha in self._tg:
             return self._tg[sha]
-        d = self.idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol LIMIT 1', (sha,))
-        if not d or not (self.root / d[0]['yol']).exists():
+        d = next((r for r in self.idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if os.path.exists(self.root / r['yol'])), None)
+        if not d:
             return None
         import base64
         import numpy as np
-        T, _ = _fr().is2_temp.temperature(str(self.root / d[0]['yol']))
+        T, _ = _fr().is2_temp.temperature(str(self.root / d['yol']))
         h, w = T.shape[0] // 2 * 2, T.shape[1] // 2 * 2
         T = T[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3))
         q = np.clip(np.round(T * 10), -32768, 32767).astype('<i2')

@@ -1,12 +1,11 @@
-# Fluke Reporter — Python 3.10–3.13. Kurulum: Kur.cmd (torch'u ekran kartına göre kendisi seçer)
+# ThermalReporter — Python 3.10–3.13. Kurulum: Kur.cmd
 Pillow>=10.4,<14
 openpyxl>=3.1,<4
 reportlab>=4.2,<6
 numpy>=1.26,<3
 opencv-python-headless>=4.10,<6
-ultralytics>=8.3,<9
-PyYAML>=6.0   # ultralytics'in bağımlılığı; açıkça yazıldı (eksik kalınca 'No module named yaml')
-# torch / torchvision: Kur.cmd kurar (NVIDIA varsa CUDA 12.8, yoksa işlemci sürümü)
+onnxruntime>=1.20,<2   # eleman tanıma modelleri (tespit.py)
+# torch ve ultralytics gerekmez; yalnız ekran kartı desteği istenirse programdan eklenir (Rapor üret › GPU desteğini kur)
 
 # Uygulama penceresi (isteğe bağlı; yoksa Edge uygulama penceresi kullanılır)
 pywebview>=6.2

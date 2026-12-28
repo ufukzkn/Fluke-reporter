@@ -6,7 +6,9 @@ import io
 import json
 import re
 import threading
+import time
 import unittest
+import unittest.mock
 import urllib.parse
 import zipfile
 
@@ -153,6 +155,16 @@ class Adresler(Taban):
         for u in ('/zip/yok', '/rapor/yok/rapor.pdf', '/rapor/../_ayarlar.json', '/rapor/..%2f..%2farsiv', '/rapor/Deneme/rapor.json'):
             s, r, d = self.ham(u); self.assertEqual((s, r.getheader('Content-Type')), (404, 'text/html; charset=utf-8'), u); self.assertIn('Raporlara dön', d.decode())
 
+    def test_yabanci_ad_okuyamaz(self):   # başka bir site kendi adını bu bilgisayara yönlendirip bulguları okuyamasın
+        for y, g in (('/api/ara', None), ('/', None), ('/api/yenile', {})):
+            self.assertEqual(self.ham(y, g, {'Host': 'kotu.example'})[0], 403, y)
+        self.assertEqual(self.ham('/api/durum', None, {'Host': f'localhost:{self.kapi}'})[0], 200)
+
+    def test_gorsel_esik_degisince_yenilenir(self):
+        y = f"/api/rimg?sha={self.sha['IR_90001']}&t=t"; s, r, d = self.ham(y); e = r.getheader('ETag'); self.assertEqual((s, r.getheader('Cache-Control')), (200, 'no-cache')); s, _, d = self.ham(y, None, {'If-None-Match': e}); self.assertEqual((s, d), (304, b''))
+        with unittest.mock.patch.object(ri, 'esik_baytlari', lambda: b'x'):
+            s, r, d = self.ham(y, None, {'If-None-Match': e}); self.assertEqual(s, 200); self.assertNotEqual(r.getheader('ETag'), e)
+
     def test_yabanci_site_istek_atamaz(self):   # gövdesiz: sunucu reddederken gövdeyi okumuyor, Windows o zaman bazen yanıt yerine bağlantıyı keser
         for h in ({'Host': 'kotu.example'}, {'Origin': 'https://kotu.example'}, {'Origin': 'http://127.0.0.1.kotu.example'}):
             s, d = self.iste('/api/yeniden-baslat', b'', basliklar=h); self.assertEqual((s, list(d)), (403, ['hata']), h)
@@ -204,6 +216,24 @@ class Isleyis(Taban):
     def test_not(self):
         s = self.sha['IR_90002']; self.assertEqual(self.ok('/api/not', {'sha': s, 'etiket': 'Diğer', 'metin': '<b>'}), {'ok': True, 'sonuc': ''}); n = self.ok('/api/notlar')[0]; self.assertEqual((n['sha'], n['etiket'], n['metin'], n['pano']), (s, 'Diğer', '<b>', 'Ü2-90001')); self.ok('/api/not', {'id': n['id'], 'durum': 'çözüldü'}); self.assertEqual(self.ok('/api/notlar')[0]['durum'], 'çözüldü')
 
+    def test_hesap_surerken_konan_isaret_ezilmez(self):
+        """Eşik değişince sayılar baştan hesaplanırken konan işaret, hesap bitince eski hâline dönmesin."""
+        s = self.sha['IR_90001']; acil = lambda: self.ok('/api/ozet')['say'].get('Acil', {}).get('bulgu', 0); n = acil(); asil = fr.classify; bir = []  # noqa: E731
+
+        def yavas(an, *a, **k):
+            r = asil(an, *a, **k)
+            if not bir:
+                bir.append(1); self.ok('/api/not', {'sha': s, 'etiket': 'Yanlış alarm', 'metin': next(f"{x['eleman']} ({x['tmax']} °C, {x['sev']}): x" for x in self.ok(f'/api/ara?sev==Acil') if x['sha'] == s)}); self.assertEqual(acil(), n - 1)
+            return r
+        with unittest.mock.patch.object(fr, 'classify', yavas):
+            self.assertTrue(ao.olcum_tazele(True))
+        self.assertEqual(acil(), n - 1); self.ok('/api/not', {'id': self.ok('/api/notlar')[0]['id'], 'durum': 'çözüldü'}); self.assertEqual(acil(), n)
+
+    def test_ayni_anda_iki_uretim(self):
+        with unittest.mock.patch.object(self.s, 'arsiv_izi', lambda y, a=self.s.arsiv_izi: (time.sleep(.3), a(y))[1]):
+            R = []; T = [threading.Thread(target=lambda: R.append(self.ok('/api/uret', {'yollar': [B], 'hizli': True, 'zorla': True}))) for _ in 'ab']; [t.start() for t in T]; [t.join() for t in T]
+        self.assertEqual((len(self.p), sum('cakisma' in r for r in R)), (1, 1)); self.p[0].kod = 0; self.ok('/api/isler'); self.ok('/api/is/kaldir', {'is': next(r['is'] for r in R if 'is' in r)}); self.assertEqual(self.ok('/api/isler'), [])
+
     def test_secim(self):
         s = self.sha['IR_90002']; r = self.ok('/api/secim', {'sha': [s], 'kod': 'Ü2-90002', 'ad': ''}); self.assertEqual((r.get('ok'), r['kod']), (True, 'Ü2-90002')); self.assertEqual(json.loads(pano_secim.YEREL.read_text(encoding='utf-8')).keys() >= {s} or s in pano_secim.YEREL.read_text(encoding='utf-8'), True); self.ok('/api/secim', {'sha': [s], 'kod': '', 'ad': ''})
 
@@ -218,6 +248,12 @@ class Isleyis(Taban):
 
     def test_kapi_tek_sahipli(self):   # program iki kez açılırsa ikincisi sunucu kurmaz
         self.assertIsNone(arayuz.sunucu_ac(self.kapi, 1)); self.assertRaises(OSError, arayuz.Sunucu, ('127.0.0.1', self.kapi), None)
+
+
+class BeklemeSirasi(unittest.TestCase):
+    def test_mesgulken_istek_reddedilmez(self):   # sunucu henüz yanıt vermiyorken 40 bağlantı birden
+        import socket
+        s = arayuz.Sunucu(('127.0.0.1', 0), None); self.addCleanup(s.server_close); L = [socket.create_connection(s.server_address, timeout=3) for _ in range(40)]; self.assertEqual(len(L), 40); [c.close() for c in L]
 
 
 if __name__ == '__main__':

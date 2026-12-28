@@ -322,6 +322,18 @@ class BastanSona(Ortak):
         self.calistir(); once = self.raporlar(); (self.a / B / 'Ü3-91001/IR_90004.IS2').write_bytes(b'yarim'); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z')
         self.assertEqual(self.calistir(), [A, B, B]); self.assertIn('HATA', self.y); self.assertIn('YENIDEN 1 hatalı', self.y); self.assertEqual(self.raporlar(), once); self.assertEqual({x['birim']: x['cekim'] for x in tr.dizin_oku(self.h)}, {A: 4, B: 1}); self.temiz()   # eski rapor yerinde kalır
 
+    def test_okunamayan_klasor_sessizce_dusmez(self):
+        """Klasör açılamayınca "boş" sayılıp eksiksiz eski rapor silinmesin; açılınca kendiliğinden yenilensin."""
+        self.calistir(); once = self.raporlar(); d0 = tr.dizin_oku(self.h); asil = os.scandir; kapali = []
+        self.yama(os, 'scandir', lambda p='.': (_ for _ in ()).throw(PermissionError(13, 'Erişim engellendi')) if any(str(p) == str(self.a / k) for k in kapali) else asil(p)); self.addCleanup(ri.OKUNAMAYAN.clear)
+        for k in (f'{A}/Ü2-90002', A):   # bir pano · bütün alan
+            kapali[:] = [k]; self.assertEqual(self.calistir('--zorla'), [B]); self.assertIn('okunamadı (Erişim engellendi)', self.y); self.assertEqual(self.raporlar(), once); self.assertEqual([x['cekim'] for x in tr.dizin_oku(self.h) if x['birim'] == A], [3])
+        kapali.clear(); self.assertEqual(self.calistir('--zorla'), [A, B]); self.assertNotIn('okunamadı', self.y); self.assertEqual(len(tr.dizin_oku(self.h)), len(d0))
+
+    def test_girmeyen_cekim_raporda_yazar(self):
+        self.yama(fr, 'render_xlsx', L := mock.Mock(side_effect=lambda o, s, b, g=(): (o / f'{b}.xlsx').write_bytes(b'x'))); (self.a / A / 'Ü2-90002/IR_90099.IS2').write_bytes(b'yarim'); self.calistir(A)
+        self.assertEqual(L.call_args[0][3], ['Ü2-90002 / IR_90099.IS2']); self.assertIn('Rapora girmeyen 1 çekim', fr.girmeyen_yaz(L.call_args[0][3]))
+
     def test_gecici_hata_kendiliginden_duzelir(self):
         say = []
 

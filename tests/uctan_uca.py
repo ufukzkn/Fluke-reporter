@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -59,6 +60,17 @@ def bekle(kosul, sure=60, ne=''):
             return x
         time.sleep(.3)
     raise AssertionError(f'{ne}: {sure} sn içinde olmadı')
+
+
+SECIM_JS = r"""(async()=>{for(let i=0;i<60&&!document.querySelector('.tree .pn');i++)await new Promise(r=>setTimeout(r,500));
+const T=document.querySelector('.tree'),P=[...T.querySelectorAll('.pn input')],K=[...T.querySelectorAll('summary input')],out=[];
+const temiz=()=>{T.querySelectorAll('input').forEach(c=>{c.checked=false;c.indeterminate=false});agacAra('')},tikla=c=>{c.checked=!c.checked;tik(c)};
+const kay=ad=>out.push([ad,P.filter(c=>c.checked).flatMap(c=>c.dataset.y.split('|')),secili()]);
+for(const c of K){const ad=c.closest('summary').innerText.trim();temiz();tikla(c);kay('kutu '+ad);const L=[...c.closest('details').querySelectorAll('.pn input')];tikla(L[0]);kay('biri eksik '+ad);temiz();L.forEach(tikla);kay('tek tek '+ad)}
+for(const a of [...K,...P])for(const b of P){if(a===b)continue;temiz();tikla(a);tikla(b);kay('ikili')}
+for(const c of P){temiz();const q=c.closest('.pn').innerText.trim().split(' ')[0];agacAra(q);const k=K.find(x=>!x.closest('details').hidden);tikla(k);kay('arama '+q)}
+for(const d of ['Raporlanmadı','Hızlı taramada']){temiz();hizliSec(d);kay('hızlı seç '+d)}
+return out})()"""
 
 
 def main():
@@ -210,6 +222,56 @@ def main():
                                                                else next((arsiv / Y[1]).glob('*.IS2')), a / Y[0] / 'IR_YENI.IS2')
             iste('/api/yenile', {}); e = bekle(lambda: (x := iste('/api/toplu/eksik?mod=hizli')).get('birimler') and x, 30, 'yeni çekimin görülmesi'); assert len(e['birimler']) == 1, e
 
+        def secim():
+            """Rapor üret ağacı: işaretlenen panoların çekimleri = sunucuya giden yolların kapsadığı çekimler. (28.12.2026: fabrikanın doğrudan
+            altındaki panoların kutusu bütün fabrikayı seçiyordu.) Gerçek sayfada; bütün kutular, panolar, ikili seçimler, arama, hızlı seçim."""
+            g = pathlib.PurePosixPath(Y[0]).parts[0]   # fabrikanın doğrudan altında, alanı olmayan iki pano
+            for n, y in enumerate(Y[:2]):
+                shutil.copytree(a / y, a / g / f'Ü2-9900{n}')
+            iste('/api/yenile', {}); bekle(lambda: iste('/api/yenile', {}) and sum('Ü2-9900' in y for d in iste('/api/durum')['durum'] for y in d['yollar']) == 2, 90, 'yeni panolar')
+            sys.path.insert(0, str(KOK)); import edge_pdf
+            E = edge_pdf.Edge()
+            try:
+                h = E._cagir('Target.createTarget', {'url': 'about:blank'})['targetId']; s = E._cagir('Target.attachToTarget', {'targetId': h, 'flatten': True})['sessionId']
+                E._cagir('Page.navigate', {'url': f'http://127.0.0.1:{KAPI}/#uret'}, s)
+                bekle(lambda: E._cagir('Runtime.evaluate', {'expression': "!!document.querySelector('.tree .pn')"}, s)['result'].get('value'), 60, 'ağaç')
+                r = E._cagir('Runtime.evaluate', {'expression': SECIM_JS, 'awaitPromise': True, 'returnByValue': True}, s)['result']; L = r.get('value'); assert L, r
+            finally:
+                E.kapat()
+            alt = lambda Q: {f for y in Q for f in (a / y).rglob('*.IS2')}  # noqa: E731
+            kotu = [(ad, len(alt(p)), len(alt(y))) for ad, p, y in L if alt(p) != alt(y)]; assert not kotu, kotu[:5]
+            return f'{len(L)} seçim'
+
+        def pano_imlec():
+            """Pano sayfası: imleç bir cihazın üstündeyken o derece ve cihaz yazar, yalnız o çekimin satırı vurgulanır; okunan derece dosyadakiyle aynıdır."""
+            for d in iste('/api/durum')['durum']:
+                X = iste(f"/api/pano?grup={urllib.parse.quote(d['grup'])}&kod={urllib.parse.quote(d['kod'])}")
+                aday = [(i, f['no'], c) for i, c in enumerate(X['cekimler']) for f in c.get('findings') or [] if f.get('no') and 'ir' in c['dets'][f['no'] - 1]]
+                if aday:
+                    break
+            else:
+                raise AssertionError('cihaz bulgusu olan analizli çekim yok')
+            t0 = time.time(); i, no, c = aday[0]; q = c['dets'][no - 1]['ir']; g = iste('/api/tgrid?sha=' + c['sha']); x, y = (q[0] + q[2]) / 2, (q[1] + q[3]) / 2
+            import base64, struct  # noqa: E401
+            T = base64.b64decode(g['d']); beklenen = struct.unpack_from('<h', T, 2 * (int(y / 576 * g['h']) * g['w'] + int(x / 768 * g['w'])))[0] / 10
+            sys.path.insert(0, str(KOK)); import edge_pdf
+            E = edge_pdf.Edge(); js = lambda k: E._cagir('Runtime.evaluate', {'expression': k, 'returnByValue': True, 'awaitPromise': True}, s)['result'].get('value')  # noqa: E731
+            try:
+                h = E._cagir('Target.createTarget', {'url': 'about:blank'})['targetId']; s = E._cagir('Target.attachToTarget', {'targetId': h, 'flatten': True})['sessionId']
+                E._cagir('Emulation.setDeviceMetricsOverride', {'width': 1200, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False}, s)
+                E._cagir('Page.navigate', {'url': f"http://127.0.0.1:{KAPI}/#pano/{urllib.parse.quote(d['grup'])}/{urllib.parse.quote(d['kod'])}"}, s)
+                bekle(lambda: js(f"!!document.querySelector('#pk{i} .fig[data-t=t] img')?.naturalWidth || (document.querySelector('#pk{i}')?.scrollIntoView(),false)"), 60, 'pano görseli')
+                js(f"document.querySelector('#pk{i} .imgs').scrollIntoView({{block:'center'}})"); time.sleep(.5)
+                l, u, w, b = js(f"(()=>{{const r=document.querySelector('#pk{i} .fig[data-t=t]').getBoundingClientRect();return [r.left,r.top,r.width,r.height]}})()"); o = min(w / 848, b / 576)
+                git = lambda a: E._cagir('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': l + (w - 848 * o) / 2 + x * o + a, 'y': u + (b - 576 * o) / 2 + y * o}, s)  # noqa: E731
+                yaz = lambda: git(1) and None or git(0) and None or js(f"document.querySelector('#pk{i} .fig[data-t=t] .rd').textContent")  # noqa: E731
+                t1 = time.time(); m = bekle(lambda: (t := yaz()) and ' °C (' in t and t, 20, 'canlı derece')
+                assert abs(float(m.split(' ')[0]) - beklenen) <= 1.5 and '#' in m, (m, beklenen)
+                assert js(f"document.querySelectorAll('#pk{i} tr.hl').length") == 1 and js(f"[...document.querySelectorAll('.hl')].every(e=>e.closest('#pk{i}'))"), 'vurgu'
+            finally:
+                E.kapat()
+            return f'{m} (sayfa {t1 - t0:.0f} sn, derece {time.time() - t1:.0f} sn)'
+
         def tam_tarama():
             r = iste('/api/toplu/baslat', {'mod': 'tam', 'kapsam': []}); assert not r.get('hata'), r
             bekle(lambda: list((R / 'Tam tarama').rglob('*.pdf')) and not any(m.get('calisiyor') for m in iste('/api/toplu')['modlar']), 160, 'tam tarama')
@@ -224,11 +286,11 @@ def main():
             return f"{len(C)} çekim, {len(list((R / 'Tam tarama').rglob('*.pdf')))} PDF; {f'{ayni} analiz öncekiyle birebir aynı' if ayni else 'karşılaştırılacak eski analiz yok'}"
 
         bekle(acik, 60, 'açılış')
-        for ad, f in (('Tam tarama', tam_tarama),) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),
+        for ad, f in (('Tam tarama', tam_tarama), ('Pano sayfasında imleç ayrıntısı', pano_imlec)) if tam else (('Tek rapor: PDF, Excel, zip', tek_rapor), ('Güncel rapor yeniden üretilmez', guncel_rapor), ('Duraklat ve devam', durdur_devam), ('İptal', iptal),
                       ('Klasör başına ayrı rapor', bolunmus), ('Eşik değişince tek rapor', esik_rapor), ('Arşiv raporu (hızlı)', toplu), ('Yeni çekim gelince yalnız o klasör eskir', yeni_cekim),
                       ('Arşiv raporunu iptal, İş yönetimi', toplu_durdur), ('Toparla', toparla),
                       ('Eşikler', esikler), ('İşçi açıkken eşik değişmesi', esik_isci), ('Notlar', notlar), ('IS2 klasörle: önizle, kopyala', klasorle),
-                      ('Klasör denemesi', lambda: str(iste('/api/klasor-deneme', {}))[:120]), ('Önbelleği sil', lambda: str(iste('/api/onbellek-sil', {}))[:120])):
+                      ('Rapor seçimi ağacı', secim), ('Klasör denemesi', lambda: str(iste('/api/klasor-deneme', {}))[:120]), ('Önbelleği sil', lambda: str(iste('/api/onbellek-sil', {}))[:120])):
             if not yalniz or any(s in ad for s in yalniz):
                 dene(ad, f)
     finally:

@@ -103,7 +103,8 @@ def inventory(root, diagnostics, output_dir, sadece=None):
     ad_koku = liste_koku(root)   # adlandırma (grup/alan) bu kökten; tarama seçilen klasörün tamamı
     starts = [str(root)] if not sadece else sorted({str(Path(x) if Path(x).is_dir() else Path(x).parent) for x in sadece})
     for current, folders, files in _yuru(starts, lambda exc: diagnostics.append(
-            {'durum': 'Klasör okunamadı', 'yol': Path(exc.filename).name, 'ayrıntı': exc.strerror})):
+            {'durum': 'Klasör okunamadı', 'yol': Path(exc.filename).name, 'ayrıntı': exc.strerror,
+             **({} if isinstance(exc, FileNotFoundError) and getattr(exc, 'winerror', None) in (None, 2, 3) else {'gecici': True})})):   # yok değil, açılamıyor: rapor eksik sayılsın
         folder = Path(current)
         folders[:] = sorted(name for name in folders if token(name) != 'RAPORLAR'
                             and (folder / name) != output_dir)
@@ -218,7 +219,7 @@ def _load_catalogues(root, diagnostics):
                         continue
                     code_index, name_index = sutun
                     for row in rows:
-                        if row[code_index] and row[name_index]:
+                        if len(row) > max(sutun) and row[code_index] and row[name_index]:
                             index[token(row[code_index])].add(' '.join(str(row[name_index]).split()))
                 if index:
                     books[name] = index

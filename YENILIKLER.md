@@ -3,6 +3,47 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.17.0 — 28.12.2026
+- Program daha hafif: yeni kurulumda 531 MB yerine 52 MB tanıma paketi iniyor, rapor üretirken bellek yaklaşık yarıya iniyor. Bulunan cihazlar aynı.
+- Bu güncellemeden sonra program bir kez küçük bir paket kurmak ister; hazır analizler ve raporlar geçerli kalır.
+- Toparla, süren ya da sırada bekleyen işi ikinci kez başlatmıyor; durumu şeritte yazıyor. Rapor dosyası Excel'de açık olduğu için yenilenemediyse bunu da söylüyor.
+- İşlemci ayarı tek çubuk oldu: "Maksimum işlemci kullanımı".
+- Program kısa süre meşgulken basılan düğmeler boşa gitmiyor.
+- Bir analiz dosyası o an açık olsa da arşiv taraması ve rapor üretimi durmuyor.
+- Program kaldırılırken "raporlar kalsın" denince klasörlere göre ayrı üretilmiş raporlar da kalıyor.
+
+## 1.16.0 — 28.12.2026
+- Fotoğrafı ısıya oturmayan çekimlerin çoğunda cihazlar artık kameranın kendi ekranında bulunuyor ve derecesi ölçülüyor. Bu çekimlerde "yaklaşık konum" notu var.
+- Güncellemeden sonra yalnız bu çekimler yeniden analiz edilir; ötekiler hazır kalır.
+
+## 1.15.2 — 28.12.2026
+- Bulgu listesinde "Daha fazla" ile "Sonuçlardan rapor" arasındaki boşluk kalktı; arama kutusu genişledi.
+
+## 1.15.1 — 28.12.2026
+- Okunamayan çekim olduğunda Excel'in Özet sayfasında başlık satırının kalın yazısı ve sabitlenmesi bir satır yukarıda kalıyordu; düzeltildi.
+
+## 1.15.0 — 28.12.2026
+- Pano sayfasında imleç görselin üstünde gezdirilince o noktanın derecesi ve cihazın adı görünüyor; ilgili tablo satırı ve kutular birlikte vurgulanıyor.
+
+## 1.14.0 — 28.12.2026
+- Kaldırma artık kurulum gibi bir pencere açıyor: ayarlar, üretilmiş raporlar ve klasördeki arşiv ayrı ayrı seçiliyor. İşaretlenmeyen hiçbir şey silinmiyor.
+- Kurulum her bilgisayarda aynı sürümü kuruyor ve daha az indiriyor. Ekran kartı desteği isteğe bağlı: Rapor üret sayfasındaki düğmeyle kuruluyor.
+- Program artık kameranın bozuk noktasını düzeltmeye çalışmıyor; ölçüm kameranın kaydettiği gibi kalıyor.
+- Hiç kullanılmayan “Yansıma” işareti “Yanlış alarm” ile birleşti. Eski işaretler geçerli.
+
+## 1.13.4 — 28.12.2026
+- Açılamayan bir klasör artık boş sayılmıyor: o klasörün eski raporu yerinde kalıyor ve neden günlükte yazıyor.
+- Bozuk olduğu için rapora giremeyen çekimler raporun ilk sayfasında ve Excel'de yazıyor.
+- Birkaç bilgisayar aynı ortak klasörü kullanırken rapor listesinden kayıt düşmesi, işaretlerin eski hâline dönmesi ve yeni raporun eskisiyle ezilmesi önlendi.
+- Rapor klasörlerine elle konan PDF ve Excel dosyaları artık silinmiyor.
+- Seviye verilen satırın sıcaklığı değişmiyor.
+- Sıcaklığı doğrulanamayan çekimi olan pano “Normal” yerine “Doğrulanamadı” görünüyor.
+- Çoğu termal karenin dışında kalan cihazların satırında bu artık yazıyor.
+- Rapor üret: doğrudan fabrika klasöründeki panolar seçilince bütün fabrika rapora girmiyor; arka planda tarama bitince seçim silinmiyor.
+- Belirsizleri ayıkla: sayfa yenilenince kaldırılan işaretler geri gelmiyor.
+- Eşik ya da işaret değişince görseller hemen yeni renkleriyle geliyor.
+- Kaldırma ve kurulum yalnız programın kendi dosyalarına dokunuyor; yarım kalan güncelleme yeni sürüm gibi görünmüyor.
+
 ## 1.13.3 — 28.12.2026
 - Kurulum zip'inde artık tek bir kurulum dosyası ve yanında ThermalReporter klasörü var; program zip'in çıkarıldığı yerde kurulur. Bilgisayarda eski kurulum varsa o güncellenir.
 - Kurulum dosyası zip açılmadan çalıştırılırsa ne yapılacağını söyler.

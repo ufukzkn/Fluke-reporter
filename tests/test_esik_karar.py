@@ -208,6 +208,16 @@ class Bulgular(Tablolu):
         self.assertEqual(self.b([eleman('fan', [0, 0, 50, 50], 45)], [nokta(20, 20, 45, owner=0, dt_faz=30)])[1], [])   # tek gövdeli türde faz karşılaştırması yok
 
 
+class ExcelOzeti(unittest.TestCase):
+    def test_baslik_satiri_kaymaz(self):
+        """Okunamayan çekim yazısı araya satır ekler; kalın yazı ve sabitleme başlıkla birlikte kaysın."""
+        import openpyxl, pathlib
+        with tempfile.TemporaryDirectory() as k:
+            for g in ((), ('Ü2-90002 / IR_90099.IS2',)):
+                fr.render_xlsx(pathlib.Path(k), [], 'deneme', g); wb = openpyxl.load_workbook(pathlib.Path(k) / 'deneme.xlsx'); o = wb['Özet']
+                n = next(r for r in range(1, 9) if o.cell(r, 1).value == 'Pano'); self.assertEqual((o.freeze_panes, o.cell(n, 1).font.bold), (f'A{n + 1}', True)); wb.close()
+
+
 class NoktaSiniri(Tablolu):
     """Acil ve Öncelikli noktaların hepsi, İzle ise toplam sınıra kadar gösterilir; elle kapatılan nokta yer tutmaz
     (24.12.2026: 8 Acil kapatılınca 9. Acil görünmüyordu)."""

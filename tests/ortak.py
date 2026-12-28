@@ -102,7 +102,7 @@ def hafif_gorsel(test, excel=False):
             im.save(d / f'{ad}_{u}.jpg')
         return im
     test.yama(fluke_rapor, 'draw', ciz); test.yama(fluke_rapor, '_src', lambda out, ad, gomulu: ad)
-    excel or test.yama(fluke_rapor, 'render_xlsx', lambda out, shots, ad: (out / f'{ad}.xlsx').write_bytes(b'x'))
+    excel or test.yama(fluke_rapor, 'render_xlsx', lambda out, shots, ad, g=(): (out / f'{ad}.xlsx').write_bytes(b'x'))
 
 
 def liste_yaz(yol, satirlar):

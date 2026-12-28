@@ -51,3 +51,5 @@ _klon/
 config/esik_kullanici.json
 config/esik_tablolari.json
 dist/
+# 2025 arşivini paketleyen araç (gerekirse geri açılır)
+tools/2025_Arsiv_Zip.cmd

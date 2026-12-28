@@ -346,7 +346,7 @@ def uygula(plan, hedef, liste_kok=None, ilerleme=None, dur=None):
         s += [f"{o['yer'][len(KARAR) + 1:]}/{o.get('hedef_ad', o['ad'])}  |  {o['neden']}" + (f"  |  QR: {o['qr']}" if o['qr'] else '') for o in bak]
         f = hedef / KARAR / 'NEDEN.txt'
         try:   # önceki klasörlemelerin satırları kalsın
-            s += [x for x in f.read_text(encoding='utf-8-sig').splitlines()[2:] if x and x not in s]
+            s += [x for x in f.read_text(encoding='utf-8-sig', errors='replace').splitlines()[2:] if x and x not in s]
         except OSError:
             pass
         f.write_bytes('\r\n'.join(s).encode('utf-8-sig'))
@@ -458,7 +458,7 @@ def _karar_topla(k):
             pass
     f = k / 'NEDEN.txt'
     try:
-        s = f.read_text(encoding='utf-8-sig').splitlines()
+        s = f.read_text(encoding='utf-8-sig', errors='replace').splitlines()
         kal = [x for x in s[2:] if x and (k / x.split('  |  ')[0]).is_file()]
         if kal:
             f.write_bytes('\r\n'.join(s[:2] + kal).encode('utf-8-sig'))

@@ -682,9 +682,14 @@ def ekran_affine(x=0, y=0):
     return .6 * o, 1.2 * ((1 - o) * 320 + x), .6 * o, 1.2 * ((1 - o) * 240 + y)
 
 
-def ekran_konumu(ekran_rgb, T):
+EKRAN_Y, EKRAN_X = (-113.6, .732), .7   # fotoğraf katmanının ekrandaki yeri ≈ y: a + b·(VLImageInfo alan 16), x: sabit (884 çekimle ölçüldü, yarısı 7, %95'i 27 pikselden az sapıyor)
+
+
+def ekran_konumu(ekran_rgb, T, vl=None):
     """Kamera ekranındaki fotoğraf katmanı ısı düzleminin neresinde? Ekrandaki ısı rengi önce sökülür (yoksa kaymasız yer kendini
-    doğrular). Döner: ekran (640×480) kutularını termale taşıyan dönüşüm (analyze'daki affine biçimi) ya da emin değilse None."""
+    doğrular). En iyi yer ikinciden açıkça iyi değilse kameranın dosyaya yazdığı yerin (vl) çevresindeki en iyi yer alınır: doğrusu
+    bilinen 200 çekimde %93'ü 16 piksel içinde (28.12.2026). Döner: ekran (640×480) kutularını termale taşıyan dönüşüm (analyze'daki
+    affine biçimi) ya da yer bilgisi de yoksa None."""
     w0, h0 = 320, 240; o = EKRAN_OLCEK
     p = ekran_termal_soy(ekran_rgb, T)[0]; t = np.clip(T, *np.percentile(T, [2, 98])).astype(np.float32)
     P = _ekran_kenari(cv.resize(p, (w0, h0), interpolation=cv.INTER_AREA), 1.2) * cv.resize(ekran_maskesi(), (w0, h0))[..., None]
@@ -695,5 +700,11 @@ def ekran_konumu(ekran_rgb, T):
             b.append((float((w * K).sum() / (np.sqrt((w * w).sum() * kk) + 1e-6)), 2 * ox, 2 * oy))
     b.sort(reverse=True); s, x, y = b[0]
     if s - next((q[0] for q in b if abs(q[1] - x) + abs(q[2] - y) > 16), 0) < EKRAN_FARK:
-        return None
+        if not vl or 16 not in vl:
+            return None
+        px, py = EKRAN_X, EKRAN_Y[0] + EKRAN_Y[1] * vl[16]
+        yakin = [(q[0] - .005 * (((q[1] - px) / 5) ** 2 + ((q[2] - py) / 9) ** 2), *q[1:]) for q in b if abs(q[1] - px) <= 13 and abs(q[2] - py) <= 25]
+        if not yakin:
+            return None
+        _, x, y = max(yakin)
     return ekran_affine(x, y)

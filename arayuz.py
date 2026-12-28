@@ -148,6 +148,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     def refresh(self):
         import rapor_index
         rapor_index.LISTE_OMUR = 120; rapor_index.liste_temizle()   # arşiv yeniden taranıyor: ağ klasör listeleri tazelenir
+        self.idx.tasi()   # olcum_tazele ve ortak_al'dan önce: biri o sırada değişen dosyayı atlar, öteki hazır analizi boşuna ağdan alır
         if not self.root.is_dir():   # arşiv bulunamadı (başka bir PC'de farklı yol): uygulama açılır, "Toplu rapor" sekmesinden seçilir
             self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
             return
@@ -309,7 +310,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
 
     # -- sistem: GPU denetimi ve (istenirse) CUDA'lı torch kurulumu
     def sistem_denetle(self):
-        kod = ('import json,torch;c=torch.cuda.is_available();print(json.dumps({"torch":torch.__version__,"cuda":c,'
+        kod = ('import importlib.util as u,json,sys;u.find_spec("torch") or sys.exit(print("{}"));import torch;c=torch.cuda.is_available();print(json.dumps({"torch":torch.__version__,"cuda":c,'
                '"cuda_surum":torch.version.cuda,"gpu":torch.cuda.get_device_name(0) if c else None}))')
         d = {'torch': None, 'cuda': False, 'gpu': None, 'nvidia': None}
         try:
@@ -334,8 +335,10 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
 
         def isle():
             with open(log, 'w', encoding='utf-8') as f:
-                r = subprocess.run([PY, '-m', 'pip', 'install', '--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL],
-                                   stdout=f, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                for paket in (['--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL], ['ultralytics>=8.3,<9']):   # ayrı ayrı: birlikte istenirse pip ekran kartsız torch'u seçebilir
+                    r = subprocess.run([PY, '-m', 'pip', 'install', *paket], stdout=f, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                    if r.returncode:
+                        break
             self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
         threading.Thread(target=isle, daemon=True).start()
 
@@ -423,7 +426,10 @@ def make_handler(st):
         def _zamanla(self, f):
             t = time.time(); self._yanitlandi = False
             try:
-                f()
+                if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):   # başka bir site bu bilgisayarın adresine yönlenip bulguları okuyamasın
+                    self.send(403, '{"hata":"yalnız yerel"}')
+                else:
+                    f()
             except Exception as ex:  # noqa: BLE001
                 # Yanıtsız kapanan bağlantı arayüzde "Bağlantı kesildi" gibi görünüyor, basılan düğme hiçbir şey yapmıyordu:
                 # hata günlüğe yazılır ve arayüze {hata} döner (J bunu bildirim olarak gösterir).
@@ -492,8 +498,11 @@ def make_handler(st):
                 r = st.pano(a.get('grup', ''), a.get('kod', ''))
                 return self.js(r) if r else self.send(404, '{"hata":"yok"}')
             if p == '/api/rimg':
+                e = st.rimg_imza(a.get('sha', ''), a.get('t', 'v'))   # eşik ya da işaret değişince eski renkli görsel kalmasın; değişmediyse yeniden çizilmez
+                if e and self.headers.get('If-None-Match') == e:
+                    return self.send(304, b'', 'image/jpeg', {'ETag': e, 'Cache-Control': 'no-cache'})
                 b = st.rimg(a.get('sha', ''), a.get('t', 'v'))
-                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'max-age=300'}) if b else self.send(404, '{"hata":"yok"}')
+                return self.send(200, b, 'image/jpeg', {'Cache-Control': 'no-cache', 'ETag': e}) if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/tgrid':
                 r = st.tgrid(a.get('sha', ''))
                 return self.js(r) if r else self.send(404, '{"hata":"yok"}')
@@ -564,8 +573,6 @@ def make_handler(st):
                              '<p><a href="/#raporlar">← Raporlara dön</a></p>', 'text/html; charset=utf-8')
 
         def _do_POST(self):
-            if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost'):
-                return self.send(403, '{"hata":"yalnız yerel"}')
             o = self.headers.get('Origin', '')
             if o and urlparse(o).hostname not in ('127.0.0.1', 'localhost'):
                 # başka bir web sitesi tarayıcı üzerinden bu yerel sunucuya istek atamasın (üretim, arşiv, eşik, güncelleme)
@@ -578,11 +585,13 @@ def make_handler(st):
                 except Exception as ex:  # noqa: BLE001
                     return self.js({'hata': str(ex)})
             if self.path == '/api/uret':
+                kilitli = False
                 try:
                     if not body.get('yer_tamam') and (t := st.uret_tahmin([str(x) for x in body.get('yollar') or []], bool(body.get('hizli')),
                                                                            bool(body.get('analiz')), str(body.get('cihaz') or 'oto'),
                                                                            bool(body.get('ensemble'))))['yetmez']:
                         return self.js({'hata': 'Diskte yer yetmiyor: ' + t['yetmez'] + '. Yer açıp yeniden deneyin ya da seçimi küçültün.'})
+                    kilitli = st.uret_kilit.acquire()   # aynı anda gelen iki istek: ikincisi birincinin işini görsün
                     if not body.get('cakisma_tamam') and (c := st.cakisan(body.get('yollar', []))):
                         return self.js({'cakisma': c})
                     if body.get('bol') and not body.get('analiz'):
@@ -597,6 +606,9 @@ def make_handler(st):
                     return self.js({'is': jid, **st.job(jid)})
                 except (ValueError, KeyError, IndexError) as ex:
                     return self.js({'hata': str(ex)})
+                finally:
+                    if kilitli:
+                        st.uret_kilit.release()
             if self.path.startswith('/api/toplu/') and self.path != '/api/toplu/kopya-kontrol':
                 st._toplu_son_t = 0   # başlat / duraklat / iptal / sıra: kart bir sonraki yoklamada yeni durumu göstersin
             if self.path == '/api/toplu/kopya-kontrol' and body.get('mod') == 'ikisi':   # hızlı + tam: tek tarama, tek kopya
@@ -781,7 +793,10 @@ def make_handler(st):
                     ids = [int(x) for x in body['id'][:5000]]; sh = {r['sha'] for i in ids for r in st.idx.q('SELECT sha FROM notlar WHERE id=?', (i,))}
                     st.notort.durum(ids, body.get('durum', 'çözüldü'))
                     for s in sh:
-                        st.elle_isle(s)
+                        try:
+                            st.elle_isle(s)
+                        except Exception as ex:  # noqa: BLE001   durum kaydedildi; bağlama arka planda yeniden denenir
+                            yavas_kaydet(f'ELLE işlenemedi {s[:12]}: {type(ex).__name__}: {ex}')
                     return self.js({'ok': True})
                 if body.get('id'):
                     n = st.idx.q('SELECT sha, etiket FROM notlar WHERE id=?', (int(body['id']),))
@@ -956,6 +971,7 @@ class Sunucu(ThreadingHTTPServer):
     """Kapıyı (port) tek başına tutar. Windows'ta SO_REUSEADDR aynı kapıya ikinci sunucunun bağlanmasına izin veriyordu: program
     ikinci kez açılınca iki kopya çalışıyor, iş listesini birbirinin üstüne yazıyordu (22.12.2026)."""
     allow_reuse_address = os.name != 'nt'
+    request_queue_size = 64   # varsayılan 5: program kısa süre meşgulken aynı anda gelen isteklerin bir bölümü reddediliyordu (28.12.2026)
 
     def server_bind(self):
         if os.name == 'nt':
@@ -999,7 +1015,7 @@ def main():
     st = State(pathlib.Path(a.arsiv).resolve() if a.arsiv else '')
     srv.RequestHandlerClass = make_handler(st)
     # analiz modülünü (torch vb.) önceden yükle: ilk inceleme/analiz beklemesin. Ama pencere ekrana gelince: program ağ
-    # klasöründeyken torch'un yüklenmesi dakikalar sürüyor ve pencereyi o süre boyunca göstermiyordu (15.12.2026 teşhis:
+    # klasöründeyken torch'un yüklenmesi (28.12.2026'ya kadar gerekiyordu) dakikalar sürüyor ve pencereyi o süre boyunca göstermiyordu (15.12.2026 teşhis:
     # torch 189 s, ultralytics 175 s; sayfa 26 s'de hazırken pencere açılmadı).
     def _on_yukle():
         PENCERE_HAZIR.wait(90)

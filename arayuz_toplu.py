@@ -239,6 +239,16 @@ class TopluUretim:
         T = self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else None
         return bool(T and any(x.get('mod') == mod and x.get('calisiyor') for x in T['modlar']))
 
+    def _iste(self, mod):
+        """Klasör çalışan ya da sırada bekleyen bir işte mi: birim → 'calisiyor' / 'sirada' / ''. Toparla aynı klasörü ikinci kez başlatmasın."""
+        p = self.toplu_p.get(mod); L = [('sirada', k['kapsam']) for k in self.kuyruk if k['mod'] == mod]
+        if p.poll() is None if p else self._mod_calisiyor(mod):
+            try:
+                L.insert(0, ('calisiyor', self._son_kapsam(mod)['son_kapsam']))
+            except (OSError, ValueError, LookupError):   # kapsamı bilinmiyor: hiçbir klasör "işte" sayılmaz
+                pass
+        return lambda b: next((d for d, K in L if not K or any(b == k or b.startswith(k + '/') for k in K)), '')
+
     def elle_bekleyen(self):
         """Elle işareti değişip raporu henüz yenilenmemiş klasörler (Toparla yeniler). Klasörleri taramaz, yalnız rapor listesini
         okur: `toplu_eksik` ağda dakikalar sürebildiği için pano sayfası da bunu kullanır (28.12.2026)."""
@@ -248,13 +258,13 @@ class TopluUretim:
                 fark = tr.elle_fark(tr.dizin_oku(self.cikti_kok() / self.TOPLU[mod]), mod == 'hizli')
             except OSError:   # rapor listesi okunamadı: Arşiv raporu sayfası bunu zaten kendi kartında söylüyor
                 continue
-            E = elle.hepsi(mod == 'hizli') if fark else {}
+            E = elle.hepsi(mod == 'hizli') if fark else {}; iste = self._iste(mod)
             for birim, S in sorted(fark.items()):
                 for s in sorted(S):
                     ne = [e['neden'] if e.get('karar') == 'kapat' else f"seviye {e['sev']}" if e.get('karar') == 'seviye' else 'eklenen eleman' for e in E.get(s, [])]
                     for d in self.idx.q('SELECT grup, pano, yol FROM dosya WHERE sha=? ORDER BY yol LIMIT 1', (s,)):
-                        x = out.setdefault(s, {'sha': s, 'grup': d['grup'], 'pano': d['pano'], 'dosya': d['yol'].rsplit('/', 1)[-1], 'ne': [], 'birim': birim, 'mod': []})
-                        x['mod'].append(mod); x['ne'] = x['ne'] or [f'{n} {a}' if n > 1 else a for a, n in collections.Counter(ne).items()]
+                        x = out.setdefault(s, {'sha': s, 'grup': d['grup'], 'pano': d['pano'], 'dosya': d['yol'].rsplit('/', 1)[-1], 'ne': [], 'birim': birim, 'mod': [], 'is': {}})
+                        x['mod'].append(mod); x['is'][mod] = iste(birim); x['ne'] = x['ne'] or [f'{n} {a}' if n > 1 else a for a, n in collections.Counter(ne).items()]
         return {'cekim': [{**x, 'ne': x['ne'] or ['işaret geri alındı']} for x in out.values()]}
 
     def _toplu_eksik_hesap(self, mod):
@@ -325,7 +335,7 @@ class TopluUretim:
         kayıtları, eskimiş Dizin.html. Hiçbir şey silinmez: artık dosyalar _eski/, kayıtlar _kapanan/ altına taşınır."""
         import is_yonetimi
         if mod not in self.TOPLU or not self.root.is_dir():
-            return {'yeniden': [], 'artik': [], 'kayit': [], 'dizin': False}
+            return {'yeniden': [], 'suren': [], 'artik': [], 'kayit': [], 'dizin': False}
         hedef = self.cikti_kok() / self.TOPLU[mod]
         E = self.toplu_eksik(mod)['birimler']
         yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim')}
@@ -340,6 +350,9 @@ class TopluUretim:
         for h in m.get('hatalar') or []:   # okunabilir çekimi olmayan klasör yeniden üretilerek düzelmez (veri sorunu): Toparla'ya girmez
             if 'Okunabilir IS2' not in h.get('mesaj', ''):
                 yeniden.setdefault(h['birim'].replace('\\', '/'), 'hata')
+        iste = self._iste(mod); suren = [{'birim': b, 'durum': d} for b in sorted(yeniden) if (d := iste(b))]
+        for x in suren:
+            yeniden.pop(x['birim'])
         artik = []
         try:
             dz = tr.dizin_oku(hedef)
@@ -351,7 +364,11 @@ class TopluUretim:
                 beklenen.setdefault(tr.birim_of(x), set()).add(x['yol'].rsplit('/', 1)[-1].rsplit('.', 1)[0])
             for b, adlar in beklenen.items():
                 d = hedef / b
-                fazla = [f for f in (d.iterdir() if d.is_dir() else []) if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and not f.name.startswith('_')]
+                # yalnız programın verdiği adlar; başka bilgisayarın şu an yayımladığı klasöre ve son 10 dakikanın dosyasına dokunulmaz
+                fazla = [f for f in (d.iterdir() if d.is_dir() else []) if f.is_file() and f.suffix.lower() in ('.pdf', '.xlsx') and f.stem not in adlar and rapor_index.program_adi(f.stem)]
+                if fazla and tr.kilit_oku(tr.sis(hedef) / '_kilit' / (tr.birim_ozeti(b) + '.json')):
+                    continue
+                fazla = [f for f in fazla if tr.simdi(hedef) - f.stat().st_mtime > 600]
                 if fazla:
                     try:
                         oteki = tr.oteki_raporlar(hedef, b)
@@ -361,7 +378,7 @@ class TopluUretim:
         kayit = [j for j in is_yonetimi.listele(self.cikti_kok(), self.TOPLU)['isler'] if j['mod'] == mod and j['bende'] and j['durum'] == 'sahipsiz']
         dizin = (tr.sis(hedef) / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
                                                        or (hedef / 'Dizin.html').stat().st_mtime < (tr.sis(hedef) / '_dizin.json').stat().st_mtime)
-        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'artik': artik,
+        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'suren': suren, 'artik': artik,
                 'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor'))}
 
     def toparla(self, mod, cihaz='oto', ensemble=False):
@@ -379,10 +396,12 @@ class TopluUretim:
             if not is_yonetimi.eylem(self.cikti_kok(), self.TOPLU, 'kapat', mod, k['pc'], k['pid']).get('hata'):
                 yap.append(f"sahipsiz kayıt kapatıldı (pid {k['pid']})")
         tr.dizin_tazele(hedef, mod, zorla=True)
+        if P['suren']:
+            yap.append(f"{len(P['suren'])} klasör zaten " + ('yenileniyor' if any(x['durum'] == 'calisiyor' for x in P['suren']) else 'sırada'))
         if P['yeniden']:
             if P['calisiyor']:
-                yap.append(f"{len(P['yeniden'])} klasör çalışan iş bitince yeniden üretilmek üzere sıraya eklendi")
-                self.toplu_sira(mod, [b['birim'] for b in P['yeniden']], False, cihaz, ensemble)
+                x = self.toplu_sira(mod, [b['birim'] for b in P['yeniden']], False, cihaz, ensemble)
+                yap.append(x['hata'] if x.get('hata') else f"{len(P['yeniden'])} klasör sıraya eklendi, çalışan iş bitince başlar")
             else:
                 x = self.toplu_baslat(mod, [b['birim'] for b in P['yeniden']], False, cihaz, ensemble)
                 yap.append(x['hata'] if x.get('hata') else f"{len(P['yeniden'])} klasör yeniden üretiliyor")
@@ -542,7 +561,7 @@ class TopluUretim:
         if getattr(self, '_paket_tamam', False):
             return None
         r = subprocess.run([PY, '-X', 'utf8', '-c',
-                            'import importlib.util as u;print(",".join(m for m in ("PIL","openpyxl","reportlab","numpy","cv2","yaml","ultralytics","torch") if u.find_spec(m) is None))'],
+                            'import importlib.util as u;print(",".join(m for m in ("PIL","openpyxl","reportlab","numpy","cv2","onnxruntime") if u.find_spec(m) is None and not (m=="onnxruntime" and u.find_spec("torch") and u.find_spec("ultralytics"))))'],
                            capture_output=True, text=True, encoding='utf-8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         eksik = (r.stdout or '').strip()
         if r.returncode == 0 and not eksik:

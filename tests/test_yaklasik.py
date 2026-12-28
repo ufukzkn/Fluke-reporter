@@ -7,6 +7,7 @@ import zipfile
 import ortak  # noqa: F401  (yol ayarı)
 import fluke_rapor as fr
 import hiza_ek
+import numpy as np
 
 
 def _varint(n):
@@ -78,18 +79,14 @@ class KesinDegil(unittest.TestCase):
             self.assertFalse(fr.hiza_supheli(self._an(**k)), k)
 
 
-class BozukPiksel(unittest.TestCase):
-    def test_yalniz_bilinen_piksel_ve_yalniz_kesinse(self):
-        import numpy as np, is2_temp
-        r, c = is2_temp.BOZUK_PIKSEL
-        T = np.full((288, 384), 30.0); T[r, c] = 40.0
-        self.assertEqual(is2_temp.piksel_onar(T), 40.0); self.assertEqual(T[r, c], 30.0)
-        T[r, c] = 32.5   # fark sınırın altında: dokunulmaz
-        self.assertIsNone(is2_temp.piksel_onar(T)); self.assertEqual(T[r, c], 32.5)
-        T[r, c] = 60.0; T[r, c + 1] = 58.0   # gerçek sıcak yer komşusunu da ısıtır
-        self.assertIsNone(is2_temp.piksel_onar(T)); self.assertEqual(T[r, c], 60.0)
-        T = np.full((288, 384), 30.0); T[100, 100] = 60.0   # başka yerdeki tek piksel
-        self.assertIsNone(is2_temp.piksel_onar(T)); self.assertEqual(T[100, 100], 60.0)
+class EkranKonumu(unittest.TestCase):
+    def test_emin_degilse_dosyadaki_yer(self):
+        """Kamera ekranında yer kendiliğinden seçilemiyorsa (desensiz görüntü) kameranın dosyaya yazdığı yerin çevresi; o da yoksa None."""
+        r = np.random.RandomState(0); T = 20 + r.rand(576, 768).astype(np.float32) * 5; e = r.randint(0, 255, (480, 640, 3), np.uint8); o = hiza_ek.EKRAN_OLCEK
+        self.assertIsNone(hiza_ek.ekran_konumu(e, T)); self.assertIsNone(hiza_ek.ekran_konumu(e, T, {})); self.assertIsNone(hiza_ek.ekran_konumu(e, T, {16: 9999}))
+        for f in (100, 180):
+            A = hiza_ek.ekran_konumu(e, T, {16: f}); y = A[3] / 1.2 - (1 - o) * 240
+            self.assertLessEqual(abs(y - (hiza_ek.EKRAN_Y[0] + hiza_ek.EKRAN_Y[1] * f)), 25); self.assertLessEqual(abs(A[1] / 1.2 - (1 - o) * 320 - hiza_ek.EKRAN_X), 13)
 
 
 if __name__ == '__main__':

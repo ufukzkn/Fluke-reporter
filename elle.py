@@ -32,6 +32,7 @@ def ayikla(metin):
 
 
 SEVIYE = 'Seviye (elle verildi)'
+# 'Yansıma' 28.12.2026'da 'Yanlış alarm'a katıldı (hiç kullanılmamıştı); eski bir işaret varsa geçerli kalır
 KAPATAN = {'Yanlış alarm': 'yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)': 'pano dışı', 'Yansıma (parlak yüzey)': 'yansıma'}
 _SATIR = re.compile(r'(.+?) \((-?\d+(?:\.\d+)?) °C')   # hızlı işaret metni satırın adı ve sıcaklığıyla başlar: "S1 · Klemens #5 yanı (128 °C, Acil) …"
 _ELEMAN = re.compile(r'(?!S\d+ ·)(.+) #(\d+)')   # satır bir elemanın: "Sigorta #2"; "S1 · …" ise sahipsiz nokta
@@ -129,7 +130,10 @@ def karar_isle(an, sira):
         for x in L:
             x['sev'] = None
         if e['karar'] == 'seviye':
-            L[0].update(sev=e['sev'], neden=[f"seviye elle verildi (hesaplanan: {eski or 'Normal'})", *neden], elle_sev=True)
+            # satırın derecesi değişmesin: seviye, işaretlenen derecenin sahibine yazılır (bağlantı ucu gövdeden sıcak olabilir)
+            hd = next((x for x in L if abs(x['tmax'] - e['tmax']) < .11), L[0])
+            for x in {id(y): y for y in (L[0], hd)}.values():   # gövde de: kutunun rengi satırla aynı
+                x.update(sev=e['sev'], neden=[f"seviye elle verildi (hesaplanan: {eski or 'Normal'})", *neden], elle_sev=True)
         if k is not None and (onceki := next((o for o in out if o['no'] == k + 1), None)):   # aynı elemana iki işaret (numarası değişmişken yeniden işaretlenmiş): sonuncusu geçerli
             eski = onceki['eski']; out.remove(onceki)
         if m and e['ad'] != (ad := f"{dets[k]['ad']} #{k + 1}"):

@@ -1,9 +1,9 @@
 ﻿# ThermalReporter kurulumu (Kur.cmd çağırır). Yeniden çalıştırmak güvenlidir: hazır olanı atlar.
 #  1. Uygun Python (3.10–3.13) arar; varsa onu kullanır, yoksa winget ile Python 3.12 kurar.
 #  2. .venv-ml ortamı varsa ve çalışıyorsa korur; yoksa oluşturur.
-#  3. torch: yüklü değilse kurar (NVIDIA ekran kartı varsa CUDA 12.8, yoksa işlemci sürümü).
-#  4. Diğer paketler: hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
-#  5. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "ThermalReporter" kısayolu konur, masaüstü için sorulur.
+#  3. Paketler (yaklaşık 120 MB): hepsi içe aktarılabiliyorsa indirme yapmaz; eksik varsa requirements.txt'den kurar.
+#     Ekran kartı desteği (~3 GB) istenirse programdan eklenir: Rapor üret > GPU desteğini kur.
+#  4. Model ve Edge (PDF için) denetlenir; kurulum klasörüne "ThermalReporter" kısayolu konur, masaüstü için sorulur.
 param([switch]$KisayolYok, [switch]$Masaustu)
 $ErrorActionPreference = 'Continue'   # yerel komutların stderr çıktısı hata sayılmasın; hatalar throw ile
 $kok = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -47,24 +47,12 @@ if ((Test-Path $venvPy) -and (Uygun $venvPy)) {
     if ($LASTEXITCODE) { throw "Python ortamı oluşturulamadı." }
 }
 
-Adim "torch (model çalıştırıcısı)"
-$nvidia = [bool](Get-Command nvidia-smi -ErrorAction SilentlyContinue)
-$tv = & $venvPy -c "import torch;print(torch.__version__, torch.version.cuda or 'cpu')" 2>$null
-if ($LASTEXITCODE -eq 0 -and $tv -and -not ($nvidia -and $tv -match ' cpu$')) {
-    Bilgi "Kurulu: torch $tv — atlanıyor"
-} else {
-    $url = if ($nvidia) { 'https://download.pytorch.org/whl/cu128' } else { 'https://download.pytorch.org/whl/cpu' }
-    Bilgi ($(if ($nvidia) { "NVIDIA ekran kartı var: CUDA 12.8 sürümü kuruluyor" } else { "Ekran kartı yok: işlemci sürümü kuruluyor" }))
-    Bilgi ("torch indiriliyor (" + $(if ($nvidia) { '~2,5 GB' } else { '~200 MB' }) + "); ağ hızına göre 5-20 dk sürebilir, pencereyi kapatmayın...")
-    & $venvPy -m pip install --disable-pip-version-check --upgrade torch torchvision --index-url $url
-    if ($LASTEXITCODE) { throw "torch kurulamadı (şirket ağı engelliyorsa BT'den download.pytorch.org erişimi isteyin)." }
-}
-
-Adim "Diğer paketler"
-& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, yaml, ultralytics" 2>$null
+Adim "Paketler"
+& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, onnxruntime" 2>$null
 if ($LASTEXITCODE -eq 0) {
     Bilgi "Hepsi kurulu — indirme yapılmadı"
 } else {
+    Bilgi "Paketler indiriliyor (yaklaşık 120 MB); ağ hızına göre 1-5 dk, pencereyi kapatmayın..."
     & $venvPy -m pip install --disable-pip-version-check -r requirements.txt
     if ($LASTEXITCODE) { throw "Paketler kurulamadı (şirket ağı engelliyorsa BT'den pypi.org erişimi isteyin)." }
 }
@@ -72,7 +60,7 @@ if ($LASTEXITCODE -eq 0) {
 if ($LASTEXITCODE) { Bilgi "Not: pywebview yok; uygulama Edge penceresinde açılır." }
 
 Adim "Denetim"
-if (Test-Path 'models\runs\T_tam\weights\last.pt') { Bilgi "Model: T_tam hazır" } else { Write-Warning "Model dosyası yok (models\runs\T_tam\weights\last.pt): hızlı tarama çalışır, tam analiz çalışmaz." }
+if (Test-Path 'models\runs\T_tam\weights\last.onnx') { Bilgi "Model: T_tam hazır" } else { Write-Warning "Model dosyası yok (models\runs\T_tam\weights\last.onnx): hızlı tarama çalışır, tam analiz çalışmaz." }
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($edge) { Bilgi "Edge (PDF için): var" } else { Write-Warning "Microsoft Edge bulunamadı: PDF üretilemez, yalnız Excel çıkar." }
 Bilgi "Termal görüntü klasörü (ör. 2026 KAYITLARI) uygulamada Ayarlar sekmesinden seçilir."

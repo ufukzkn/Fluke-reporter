@@ -41,7 +41,65 @@ class ZipKurulumu(unittest.TestCase):
             self.assertIn('C:/yok', (h / 'ciktilar' / '_ayarlar.json').read_text()); self.assertEqual(list((t / 'temp').glob('fluke_reporter*')), [])
 
 
+@unittest.skipUnless(os.name == 'nt', 'yalnız Windows')
+class Kaldirma(unittest.TestCase):
+    """Kaldırma yalnız programın dosyalarını siler: kurulum klasörünün içine konmuş arşiv ve kullanıcı dosyası kalır (28.12.2026)."""
+    def kur(self, t):
+        h = t / 'Prog'
+        for f in ('kurulum_bilgisi.json', 'arayuz.py', 'SURUM', 'Kur.cmd', 'ciktilar/_ayarlar.json', 'ciktilar/R/rapor.json', 'config/siniflar.json', 'config/esik_kullanici.json', 'config/esik_tablolari.json',
+                  '.venv-ml/Lib/x.py', 'models/m.pt', '2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx'):
+            (h / f).parent.mkdir(parents=True, exist_ok=True); (h / f).write_text('{}')
+        return h
+
+    def calistir(self, t, *ek):
+        return subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(KOK / 'ThermalReporter_Kaldir.ps1'), '-Sessiz', *ek],
+                              capture_output=True, timeout=100, env=dict(os.environ, TEMP=str(t)), creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def kalan(self, h):
+        return {f.relative_to(h).as_posix() for f in h.rglob('*') if f.is_file()} if h.exists() else None
+
+    def test_kullanicinin_dosyalari_kalir(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); r = self.calistir(t, '-Hedef', str(h)); self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            self.assertEqual(self.kalan(h), {'2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx'})
+
+    def test_arsiv_sil_secilirse(self):   # kullanıcı pencerede açıkça seçerse klasördeki arşiv de gider; komşu klasöre dokunulmaz
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); (t / 'Baska').mkdir(); (t / 'Baska' / 'IR_9.IS2').write_text('x')
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(h / 'bag'), str(t / 'Baska')], capture_output=True)   # bağlı klasörün içi silinmez, yalnız bağ
+            subprocess.run(['cmd', '/c', 'mklink', '/J', str(h / '2026 KAYITLARI' / 'ic bag'), str(t / 'Baska')], capture_output=True); self.assertTrue((h / '2026 KAYITLARI' / 'ic bag' / 'IR_9.IS2').exists())
+            r = self.calistir(t, '-Hedef', str(h), '-ArsivSil'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            self.assertFalse(h.exists()); self.assertTrue((t / 'Baska' / 'IR_9.IS2').exists())
+
+    def test_ayarlar_sakla(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); r = self.calistir(t, '-Hedef', str(h), '-AyarSakla'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            self.assertEqual(self.kalan(h), {'2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx', 'ciktilar/_ayarlar.json', 'ciktilar/R/rapor.json', 'config/esik_kullanici.json', 'config/esik_tablolari.json'})
+
+    def test_yalniz_raporlar_sakla(self):   # klasörlere göre ayrı üretilenlerin yanında rapor.json yok: ayarlarla birlikte siliniyordu
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); f = h / 'ciktilar/Klasör raporları/Ü3/a/b.pdf'; f.parent.mkdir(parents=True); f.write_text('x'); r = self.calistir(t, '-Hedef', str(h), '-RaporSakla'); self.assertEqual(r.returncode, 0, r.stdout[-800:])
+            self.assertEqual(self.kalan(h), {'2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx', 'ciktilar/R/rapor.json', 'ciktilar/Klasör raporları/Ü3/a/b.pdf'})
+
+    def test_temiz_kurulum_tamamen_silinir(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); h = self.kur(t); [(h / f).unlink() for f in ('2026 KAYITLARI/A/IR_1.IS2', 'data/IR_2.is2', 'Notlar.xlsx')]; (h / '2026 KAYITLARI' / 'A').rmdir(); (h / '2026 KAYITLARI').rmdir()
+            r = self.calistir(t, '-Hedef', str(h)); self.assertEqual(r.returncode, 0, r.stdout[-800:]); self.assertFalse(h.exists())
+
+    def test_hedefsiz_ve_yabanci_klasor(self):   # sağ tıkla doğrudan çalıştırınca %TEMP% içeriği siliniyordu
+        with tempfile.TemporaryDirectory() as t:
+            t = pathlib.Path(t); (t / 'x.py').write_text('a'); y = t / 'yabanci'; y.mkdir(); (y / 'arayuz.py').write_text('a')
+            for ek in ((), ('-Hedef', ' '), ('-Hedef', str(y))):
+                self.assertEqual(self.calistir(t, *ek).returncode, 1)
+            self.assertTrue((t / 'x.py').exists() and (y / 'arayuz.py').exists())
+
+
 class PaketTest(unittest.TestCase):
+    def test_yenilikler_surumle_baslar(self):   # 1.14.0'ın başlığı biçim açıklamasının ortasına yazılmıştı: program o sürümü hiç göstermiyordu
+        import arayuz_guncelle
+        y = arayuz_guncelle.yenilikler((KOK / 'YENILIKLER.md').read_text(encoding='utf-8'), en_cok=1)[0]
+        self.assertEqual(y['surum'], (KOK / 'SURUM').read_text(encoding='utf-8').strip()); self.assertTrue(y['maddeler'])
+
     def test_paket_icerigi(self):
         """Sürüm paketi: programın kullandığı her dosya içinde, saha verisi / etiket / test / not dışında; kurulunca program yüklenir."""
         with tempfile.TemporaryDirectory(prefix='fluke_test_', ignore_cleanup_errors=True) as t:

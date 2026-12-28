@@ -185,7 +185,7 @@ _OLCUM_KILIT = threading.Lock()
 
 def elle_uygula(idx, kok, an, sha, L):
     """Elle eklenen elemanları analize katar (elle.py); IS2'nin arşivdeki ilk bulunan kopyası okunur."""
-    yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if (pathlib.Path(kok) / r['yol']).exists()), '')
+    yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if os.path.exists(pathlib.Path(kok) / r['yol'])), '')
     return elle.uygula(an, sha, L, yol)
 
 
@@ -206,20 +206,24 @@ def olcum_tazele(zorla=False):
             pass
         t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''; isaretli = {}
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
+            af = cache_dir(sha) / 'analiz.json'
             try:
-                an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
+                z = os.stat(af).st_mtime_ns; an = json.loads(af.read_text(encoding='utf-8'))
             except (OSError, ValueError):
                 continue
             if an.get('align') == 'atlandi':
                 continue
             if sha in E:
                 elle_uygula(idx, kok, an, sha, E[sha])
-            fr.classify(an); yeni.append((sha, fr.measurement_rows(an))); n += 1
+            fr.classify(an); yeni.append((sha, fr.measurement_rows(an), af, z)); n += 1
             if sha in E:
                 isaretli[sha] = an
         elle.yer_sakla(isaretli)
         with idx.db.islem():   # hesap bitince tek kısa işlem: eskiden yazma kilidi bütün hesap boyunca tutuluyor, not kaydı bekliyordu
-            for sha, rows in yeni:
+            E2 = elle.hepsi(); say = lambda D, s: elle.anahtar(D.get(s) or [])  # noqa: E731
+            for sha, rows, af, z in yeni:
+                if say(E, sha) != say(E2, sha) or not af.exists() or os.stat(af).st_mtime_ns != z:   # hesap sürerken işaretlendi ya da yeniden analiz edildi: o satırlar daha yeni
+                    continue
                 idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
                 idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
         idx.db.close()
@@ -366,7 +370,7 @@ SIRA_F = OUT / '_toplu_sira.json'   # toplu iş sırası (kalıcı); ortak klas�
 TORCH_CUDA_URL = 'https://download.pytorch.org/whl/cu128'   # NVIDIA RTX 20xx ve sonrası (RTX 50xx dahil) için CUDA 12.8 derlemesi
 
 
-ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Yansıma (parlak yüzey)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
+ETIKETLER = ['Yanlış alarm', 'Pano dışı (sıcak nokta / eleman pano dışında)', 'Sıcaklık şüpheli', 'Kaçırılan sıcak nokta',
              'Eksik eleman (model görmedi)', 'Yanlış eleman / sınıf', 'Hizalama yanlış', 'Görüntü sorunu (bulanık / karanlık / açı)',
              'Yanlış pano / klasör', elle.SEVIYE, 'Diğer']
 
@@ -391,18 +395,24 @@ PALET_BG = {
 _AYAR_KILIT = threading.RLock()
 
 
-def ayar_oku():
-    """Ayarlar. Dosya yoksa {}; bozuksa yedeklenir ve günlüğe yazılır (sessizce boş sayılıp ilk kayıtta silinmesin)."""
+def ayar_oku(kesin=False):
+    """Ayarlar. Dosya yoksa {}; bozuksa yedeklenir ve günlüğe yazılır (sessizce boş sayılıp ilk kayıtta silinmesin).
+    kesin: dosya var ama okunamıyorsa {} yerine OSError (üzerine yazacak olan öteki ayarları silmesin)."""
     with _AYAR_KILIT:
         try:
             t = AYAR_F.read_text(encoding='utf-8')
         except FileNotFoundError:
             return {}
         except OSError:
-            time.sleep(0.2)   # başka bir program anlık kilitlemiş olabilir
-            try:
-                t = AYAR_F.read_text(encoding='utf-8')
-            except OSError:
+            for i in range(15 if kesin else 1):   # başka bir program anlık kilitlemiş olabilir
+                time.sleep(0.2)
+                try:
+                    t = AYAR_F.read_text(encoding='utf-8'); break
+                except OSError:
+                    pass
+            else:
+                if kesin:
+                    raise OSError('Ayar dosyası başka bir programda açık, kaydedilemedi. Biraz sonra yeniden deneyin.')
                 return {}
         try:
             return json.loads(t)
@@ -427,7 +437,7 @@ def sira_secenegi():   # rapor üreten komutlara eklenir
 def ayar_yaz(**kw):
     # 20.12.2026: eşzamanlı iki kayıt (ya da yazma sırasında okuma) bütün ayarları silebiliyordu: kilit + geçici dosya + os.replace
     with _AYAR_KILIT:
-        d = ayar_oku(); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True)
+        d = ayar_oku(kesin=True); d.update(kw); AYAR_F.parent.mkdir(parents=True, exist_ok=True)
         rapor_index.yaz_atomik(AYAR_F, json.dumps(d, ensure_ascii=False, indent=1), 5, kalici=True)
 
 
