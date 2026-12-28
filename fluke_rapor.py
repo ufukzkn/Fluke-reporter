@@ -454,7 +454,7 @@ def analyze(path, det, hazir=None):
     if not hizli and al['status'] != 'kabul' and not doymus and float(T.min()) <= TMIN_PLAUSIBLE and hasattr(det, 'ekran'):
         import hiza_ek
         e = np.asarray(thumb.resize((640, 480)))
-        if (A := hiza_ek.ekran_konumu(e, T)) and (bulunan := det.ekran(e)):
+        if (A := hiza_ek.ekran_konumu(e, T, hz.get('vl'))) and (bulunan := det.ekran(e)):
             preds, (W, H), ekran_konum = bulunan, (640, 480), True   # kutular bundan sonra ekran pikselinde
             al = {**al, 'status': 'kabul', 'affine': A, 'reason': 'elemanlar kamera ekranından bulundu; fotoğraf: ' + al['reason']}
     ok = al['status'] == 'kabul'

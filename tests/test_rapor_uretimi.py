@@ -338,7 +338,7 @@ class Tam(Uretim):
 
             def ekran(s, im):
                 kez.append(im.shape); return [('contactor', [150, 150, 200, 200], .9)]
-        ortak.sahte_model(self, Det()); self.yama(fr, 'ekran_doymus', lambda im: False); self.yama(hiza_ek, 'ekran_konumu', lambda e, T: (.6, 0, .6, 0))
+        ortak.sahte_model(self, Det()); self.yama(fr, 'ekran_doymus', lambda im: False); self.yama(hiza_ek, 'ekran_konumu', lambda e, T, vl=None: (.6, 0, .6, 0))
         self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='x', affine=None, direct=None)); self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None)
         self.uret(); s = self.j()['shots'][0]; self.assertEqual(kez[0], (480, 640, 3))
         self.assertEqual([(f['sev'], f['eleman'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 95.0)]); self.assertTrue(s['hiza_yaklasik'] and s['ekran'])

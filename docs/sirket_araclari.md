@@ -15,7 +15,6 @@ Hepsi program klasöründeki `tools\` içinde, çift tıklayınca çalışır. K
 | `OpenVINO_Olc.cmd` | OpenVINO ile hız ölçer, 50-80 MB paket kurar | 4-11 dk | ekranda |
 | `OpenVINO_Kaldir.cmd` | OpenVINO denemesini siler | kısa | |
 | `TeshisGonder.cmd` | En son teşhis günlüğünü GitHub'daki `teshis` dalına gönderir | kısa | |
-| `2025_Arsiv_Zip.cmd` | 2025 arşivindeki bütün IS2 fotoğraflarını 1 GB'lık zip dosyalarına koyar (geçici araç) | ağa göre değişir | masaüstü |
 
 ## Bakım
 | Dosya | Ne yapar |

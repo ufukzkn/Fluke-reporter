@@ -148,6 +148,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     def refresh(self):
         import rapor_index
         rapor_index.LISTE_OMUR = 120; rapor_index.liste_temizle()   # arşiv yeniden taranıyor: ağ klasör listeleri tazelenir
+        self.idx.tasi()   # olcum_tazele ve ortak_al'dan önce: biri o sırada değişen dosyayı atlar, öteki hazır analizi boşuna ağdan alır
         if not self.root.is_dir():   # arşiv bulunamadı (başka bir PC'de farklı yol): uygulama açılır, "Toplu rapor" sekmesinden seçilir
             self.status, self.kaynak, self.t = [], {}, time.strftime('%d.%m.%Y %H:%M:%S')
             return

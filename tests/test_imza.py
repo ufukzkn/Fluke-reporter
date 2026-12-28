@@ -293,6 +293,17 @@ class Indeks(ortak.Gecici):
         self.assertEqual((i.analysis('ab1', 'a1|M')['k'], i.analysis('ab1', 'a1|hizli')['k'], i.load_analysis('ab1')['k']), ('tam', 'hizli', 'tam'))
         self.assertIsNone(i.analysis('ab1', 'a2|M')); self.assertIsNone(i.analysis('ab1', 'a2|hizli')); self.assertIsNone(i.analysis('yok', 'a1|M'))
 
+    def test_onceki_surumun_analizi_tasinir(self):
+        """Yeni sürümde aynı çıkacak analiz (fotoğrafı oturan, sıcaklığı şüpheli) yeniden hesaplanmaz; oturmayan yeniden analiz edilir."""
+        e, y = ri.ONCEKI_ANALIZ, ri.ANALIZ_SURUM; an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[]); i = ri.Index(); self.addCleanup(i.db.close)
+        T = {'aa': ('kabul', False), 'bb': ('uyumsuz', False), 'cc': ('belirsiz', True), 'dd': ('kabul', False)}
+        for s, (h, sup) in T.items():
+            i.put_analysis(s * 32, e + '|M', {**an, 'align': h, 'suspect': sup}, ortaga=False)
+        self.assertIsNone(i.analysis('aa' * 32, y + '|BaskaModel')); self.assertEqual(i.analysis('aa' * 32, y + '|M')['surum'], y)
+        self.assertIsNone(i.analysis('bb' * 32, y + '|M')); self.assertEqual((i.tasi(), i.tasi()), (2, 0))
+        self.assertEqual(i.anahtarli(y + '|M'), {'aa' * 32, 'cc' * 32, 'dd' * 32}); self.assertEqual(i.load_analysis('bb' * 32)['surum'], e)
+        i.put_analysis('aa' * 32, e + '|hizli', {**an, 'align': 'atlandi'}, ortaga=False); self.assertEqual(i.analysis('aa' * 32, y + '|hizli')['surum'], y)
+
     def test_islem_ya_hep_ya_hic(self):
         i = self.i; i.put_measurements('s', [(1, 'mcb', 'Otomat', 50, 5, 'İzle', '')])
         with self.assertRaises(Exception):
@@ -310,7 +321,7 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a10-2026-12-28|r22-2026-12-28'
+SURUM = b'a11-2026-12-28|r22-2026-12-28'
 ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'T_tam+sira', 'A_v12_tum+A_v13L+A_v15']

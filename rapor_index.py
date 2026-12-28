@@ -71,7 +71,8 @@ def model_anahtari(hizli=False, ensemble=False, sira=True):
 # ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
-ANALIZ_SURUM = 'a10-2026-12-28'   # a10: kameranın bilinen bozuk pikseli onarılır (1.14.0'da kaldırıldı: yalnız birkaç İzle satırı etkileniyor, sürüm bilerek artırılmadı; eskiler yeni modelle yenilenir); a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+ONCEKI_ANALIZ = 'a10-2026-12-28'   # a11 yalnız fotoğrafı oturmayan çekimleri değiştirir; ötekilerin analizi yeniden hesaplanmadan taşınır (Index.tasi)
+ANALIZ_SURUM = 'a11-2026-12-28'   # a11: fotoğraf oturmayınca kamera ekranındaki yer dosyadaki bilgiyle de bulunur; a10: kameranın bilinen bozuk pikseli onarılır (1.14.0'da kaldırıldı: yalnız birkaç İzle satırı etkileniyor, sürüm bilerek artırılmadı; eskiler yeni modelle yenilenir); a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
 RAPOR_SURUM = 'r22-2026-12-28'   # r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
@@ -882,14 +883,51 @@ class Index:
             return {s for s, in self.db.execute('SELECT DISTINCT sha FROM dosya') if s and (cache_dir(s) / 'analiz_hizli.json').exists()}
         return {s for s, in self.db.execute('SELECT sha FROM analiz WHERE anahtar=?', (key,)) if (cache_dir(s) / 'analiz.json').exists()}
 
+    @staticmethod
+    def _tasi(sha, anahtar):
+        """Önceki sürümün bu sürümde aynı çıkacak analizi (fotoğrafı oturan ya da sıcaklığı şüpheli çekim) yeniden hesaplanmaz, sürümü
+        güncellenir. Döner: yeni anahtar (indekse çağıran yazar); taşınamazsa eskisi. Yarıda kesilirse sonraki okuma tamamlar."""
+        f = cache_dir(sha) / 'analiz.json'; an = json_oku(f)
+        if not an or an.get('surum') not in (ONCEKI_ANALIZ, ANALIZ_SURUM) or not (an.get('align') == 'kabul' or an.get('suspect')):
+            return anahtar
+        if an['surum'] == ONCEKI_ANALIZ:
+            an['surum'] = ANALIZ_SURUM
+            try:
+                yaz_atomik(f, json.dumps(an, ensure_ascii=False, default=str), 5)
+            except OSError:   # dosya o an açık: sonraki okumada
+                return anahtar
+        return ANALIZ_SURUM + anahtar[len(ONCEKI_ANALIZ):]
+
+    def _tasinan(self, L):   # [(yeni anahtar, sha, eski anahtar)]
+        with self.db.islem():
+            self.db.executemany('UPDATE analiz SET anahtar=? WHERE sha=? AND anahtar=?', L)
+
+    def tasi(self):
+        """Önceki sürümün taşınabilir analizlerinin hepsi; program açılınca ilk taramadan önce çalışır (süre tahmini ve sayılar doğru olsun)."""
+        L = self.q("SELECT sha, anahtar FROM analiz WHERE anahtar LIKE ? AND (hiza='kabul' OR supheli=1)", (ONCEKI_ANALIZ + '|%',))
+        if not L:
+            return 0
+        import concurrent.futures as cf
+        with cf.ThreadPoolExecutor(8) as ex:
+            T = [(y, r['sha'], r['anahtar']) for r, y in zip(L, ex.map(lambda r: self._tasi(r['sha'], r['anahtar']), L)) if y != r['anahtar']]
+        if T:
+            self._tasinan(T); _kayit(f'ANALİZ {len(T)} çekim {ANALIZ_SURUM} sürümüne taşındı, yeniden hesaplanmadı')
+        return len(T)
+
     def _yerel_analiz(self, sha, key):
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz
             f = cache_dir(sha) / 'analiz_hizli.json'
             an = json_oku(f)
+            if an and an.get('surum') == ONCEKI_ANALIZ and key.startswith(ANALIZ_SURUM):   # hızlı tarama bu sürümde değişmedi
+                an['surum'] = ANALIZ_SURUM; yaz_atomik(f, json.dumps(an, ensure_ascii=False, default=str), 5)
             return an if an and an.get('surum') == key.split('|')[0] else None
         r = self.db.execute('SELECT anahtar FROM analiz WHERE sha=?', (sha,)).fetchone()
-        f = cache_dir(sha) / 'analiz.json'
-        return json_oku(f) if r and r['anahtar'] == key else None
+        f = cache_dir(sha) / 'analiz.json'; a = r and r['anahtar']
+        if a and a != key and a.startswith(ONCEKI_ANALIZ + '|') and key == ANALIZ_SURUM + a[len(ONCEKI_ANALIZ):]:
+            y = self._tasi(sha, a)
+            if y != a:
+                self._tasinan([(y, sha, a)]); a = y
+        return json_oku(f) if a == key else None
 
     def load_analysis(self, sha):
         return json_oku(cache_dir(sha) / 'analiz.json')
