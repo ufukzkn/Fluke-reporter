@@ -230,6 +230,39 @@ class OrtakAnalizTest(ortak.Gecici):
         o = ri.OrtakAnaliz(self.t / 'o'); d = o.klasor('a1|M'); d.mkdir(parents=True); (d / 's.json').write_text('{"surum"')
         self.assertIsNone(o.oku('s', 'a1|M')); o.yaz('s', 'a1|M', {**self.AN, 'k': 7}); o.bekle(); self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('s', 'a1|M')['k'], 7)
 
+    def test_gecici_ag_hatasi_ortagi_ezdirmez(self):   # okunamayan dosya bozuk değildir; bozuksa da onu önce onaran bilgisayarınki kalır
+        A, B = (ri.OrtakAnaliz(self.t / 'o') for _ in 'ab'); k = 'a1|M'; A.yaz('s', k, {**self.AN, 'k': 1}); A.bekle(); B._listele(k, None); asil = pathlib.Path.read_text
+        with mock.patch.object(pathlib.Path, 'read_text', lambda p, *a, **kw: (_ for _ in ()).throw(PermissionError()) if p.name == 's.json' else asil(p, *a, **kw)):
+            self.assertIsNone(B.oku('s', k)); B.onden_oku(['s'], k)
+        self.assertIsNone(B.oku('s', k)); B.yaz('s', k, {**self.AN, 'k': 2}); B.bekle(); self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('s', k)['k'], 1)
+        (A.klasor(k) / 'b.json').write_text('{'); L = [ri.OrtakAnaliz(self.t / 'o') for _ in 'ab']; [o.oku('b', k) for o in L]
+        for n, o in enumerate(L):
+            o.yaz('b', k, {**self.AN, 'k': n}); o.bekle()
+        self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('b', k)['k'], 0)
+
+    def test_yereldeki_saglam_sonuc_bozugu_onarir(self):
+        i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / 'o'); k = 'a1|M'; d = o.klasor(k); d.mkdir(parents=True); (d / 's.json').write_text('{')
+        i.put_analysis('s', k, {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}, ortaga=False)
+        with mock.patch.object(ri, 'ortak_analiz', lambda: o):
+            self.assertTrue(i.analysis('s', k)); o.bekle()
+        self.assertTrue(o._dosya_oku(k, 's')[0])
+
+    def test_ayni_boyda_fark(self):
+        """Bir rakamı farklı sonuç dosyanın boyunu değiştirmez; yine de hepsi yakalanır. Kıyaslanan çift bir daha okunmaz."""
+        an = {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}; i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / 'o'); k = 'a1|M'; S = [f'{n:02d}cd' for n in range(60)]
+        for s in S:
+            i.put_analysis(s, k, {**an, 'k': 62.5}, ortaga=False); o.yaz(s, k, {**an, 'k': 63.1})
+        o.bekle(); ri.OrtakAnaliz(self.t / 'o').hazirla(k, i); self.assertEqual({i.load_analysis(s)['k'] for s in S}, {63.1})
+        y = ri.OrtakAnaliz(self.t / 'o')
+        with mock.patch.object(y, '_dosya_oku', wraps=y._dosya_oku) as m:
+            y.hazirla(k, i); self.assertEqual(m.call_count, 0); i.put_analysis(S[3], k, {**an, 'k': 60.0}, ortaga=False); y.liste.clear(); y.hazirla(k, i); self.assertEqual((m.call_count, i.load_analysis(S[3])['k']), (1, 63.1))
+
+    def test_surum_degisince_oteki_bilgisayarin_analizi(self):   # Bulgular, yeni sürümle öteki bilgisayarda yapılmış analizi eski yerel sonucun yerine alır
+        import ortak_kayit
+        an = {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}; i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / '_sistem' / 'analiz_ortak'); s = 'a' * 64
+        i.put_analysis(s, 'a0|M', {**an, 'surum': 'a0'}, ortaga=False); o.yaz(s, 'a1|M', an); o.bekle(); al = lambda: ortak_kayit.analizleri_al(i, self.t / '_sistem', 'a1', {s}, lambda s, a: [])  # noqa: E731
+        self.assertEqual((al(), al(), i.load_analysis(s)['surum']), (1, 0, 'a1'))
+
     def test_yerel_ortaktan_farkliysa(self):
         """Aynı model ve sürümle iki bilgisayar farklı sonuç bulmuşsa (ekran kartı / işlemci) ortaktaki geçerli; hepsi yakalanır, sayılar
         yenilenir. Başka modelle yapılmış yerel sonuç eskidir: ortaktan okunur."""

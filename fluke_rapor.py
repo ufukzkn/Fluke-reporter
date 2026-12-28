@@ -772,7 +772,7 @@ def yan_derece(f):
     """Satırdaki cihazdan daha sıcak kablosu / bağlantı ucu varsa derecesi ("kablo 87°"); yoksa ''. Seviye ve sayılar değişmez:
     cihazdan daha kritik kablo zaten kendi satırında durur (kullanıcı kararı 28.12.2026)."""
     t, ad = max(((int(d), k) for k, d in YAN_RX.findall(f['aciklama'])), default=(0, ''))
-    return f"{'uç' if 'ucu' in ad else 'kablo'} {t}°" if t > round(f['tmax']) else ''
+    return f"{'uç' if 'ucu' in ad else 'kablo'} {t}°" if t > math.floor(f['tmax'] + .5) else ''   # .5 yukarı: arayüz de (Math.round) böyle yuvarlar
 
 
 def derece_html(f):
