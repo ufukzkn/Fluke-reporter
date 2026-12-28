@@ -269,6 +269,9 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             def isle(s, an):
                 fr = _fr()
                 if s in E:
+                    if eski := self.analiz_oku(s):   # yerini yeni sonuca bırakacak eski analiz: işaretin elemanı yeriyle saklanır
+                        fr.classify(eski); elle.yer_sakla({s: eski})
+                        E[s] = elle.hepsi()[s]
                     elle_uygula(self.idx, self.root, an, s, E[s])
                 fr.classify(an)
                 return fr.measurement_rows(an)

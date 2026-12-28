@@ -516,7 +516,6 @@ class OrtakAnaliz:
     ilk yazılan kalır (üzerine yazılmaz): iki bilgisayar aynı çekim için farklı sonuç (ör. GPU/CPU küçük farkı) kullanmaz.
     Ağa her çekimde sorulmaz: anahtar klasörü süreç başına bir kez listelenir. Ağ yoksa ya da bir yazma başarısız olursa
     o süreç için kapanır (yerel önbellek aynen çalışır)."""
-    ORNEK = 20   # her listelemede yerel ve ortak kopyası olan bu kadar çekim karşılaştırılır
 
     def __init__(self, kok):
         self.kok = pathlib.Path(kok); self.liste = {}; self.kapali = False
@@ -554,13 +553,8 @@ class OrtakAnaliz:
         if not iste:
             return
 
-        def oku1(sha):
-            try:
-                return sha, json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                return sha, None
-        for sha, an in self._havuz().map(oku1, iste):
-            self._onden[(sha, key)] = an
+        for sha, x in zip(iste, self._havuz().map(lambda s: self._dosya_oku(key, s), iste)):
+            self._onden[(sha, key)] = x
 
     def klasor(self, key):
         import hashlib
@@ -572,7 +566,7 @@ class OrtakAnaliz:
         d = self.klasor(key); ad = {}
         try:
             if d.is_dir():
-                ad = {e.name[:-5]: e.stat().st_size for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}   # Windows'ta boyut listeyle gelir, dosya başına ağ isteği yok
+                ad = {e.name[:-5]: ((st := e.stat()).st_size, st.st_mtime_ns) for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}   # Windows'ta boyut ve zaman listeyle gelir, dosya başına ağ isteği yok
         except OSError as ex:
             self.kapali = True; _kayit(f'ORTAK ANALİZ okunamadı, bu süreçte kapalı: {ex}')
         self.liste[key] = set(ad)
@@ -581,31 +575,61 @@ class OrtakAnaliz:
         return self.liste[key]
 
     def _karsilastir(self, key, ad, idx):
-        """Yerelde de bulunan çekimlerin yerel ve ortak sonucu aynı mı? Boyutu farklı olanların hepsine ve rastgele ORNEK çekime bakılır.
-        Farklıysa ortak olan geçerli: iki bilgisayar aynı çekime farklı sonuç göstermez."""
-        hizli = key.endswith('|hizli'); dosya = 'analiz_hizli.json' if hizli else 'analiz.json'
-        bende = sorted(idx.anahtarli(key) & set(ad)); aday = random.sample(bende, min(len(bende), self.ORNEK)); fark = 0
-        for sha in bende:
+        """Yerelde de bulunan çekimlerin yerel ve ortak sonucu aynı mı? Farklıysa ortak olan geçerli: iki bilgisayar aynı çekime farklı
+        sonuç göstermez. Her çift bir kez okunur, sonra yalnız dosyalarından biri değişince: içerik farkı boyu değiştirmeyebilir
+        (62.5 / 63.1), boya bakmak yetmiyordu (28.12.2026). Kıyaslananlar: OUT/_ortak_kiyas.json {anahtar: {sha: damga}}."""
+        hizli = key.endswith('|hizli'); dosya = 'analiz_hizli.json' if hizli else 'analiz.json'; kf = OUT / '_ortak_kiyas.json'
+
+        def oku(f):
             try:
-                if (cache_dir(sha) / dosya).stat().st_size != ad[sha]:
-                    aday.append(sha)
+                return json_oku(f)
+            except OSError:   # o an başka süreç yazıyor
+                return None
+        eski = (oku(kf) or {}).get(key, {}); bak = {}; fark = 0
+
+        def damga(sha):
+            try:
+                st = (cache_dir(sha) / dosya).stat(); return f'{st.st_size} {st.st_mtime_ns} {ad[sha][0]} {ad[sha][1]}'
             except OSError:
-                pass
+                return None
+        for sha in sorted(idx.anahtarli(key) & set(ad)):
+            if (d := damga(sha)) and eski.get(sha) != d:
+                bak[sha] = d
 
         def ikisi(sha):
-            try:
-                return sha, json.loads((cache_dir(sha) / dosya).read_text(encoding='utf-8')), json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                return sha, None, None
-        aday = list(dict.fromkeys(aday))
-        for sha, yerel, ortak in self._havuz().map(ikisi, aday):
-            if yerel != ortak and self.gecerli(ortak, key):
-                fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False)
+            return sha, oku(cache_dir(sha) / dosya), *self._dosya_oku(key, sha)
+        for sha, yerel, ortak, bozuk in self._havuz().map(ikisi, bak):
+            if bozuk:   # yereldeki sağlam sonuç üzerine yazılsın (analysis → yaz)
+                self._bozuk_isaretle(key, sha)
+            if ortak is None:   # bozuk ya da ağ hatası: kıyaslanmış sayılmaz
+                bak[sha] = None
+            elif yerel != ortak:
+                fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False); bak[sha] = damga(sha)
         if fark and not hizli:   # Bulgular ve Özet de yeni sonuca göre yeniden sayılsın (arayuz_ortak.olcum_tazele)
             (OUT / '_olcum_imza.txt').unlink(missing_ok=True)
-        if aday:
-            _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(aday)} çekim, {fark} farklı'
+        if bak:
+            Y = {k: v for k, v in (oku(kf) or {}).items() if k.split('|')[0] == key.split('|')[0]}   # eski analiz sürümlerininki atılır
+            Y[key] = {s: d for s, d in {**eski, **bak}.items() if d}
+            try:
+                yaz_atomik(kf, json.dumps(Y), 5)
+            except OSError:
+                pass   # yazılamadı: sonraki süreç yeniden kıyaslar
+            _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(bak)} çekim, {fark} farklı'
                    + (' → yerel kopyalar ortakla değiştirildi' if fark else ''))
+
+    def _dosya_oku(self, key, sha):
+        """→ (analiz ya da None, bozuk mu). Ağ hatasında (None, False): okunamayan dosya bozuk sayılıp üzerine yazılmaz."""
+        try:
+            an = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+        except ValueError:
+            return None, True
+        except OSError:
+            return None, False
+        return (an, False) if self.gecerli(an, key) else (None, True)
+
+    def _bozuk_isaretle(self, key, sha):
+        _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı, yenisiyle değiştirilecek: {sha[:12]}')
+        self.liste[key].discard(sha); self._bozuk.add((key, sha))
 
     def hazirla(self, key, idx):
         if not self.kapali:
@@ -614,18 +638,9 @@ class OrtakAnaliz:
     def oku(self, sha, key):
         if self.kapali or sha not in self._listele(key, None):
             return None
-        if (sha, key) in self._onden:
-            an = self._onden.pop((sha, key))
-        else:
-            try:
-                an = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                an = None
-        if not self.gecerli(an, key):   # bozuk/yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
-            if an is not None or (self.klasor(key) / f'{sha}.json').exists():
-                _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı, yenisiyle değiştirilecek: {sha[:12]}')
-                self.liste[key].discard(sha); self._bozuk.add((key, sha))
-            return None
+        an, bozuk = self._onden.pop((sha, key), None) or self._dosya_oku(key, sha)
+        if bozuk:   # yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
+            self._bozuk_isaretle(key, sha)
         return an
 
     def yaz(self, sha, key, an):
@@ -657,7 +672,7 @@ class OrtakAnaliz:
                 self._klasor_var.add(key)
             tmp.write_text(veri, encoding='utf-8')
             try:
-                if (key, sha) in self._bozuk:
+                if (key, sha) in self._bozuk and self._dosya_oku(key, sha)[1]:   # hâlâ bozuksa: başka bilgisayar bu arada onarmış olabilir
                     os.replace(tmp, d / f'{sha}.json'); self._bozuk.discard((key, sha))
                 else:
                     os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)

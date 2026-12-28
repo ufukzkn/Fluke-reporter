@@ -58,6 +58,7 @@ class Karar(Tablolu):
                      ('x · üstteki bağlantı ucu da 72 °C, İzle (S2)', 'uç 72°'), ('x · altındaki kablo/bağlantı da 59 °C', ''), ('x', '')):
             f = {'aciklama': m, 'tmax': 58.7, 'eleman': 'Kontaktör #3'}; self.assertEqual(fr.yan_derece(f), y); self.assertEqual('class="gv"' in fr.derece_html(f), bool(y))
         self.assertGreater(fr.satir_yuk({**f, 'aciklama': 'altındaki kablo/bağlantı da 87 °C'}), fr.satir_yuk(f))
+        self.assertEqual(fr.yan_derece({'aciklama': 'altındaki kablo/bağlantı da 63 °C', 'tmax': 62.5}), '')   # yarım derece yukarı yuvarlanır: arayüz ile aynı
 
     def test_gerekce(self):
         self.assertEqual(fr.judge('contactor', 92, 20, 16)[1], ['92 °C ≥ 90 °C sınırı'])
