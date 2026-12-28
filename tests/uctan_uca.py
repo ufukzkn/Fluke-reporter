@@ -17,7 +17,7 @@ import urllib.request
 import zipfile
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
-KAPI = 8795
+KAPI = next((int(x[7:]) for x in sys.argv if x.startswith('--kapi=')), 8795)   # iki sohbet aynı anda denerken ayrı kapı: --kapi=8793
 
 
 def hazirla(t, arsiv):

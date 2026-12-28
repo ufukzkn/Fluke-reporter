@@ -6,7 +6,7 @@ import rapor_index
 import subprocess
 import termal_pilot as tp
 import threading
-from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
+from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ELLE_DISI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
     elle_uygula, sira_secenegi, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
@@ -54,6 +54,8 @@ class VeriSorgu:
             w.append(f"EXISTS(SELECT 1 FROM notlar n WHERE {self.NOT_SATIR}" + ('' if a['isaret'] == 'var' else ' AND n.etiket=?') + ')')
             if a['isaret'] != 'var':
                 v.append(a['isaret'])
+        else:   # elle pano dışı işaretlenen nokta aramada çıkmaz; Notlar'da ve "Elle işaret" süzgecinde durur
+            w.append(f"NOT (o.tur='_nokta' AND {ELLE_DISI})")
         s = a.get('sev', '')
         if s == 'b':
             w.append("o.sev!='Normal'")
@@ -276,7 +278,8 @@ class VeriSorgu:
                 self._gorsel_hazir(sha)
                 fr.classify(an); fr.foto_notu(an, sha)
                 rec.update(align=an['align'], yaklasik=bool(an.get('hiza_yaklasik')), amb=an['amb'], tmax=an['tmax'], findings=an['findings'],
-                           notes=an['notes'], satirlar=fr.satir_topla(an, an['findings']), ekran=fr.ekran_mi(an, sha))
+                           notes=an['notes'], satirlar=fr.satir_topla(an, an['findings']), elle_karar=an.get('elle_karar') or [],
+                           spots=[{'x': p['x'], 'y': p['y']} for p in an.get('spots', [])], notlar=self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)), ekran=fr.ekran_mi(an, sha))
             shots.append(rec)
         shots.sort(key=lambda r: (min((fr.SEV_ORDER[f['sev']] for f in r.get('findings', [])), default=3), r['dosya']))
         return {'pano': info, 'cekimler': shots, 'aksiyon': fr.AKSIYON}
