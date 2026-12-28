@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -17,7 +18,8 @@ import urllib.request
 import zipfile
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
-KAPI = 8795
+with socket.socket() as _s:   # boş kapı: iki oturum aynı anda denerse biri ötekinin sunucusuna bağlanıyordu (Windows aynı kapıyı ikisine de verir)
+    _s.bind(('127.0.0.1', 0)); KAPI = _s.getsockname()[1]
 
 
 def hazirla(t, arsiv):

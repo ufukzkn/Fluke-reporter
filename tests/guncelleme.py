@@ -21,7 +21,7 @@ def git(*a, cwd=KOK):
 
 
 def main():
-    eski = sys.argv[1] if len(sys.argv) > 1 else 'origin/main'; u.KAPI = 8796
+    eski = sys.argv[1] if len(sys.argv) > 1 else 'origin/main'
     arsiv = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else KOK.parent / '2026 KAYITLARI').resolve()
     t = pathlib.Path(tempfile.mkdtemp(prefix='guncelleme_')); p = None; gunluk = open(t / 'sunucu.txt', 'wb')
 
