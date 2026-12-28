@@ -1437,7 +1437,7 @@ def render_xlsx(out, shots, base, girmeyen=()):
                    len([d for d in s['dets'] if d['cls'] not in NO_TEMP]), sum(1 for d in s['dets'] if 'tmax' in d),
                    len(s['findings']), worst or ('Doğrulanamadı' if s.get('suspect') else 'Normal'), ' | '.join(s['notes']), s['source'], 'görsel →'])
         x = wc.cell(wc.max_row, 17); git(x, grow[s['stem']]); x.font = link
-    for sh, hr in ((wf, 1), (wc, 1), (wo, 4)):
+    for sh, hr in ((wf, 1), (wc, 1), (wo, 5 if girmeyen else 4)):   # okunamayan çekim yazısı başlığı bir satır iter
         for c in sh[hr]:
             c.font = bold
         sh.freeze_panes = f'A{hr + 1}'

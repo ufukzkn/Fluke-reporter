@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.15.1 — 28.12.2026
+- Okunamayan çekim olduğunda Excel'in Özet sayfasında başlık satırının kalın yazısı ve sabitlenmesi bir satır yukarıda kalıyordu; düzeltildi.
+
 ## 1.15.0 — 28.12.2026
 - Pano sayfasında imleç görselin üstünde gezdirilince o noktanın derecesi ve cihazın adı görünüyor; ilgili tablo satırı ve kutular birlikte vurgulanıyor.
 
