@@ -53,6 +53,12 @@ class Karar(Tablolu):
     def test_dusurme_kapaliyken(self):
         fr.ESIK['fark_dusur'] = False; self.assertEqual(self.j('contactor', 55, 44), 'İzle'); self.assertEqual(self.j('contactor', 55, 14), 'Öncelikli')
 
+    def test_yan_derece(self):   # cihazdan sıcak kablo / uç Tmax'ın altında; serinse yazılmaz
+        for m, y in (('x · altındaki kablo/bağlantı da 87 °C', 'kablo 87°'), ('#3: yanındaki kablo/bağlantı da 4 noktada sıcak, en çok 90 °C · üstündeki kablo/bağlantı da 70 °C', 'kablo 90°'),
+                     ('x · üstteki bağlantı ucu da 72 °C, İzle (S2)', 'uç 72°'), ('x · altındaki kablo/bağlantı da 59 °C', ''), ('x', '')):
+            f = {'aciklama': m, 'tmax': 58.7, 'eleman': 'Kontaktör #3'}; self.assertEqual(fr.yan_derece(f), y); self.assertEqual('class="gv"' in fr.derece_html(f), bool(y))
+        self.assertGreater(fr.satir_yuk({**f, 'aciklama': 'altındaki kablo/bağlantı da 87 °C'}), fr.satir_yuk(f))
+
     def test_gerekce(self):
         self.assertEqual(fr.judge('contactor', 92, 20, 16)[1], ['92 °C ≥ 90 °C sınırı'])
         self.assertEqual(fr.judge('contactor', 62, 30, 9, 'faz komşularına göre'), ('Öncelikli', ['ortamın +32 °C üstü', 'faz komşularına göre +9 °C']))

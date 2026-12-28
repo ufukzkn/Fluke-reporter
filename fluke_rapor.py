@@ -765,6 +765,21 @@ def derece_yazi(f):
     return f"{f['tmin']}–{f['tmax']} °C" if f.get('tmin', f['tmax']) != f['tmax'] else f"{f['tmax']} °C"
 
 
+YAN_RX = re.compile(r'(kablo/bağlantı|bağlantı ucu) da (?:\d+ noktada sıcak, en çok )?(\d+) °C')   # arayuz.html `yanDerece` ile aynı
+
+
+def yan_derece(f):
+    """Satırdaki cihazdan daha sıcak kablosu / bağlantı ucu varsa derecesi ("kablo 87°"); yoksa ''. Seviye ve sayılar değişmez:
+    cihazdan daha kritik kablo zaten kendi satırında durur (kullanıcı kararı 28.12.2026)."""
+    t, ad = max(((int(d), k) for k, d in YAN_RX.findall(f['aciklama'])), default=(0, ''))
+    return f"{'uç' if 'ucu' in ad else 'kablo'} {t}°" if t > round(f['tmax']) else ''
+
+
+def derece_html(f):
+    y = yan_derece(f)
+    return derece_yazi(f).replace('–', '–<br>') + (f'<br><span class="gv">{y}</span>' if y else '')
+
+
 # ---------------------------------------------------------------- görseller
 def _fonts():
     return ImageFont.truetype('arialbd.ttf', 20), ImageFont.truetype('arialbd.ttf', 16), ImageFont.truetype('arial.ttf', 14)
@@ -1004,7 +1019,7 @@ SAYFA, SAYFA_ILK = 250, 228   # kullanılabilir yükseklik: bant + pano başlı�
 
 def satir_yuk(f):
     """Bulgu satırının PDF'teki yüksekliği (mm, üstten yuvarlanmış): gerekçe ya da eleman adı alt satıra kayarsa artar."""
-    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), 2 if 'nolar' in f else 1)   # derece aralığı iki satırdır
+    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), (2 if 'nolar' in f else 1) + bool(yan_derece(f)))   # derece aralığı iki satırdır, kablonun derecesi bir satır daha
 
 
 def gorunur_notlar(s):
@@ -1226,7 +1241,7 @@ def render_html(out, shots, meta, embed=True):
                  '<tr><th>Kritiklik</th><th>Pano</th><th>Çekim</th><th>Eleman / yer</th><th>Tmax</th><th>Gerekçe</th></tr>')
         for s, f in sorted(allf, key=lambda t: (SEV_ORDER[t[1]['sev']], -t[1]['tmax'])):
             h.append(f'<tr><td>{pill(f["sev"])}</td><td><a href="#{s["anchor"]}">{e(s["panel"])}</a></td><td>{e(s["file"])}</td>'
-                     f'<td>{e(f["eleman"])}</td><td class="n">{f["tmax"]} °C</td><td>{gerekce_html(f["aciklama"])}</td></tr>')
+                     f'<td>{e(f["eleman"])}</td><td class="n">{derece_html(f)}</td><td>{gerekce_html(f["aciklama"])}</td></tr>')
         h.append('</table></div></details>')
     # Pano sayfaları: sabit A4 sayfalar, sayfa başına en fazla 2 çekim; her sayfanın üst bandı konum + pano künyesi taşır
     # (sayfa tek başına okunabilsin). PDF kenar çubuğu (yer imleri) başlıklardan: h1 özet / alan / ek, h2 pano, h3 çekim.
@@ -1269,7 +1284,7 @@ def render_html(out, shots, meta, embed=True):
                     for f in [f for f in fs if not disarida(f)] + dis:   # bütün bulgular (15.12.2026'ya dek 5 / 12'de kesiliyordu; kalanlar yalnız Excel'deydi)
                         if dis and f is dis[0]:
                             h.append(f'<tr{npr if all(id(x) in gizli for x in dis) else ""}><td colspan="5" class="dis"><b>Eleman alanı dışında</b> · ' + e(DISARI_NOT.split(': ', 1)[1]) + '</td></tr>')
-                        h.append(f'<tr{npr if id(f) in gizli else ""}><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{derece_yazi(f).replace("–", "–<br>")}</td>'
+                        h.append(f'<tr{npr if id(f) in gizli else ""}><td>{pill(f["sev"])}</td><td>{e(f["eleman"])}</td><td class="n">{derece_html(f)}</td>'
                                  f'<td class="n">{f["dt"]:+}</td><td>{gerekce_html(f["aciklama"].replace("; " + DISARI_NOT, ""))}</td></tr>')   # not, ara başlıkta yazıyor
                     h.append('</table>')
                     if gizli:

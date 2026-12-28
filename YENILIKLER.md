@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.13.0 — 28.12.2026
+- Yanındaki kablo ya da bağlantı ucu cihazdan daha sıcaksa derecesi satırda, Tmax'ın altında da yazar (PDF, pano sayfası, Bulgu listesi). Seviyeler ve sayılar değişmedi.
+
 ## 1.12.0 — 28.12.2026
 - Elle işaret raporlara henüz yansımadıysa Arşiv raporu ve pano sayfası bunu söyler. “Değişiklikleri incele” hangi çekimde ne işaretlendiğini gösterir, “Toparla” raporları yeniler.
 - Çekimler sayfasında “panoya göre grupla” filtrelerle aynı satırda.
