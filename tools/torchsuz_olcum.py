@@ -195,6 +195,11 @@ def main():
     with open(f, 'w', encoding='utf-8') as d:
         d.write('\n'.join(SATIR) + '\n')
     print('\nKaydedildi:', os.path.abspath(f))
+    print("Sonuç GitHub'a (ayrı teshis dalı) gönderiliyor...", flush=True)
+    sys.path.insert(0, os.getcwd())   # program klasörü (cmd buradan başlatır)
+    import teshis_gonder
+    ok, m = teshis_gonder.gonder(os.path.abspath(f))
+    print('Gönderildi:' if ok else 'GÖNDERİLEMEDİ (dosya yukarıdaki yerde duruyor):', m)
 
 
 if __name__ == '__main__':
