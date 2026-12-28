@@ -798,19 +798,27 @@ def kopya_kapsami(root, kapsamlar, gerek):
 
 
 def elle_eskiyen(dz, hizli=False):
-    """Elle işaret konduğu (ya da geri alındığı) için raporu eskiyen birimler. Kayıttaki 'elle' = rapora giren hâli."""
+    """Elle işaret konduğu (ya da geri alındığı) için raporu eskiyen birimler."""
+    return set(elle_fark(dz, hizli))
+
+
+def elle_fark(dz, hizli=False):
+    """{birim: {sha, …}} — işareti rapora girenden farklı olan çekimler. Kayıttaki 'elle' = rapora giren hâli."""
     import elle
     E = elle.hepsi(hizli); kayit = {}
     for x in dz:
         kayit.setdefault(birim_of(x), {}).update(x.get('elle') or {})
     if not E and not any(kayit.values()):
-        return set()
-    out = {b for b, k in kayit.items() if any(s not in E or elle.anahtar(E[s]) != a for s, a in k.items())}
+        return {}
+    out = {}
+    for b, k in kayit.items():
+        if F := {s for s, a in k.items() if s not in E or elle.anahtar(E[s]) != a}:
+            out[b] = F
     for s, Y in elle.yollar(hizli).items():
         for y in Y:
             b = max((b for b in kayit if y.startswith(b + '/')), key=len, default=None)
             if b is not None and kayit[b].get(s) != elle.anahtar(E.get(s, [])):
-                out.add(b)
+                out.setdefault(b, set()).add(s)
     return out
 
 

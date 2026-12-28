@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.12.0 — 28.12.2026
+- Elle işaret raporlara henüz yansımadıysa Arşiv raporu ve pano sayfası bunu söyler. “Değişiklikleri incele” hangi çekimde ne işaretlendiğini gösterir, “Toparla” raporları yeniler.
+- Çekimler sayfasında “panoya göre grupla” filtrelerle aynı satırda.
+- PDF'te pano dışı işaretlenen yerlerin satırında “(elle işaretlendi)” yazar.
+
 ## 1.11.1 — 28.12.2026
 - Panoya göre gruplanınca iki listede de “Çekim” sütunu çıkar: panoda kaç çekim var, kaçı listede. Sütuna göre sıralanabilir.
 - Pano sayfasında uzun bulgu listesi kendi kutusunda kayar; işaret düğmeleri satırın sağında.

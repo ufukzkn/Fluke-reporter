@@ -89,6 +89,17 @@ class Guncellik(Ekran):
             self.assertIn({'birim': A, 'neden': 'elle'}, self.s.toparla_plan(m)['yeniden'])
         self.assertEqual(cagri, [True, True, False, False])
 
+    def test_elle_bekleyen(self):   # "Değişiklikleri incele": yeni işaret, geri alınan işaret, işlenmiş işaret
+        import elle
+        a, a2, b = 'a1', 'a2', 'b1'; yol = {A + '/Ü2-90001/IR_1.IS2': a, A + '/Ü2-90001/IR_2.IS2': a2, B + '/Ü3-91001/IR_3.IS2': b}
+        for y, s in yol.items():
+            self.s.idx.db.execute('REPLACE INTO dosya VALUES(?,1,1,?,?,?,?,?,?,?,?,?)', (y, s, 'G', 'S', y.split('/')[-2], 'ad', '', '', '', ''))
+        k = {'karar': 'kapat', 'neden': 'pano dışı', 'ad': 'S1', 'tmax': 60.0}; E = {a: [k, {**k, 'ad': 'S2'}], b: [k]}
+        self.yama(elle, 'hepsi', lambda hizli=False: E); self.yama(elle, 'yollar', lambda hizli=False: {s: [y for y, t in yol.items() if t == s] for s in E})
+        self.dizin(self.kayit(A, elle={a2: 'eski'}), self.kayit(B, elle={b: elle.anahtar([k])})); r = {x['sha']: x for x in self.s.elle_bekleyen()['cekim']}
+        self.assertEqual({s: (x['ne'], x['birim'], x['mod']) for s, x in r.items()}, {a: (['2 pano dışı'], A, ['hizli']), a2: (['işaret geri alındı'], A, ['hizli'])})
+        self.assertEqual(tr.elle_eskiyen(tr.dizin_oku(self.h), True), {A})
+
     def test_uretimle_ayni_karar(self):   # ekranda eski görünen = Güncelle'nin üreteceği
         im = tr.parca_imza(self.a, self.birim(A))
         for k in ({}, {'oi': 'x'}, {'im': {**im, 'liste': 'x'}}, {'mb': 30, 'max_mb': 40}, {'bolumler': 2}, {'im': {**im, 'secim': 'x'}}):

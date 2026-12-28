@@ -1,4 +1,5 @@
 """Arşiv raporu: klasör başına üretim, iş sırası, yerel kopya, çıktı klasörü ve ana liste."""
+import collections
 import cpu_sinir
 import elle
 import json
@@ -237,6 +238,24 @@ class TopluUretim:
     def _mod_calisiyor(self, mod):
         T = self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else None
         return bool(T and any(x.get('mod') == mod and x.get('calisiyor') for x in T['modlar']))
+
+    def elle_bekleyen(self):
+        """Elle işareti değişip raporu henüz yenilenmemiş klasörler (Toparla yeniler). Klasörleri taramaz, yalnız rapor listesini
+        okur: `toplu_eksik` ağda dakikalar sürebildiği için pano sayfası da bunu kullanır (28.12.2026)."""
+        out = {}
+        for mod in self.TOPLU:
+            try:
+                fark = tr.elle_fark(tr.dizin_oku(self.cikti_kok() / self.TOPLU[mod]), mod == 'hizli')
+            except OSError:   # rapor listesi okunamadı: Arşiv raporu sayfası bunu zaten kendi kartında söylüyor
+                continue
+            E = elle.hepsi(mod == 'hizli') if fark else {}
+            for birim, S in sorted(fark.items()):
+                for s in sorted(S):
+                    ne = [e['neden'] if e.get('karar') == 'kapat' else f"seviye {e['sev']}" if e.get('karar') == 'seviye' else 'eklenen eleman' for e in E.get(s, [])]
+                    for d in self.idx.q('SELECT grup, pano, yol FROM dosya WHERE sha=? ORDER BY yol LIMIT 1', (s,)):
+                        x = out.setdefault(s, {'sha': s, 'grup': d['grup'], 'pano': d['pano'], 'dosya': d['yol'].rsplit('/', 1)[-1], 'ne': [], 'birim': birim, 'mod': []})
+                        x['mod'].append(mod); x['ne'] = x['ne'] or [f'{n} {a}' if n > 1 else a for a, n in collections.Counter(ne).items()]
+        return {'cekim': [{**x, 'ne': x['ne'] or ['işaret geri alındı']} for x in out.values()]}
 
     def _toplu_eksik_hesap(self, mod):
         """Toplu raporu güncel olmayan klasörler ve nedeni: yeni (hiç üretilmemiş), degisti (yeni / değişen çekim),

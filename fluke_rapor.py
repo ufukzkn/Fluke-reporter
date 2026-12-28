@@ -1442,7 +1442,7 @@ def shot_record(row, an, stem):
         s['notes'] = s['notes'] + [f"Görünür fotoğraf karanlık ({an['bright']}/255): sıcak noktanın yeri fotoğrafta seçilemeyebilir."]
     kapali = [e for e in an.get('elle_karar') or [] if e['karar'] == 'kapat']; disi = sum(e['neden'] == 'pano dışı' for e in kapali)
     if disi:   # panoya ait olmayan yerler tek tek yazılmaz; bir kısa satır iz bırakır
-        s['notes'] = s['notes'] + [f'Pano dışı olduğu elle işaretlenen {disi} sıcak yer sayılmadı.']
+        s['notes'] = s['notes'] + [f'{disi} sıcak yer pano dışı, bulgu sayılmadı (elle işaretlendi).']
     for e in kapali:   # raporda iz kalsın: kapatılan bulgu sessizce kaybolmaz
         if e['neden'] != 'pano dışı':
             s['notes'] = s['notes'] + [f"{e['ad']} ({e['tmax']:g} °C) {elle.karar_yazi(e)}."]

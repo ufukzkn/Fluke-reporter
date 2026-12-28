@@ -208,7 +208,7 @@ select:hover,input[type=search]:hover,input[type=number]:hover,input[type=text]:
 .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surf2);min-width:120px}
 .imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:10px}.imgs figure{margin:0}.imgs img{width:100%;border-radius:6px;display:block;background:#111;aspect-ratio:4/3;object-fit:contain}
 figcaption{font-size:12px;color:var(--mut);margin-top:3px}
-.tamyok{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:fit-content;margin:12px 0 14px;padding:8px 14px;border-left:3px solid var(--acc);background:color-mix(in srgb,var(--acc) 7%,transparent);border-radius:8px}
+.filters .chk.sagda{margin-left:auto;white-space:nowrap}.tamyok{display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:fit-content;margin:12px 0 14px;padding:8px 14px;border-left:3px solid var(--acc);background:color-mix(in srgb,var(--acc) 7%,transparent);border-radius:8px}
 .note{background:var(--note);border-left:3px solid var(--note-b);color:var(--note-ink);padding:5px 10px;margin:6px 0;font-size:12.5px;border-radius:0 6px 6px 0}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}@media(max-width:1240px){.cols{grid-template-columns:minmax(0,1fr)}}
 dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:13px}dl.kv dt{color:var(--mut)}dl.kv dd{margin:0}
@@ -682,8 +682,8 @@ async function pano(grup,kod){const no=++_syf;$('#main').innerHTML='<p class="em
  <div class="card legend">${Object.entries(X.aksiyon).map(([k,v])=>`<div>${pill(k,SC[k])}</div><div>${esc(v)}</div>`).join('')}</div>
  ${/ ya da /.test(p.ad)||/^(Ekipman |QR bağlantısı)/.test(p.kod)?`<div class="note">${/ ya da /.test(p.ad)?'Bu kod pano listesinde birden çok panoya verilmiş; çekimler iki ayrı panoya ait olabilir.':'Kameranın okuduğu karekod pano kodu değil; büyük olasılıkla yanlış etiket okutulmuş.'} <a href="#secim/${encodeURIComponent(p.kod)}">Panoyu seç</a></div>`:''}
  ${an?'':`<div class="card empty">Bu panonun çekimleri henüz analiz edilmedi. “Rapor üret” ile analiz edilir (çekim başına birkaç saniye); sonra bulgular burada da görünür.</div>`}
- ${panoSerit(p,C)}
- ${C.map(panoKartHTML).join('')}${panoSon(p)}`;panoIzle();cpuYukle();window.scrollTo(0,0)}
+ <div id="pelle"></div>${panoSerit(p,C)}
+ ${C.map(panoKartHTML).join('')}${panoSon(p)}`;panoIzle();elleSerit('#pelle',[p.grup,p.kod]);cpuYukle();window.scrollTo(0,0)}
 const PAYRI=new Set();   // yan yana cihazları ayrı satırda gösterilen çekimler
 const panoSay=C=>{const n={};C.forEach(s=>(s.findings||[]).forEach(f=>n[f.sev]=(n[f.sev]||0)+1));return ['Acil','Öncelikli','İzle'].filter(k=>n[k]).map(k=>pill(n[k]+' '+k.toLocaleLowerCase('tr'),SC[k])).join(' ')};
 const panoEn=s=>['Acil','Öncelikli','İzle'].find(k=>(s.findings||[]).some(f=>f.sev===k));
@@ -708,7 +708,7 @@ let _pIz=null;function panoIzle(){document.documentElement.style.setProperty('--
 function panoAyir(sha){PAYRI.add(sha);const i=window._PC.findIndex(s=>s.sha===sha);if(i>=0)$('#pk'+i).outerHTML=panoKartHTML(window._PC[i],i)}
 /* işaretten sonra yalnız o çekimin kartı yenilenir: sıra ve kaydırma yeri değişmez */
 async function panoKart(sha){const no=_syf,p=window._P,X=await J('api/pano?'+qs({grup:p.grup,kod:p.kod})).catch(()=>null),i=window._PC.findIndex(s=>s.sha===sha),s=X&&X.cekimler&&X.cekimler.find(s=>s.sha===sha);if(no!==_syf||!s||i<0||!$('#pk'+i))return;
- window._PC[i]=s;const y=scrollY,t=$('#pk'+i+' .tbl.kay')?.scrollTop||0;$('#pk'+i).outerHTML=panoKartHTML(s,i);{const e=$('#pk'+i+' .tbl.kay');if(e)e.scrollTop=t}$('#psay').innerHTML=panoSay(window._PC);const c=document.querySelectorAll('.pcip button')[i];if(c)c.outerHTML=panoCip(s,i);scrollTo(0,y);panoIzle()}
+ window._PC[i]=s;const y=scrollY,t=$('#pk'+i+' .tbl.kay')?.scrollTop||0;$('#pk'+i).outerHTML=panoKartHTML(s,i);{const e=$('#pk'+i+' .tbl.kay');if(e)e.scrollTop=t}$('#psay').innerHTML=panoSay(window._PC);const c=document.querySelectorAll('.pcip button')[i];if(c)c.outerHTML=panoCip(s,i);scrollTo(0,y);panoIzle();elleSerit('#pelle',[p.grup,p.kod])}
 /* ---------------- Arama */
 let AR=[];
 function arama(){$('#main').innerHTML=`<h1>Bulgu listesi</h1><p class="lead">Satır başına bir bulgu; bir çekimde birden çok olabilir. <span class="sub" style="cursor:help" title="Hangi elemanda ne kadar ısınma var sorusu için. Örnek: Grup = Üretim 1, Eleman türü = PLC / modül, Seviye = Öncelikli veya Acil. Aynı fotoğrafın ya da panonun bulguları tek satırda toplanabilir; sonuçlardan rapor alınır.">ⓘ</span></p>
@@ -932,12 +932,12 @@ function inceleme(){$('#main').innerHTML=`<h1>Çekimler</h1><p class="lead">Sat�
  <div class="filters">${yerKutu('ig')}
  ${coklu('ih','Fotoğraf hizası',HIZAS)}
  ${coklu('iu','Uyarı',[['pano_disi','Pano dışı sıcak nokta olabilir'],['karanlık','Karanlık fotoğraf'],['Termal görüntü bulanık','Bulanık termal'],['DOĞRULANMADI','Sıcaklık doğrulanmadı'],['Kimlik','Panosu belirsiz (karekod ya da Excel kodu)'],['Fotoğraf bulanık','Bulanık fotoğraf'],['Sıcaklık çözümü şüpheli','Sıcaklık çözümü şüpheli'],['ölçüm üst sınırında','Ölçüm üst sınırında'],['bozuk sensör verisi','Bozuk ölçüm satırı düzeltildi']])}
- <label style="flex:1 1 200px;max-width:320px">Pano / dosya<input id="iq" type="search" placeholder="kod, ad ya da dosya"></label>${dahaDug('i')}</div>
+ <label style="flex:1 1 200px;max-width:320px">Pano / dosya<input id="iq" type="search" placeholder="kod, ad ya da dosya"></label>${dahaDug('i')}<label class="chk sagda" title="Aynı panonun çekimleri tek satırda; tıklayınca hepsi alt alta açılır"><input type="checkbox" id="ipg"> panoya göre grupla<span id="ipgn"></span></label></div>
  <div class="filters suz-d" id="idp" hidden><label title="Çekimin yapıldığı gün; iki uç da dahil">Çekim tarihi<span class="tar"><input type="date" id="ib" data-c="{} tarihinden" aria-label="Başlangıç tarihi"><span>–</span><input type="date" id="ic" data-c="{} tarihine kadar" aria-label="Bitiş tarihi"></span></label>
  <label title="Çekimdeki en ağır bulguya göre">Bulgu<select id="iv"><option value="">Tümü</option><option value="0">Acil bulgusu olan</option><option value="1">Öncelikli veya Acil bulgusu olan</option><option value="2">Herhangi bir bulgusu olan</option><option value="yok">Bulgusu olmayan</option></select></label>
  <label title="Bulguların tanınan elemanlara bağlanıp bağlanamadığına göre">Eleman tanıma<select id="it"><option value="">Tümü</option><option value="yok">Eleman sonucu yok (bulunamadı ya da fotoğraf hizalanamadı)</option><option value="hepsi">Bulguların hepsi elemana bağlı</option><option value="karisik">Karışık: bir kısmı bağlı, bir kısmı bağlanamadı</option><option value="hicbiri">Hiçbir bulgu elemana bağlanamadı</option></select></label>
  <label class="chk"><input type="checkbox" id="in" data-c="Açık notu var"> Açık notu var</label></div>
- <div class="suz-cl"><span id="icl"></span><button class="btn ghost sm" id="itm" hidden onclick="suzSifirla(ID,il)">${IC.kapat}Filtreleri temizle</button></div><div class="suz-s"><span class="sp"></span><div class="filters"><label class="chk" title="Aynı panonun çekimleri tek satırda; tıklayınca hepsi alt alta açılır"><input type="checkbox" id="ipg"> panoya göre grupla<span id="ipgn"></span></label></div></div><div class="tamyok" id="itam" hidden></div>${sepBarHTML()}<div id="il"></div>`;
+ <div class="suz-cl"><span id="icl"></span><button class="btn ghost sm" id="itm" hidden onclick="suzSifirla(ID,il)">${IC.kapat}Filtreleri temizle</button></div><div class="tamyok" id="itam" hidden></div>${sepBarHTML()}<div id="il"></div>`;
  ['#ig','#ih','#iu','#it','#iv','#ib','#ic','#in','#ipg'].forEach(s=>$(s).onchange=il);$('#iq').oninput=il;suzYukle('incl',ID);dahaAc('i',dahaVar('i'));il()}
 async function il(){tamYok('#itam','#ig');cipCiz(ID,'i');$('#itm').hidden=!suzVar(ID);suzKaydet('incl',ID);const no=window._ilNo=(window._ilNo||0)+1,gec=()=>no!==window._ilNo||!$('#il');let R;
  try{R=await J('api/cekimler?'+qs({yerler:$('#ig').value,hiza:$('#ih').value,uyari:$('#iu').value,tani:$('#it').value,sev:$('#iv').value,...tarAra('#ib','#ic'),not:$('#in').checked?'1':'',q:$('#iq').value}))}catch(e){if(!gec())$('#il').innerHTML=yukHata(e,'il');return}if(gec())return;KESIK.incl=R.length>=SINIR;pgBas('incl');panoSira(R);
@@ -1387,12 +1387,12 @@ async function toplu(T0){clearTimeout(window._tpT);if(!window._SYS||window._SYS.
  const mb=String(T.max_mb).replace('.',',');
  const _tpHtml=`<h1 id="tpbas">Arşiv raporu</h1><p class="lead">Arşivdeki her alan klasörü için ayrı rapor; yalnız yeni ya da değişen klasörler üretilir. <span class="sub" style="cursor:help" title="Raporlar arşivin RAPORLAR klasörüne aynı klasör yapısıyla yazılır. ${mb} MB'ı aşan PDF'ler e-postaya sığsın diye bölümlere ayrılır. Güncel olan klasörler atlanır.">ⓘ</span> ${sysCip(window._SYS)}</p>
  <div class="note ar-not"><b>Arşive yeni çekim geldiyse bir tur çalıştırın:</b> aşağıdaki <b>Hızlı tarama + tam tarama, sırayla</b> düğmesi. Ana sayfadaki özet, Bulgular ve ortak klasördeki raporlar bu turla güncellenir; arşiv güncel değilse eksik kalır. Program açılışta arşivi tarar, yeni çekim görürse üstte uyarır.</div>
- ${klasorKart(T)}<div id="tpeksik">${window._tpEkHTML||''}</div>
+ ${klasorKart(T)}<div id="tpelle">${window._elHTML||''}</div><div id="tpeksik">${window._tpEkHTML||''}</div>
  <div class="tp-ar" style="padding:10px 0 0"><button class="btn" ${T.arsiv_var?'':'disabled'} onclick="ikisiSira()" title="Önce hızlı tarama, bitince tam tarama; tüm arşiv. Tam taramada kartındaki yöntem ve cihaz kullanılır.">${IC.oynat}Hızlı tarama + tam tarama, sırayla</button><label class="sub" title="Güncel sayılan raporlar da baştan üretilir"><input type="checkbox" id="tz_ikisi" ${window._tzIkisi?'checked':''} onchange="window._tzIkisi=this.checked"> güncel olsa da yeniden üret</label>${cpuSec(T.cpu_sinir,1)}</div>${siraKart(T)}
  <div class="tp-g">${T.modlar.map(kart).join('')}</div>
  <details class="card tp-isy" ${isyAcik()?'open':''} ontoggle="try{localStorage.setItem('isy',this.open?'1':'0')}catch(e){}if(this.open)isyYukle()"><summary><b>İş yönetimi</b> ${window._isyOzet||'<span class="sub">çalışan, takılan ya da yarım kalan işler</span>'}</summary><div id="isyg">${window._isy?isyCiz(window._isy,true):'<p class="sub">Yükleniyor…</p>'}</div></details>`;
  if($('#tpbas')){yamala($('#main'),_tpHtml);if(!document.activeElement?.closest('.cpu-k'))cpuGoster(T.cpu_sinir||0)}else $('#main').innerHTML=_tpHtml;tpHizala();   // yarım bırakılan "Elle gir…" kayıtlı değere döner
- tpEksik(T);if(isyAcik()&&!window._isyT)isyYukle();
+ tpEksik(T);elleSerit('#tpelle');if(isyAcik()&&!window._isyT)isyYukle();
  if(mesgul||T.kuyruk.length||T.guncelleniyor||T.hesaplaniyor)window._tpT=setTimeout(()=>{if(tab==='toplu'&&!document.querySelector('.tp-c select:focus-within,.tp-km[open]'))toplu();else if(tab==='toplu')window._tpT=setTimeout(toplu,3000)},3000)}
 /* İş yönetimi: hiçbir şey silinmez; başka bilgisayarda gerçekten çalışan işe dokunulmaz (sunucu da yeniden denetler) */
 const isyAcik=()=>{try{return localStorage.getItem('isy')==='1'}catch(e){return false}};
@@ -1495,6 +1495,13 @@ async function toparla(mod){await tpPlan(mod,true);const p=(window._tpP||{})[mod
  if(!await dlg({baslik:'Toparla · '+TPA[mod][0],ozet:L.map(([v,t])=>[v,t]),not:'Ayrıntılı liste kartta “Toparla ne yapacak?” altında. Hiçbir dosya silinmez: kenara alınan dosyalar _eski klasörüne taşınır. Yeni çekim gelen klasörlere dokunulmaz (onlar için Güncelle).',tamam:'Toparla'}))return;
  const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});if(r.hata)return toast(r.hata,7000);
  toast(r.yapilan.length?r.yapilan.join(' · '):'Rapor listesi yenilendi',7000);delete window._tpP[mod];isIzle();setTimeout(()=>toplu(),1200)}
+/* Elle işaret kondu ya da geri alındı, raporlar henüz eski: ne değiştiğini gösterir, Toparla'ya götürür */
+async function elleSerit(id,kod){let L=[];try{L=(await J('api/toplu/elle')).cekim||[]}catch(e){}window._EL=L;const B=kod?L.filter(c=>c.grup===kod[0]&&c.pano===kod[1]):L,k=$(id);
+ const h=B.length?`<div class="tamyok"><span><b>${B.length.toLocaleString('tr')} çekimin</b> elle işareti raporlara henüz yansımadı.</span><button class="btn sm" onclick="elleIncele(${kod?1:0})">Değişiklikleri incele</button>${kod?`<button class="btn sm" onclick="go('toplu')">Arşiv raporu’na git</button>`:`<button class="btn sm pr" onclick="elleTopla()" title="Bu klasörlerin raporlarını yeniler">Toparla</button>`}</div>`:'';
+ if(!kod)window._elHTML=h;if(k&&k.innerHTML!==h)k.innerHTML=h}
+async function elleIncele(p){const L=(window._EL||[]).filter(c=>!p||c.grup===window._P.grup&&c.pano===window._P.kod),n=new Set(L.map(c=>c.birim)).size;
+ if(await dlg({baslik:'Raporlara yansımamış işaretler',metin:`${L.length} çekim, ${n} rapor klasörü. Toparla bu klasörlerin raporlarını yeniler.`,notHtml:`<div class="tbl" style="max-height:40vh"><table><tr><th>Pano</th><th>Çekim</th><th>İşaret</th></tr>${L.map(c=>`<tr><td><b>${esc(c.pano)}</b></td><td>${esc(c.dosya)}</td><td>${esc(c.ne.join(', '))}</td></tr>`).join('')}</table></div>`,tamam:p?'Arşiv raporu’na git':'Toparla',iptalYazi:'Kapat'}))p?go('toplu'):elleTopla()}
+async function elleTopla(){for(const m of Object.keys(TPA))if((window._EL||[]).some(c=>c.mod.includes(m)))await toparla(m)}
 async function uyariGizle(k){await J('api/toplu/uyari-gizle',{anahtar:k});toast('Uyarı kapatıldı; aynı durum için bir daha gösterilmez');toplu()}
 async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>b.neden!=='surum').map(b=>b.birim);if(!B.length)return;
  const x=await topluBaslat({mod,kapsam:B,zorla:false,cihaz:TPS.tam.c,ensemble:mod==='tam'&&TPS.tam.e==='1'});
