@@ -8,6 +8,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Bu güncellemeden sonra program bir kez küçük bir paket kurmak ister; hazır analizler ve raporlar geçerli kalır.
 - Toparla, süren ya da sırada bekleyen işi ikinci kez başlatmıyor; durumu şeritte yazıyor. Rapor dosyası Excel'de açık olduğu için yenilenemediyse bunu da söylüyor.
 - İşlemci ayarı tek çubuk oldu: "Maksimum işlemci kullanımı".
+- Program kısa süre meşgulken basılan düğmeler boşa gitmiyor.
 - Bir analiz dosyası o an açık olsa da arşiv taraması ve rapor üretimi durmuyor.
 - Program kaldırılırken "raporlar kalsın" denince klasörlere göre ayrı üretilmiş raporlar da kalıyor.
 

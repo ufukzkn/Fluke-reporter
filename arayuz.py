@@ -971,6 +971,7 @@ class Sunucu(ThreadingHTTPServer):
     """Kapıyı (port) tek başına tutar. Windows'ta SO_REUSEADDR aynı kapıya ikinci sunucunun bağlanmasına izin veriyordu: program
     ikinci kez açılınca iki kopya çalışıyor, iş listesini birbirinin üstüne yazıyordu (22.12.2026)."""
     allow_reuse_address = os.name != 'nt'
+    request_queue_size = 64   # varsayılan 5: program kısa süre meşgulken aynı anda gelen isteklerin bir bölümü reddediliyordu (28.12.2026)
 
     def server_bind(self):
         if os.name == 'nt':

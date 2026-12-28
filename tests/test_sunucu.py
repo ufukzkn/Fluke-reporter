@@ -250,5 +250,11 @@ class Isleyis(Taban):
         self.assertIsNone(arayuz.sunucu_ac(self.kapi, 1)); self.assertRaises(OSError, arayuz.Sunucu, ('127.0.0.1', self.kapi), None)
 
 
+class BeklemeSirasi(unittest.TestCase):
+    def test_mesgulken_istek_reddedilmez(self):   # sunucu henüz yanıt vermiyorken 40 bağlantı birden
+        import socket
+        s = arayuz.Sunucu(('127.0.0.1', 0), None); self.addCleanup(s.server_close); L = [socket.create_connection(s.server_address, timeout=3) for _ in range(40)]; self.assertEqual(len(L), 40); [c.close() for c in L]
+
+
 if __name__ == '__main__':
     unittest.main()
