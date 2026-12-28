@@ -48,7 +48,7 @@ if ((Test-Path $venvPy) -and (Uygun $venvPy)) {
 }
 
 Adim "Paketler"
-& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, onnxruntime" 2>$null
+& $venvPy -c "import PIL, openpyxl, reportlab, numpy, cv2, psutil, onnxruntime" 2>$null
 if ($LASTEXITCODE -eq 0) {
     Bilgi "Hepsi kurulu — indirme yapılmadı"
 } else {

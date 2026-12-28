@@ -4,6 +4,7 @@ openpyxl>=3.1,<4
 reportlab>=4.2,<6
 numpy>=1.26,<3
 opencv-python-headless>=4.10,<6
+psutil>=5.9,<8   # süreçler: Edge temizliği, işi durdurma, bellek
 onnxruntime>=1.20,<2   # eleman tanıma modelleri (tespit.py)
 # torch ve ultralytics gerekmez; yalnız ekran kartı desteği istenirse programdan eklenir (Rapor üret › GPU desteğini kur)
 

@@ -61,7 +61,7 @@ class Taban(ortak.Gecici):
             return gercek(cmd, *a, **k)
         t.yama(arayuz_isler.subprocess, 'Popen', type('Popen', (), {'__new__': lambda c, *a, **k: baslat(*a, **k)}))
         t.yama(arayuz_isler.cpu_sinir, 'bagla', lambda *a: None); t.yama(arayuz.os, 'startfile', lambda f: cls.cagri.append(('ac', f)), create=True); t.yama(edge_temizlik, 'bul', lambda *a: []); t.yama(iy, 'surec_dogrula', lambda *a: None)
-        for m, ad in ((arayuz, 'guncelle'), (arayuz, 'yeniden_baslat'), (arayuz, 'edge_temizle'), (arayuz, 'guncelleme_durum'), (arayuz.State, 'gunluk_gonder'), (arayuz.State, 'gpu_kur'), (arayuz_toplu, 'klasor_penceresi'), (arayuz, 'klasor_penceresi'), (arayuz_liste, 'klasor_penceresi'), (arayuz_liste, 'is2_penceresi')):
+        for m, ad in ((arayuz, 'guncelle'), (arayuz, 'yeniden_baslat'), (arayuz, 'edge_temizle'), (arayuz, 'guncelleme_durum'), (arayuz.State, 'gunluk_gonder'), (arayuz.State, 'gpu_kur'), (arayuz.State, 'torch_kaldir'), (arayuz_toplu, 'klasor_penceresi'), (arayuz, 'klasor_penceresi'), (arayuz_liste, 'klasor_penceresi'), (arayuz_liste, 'is2_penceresi')):
             t.yama(m, ad, lambda *a, ad=ad, **k: cls.cagri.append((ad, a[-1:], k)) or ({'ok': True} if 'pencere' not in ad else ''))
         cls.sunucu = ac(arayuz.make_handler(cls.s)); cls.kapi = cls.sunucu.server_address[1]; threading.Thread(target=cls.sunucu.serve_forever, kwargs={'poll_interval': .02}, daemon=True).start()
         t.addCleanup(cls.sunucu.server_close); t.addCleanup(cls.sunucu.shutdown); cls.sha = {r['yol'].rsplit('/', 1)[1][:-4]: r['sha'] for r in cls.s.idx.q('SELECT yol, sha FROM dosya')}
@@ -96,7 +96,7 @@ GET = {
     '/api/cekimler': {'*': 'sha anahtar olusma hiza supheli tmin tmax eleman notlar one yol grup alan pano ad tarih en notsay'},
     '/api/incele?sha={sha}': {'': 'an', 'an': 'W H amb tmax tmin align affine dets peaks notes'}, '/api/pano?grup=Üretim 2&kod=Ü2-90001': {'': 'pano cekimler aksiyon', 'pano': PANO, 'cekimler': 'yol dosya sha tarih analiz ad align amb tmax findings notes ekran dets', 'aksiyon': 'Acil Öncelikli İzle'},
     '/api/tgrid?sha={sha}': {'': 'w h lo hi d'}, '/api/ornek': {'': 'tur imza surer'}, '/api/notlar': {'*': ''}, '/api/raporlar': {'*': 'ad kapsam olusma cekim acil oncelikli izle pdf xlsx'},
-    '/api/edge': {'': 'kalmis kalmis_surec kalmis_mb kullanimda sekme'}, '/api/onbellek': {'': 'gb gorsel_gb'}, '/api/ayar_ozet': {'': AYAR},
+    '/api/edge': {'': 'kalmis kalmis_surec kalmis_mb kullanimda sekme'}, '/api/onbellek': {'': 'gb gorsel_gb'}, '/api/torch': {'': 'gb kaldirilabilir'}, '/api/ayar_ozet': {'': AYAR},
     '/api/toplu': {'': AYAR + ' gruplar modlar kuyruk kuyruk_hata diger_sira birimler guncelleniyor hesaplaniyor', 'modlar': 'mod ad var son_kapsam'}, '/api/isyon': {'': 'isler surecler sira gunluk ben esik eski_sn', 'esik': 'canli yanitsiz terk'},
     '/api/toplu/eksik?mod=hizli': {'': 'birimler toplam tum hesaplaniyor', 'birimler': 'birim neden cekim yeni ne'}, '/api/toplu/gunluk?mod=hizli&birim=x': {'': 'hata'}, '/api/isler': {'*': ''}, '/api/sistem': {'': 'cuda'},
 }
@@ -113,7 +113,7 @@ POST = [
     ('/api/klasor', {'rapor': 'Deneme'}, {'ok': True}), ('/api/klasor', {'rapor': '..'}, {'hata': V}), ('/api/is/duraklat', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/devam', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/kaldir', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/iptal', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/teslim', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/geri', {'is': 'x'}, {'ok': True}), ('/api/bol/ac', {'is': 'x'}, {'hata': V}),
     ('/api/analiz', {'yol': 'yok'}, {'hata': 'bilinmeyen çekim'}), ('/api/sistem/kur', {}, {'ok': True}), ('/api/sistem/denetle', {}, {'cuda': False}), ('/api/yenile', {}, {'ok': True, 't': V}), ('/api/guncelle', {}, {'ok': True}), ('/api/yeniden-baslat', {}, {'ok': True}), ('/api/edge', {}, {'ok': True}), ('/api/gunluk_gonder', {}, {'ok': True}), ('/api/olay', {'olay': 'x'}, {'ok': True}), ('/api/yavas', {'sn': 1}, {'ok': True}),
     ('/api/esik', {}, {'hata': V}), ('/api/esik/esitle', {'yon': 'al'}, {'hata': V}), ('/api/esik/kendi', {}, {'mesaj': V}), ('/api/esik/tablo', {'islem': 'kaydet', 'ad': 'T'}, {'mesaj': '“T” kaydedildi.'}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'mesaj': V}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'hata': V}),
-    ('/api/onbellek-sil', {}, {'ok': True}),
+    ('/api/onbellek-sil', {}, {'ok': True}), ('/api/torch-kaldir', {}, {'ok': True}),
 ]
 # Kendi testi olanlar (sözleşme listesinde yok)
 AYRI = {'/api/secim', '/api/not', '/api/yeniden-analiz'}
@@ -248,6 +248,31 @@ class Isleyis(Taban):
 
     def test_kapi_tek_sahipli(self):   # program iki kez açılırsa ikincisi sunucu kurmaz
         self.assertIsNone(arayuz.sunucu_ac(self.kapi, 1)); self.assertRaises(OSError, arayuz.Sunucu, ('127.0.0.1', self.kapi), None)
+
+
+class TorchKaldirma(unittest.TestCase):
+    """Ayarlar › Bakım: ekran kartı kullanıyorsa, yeni paket eksikse ya da üretim sürüyorsa PyTorch'a dokunulmaz."""
+    def test_ne_zaman_kaldirilir(self):
+        from importlib import metadata
+        import types
+        kurulu = {'torch', 'onnxruntime'}; cagri = []
+
+        def dag(ad):
+            if ad not in kurulu:
+                raise metadata.PackageNotFoundError(ad)
+            return types.SimpleNamespace(files=[types.SimpleNamespace(size=5 * 10 ** 8)])
+
+        def pip(cmd, **k):
+            cagri.append(cmd); kurulu.discard('torch'); return types.SimpleNamespace(returncode=0, stderr='')
+        s = types.SimpleNamespace(TORCH_PAKET=arayuz.State.TORCH_PAKET, sistem={'cuda': False}, _is_suruyor=lambda: suruyor, sistem_denetle=lambda: None)
+        s.torch_durum = lambda: arayuz.State.torch_durum(s); kaldir = lambda: arayuz.State.torch_kaldir(s); suruyor = False
+        with unittest.mock.patch.object(metadata, 'distribution', dag), unittest.mock.patch.object(metadata, 'version', lambda a: dag(a) and '1'), \
+                unittest.mock.patch.object(arayuz.subprocess, 'run', pip), unittest.mock.patch.object(arayuz, 'yavas_kaydet', lambda *a: None):
+            for S in ({'cuda': True}, {'denetleniyor': True}, {'cuda': False, 'hata': 'denetlenemedi'}, {'cuda': False, 'kurulum': 'calisiyor'}):
+                s.sistem = S; self.assertIn('hata', kaldir(), S)
+            s.sistem = {'cuda': False}; kurulu.discard('onnxruntime'); self.assertIn('hata', kaldir()); kurulu.add('onnxruntime')
+            suruyor = True; self.assertIn('sürüyor', kaldir()['hata']); suruyor = False; self.assertEqual(cagri, [])
+            self.assertEqual(kaldir(), {'ok': True, 'gb': .5}); self.assertIn('torch', cagri[0]); self.assertNotIn('opencv-python', cagri[0]); self.assertFalse(s.torch_durum()['kaldirilabilir'])
 
 
 class BeklemeSirasi(unittest.TestCase):
