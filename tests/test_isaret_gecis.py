@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from PIL import ImageColor
+
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
@@ -72,6 +74,16 @@ class KutununGoruntusu(unittest.TestCase):
         m = 'ekran kutusu [250, 165, 305, 225]'; d = self.ekle(m, True); self.assertEqual((d['tmax'], d['xyxy']), (90.0, [250, 165, 305, 225]))
         e = self.ekle(m, False); self.assertEqual((e['tmax'], e['ir']), (90.0, d['ir'])); self.assertGreater(e['xyxy'][0], 305)   # analiz fotoğrafa döndü: aynı yer, fotoğraf pikseliyle
         self.assertEqual(self.ekle('kutu [450, 350, 520, 420]', False)['tmax'], 90.0)
+
+
+class KutuRengi(unittest.TestCase):
+    def test_kutu_satirin_rengiyle_cizilir(self):   # satırı elemanın üstündeki sıcak nokta yazdıysa kutu da onun renginde
+        a = an(('contactor', 40.0, 600)); a.update(ekran_konum=False, lo=20, hi=90, findings=[dict(no=1, sev='Acil')], spots=[])
+        a['dets'][0].update(sev='İzle', xyxy=[600, 400, 700, 500])
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(fr, 'cache_dir', lambda s: pathlib.Path(t)), mock.patch.object(fr, 'ekran_mi', lambda *x: False):
+            for f, b in (('v.jpg', (1280, 960)), ('t.jpg', (768, 576))):
+                fr.Image.new('RGB', b).save(pathlib.Path(t) / f)
+            self.assertEqual(fr.draw_images(a, 'x')[0].getpixel((650, 401)), ImageColor.getrgb(fr.sev_color('Acil')))
 
 
 if __name__ == '__main__':

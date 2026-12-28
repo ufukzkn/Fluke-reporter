@@ -99,6 +99,11 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
 
 
 class Sozlesme(Node):
+    def test_derece_okuma_olcegi(self):   # kutular kamera ekranındaysa W=640'tır, dönüşüm yine 1280×960'a göredir (fluke_rapor.to_ir)
+        kod = """let ok=[];const bos=()=>{},rd={style:{}},st={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})},f={addEventListener:bos,querySelector:s=>s==='.st'?st:rd,parentNode:{querySelector:()=>null},getBoundingClientRect:()=>({left:0,top:0})};
+const sicaklik=(x,y)=>{ok=[x,y];return null},IX={hz:1,a:{W:640,H:480,affine:[.6,10,.6,20]}};""" + tanim('figBagla') + "\nfigBagla(f,'v');f.onmousemove({clientX:50,clientY:50});return ok.map(Math.round)"
+        self.assertEqual(self.calistir(kod), [394, 308])
+
     def test_betik_derlenir(self):
         for i, k in enumerate(re.findall(r'<script>(.*?)</script>', HTML, re.S)):
             with self.subTest(i):

@@ -998,7 +998,8 @@ async function incele(sha){if(location.hash!=='#incele/'+sha)return;   // not ka
   $('#ft').parentNode.querySelector('.cap').textContent='°C okumak için imleci gezdir';if(hz)$('#fv').parentNode.querySelector('.cap').textContent='°C okumak için imleci gezdir';palet()}).catch(()=>{if($('#ft'))$('#ft').parentNode.querySelector('.cap').textContent='sıcaklık okunamadı (IS2 dosyası bulunamadı)'})}
 /* kutular ve sıcak noktalar (vektör; büyütünce keskin kalır) */
 function ciz(){const a=IX.a,fsv=Math.round(a.W/48),fst=18;const rows=new Set(['device_row','mcb_row','rcd_row','mpcb_row','contactor_row','relay_row','fuse_row','capacitor_row']);
- const kut=(b,i,d,fs)=>`<g data-k="d${i}"><rect class="b ${d.sev||(rows.has(d.cls)?'row':'')}" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}"></rect>${GOR.no?`<text x="${b[0]+3}" y="${b[1]+fs}" font-size="${fs}">${i+1}</text>`:''}<title>#${i+1} ${esc(d.ad)}${d.tmax!=null?' · '+d.tmax+' °C':''}</title></g>`;
+ const satir={};(a.findings||[]).forEach(f=>{if(f.no)satir[f.no-1]=f.sev});   // kutunun rengi tablodaki satırın seviyesi (fluke_rapor.draw_images de böyle)
+ const kut=(b,i,d,fs)=>`<g data-k="d${i}"><rect class="b ${(d.sev==='aday'?d.sev:satir[i]||d.sev)||(rows.has(d.cls)?'row':'')}" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}"></rect>${GOR.no?`<text x="${b[0]+3}" y="${b[1]+fs}" font-size="${fs}">${i+1}</text>`:''}<title>#${i+1} ${esc(d.ad)}${d.tmax!=null?' · '+d.tmax+' °C':''}</title></g>`;
  const buyukOnce=L=>L.map(([b,h])=>[(b[2]-b[0])*(b[3]-b[1]),h]).sort((x,y)=>y[0]-x[0]).map(x=>x[1]).join('');   /* küçük kutu üstte: üzerine gelince o seçilsin */
  $('#sv').innerHTML=!GOR.kut?'':buyukOnce(a.dets.map((d,i)=>[d.xyxy,kut(d.xyxy,i,d.yaklasik?{...d,sev:'aday'}:d,fsv)]));
  const sp=GOR.tepe?a.peaks.map((p,i)=>({p,k:'p'+i,l:'P'+(i+1),c:'p'})):(a.spots||[]).map((p,i)=>({p,k:'s'+(i+1),l:'S'+(i+1),c:p.sev})).filter(x=>x.c);
