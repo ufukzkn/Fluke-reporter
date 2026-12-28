@@ -63,7 +63,7 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
                          ['&lt;a href=&quot;x&quot;&gt;&amp;&#39;', '', '0', 'c=0&d=%C3%BC+%26', 'rapor/A%2FB%20%C3%BC/rapor.pdf', '<option value="">Hepsi</option><option>&lt;x&gt;</option><option selected>y</option>', ['ç', 's', 'ş', 'z']])
 
     def test_isaret_elemanin_yerini_yazar(self):   # çekim ve pano sayfası aynı tabloyu kullanır; yer yazılmazsa işaret yeni modelde kaybolur (elle.py)
-        kod = '\n'.join(map(tanim, ('esc', 'nktUy', 'isrVar', 'satirAn', 'yerY', 'bulguTablo'))) + """
+        kod = '\n'.join(map(tanim, ('esc', 'nktUy', 'isrVar', 'satirAn', 'yerY', 'yanDerece', 'bulguTablo'))) + """
 const pill=x=>x,SC={},gerekce=x=>x,isrD=()=>'',isrSev=()=>'';
 const a={spots:[],dets:[{},{ir:[1,2,3,4]}],findings:[{sev:'Acil',eleman:'Kontaktör #2',no:2,tmax:80,aciklama:''}],elle_karar:[{karar:'seviye',no:2,ad:'Kontaktör #2',not_ad:'Kontaktör #7'}]};
 return [false,true].map(dt=>bulguTablo('s',a,[{durum:'açık',etiket:'Seviye',metin:'Kontaktör #7 (80 °C, İzle): seviye Acil'}],undefined,dt)).map(h=>[h.includes('data-m="Kontaktör #2 (80 °C, Acil) · yer [1, 2, 3, 4]"'),h.includes('✓ Seviye')])"""

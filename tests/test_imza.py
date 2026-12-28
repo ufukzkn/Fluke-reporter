@@ -226,6 +226,22 @@ class OrtakAnalizTest(ortak.Gecici):
         (d / 'yarim.json').write_text('{"surum"'); (d / 'eski.json').write_text(json.dumps({**self.AN, 'surum': 'a0'}))
         self.assertIsNone(o.oku('yarim', 'a1|M')); self.assertIsNone(o.oku('eski', 'a1|M')); o.yaz('x', 'a1|M', {'surum': 'a1'}); o.bekle(); self.assertFalse((d / 'x.json').exists())
 
+    def test_bozuk_dosya_yenilenir(self):   # ortakta yarım kalmış dosya: yeniden hesaplanan sonuç üzerine yazılır, bir dahaki bilgisayar bunu kullanır
+        o = ri.OrtakAnaliz(self.t / 'o'); d = o.klasor('a1|M'); d.mkdir(parents=True); (d / 's.json').write_text('{"surum"')
+        self.assertIsNone(o.oku('s', 'a1|M')); o.yaz('s', 'a1|M', {**self.AN, 'k': 7}); o.bekle(); self.assertEqual(ri.OrtakAnaliz(self.t / 'o').oku('s', 'a1|M')['k'], 7)
+
+    def test_yerel_ortaktan_farkliysa(self):
+        """Aynı model ve sürümle iki bilgisayar farklı sonuç bulmuşsa (ekran kartı / işlemci) ortaktaki geçerli; hepsi yakalanır, sayılar
+        yenilenir. Başka modelle yapılmış yerel sonuç eskidir: ortaktan okunur."""
+        an = {**self.AN, 'suspect': False, 'tmin': 1, 'tmax': 2, 'notes': []}; i = ri.Index(); self.addCleanup(i.db.close); o = ri.OrtakAnaliz(self.t / 'o'); k = 'a1|M'
+        S = [f'{n:02d}ab' for n in range(60)]
+        for s in S:
+            i.put_analysis(s, k, {**an, 'k': 10}, ortaga=False); o.yaz(s, k, {**an, 'k': 10 if s != S[7] else 12345})
+        i.put_analysis('eski', 'a0|M', an, ortaga=False); o.yaz('eski', k, {**an, 'k': 5}); o.bekle()
+        f = ri.OUT / '_olcum_imza.txt'; f.write_text('x'); y = ri.OrtakAnaliz(self.t / 'o'); y.hazirla(k, i)
+        self.assertEqual((i.load_analysis(S[7])['k'], i.load_analysis(S[8])['k'], f.exists()), (12345, 10, False))
+        y.onden_oku([*S, 'eski'], k, i); self.assertEqual([s for s, _ in y._onden], ['eski'])
+
     def test_yazilamazsa_kapanir(self):
         (self.t / 'dosya').write_text('x'); o = ri.OrtakAnaliz(self.t / 'dosya')   # klasör olamaz: her yazma hata
         for i in range(6):

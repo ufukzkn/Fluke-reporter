@@ -520,6 +520,7 @@ class OrtakAnaliz:
 
     def __init__(self, kok):
         self.kok = pathlib.Path(kok); self.liste = {}; self.kapali = False
+        self._bozuk = set()   # okunamayan ortak dosyalar: yeni sonuç üzerine yazılır
         self._onden = {}; self._hav = None; self._isler = []; self._klasor_var = set()
         import threading
         self._kilit = threading.Lock()
@@ -548,7 +549,8 @@ class OrtakAnaliz:
         """Yerelde olmayan ama ortakta bulunan çekimleri paralel okur (sonra oku() bellekten verir)."""
         if self.kapali:
             return
-        var = self._listele(key, idx); iste = [s for s in shas if s in var and (s, key) not in self._onden]
+        var = self._listele(key, idx); bende = idx.anahtarli(key) if idx is not None else set()
+        iste = [s for s in shas if s in var and s not in bende and (s, key) not in self._onden]
         if not iste:
             return
 
@@ -567,30 +569,40 @@ class OrtakAnaliz:
     def _listele(self, key, idx):
         if key in self.liste:
             return self.liste[key]
-        d = self.klasor(key); ad = set()
+        d = self.klasor(key); ad = {}
         try:
             if d.is_dir():
-                ad = {e.name[:-5] for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}
+                ad = {e.name[:-5]: e.stat().st_size for e in os.scandir(d) if e.name.endswith('.json') and not e.name.startswith('.')}   # Windows'ta boyut listeyle gelir, dosya başına ağ isteği yok
         except OSError as ex:
             self.kapali = True; _kayit(f'ORTAK ANALİZ okunamadı, bu süreçte kapalı: {ex}')
-        self.liste[key] = ad
+        self.liste[key] = set(ad)
         if ad and idx is not None:
             self._karsilastir(key, ad, idx)
-        return ad
+        return self.liste[key]
 
     def _karsilastir(self, key, ad, idx):
-        """Güvence: yerelde de bulunan rastgele ORNEK çekimin yerel ve ortak sonucu aynı mı. Farklıysa ortak olan geçerli."""
+        """Yerelde de bulunan çekimlerin yerel ve ortak sonucu aynı mı? Boyutu farklı olanların hepsine ve rastgele ORNEK çekime bakılır.
+        Farklıysa ortak olan geçerli: iki bilgisayar aynı çekime farklı sonuç göstermez."""
         hizli = key.endswith('|hizli'); dosya = 'analiz_hizli.json' if hizli else 'analiz.json'
-        aday = [s for s in random.sample(sorted(ad), min(len(ad), 400)) if (cache_dir(s) / dosya).exists()][:self.ORNEK]
-        fark = 0
-        for sha in aday:
+        bende = sorted(idx.anahtarli(key) & set(ad)); aday = random.sample(bende, min(len(bende), self.ORNEK)); fark = 0
+        for sha in bende:
             try:
-                yerel = json.loads((cache_dir(sha) / dosya).read_text(encoding='utf-8'))
-                ortak = json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
+                if (cache_dir(sha) / dosya).stat().st_size != ad[sha]:
+                    aday.append(sha)
+            except OSError:
+                pass
+
+        def ikisi(sha):
+            try:
+                return sha, json.loads((cache_dir(sha) / dosya).read_text(encoding='utf-8')), json.loads((self.klasor(key) / f'{sha}.json').read_text(encoding='utf-8'))
             except (OSError, ValueError):
-                continue
+                return sha, None, None
+        aday = list(dict.fromkeys(aday))
+        for sha, yerel, ortak in self._havuz().map(ikisi, aday):
             if yerel != ortak and self.gecerli(ortak, key):
                 fark += 1; idx.put_analysis(sha, key, ortak, ortaga=False)
+        if fark and not hizli:   # Bulgular ve Özet de yeni sonuca göre yeniden sayılsın (arayuz_ortak.olcum_tazele)
+            (OUT / '_olcum_imza.txt').unlink(missing_ok=True)
         if aday:
             _kayit(f'ORTAK ANALİZ karşılaştırma ({"hızlı" if hizli else "tam"}): {len(aday)} çekim, {fark} farklı'
                    + (' → yerel kopyalar ortakla değiştirildi' if fark else ''))
@@ -611,7 +623,8 @@ class OrtakAnaliz:
                 an = None
         if not self.gecerli(an, key):   # bozuk/yarım ya da başka sürüm: kullanılmaz (yerelde yeniden hesaplanır)
             if an is not None or (self.klasor(key) / f'{sha}.json').exists():
-                _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı: {sha[:12]}')
+                _kayit(f'ORTAK ANALİZ geçersiz dosya atlandı, yenisiyle değiştirilecek: {sha[:12]}')
+                self.liste[key].discard(sha); self._bozuk.add((key, sha))
             return None
         return an
 
@@ -644,7 +657,10 @@ class OrtakAnaliz:
                 self._klasor_var.add(key)
             tmp.write_text(veri, encoding='utf-8')
             try:
-                os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)
+                if (key, sha) in self._bozuk:
+                    os.replace(tmp, d / f'{sha}.json'); self._bozuk.discard((key, sha))
+                else:
+                    os.rename(tmp, d / f'{sha}.json')   # hedef varsa hata: ilk yazan kalır (başka bilgisayar önce yazdıysa)
             except (FileExistsError, PermissionError):
                 tmp.unlink(missing_ok=True)
             self._hata = 0
@@ -821,13 +837,17 @@ class Index:
         o = ortak_analiz()
         if o is None:
             return
-        o.hazirla(key, self)
-        ad = 'analiz_hizli.json' if key.endswith('|hizli') else 'analiz.json'
-        o.onden_oku([s for s in shas if not (cache_dir(s) / ad).exists()], key)
+        o.hazirla(key, self); o.onden_oku(shas, key, self)
 
     def ortak_bekle(self):
         if (o := ortak_analiz()) is not None:
             o.bekle()
+
+    def anahtarli(self, key):
+        """Bu bilgisayarda bu anahtarla (model + sürüm) sonucu olan çekimler."""
+        if key.endswith('|hizli'):
+            return {s for s, in self.db.execute('SELECT DISTINCT sha FROM dosya') if s and (cache_dir(s) / 'analiz_hizli.json').exists()}
+        return {s for s, in self.db.execute('SELECT sha FROM analiz WHERE anahtar=?', (key,)) if (cache_dir(s) / 'analiz.json').exists()}
 
     def _yerel_analiz(self, sha, key):
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz
