@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 
 import uctan_uca as u
@@ -80,7 +81,11 @@ def main():
         gunluk.close(); L = [x for x in (t / 'sunucu.txt').read_text('utf-8', 'replace').splitlines() if 'Error' in x or 'Traceback' in x]
         if L:
             print('GÜNLÜKTE HATA:', *L[:8], sep='\n  ')
-        shutil.rmtree(t, onerror=lambda f, y, _: (pathlib.Path(y).chmod(stat.S_IWRITE), f(y)))
+        for i in range(20):   # kapatılan programın açık dosyası Windows'ta birkaç saniye tutulabilir
+            try:
+                shutil.rmtree(t, onerror=lambda f, y, _: (pathlib.Path(y).chmod(stat.S_IWRITE), f(y))); break
+            except PermissionError:
+                time.sleep(1)
 
 
 if __name__ == '__main__':
