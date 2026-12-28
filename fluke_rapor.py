@@ -269,6 +269,8 @@ def siralari_ekle(tekler, siralar):
         if c not in ROW_BASE:
             continue
         parca, w, e = _bos_parcalar(b, var)
+        if not parca:   # öndeki cihazlar sırayı boydan boya kaplıyor ama arkadaki sıra açıkta: sıra bütün kalır
+            parca, w = [b], None
         for q in parca:
             if ortulen(q, var + [x[1] for x in ek]) >= .5:
                 continue

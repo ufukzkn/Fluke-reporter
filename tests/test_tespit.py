@@ -39,6 +39,7 @@ class Tespit(unittest.TestCase):
         self.assertEqual(ek('mcb_row', [75, 0, 140, 60]), [('mcb', [75, 0, 100, 60], .5)])   # tek cihazlık boşluk
         self.assertEqual(ek('device_row', [75, 0, 140, 60]), []); self.assertEqual(ek('mcb_row', [100, 0, 140, 60]), [])
         self.assertEqual(ek('mcb_row', [0, 200, 240, 260]), [('mcb_row', [0, 200, 240, 260], .5)]); self.assertEqual(ek('mcb_row', [0, 0, 240, 60], []), [('mcb_row', [0, 0, 240, 60], .5)])
+        self.assertEqual(ek('mcb_row', [0, -70, 240, 60], [('mcb', [x, 0, x + 20, 60], .9) for x in range(0, 240, 20)]), [('mcb_row', [0, -70, 240, 60], .5)])   # öndekiler boydan boya, arka sıra açıkta: kaybolmaz
 
     def test_bozuk_model_ve_paket(self):   # yarım inmiş .onnx ya da açılamayan paket: torch varsa onunla sürer, yoksa ne yapılacağını yazar
         import tempfile
