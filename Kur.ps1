@@ -60,7 +60,7 @@ if ($LASTEXITCODE -eq 0) {
 if ($LASTEXITCODE) { Bilgi "Not: pywebview yok; uygulama Edge penceresinde açılır." }
 
 Adim "Denetim"
-if (Test-Path 'models\runs\T_tam\weights\last.pt') { Bilgi "Model: T_tam hazır" } else { Write-Warning "Model dosyası yok (models\runs\T_tam\weights\last.pt): hızlı tarama çalışır, tam analiz çalışmaz." }
+if (Test-Path 'models\runs\T_tam\weights\last.onnx') { Bilgi "Model: T_tam hazır" } else { Write-Warning "Model dosyası yok (models\runs\T_tam\weights\last.onnx): hızlı tarama çalışır, tam analiz çalışmaz." }
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($edge) { Bilgi "Edge (PDF için): var" } else { Write-Warning "Microsoft Edge bulunamadı: PDF üretilemez, yalnız Excel çıkar." }
 Bilgi "Termal görüntü klasörü (ör. 2026 KAYITLARI) uygulamada Ayarlar sekmesinden seçilir."
