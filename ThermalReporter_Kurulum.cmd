@@ -16,7 +16,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager
 if errorlevel 1 (
   echo.
   echo Sihirbaz indirilemedi: internet ya da GitHub erisimi olmayabilir.
-  echo Internet baglantisini kontrol edip yeniden deneyin.
+  echo Zip icinden actiysaniz once zipe sag tiklayip "Tumunu ayikla" deyin, sonra cikan klasordeki bu dosyayi calistirin.
+  echo Degilse internet baglantisini kontrol edip yeniden deneyin.
   pause
   exit /b 1
 )

@@ -235,6 +235,7 @@ if (-not $yontem) {
     if ($LASTEXITCODE -ge 8) { Write-Host "  Kopyalama başarısız (robocopy kodu $LASTEXITCODE)." -ForegroundColor Red; exit 1 }
     $yontem = $(if ($paket) { "sürüm paketi ($paketAdi)" } elseif ($kopyaKaynagi -eq $kaynak) { 'kopya (' + $kaynak + ')' } else { 'zip (GitHub)' })
 }
+if (-not $paket) { Remove-Item (Join-Path $Hedef 'PAKET.txt') -Force -ErrorAction SilentlyContinue }   # önceden paketle kurulmuş, şimdi GitHub'dan: Güncelle yeniden çalışsın
 $surum = ''
 if ($paket) { $surum = "paket $paketAdi" }
 elseif ($git -and (Test-Path (Join-Path $Hedef '.git'))) { $surum = (git -C $Hedef log -1 --format='%h - %cd' --date=format:'%d.%m.%Y %H:%M') }
@@ -250,7 +251,8 @@ foreach ($m in $MODELLER) {
     if ($kopyaKaynagi -ne $kaynak -and (Test-Path (Join-Path $kopyaKaynagi $m))) { $k = Join-Path $kopyaKaynagi $m }   # zip ile kurulum: programla gelen modeller zip'in içindedir
     if (-not (Test-Path $k) -and (Test-Path $h)) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
     if (-not (Test-Path $k)) { if ($m -eq $MODELLER[0] -and -not (Test-Path $h)) { Uyari "Ana model bu klasörde yok: $m (tam tarama çalışmaz; hızlı tarama çalışır)." }; continue }
-    if ((Test-Path $h) -and (Get-Item $h).Length -eq (Get-Item $k).Length) { Bilgi "Hazır: $m"; $modelVar = $true; continue }
+    if ((Test-Path $h) -and (Get-Item $h).Length -eq (Get-Item $k).Length -and (Get-FileHash $h).Hash -eq (Get-FileHash $k).Hash) {   # boyutu aynı, içeriği yeni model olabilir
+        Bilgi "Hazır: $m"; $modelVar = $true; continue }
     New-Item -ItemType Directory -Force (Split-Path $h) | Out-Null
     $s = Get-Date; Copy-Item $k $h -Force
     Bilgi ("Kopyalandı: $m ({0:N1} MB, {1:N1} sn)" -f ((Get-Item $h).Length / 1MB), ((Get-Date) - $s).TotalSeconds); $modelVar = $true

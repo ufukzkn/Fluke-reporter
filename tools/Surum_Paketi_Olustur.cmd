@@ -6,8 +6,9 @@ rem  tek zip yapar: ThermalReporter-<surum>.zip
 rem  Kullanim:  Surum_Paketi_Olustur.cmd [hedef klasor]
 rem  Hedef verilmezse programin "dist" klasorune yazilir.
 rem  Zipin icinde ThermalReporter-<surum>\ThermalReporter_Kurulum.cmd
-rem  kurulumu baslatir; GitHub kullanmaz (PAKET.txt isareti). Saha verisi, ayarlar, ciktilar ve islenmemis
-rem  degisiklikler pakete girmez.
+rem  kurulumu baslatir; GitHub kullanmaz (PAKET.txt isareti). Python paketleri kurulumda internetten iner.
+rem  Yalniz programin calismasi icin gerekenler girer: cekim, etiket, test, not, ayar, cikti ve islenmemis degisiklik girmez.
+rem  Asagidaki liste tests\test_kurulum.py ile denetlenir.
 rem ================================================================
 setlocal
 cd /d "%~dp0.."
@@ -26,9 +27,13 @@ echo        surum %SURUM% - dal %DAL% - kayit %KAYIT%
 if /i not "%DAL%"=="main" echo        UYARI: kararli dal (main) degil; sahaya main'den paket yapin.
 git status --porcelain --untracked-files=no | findstr /r "." >nul && echo        UYARI: islenmemis degisiklikler var; pakete girmez (son kayit kullanilir).
 
-echo [2/3] Zip olusturuluyor (~30 MB, 5-20 sn)
+echo [2/3] Zip olusturuluyor (~45 MB, 5-20 sn)
 if not exist "%HEDEF%" mkdir "%HEDEF%" || (echo HATA: hedef klasor acilamadi: %HEDEF% & pause & exit /b 1)
-git archive --format=zip --prefix=ThermalReporter-%SURUM%/ "--add-virtual-file=ThermalReporter-%SURUM%/PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
+set LISTE=":(glob)*.py" ":(glob)*.cmd" ":(glob)*.ps1" ":(exclude)Etiketle.cmd" SURUM YENILIKLER.md README.md requirements.txt assets config models
+set LISTE=%LISTE% tools/is2_temp.py tools/temp_model.json tools/sample_report.py tools/eval_unmasked.py tools/build_dataset.py tools/build_v2.py tools/class_map.py
+set LISTE=%LISTE% tools/sistem_duzenle.py tools/surecler.py tools/Surecleri_Goster.cmd tools/Toplu_Uretimi_Durdur.cmd tools/Kalan_Edge_Kapat.cmd
+if exist "%ZIP%" del "%ZIP%"
+git archive --format=zip --prefix=ThermalReporter-%SURUM%/ "--add-virtual-file=ThermalReporter-%SURUM%/PAKET.txt:%SURUM% (%KAYIT%)" -o "%ZIP%" HEAD -- %LISTE% || (echo HATA: zip olusturulamadi. & pause & exit /b 1)
 
 echo [3/3] Denetim (aninda)
 for %%z in ("%ZIP%") do echo        %%~nxz - %%~zz bayt
