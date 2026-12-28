@@ -75,6 +75,15 @@ def yenilikler(metin, sonra=None, en_cok=None):
     return out[:en_cok] if en_cok else out
 
 
+def hakkinda():
+    """Ayarlar › Hakkında: kurulu sürüm ve bütün sürümlerin kaydı (yerel dosyadan; git ya da internet gerekmez)."""
+    try:
+        kayit = yenilikler((ROOT / 'YENILIKLER.md').read_text(encoding='utf-8'))
+    except OSError:
+        kayit = []
+    return {'numara': surum_no(), 'surumler': kayit}
+
+
 def program_surumu():
     """Bu kurulumun sürümü: git varsa son commit (kısa kimlik · tarih), yoksa kurulum bilgisinden (sihirbazın yazdığı)."""
     try:

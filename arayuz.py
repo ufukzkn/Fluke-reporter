@@ -33,7 +33,7 @@ import toplu_rapor as tr
 import webbrowser
 import zipfile
 from arayuz_esik import EsikIslemleri
-from arayuz_guncelle import guncelle, guncelleme_durum, kisayol_duzelt, kurulum_kaydi, kurulumlar, yeniden_baslat
+from arayuz_guncelle import guncelle, guncelleme_durum, hakkinda, kisayol_duzelt, kurulum_kaydi, kurulumlar, yeniden_baslat
 from arayuz_notlar import NotOrtak
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, DURUM_ONB, ETIKETLER, PALET_BG, PENCERE_HAZIR, PY, ROOT, SIRA_F, TOPLU_ONB,
     TORCH_CUDA_URL, _OLCUM_KILIT, _ag_yolu_, _fr, ayar_oku, ayar_yaz, edge_bekci, edge_temizle, elle_uygula, is_parcaciklari,
@@ -443,6 +443,8 @@ def make_handler(st):
                 return self.js({'kurulumlar': kurulumlar(st)})
             if p == '/api/guncelleme':   # ?getir=1 → git fetch
                 return self.js(guncelleme_durum(a.get('getir') == '1'))
+            if p == '/api/hakkinda':
+                return self.js(hakkinda())
             if p == '/api/durum':
                 return self.js({'t': st.t, 'durum': st.status, 'guncelleniyor': st.guncelleniyor, 'tarama': st.tarama_bilgi()})
             if p == '/api/ara':
