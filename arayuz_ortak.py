@@ -194,7 +194,7 @@ def olcum_tazele(zorla=False):
     Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
     görünümünde/PDF'te başka, Özet'te başka sayılıyordu (39 çekim). İmza değişmediyse hiçbir şey yapmaz; IS2 okunmaz."""
     import hashlib
-    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum2').hexdigest()[:16]
+    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum3').hexdigest()[:16]
     f = OUT / '_olcum_imza.txt'
     if not _OLCUM_KILIT.acquire(blocking=False):
         return None
@@ -204,7 +204,7 @@ def olcum_tazele(zorla=False):
                 return None
         except OSError:
             pass
-        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''
+        t0 = time.time(); fr = _fr(); idx = Index(); n = 0; yeni = []; E = elle.hepsi(); kok = ayar_oku().get('arsiv') or ''; isaretli = {}
         for (sha,) in idx.db.execute('SELECT sha FROM analiz').fetchall():
             try:
                 an = json.loads((cache_dir(sha) / 'analiz.json').read_text(encoding='utf-8'))
@@ -215,6 +215,9 @@ def olcum_tazele(zorla=False):
             if sha in E:
                 elle_uygula(idx, kok, an, sha, E[sha])
             fr.classify(an); yeni.append((sha, fr.measurement_rows(an))); n += 1
+            if sha in E:
+                isaretli[sha] = an
+        elle.yer_sakla(isaretli)
         with idx.db.islem():   # hesap bitince tek kısa işlem: eskiden yazma kilidi bütün hesap boyunca tutuluyor, not kaydı bekliyordu
             for sha, rows in yeni:
                 idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))

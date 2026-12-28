@@ -62,6 +62,13 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
         self.assertEqual(self.js('''esc(`<a href="x">&'`)''', 'esc(null)', 'esc(0)', "qs({a:'',b:null,c:0,d:'ü &'})", "pdfu('A/B ü')", "opts(['<x>','y'],'Hepsi','y')", "uniq(['ş','s','','z',null,'s','ç'])"),
                          ['&lt;a href=&quot;x&quot;&gt;&amp;&#39;', '', '0', 'c=0&d=%C3%BC+%26', 'rapor/A%2FB%20%C3%BC/rapor.pdf', '<option value="">Hepsi</option><option>&lt;x&gt;</option><option selected>y</option>', ['ç', 's', 'ş', 'z']])
 
+    def test_isaret_elemanin_yerini_yazar(self):   # çekim ve pano sayfası aynı tabloyu kullanır; yer yazılmazsa işaret yeni modelde kaybolur (elle.py)
+        kod = '\n'.join(map(tanim, ('esc', 'nktUy', 'isrVar', 'satirAn', 'yerY', 'bulguTablo'))) + """
+const pill=x=>x,SC={},gerekce=x=>x,isrD=()=>'',isrSev=()=>'';
+const a={spots:[],dets:[{},{ir:[1,2,3,4]}],findings:[{sev:'Acil',eleman:'Kontaktör #2',no:2,tmax:80,aciklama:''}],elle_karar:[{karar:'seviye',no:2,ad:'Kontaktör #2',not_ad:'Kontaktör #7'}]};
+return [false,true].map(dt=>bulguTablo('s',a,[{durum:'açık',etiket:'Seviye',metin:'Kontaktör #7 (80 °C, İzle): seviye Acil'}],undefined,dt)).map(h=>[h.includes('data-m="Kontaktör #2 (80 °C, Acil) · yer [1, 2, 3, 4]"'),h.includes('✓ Seviye')])"""
+        self.assertEqual(self.calistir(kod), [[True, True], [True, True]])
+
     def test_coklu_secim_sunucuyla_ayni(self):
         d = ('', 'a', 'a|b', '!a', '!a|b', '!', 'yok'); js = self.js(*[f"['a','b','c'].filter(ckUy({json.dumps(x)}))" for x in d]); db = sqlite3.connect(':memory:'); self.addCleanup(db.close); db.execute('CREATE TABLE t(k)'); db.executemany('INSERT INTO t VALUES(?)', [('a',), ('b',), ('c',)])
         for x, j in zip(d, js):
@@ -99,6 +106,11 @@ let _zum=125,m='';const toast=t=>m=t,zumBak=z=>_zum=z;return ['130','%90','9999'
 
 
 class Sozlesme(Node):
+    def test_derece_okuma_olcegi(self):   # kutular kamera ekranındaysa W=640'tır, dönüşüm yine 1280×960'a göredir (fluke_rapor.to_ir)
+        kod = """let ok=[];const bos=()=>{},rd={style:{}},st={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})},f={addEventListener:bos,querySelector:s=>s==='.st'?st:rd,parentNode:{querySelector:()=>null},getBoundingClientRect:()=>({left:0,top:0})};
+const sicaklik=(x,y)=>{ok=[x,y];return null},IX={hz:1,a:{W:640,H:480,affine:[.6,10,.6,20]}};""" + tanim('figBagla') + "\nfigBagla(f,'v');f.onmousemove({clientX:50,clientY:50});return ok.map(Math.round)"
+        self.assertEqual(self.calistir(kod), [394, 308])
+
     def test_betik_derlenir(self):
         for i, k in enumerate(re.findall(r'<script>(.*?)</script>', HTML, re.S)):
             with self.subTest(i):

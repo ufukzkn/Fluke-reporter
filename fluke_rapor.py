@@ -880,13 +880,20 @@ def ir_foto(x, y, W=1280):
     return ((cx - w / 2 + x * k) * W / 1280, (cy - 576 * k / 2 + y * k) * W / 1280)
 
 
+def foto_ir(x, y, W=1280):
+    """ir_foto'nun tersi."""
+    w, cx, cy = HIZLI_IZ; k = w / 768
+    return ((x * 1280 / W - cx + w / 2) / k, (y * 1280 / W - cy + 576 * k / 2) / k)
+
+
 def draw_images(an, sha):
     """Rapor görselleri (sade): yalnız bulgu veren elemanlar renkli ve numaralı; diğer ölçülen elemanlar ince çerçeve, yazısız.
     Termalde yalnız elemana bağlanamayan bulgu noktaları (S1 …) ve bulgu veren elemanların ince çerçevesi; değerler tabloda."""
     f, fs, _ = _fonts(); cd = cache_dir(sha)
     show_thumb = ekran_mi(an, sha)
     im = Image.open(cd / ('k.jpg' if show_thumb else 'v.jpg')).convert('RGB'); dr = ImageDraw.Draw(im, 'RGBA')
-    flagged = {k for k, d in enumerate(an['dets']) if d.get('sev')} | {sp['owner'] for sp in an['spots'] if sp.get('sev') and sp['owner'] is not None}
+    satir = {f['no'] - 1: f['sev'] for f in an['findings'] if f['no']}   # kutunun rengi tablodaki satırın seviyesi: satırı üstündeki sıcak nokta da yazmış olabilir
+    flagged = set(satir) | {k for k, d in enumerate(an['dets']) if d.get('sev')} | {sp['owner'] for sp in an['spots'] if sp.get('sev') and sp['owner'] is not None}
     if not show_thumb or an.get('ekran_konum'):   # ekran_konum: kutular kamera ekranının pikselinde
         r = im.width / an['W']
         for k, d in enumerate(an['dets']):
@@ -894,7 +901,7 @@ def draw_images(an, sha):
                 continue
             b = [v * r for v in d['xyxy']]
             if k in flagged:
-                sv = d.get('sev') or next(sp['sev'] for sp in an['spots'] if sp['owner'] == k and sp.get('sev'))
+                sv = satir.get(k) or d.get('sev') or next(sp['sev'] for sp in an['spots'] if sp['owner'] == k and sp.get('sev'))
                 col = sev_color(sv); dr.rectangle(b, outline=col, width=4)
                 tag = str(k + 1); tw = dr.textlength(tag, font=f)
                 dr.rectangle([b[0], b[1] - 24, b[0] + tw + 10, b[1]], fill=col); dr.text((b[0] + 5, b[1] - 23), tag, fill='white', font=f)

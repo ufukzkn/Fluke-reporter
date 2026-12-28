@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -17,7 +18,12 @@ import urllib.request
 import zipfile
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
-KAPI = next((int(x[7:]) for x in sys.argv if x.startswith('--kapi=')), 8795)   # iki sohbet aynı anda denerken ayrı kapı: --kapi=8793
+def _bos_kapi():   # iki sohbet aynı anda deneyince biri ötekinin sunucusuna bağlanıyordu (Windows aynı kapıyı ikisine de verir)
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
+
+
+KAPI = next((int(x[7:]) for x in sys.argv if x.startswith('--kapi=')), 0) or _bos_kapi()
 
 
 def hazirla(t, arsiv):

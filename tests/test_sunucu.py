@@ -92,7 +92,7 @@ GET = {
     '/api/ozet': {'': 'say fabrika en_sicak agac agac_pano cekim_analiz pano_analiz', 'say': 'Acil', 'fabrika': 'grup acil oncelikli izle', 'en_sicak': 'sha tmax eleman aciklama grup pano ad yol n', 'agac': 'grup alan alt acil oncelikli izle pano'},
     '/api/tam_yok': {'': 'n'}, '/api/toplu/elle': {'': 'cekim'},
     '/api/cekimler': {'*': 'sha anahtar olusma hiza supheli tmin tmax eleman notlar one yol grup alan pano ad tarih en notsay'},
-    '/api/incele?sha={sha}': {'': 'an', 'an': 'W H amb tmax tmin align affine dets peaks notes'}, '/api/pano?grup=Üretim 2&kod=Ü2-90001': {'': 'pano cekimler aksiyon', 'pano': PANO, 'cekimler': 'yol dosya sha tarih analiz ad align amb tmax findings notes ekran', 'aksiyon': 'Acil Öncelikli İzle'},
+    '/api/incele?sha={sha}': {'': 'an', 'an': 'W H amb tmax tmin align affine dets peaks notes'}, '/api/pano?grup=Üretim 2&kod=Ü2-90001': {'': 'pano cekimler aksiyon', 'pano': PANO, 'cekimler': 'yol dosya sha tarih analiz ad align amb tmax findings notes ekran dets', 'aksiyon': 'Acil Öncelikli İzle'},
     '/api/tgrid?sha={sha}': {'': 'w h lo hi d'}, '/api/ornek': {'': 'tur imza surer'}, '/api/notlar': {'*': ''}, '/api/raporlar': {'*': 'ad kapsam olusma cekim acil oncelikli izle pdf xlsx'},
     '/api/edge': {'': 'kalmis kalmis_surec kalmis_mb kullanimda sekme'}, '/api/onbellek': {'': 'gb gorsel_gb'}, '/api/ayar_ozet': {'': AYAR},
     '/api/toplu': {'': AYAR + ' gruplar modlar kuyruk kuyruk_hata diger_sira birimler guncelleniyor hesaplaniyor', 'modlar': 'mod ad var son_kapsam'}, '/api/isyon': {'': 'isler surecler sira gunluk ben esik eski_sn', 'esik': 'canli yanitsiz terk'},
