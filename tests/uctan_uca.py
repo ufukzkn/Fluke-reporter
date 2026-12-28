@@ -18,8 +18,12 @@ import urllib.request
 import zipfile
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
-with socket.socket() as _s:   # boş kapı: iki oturum aynı anda denerse biri ötekinin sunucusuna bağlanıyordu (Windows aynı kapıyı ikisine de verir)
-    _s.bind(('127.0.0.1', 0)); KAPI = _s.getsockname()[1]
+def _bos_kapi():   # iki sohbet aynı anda deneyince biri ötekinin sunucusuna bağlanıyordu (Windows aynı kapıyı ikisine de verir)
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0)); return s.getsockname()[1]
+
+
+KAPI = next((int(x[7:]) for x in sys.argv if x.startswith('--kapi=')), 0) or _bos_kapi()
 
 
 def hazirla(t, arsiv):

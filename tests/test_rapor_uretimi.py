@@ -383,7 +383,7 @@ class Tam(Uretim):
         i = ri.Index(); self.addCleanup(i.db.close); say = lambda: {r['sev'] for r in i.q('SELECT sev FROM olcum WHERE sha=? AND eleman=? AND no IS ?', (sha, ad.split(' #')[0] if f['no'] else ad, f['no']))}  # noqa: E731
         for et in elle.KAPATAN:
             self.not_ekle(i, sha, et, f'{ad} ({t} °C, Acil): x'); self.assertNotIn('Rapor güncel', self.uret()); s = self.j()['shots'][0]
-            self.assertEqual((len(s['findings']), say()), (n - 1, {'Normal'})); self.assertTrue(any('bulgu sayılmıyor (hesaplanan: Acil)' in x for x in s['notes']))
+            self.assertEqual((len(s['findings']), say()), (n - 1, {'Normal'})); iz = 'Pano dışı olduğu elle işaretlenen 1 sıcak yer sayılmadı.' if elle.KAPATAN[et] == 'pano dışı' else 'bulgu sayılmıyor (hesaplanan: Acil)'; self.assertTrue(any(iz in x for x in s['notes']), et)
         self.assertIn('Rapor güncel', self.uret())
         self.not_ekle(i, sha, elle.SEVIYE, f'{ad} ({t} °C, Acil): seviye İzle'); self.uret(); f2 = next(x for x in self.j()['shots'][0]['findings'] if x['tmax'] == t)
         self.assertEqual((f2['sev'], say()), ('İzle', {'İzle'})); self.assertIn('hesaplanan: Acil', f2['aciklama'])

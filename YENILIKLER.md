@@ -3,11 +3,17 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
-## 1.10.1 — 28.12.2026
+## 1.11.1 — 28.12.2026
 - "Yanlış alarm", "Pano dışı" ve elle verilen seviyeler, çekim yeni modelle yeniden analiz edilince de korunuyor; eleman aynı yerde bulunamazsa bulgu yeniden görünür. 1.9.0'dan beri eleman numarası değişince bir bölümü sessizce geçersiz kalıyordu.
 - Elemanları kamera ekranında bulunan çekimlerde: fotoğrafın üstünde okunan derece, "Termali fotoğrafta göster" ve eskiden çizilmiş "eksik eleman" kutuları artık doğru yeri gösteriyor. "Fotoğrafı göster" açıkken termal bindirme ve yeşil kenarlar kapanıyor.
 - Görsellerde kutunun rengi, tablodaki satırın seviyesiyle aynı. Acil yazan elemanın kutusu bazen sarı ya da turuncu çiziliyordu.
 - Git olmayan bilgisayarda kurulum ve güncelleme, tam taramanın modellerini de kuruyor.
+
+## 1.11.0 — 28.12.2026
+- Pano sayfasında panonun bütün çekimleri alt alta; yanlış alarm, pano dışı, yansıma ve seviye işaretleri artık orada da konuyor.
+- Kaydırırken üstte kalan şerit hangi panoda ve kaçıncı çekimde olduğunuzu gösterir; önceki / sonraki panoya oradan (ya da ← → ile) geçilir.
+- Çekimler listesinde “panoya göre grupla”: bir satır bir pano, tıklayınca çekimleri alt alta açılır. Bulgu listesinde de panoya göre gruplanınca satır panoyu açar.
+- Pano dışı işaretlediğiniz sıcak yer bulgu aramalarında çıkmaz; PDF’te tek tek yazılmaz, kaç yerin sayılmadığı kısa bir satırda kalır.
 
 ## 1.10.0 — 28.12.2026
 - Ayarlar'a "Hakkında" bölümü eklendi. "Sürüm kaydı"na tıklayınca bütün sürümlerde nelerin değiştiği okunuyor; internet gerekmiyor.

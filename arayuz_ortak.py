@@ -41,7 +41,8 @@ PY = sys.executable
 
 
 # olcum'da elemana bağlanamayan sıcak nokta (eleman metni: "S1 · eleman tanınamadı" vb.)
-PANO_DISI = "(o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%')"   # bulgu notunda pano dışı olabileceği yazan noktalar
+ELLE_DISI = "o.aciklama LIKE 'elle işaretlendi: pano dışı%'"   # elle pano dışı işaretlenen bulgu (elle.karar_yazi)
+PANO_DISI = "((o.eleman LIKE '%eleman alanı dışında' OR o.aciklama LIKE '%pano dışı%') AND NOT " + ELLE_DISI + ')'   # bulgu notunda pano dışı olabileceği yazan noktalar
 
 
 def not_basi(bas, tablo='a'):
