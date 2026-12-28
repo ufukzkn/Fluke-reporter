@@ -715,6 +715,9 @@ def findings(a):
         for f in out:
             if f['sev'] == 'Acil' and 'elle verildi' not in f['aciklama']:
                 f['sev'] = 'Öncelikli'; f['aciklama'] += ' · sıcaklık doğrulanmadı (kalibrasyon dışı)'
+    if a.get('hiza_yaklasik') or hiza_supheli(a):   # bulgu listesinde ve Excel'de çekimin notu görünmez, uyarı satırda da dursun
+        for f in out:
+            f['aciklama'] += ' · ' + YER_NOT
     return sorted(out, key=lambda f: (SEV_ORDER[f['sev']], -f['tmax']))
 
 
@@ -752,7 +755,7 @@ def satir_topla(a, F):
                     notlar.setdefault(p, []).append(f"#{x['no']}")
             out.append({**f, 'eleman': f"{D[f['no'] - 1]['ad']} " + ', '.join(f"#{x['no']}" for x in g), 'nolar': [x['no'] for x in g],
                         'tmin': min(x['tmax'] for x in g), 'aciklama': ' · '.join([f"yan yana {len(g)} cihaz, en sıcağı #{f['no']}: {f['aciklama'].split(' · ')[0]}",
-                                                                                  *(f"{', '.join(k)}: {p}" for p, k in notlar.items())])})
+                                                                                  *(p if p == YER_NOT else f"{', '.join(k)}: {p}" for p, k in notlar.items())])})
         elif id(f) not in gizli:
             out.append(f)
     return out
@@ -803,10 +806,24 @@ EKRAN_NOT = ('Yaklaşık konum: fotoğraf termal kareye oturmadı; elemanlar kam
              'gösteriliyor. Eleman sıcaklıkları yaklaşık, görselden kontrol edin.')
 
 
+YER_NOT = 'yeri kesin değil'
+SUPHELI_NOT = 'Hizalama şüpheli: fotoğraf termal kareye oturtuldu ama kamera ekranı bunu iyi doğrulamıyor; eleman eşleşmesini görselden kontrol edin.'
+
+
+def hiza_supheli(an):
+    """Kabul edilmiş ama kanıtı zayıf hizalama: kamera ekranı benzerliği düşük ve en iyi yer ikinciye yakın. 28.12.2026 göz denetimi
+    (1.146 hizalı çekim, 34'ü yanlış): 37 çekimi işaretledi, 14'i gerçekten yanlıştı. Yalnız uyarı içindir, seviye değiştirmez."""
+    if an.get('align') != 'kabul' or an.get('hiza_yaklasik') or an.get('hiza_fark') is None or an.get('hiza_skor') is None:
+        return False
+    return (an.get('onizleme_benzerlik') or 0) < .25 and an['hiza_skor'] - (an.get('hiza_ikinci') or 0) < .05
+
+
 def foto_notu(an, sha=None):
     """Görünür fotoğraf bulanıksa analiz notuna ekler (yerinde). Netlik eski önbellek kayıtlarında yoksa önbellekteki
     fotoğraftan (v.jpg, 880 px) hesaplanır: orijinalden %5 içinde aynı. Hızlı taramada (hizalama yok) eklenmez."""
     an['notes'] = _ri.bozuk_yenile(an['notes'])
+    if hiza_supheli(an) and not any(n.startswith('Hizalama şüpheli') for n in an['notes']):
+        an['notes'].append(SUPHELI_NOT)
     if an.get('align') == 'atlandi' or an.get('ekran_konum'):   # elemanlar fotoğraftan alınmadı
         return an
     if an.get('netlik') is None and sha:

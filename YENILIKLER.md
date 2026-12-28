@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.9.1 — 28.12.2026
+- Fotoğrafın termal görüntüye doğru oturduğundan emin olunamayan çekimlerde "hizalama şüpheli" uyarısı çıkıyor. Bu çekimlerin ve konumu yaklaşık olanların bulgularında "yeri kesin değil" yazıyor; Excel'de de görünüyor. Seviyeler değişmiyor.
+- Kameranın hep aynı yerde yanlış ölçen tek noktası artık yanlış uyarı üretmiyor. Yalnız o nokta, yalnız bütün komşularından 3 °C'den fazla sıcaksa düzeltiliyor.
+- Bütün çekimler bir kez yeniden analiz edilir.
+
 ## 1.9.0 — 28.12.2026
 - Cihazları tanıyan model yenilendi: yan yana duran cihazları artık tek tek buluyor. Test fotoğraflarında 100 cihazdan 94'ünü görüyor, önceki 85'ini görüyordu.
 - Tek tek seçilemeyecek kadar sıkışık sıraları ikinci, küçük bir model arıyor ve sırada yaklaşık kaç cihaz olduğunu yazıyor. Ayarlar › Üretim'den kapatılabilir.

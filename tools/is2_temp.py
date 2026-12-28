@@ -85,6 +85,22 @@ def bozuk_onar(px):
     return px, int(len(bad))
 
 
+BOZUK_PIKSEL, PIKSEL_FARK = (248, 247), 3.0   # 28.12.2026, 2.473 çekim: bu tek piksel 148 çekimde komşularından 3–18 °C sıcak; başka 300 pikselde 741.900 ölçümün en büyüğü 2,2 °C
+
+
+def piksel_onar(T):
+    """Kameranın bilinen bozuk pikselini, yalnız 8 komşusunun en sıcağını da PIKSEL_FARK'tan çok aştığında komşularının ortancasıyla
+    değiştirir (yerinde). Gerçek sıcak nokta komşularını da ısıtır, bu sınıra ulaşmaz. Döner: silinen değer (°C) ya da None."""
+    r, c = BOZUK_PIKSEL
+    if T.shape != (288, 384):
+        return None
+    k = np.delete(T[r - 1:r + 2, c - 1:c + 2].ravel(), 4); eski = float(T[r, c])
+    if eski - k.max() <= PIKSEL_FARK:
+        return None
+    T[r, c] = np.median(k)
+    return round(eski, 1)
+
+
 def temperature(path, full=True):
     """°C sıcaklık matrisi döndürür: (T, bilgi). full=True → IR kare boyutu (768×576, en yakın komşu ile 2×).
 
@@ -102,9 +118,10 @@ def temperature(path, full=True):
     w = _MODEL
     idx = w[0] * px + w[1] * s + w[2] * u + w[3] * px * s + w[4]
     T = np.interp(idx, np.arange(len(lut)), lut) / 10.0
+    piksel = piksel_onar(T)
     info = {'s': s, 'u': u, 'extrapolated': not (S_RANGE[0] - 0.1 <= s <= S_RANGE[1] + 0.1),
             'emissivity': f1.get(1, 0) / 100, 'bg_C': f1.get(4), 'sensor_shape': px.shape,
-            'saturated': bool((idx <= 1094).any() or (idx >= 9403).any()), 'bozuk_satir': bozuk}
+            'saturated': bool((idx <= 1094).any() or (idx >= 9403).any()), 'bozuk_satir': bozuk, 'bozuk_piksel': piksel}
     if full:
         T = np.repeat(np.repeat(T, 2, axis=0), 2, axis=1)
     return T, info
