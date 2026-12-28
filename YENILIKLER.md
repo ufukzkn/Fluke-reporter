@@ -6,6 +6,8 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 ## 1.18.0 — 28.12.2026
 - Ayarlar › Bakım ve teşhis'e "PyTorch'u kaldır" eklendi: eski sürümlerden kalan, artık kullanılmayan paketi siler ve yer açar. Yalnız gereksizse görünür.
 - Yeni bilgisayara kurulumda eksik kalan bir paket (psutil) eklendi; eksikken kalan Edge'ler kapatılamıyor, toplu iş durdurulamıyordu.
+- Üretim sürerken raporu çoktan bitmiş bir klasöre işaret konursa Toparla onu artık sıraya ekliyor; "zaten yenileniyor" deyip atlıyordu.
+- Tanıma paketi açılamazsa ya da model dosyası bozuksa program ne yapılacağını yazıyor; ekran kartı paketi bozuksa işlemciyle sürüyor.
 - GitHub kapalıyken ya da zip ile kurulunca Ayarlar › Program "final sürüm" olduğunu ve yeni sürümün nasıl kurulacağını yazıyor.
 - tools\Pano_Disi_Isaretle.cmd: tek tek bakılmış 10 çekimde panonun arkasındaki fırın ve boru gibi 37 sıcak noktayı ortak notlara "pano dışı" diye ekler. Notlar'dan geri alınır.
 

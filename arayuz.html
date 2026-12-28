@@ -1503,9 +1503,9 @@ function tpPlanAyrinti(mod,x){const li=a=>a.map(t=>`<li>${t}</li>`).join('');con
  B.push('<span class="sub">Her seferinde rapor listesi (Dizin.html) de yenilenir. Yeni çekim gelen klasörlere dokunulmaz; onlar için Güncelle.</span>');
  let ac=false;try{ac=localStorage.getItem('tp_toparla')==='1'}catch(e){}
  return `<details class="tp-gd" style="flex-basis:100%" ${ac?'open':''} ontoggle="try{localStorage.setItem('tp_toparla',this.open?'1':'0')}catch(e){}"><summary class="sub">Toparla ne yapacak?</summary><div class="sub" style="line-height:1.5">${B.map(b=>`<div style="margin:6px 0">${b}</div>`).join('')}</div></details>`}
-async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._tpPY=window._tpPY||{};if(!zorla&&P[mod]&&Date.now()-P[mod].t<15000)return tpPlanCiz(mod);
+async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._tpPY=window._tpPY||{};const c=!!((window._T&&window._T.modlar)||[]).find(m=>m.mod===mod&&m.calisiyor);if(!zorla&&P[mod]&&P[mod].c===c&&Date.now()-P[mod].t<15000)return tpPlanCiz(mod);   /* iş başladı ya da bitti: eski plan gösterilmez */
  if(Y[mod]){if(!zorla)return P[mod]&&tpPlanCiz(mod);await Y[mod]}   // yanıt gelmeden yenisi gönderilmez (ağda istekler üst üste birikiyordu)
- const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),x};tpPlanCiz(mod)}
+ const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),c,x};tpPlanCiz(mod)}
 const tpSuren=x=>x.suren&&x.suren.length?`<span class="cip" title="${esc(x.suren.map(b=>b.birim).join('\n'))}">${x.suren.some(b=>b.durum==='calisiyor')?'Toparlanıyor':'Toparlama sırada'}: ${x.suren.length} klasör</span>`:'';
 function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
  const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x);

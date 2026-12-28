@@ -248,7 +248,13 @@ class TopluUretim:
                 L.insert(0, ('calisiyor', self._son_kapsam(mod)['son_kapsam']))
             except (OSError, ValueError, LookupError):   # kapsamı bilinmiyor: hiçbir klasör "işte" sayılmaz
                 pass
-        return lambda b: next((d for d, K in L if not K or any(b == k or b.startswith(k + '/') for k in K)), '')
+        bitti = set()   # bu çalıştırmada raporu yazılmış klasörler: sonradan konan işareti o iş artık göremez, yeniden sıraya girmeli
+        if L and L[0][0] == 'calisiyor':
+            try:
+                bitti = {tr.birim_of(x) for x in tr.dizin_oku(self.cikti_kok() / self.TOPLU[mod]) if x.get('zaman', 0) >= self.toplu_t0.get(mod, float('inf'))}
+            except OSError:
+                pass
+        return lambda b: next((d for d, K in L if (not K or any(b == k or b.startswith(k + '/') for k in K)) and not (d == 'calisiyor' and b in bitti)), '')
 
     def elle_bekleyen(self):
         """Elle işareti değişip raporu henüz yenilenmemiş klasörler (Toparla yeniler). Klasörleri taramaz, yalnız rapor listesini
@@ -380,7 +386,7 @@ class TopluUretim:
         dizin = (tr.sis(hedef) / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
                                                        or (hedef / 'Dizin.html').stat().st_mtime < (tr.sis(hedef) / '_dizin.json').stat().st_mtime)
         return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'suren': suren, 'artik': artik,
-                'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor'))}
+                'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor') or ((p := self.toplu_p.get(mod)) and p.poll() is None))}   # yeni başlayan iş son bilinen durumda henüz yok
 
     def toparla(self, mod, cihaz='oto', ensemble=False):
         import is_yonetimi
@@ -562,11 +568,18 @@ class TopluUretim:
         if getattr(self, '_paket_tamam', False):
             return None
         r = subprocess.run([PY, '-X', 'utf8', '-c',
-                            'import importlib.util as u;print(",".join(m for m in ("PIL","openpyxl","reportlab","numpy","cv2","psutil","onnxruntime") if u.find_spec(m) is None and not (m=="onnxruntime" and u.find_spec("torch") and u.find_spec("ultralytics"))))'],
+                            'import importlib.util as u;t=u.find_spec("torch") and u.find_spec("ultralytics")\n'
+                            'E=[m for m in ("PIL","openpyxl","reportlab","numpy","cv2","psutil","onnxruntime") if u.find_spec(m) is None and not (m=="onnxruntime" and t)]\n'
+                            'if not t and "onnxruntime" not in E:\n'
+                            ' try: import onnxruntime\n'
+                            ' except Exception: E=["VC"]\n'
+                            'print(",".join(E))'],
                            capture_output=True, text=True, encoding='utf-8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         eksik = (r.stdout or '').strip()
         if r.returncode == 0 and not eksik:
             self._paket_tamam = True; return None
+        if eksik == 'VC':   # paket kurulu ama Windows'un Visual C++ dosyaları yok
+            return 'Tanıma paketi (onnxruntime) açılamıyor. Microsoft Visual C++ 2015-2022 (x64) paketini kurun (https://aka.ms/vs/17/release/vc_redist.x64.exe), sonra programı yeniden başlatın.'
         return (f'Eksik Python paketi: {eksik}. ' if eksik else 'Paket denetimi yapılamadı. ') + \
             'Uygulamayı kapatıp program klasöründeki Kur.cmd\'yi çalıştırın (eksikleri kurar), sonra Temiz_Baslat.cmd.'
 

@@ -32,6 +32,19 @@ class Tespit(unittest.TestCase):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-c', kod], cwd=KOK, capture_output=True, text=True, encoding='utf-8'); self.assertEqual(r.returncode, 0, r.stderr[-800:])
         c = json.loads(r.stdout.strip().splitlines()[-1]); self.assertEqual(c[:2], [['cpu', 'CPU'], True]); self.assertIsInstance(c[2], list); self.assertIsInstance(c[4], int)
 
+    def test_bozuk_model_ve_paket(self):   # yarım inmiş .onnx ya da açılamayan paket: torch varsa onunla sürer, yoksa ne yapılacağını yazar
+        import tempfile
+        from unittest import mock
+        import fluke_rapor as F
+        with tempfile.TemporaryDirectory() as t, mock.patch('builtins.print'):
+            y = pathlib.Path(t) / 'm.pt'; y.with_suffix('.onnx').write_bytes(b'yarim')
+            with mock.patch.dict(sys.modules, {'ultralytics': None}), self.assertRaisesRegex(RuntimeError, 'Kur.cmd'):
+                F.model_ac(y, 'cpu')
+            with mock.patch.dict(sys.modules, {'ultralytics': mock.Mock(YOLO=lambda p: 'torch:' + pathlib.Path(p).name)}):
+                self.assertEqual(F.model_ac(y, 'cpu'), 'torch:m.pt')
+            with mock.patch('importlib.metadata.version', lambda ad: '2.0+cu1'), mock.patch('importlib.util.find_spec', lambda ad: 1), mock.patch.dict(sys.modules, {'torch': None}):
+                self.assertEqual(F.cihaz_sec('oto'), ('cpu', 'CPU'))
+
     def test_onnx_dosyalari_imzada(self):   # .onnx değişince analizler yenilenir; hepsi pakette
         for m in (ri.ANA_MODEL, ri.SIRA_MODELI, ri.EKRAN_MODELI):
             y = tespit.onnx_yolu(ri.model_yolu(m)); self.assertTrue((KOK / y).exists(), y); self.assertIn(y.as_posix(), [pathlib.Path(x).as_posix() for x in ri.MODEL_DOSYALARI])

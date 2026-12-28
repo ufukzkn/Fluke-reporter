@@ -178,6 +178,12 @@ class Toplu(Ekran):
         s._eks = {}; (self.h / A / 'r.pdf').unlink(); s.toparla('hizli'); self.assertEqual([k['kapsam'] for k in s.kuyruk], [[A]]); s.toparla('hizli'); self.assertEqual(len(s.kuyruk), 1)   # başka klasör sıraya girer, bir kez
         self.assertEqual({x['birim']: x['durum'] for x in s.toparla_plan('hizli')['suren']}, {A: 'sirada', B: 'calisiyor'})
 
+    def test_toparla_bitmis_klasoru_siraya_ekler(self):   # iş sürerken klasör bitti, sonra işaret kondu: "zaten yenileniyor" denip atlanıyordu (1.17.0)
+        s = self.s; self.dizin(self.kayit(A), self.kayit(B)); s.toplu_baslat('hizli', [], False, 'oto'); (self.h / A / 'r.pdf').unlink(); s._eks = {}
+        self.assertEqual({x['birim']: x['durum'] for x in s.toparla_plan('hizli')['suren']}, {A: 'calisiyor'})   # sırası gelmedi
+        self.dizin(self.kayit(A), self.kayit(B)); (self.h / A / 'r.pdf').unlink(); p = s.toparla_plan('hizli'); self.assertEqual((p['suren'], [x['birim'] for x in p['yeniden']], p['calisiyor']), ([], [A], True))
+        s.toparla('hizli'); self.assertEqual([k['kapsam'] for k in s.kuyruk], [[A]]); self.assertEqual(len(self.p), 1)
+
     def test_toparla_oteki_arsivin_raporunu_tasimaz(self):   # ortak rapor klasörü iki arşivle
         self.dizin(self.kayit(A), self.kayit(B)); eskit(yaz(self.h / A / 'oteki - Part 1.pdf'), yaz(self.h / A / 'artik - Part 1.pdf')); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki - Part 1'})
         self.assertEqual(self.s.toparla_plan('hizli')['artik'], [f'{A}/artik - Part 1.pdf'])
