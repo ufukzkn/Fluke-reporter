@@ -24,7 +24,7 @@ def main():
         import openvino  # noqa: F401
         print('  zaten kurulu')
     except ImportError:
-        if subprocess.call([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-deps', arayuz.INTEL_PAKET]):
+        if subprocess.call([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-deps', arayuz.State.INTEL_PAKET]):
             sys.exit('  Paket kurulamadı (internet ya da şirket ağı engeli olabilir). Program etkilenmez.')
     import tespit
     kart = tespit.intel_kart()

@@ -9,6 +9,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Çizdiğiniz kutuya seviye de verebilirsiniz (Acil, Öncelikli, İzle).
 - Pano listesi Excel'lerinin klasörü Ayarlar'dan, Pano listesi ve IS2 klasörle sayfalarından seçilebilir. Klasör ve dosya adındaki boşluk, büyük/küçük harf farkı sorun çıkarmaz.
 - Fotoğrafı oturmayan çekimlerde kablo ya da baraya "Sürücü" denmesi azaltıldı. Yalnız bu çekimler yeniden analiz edilir.
+- Intel hız ölçümü (tools\OpenVINO_Olc.cmd) paket kurulu olmayan bilgisayarda hata verip duruyordu; düzeldi.
 - Vazgeç, temizle ve sil düğmeleri kırmızı; Eşikler'deki Düzenle düğmesinin simgesi kalem.
 
 ## 1.22.0 — 29.12.2026
