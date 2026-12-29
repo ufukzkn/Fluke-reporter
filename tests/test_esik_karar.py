@@ -137,6 +137,11 @@ class Bulgular(Tablolu):
             an, B = self.b(dets, [p]); self.assertEqual([x[:3] for x in B], [('Acil', ad, None)]); self.assertEqual(fr.measurement_rows(an)[-1][1:3], ('_nokta', ad))
         self.assertEqual(self.b([], [nokta(9, 9, 95)], align='belirsiz')[1][0][1], 'S1 · hizalama yok')
 
+    def test_sira_yazisi(self):   # "sırada" yinelenmez; sayı bilinmiyorsa yalnız nokta sayısı, tek noktada hiçbiri
+        for adet, n, son in ((3, 2, ' · yaklaşık 3 cihaz, 2 sıcak nokta'), (3, 1, ' · yaklaşık 3 cihaz'), (None, 2, ' · 2 sıcak nokta'), (None, 1, '')):
+            e = eleman('mcb_row', [0, 0, 700, 300]); e.update({'adet': adet} if adet else {})
+            t = self.b([e], [nokta(150 + 300 * i, 150, 80, sira=0) for i in range(n)])[0]['findings'][0]['aciklama']; self.assertNotIn('sırada', t); self.assertTrue(t.endswith(son) and t.count(' · ') == bool(son), t)
+
     def test_sira_temel_turun_esigiyle(self):   # MCB sınırı 55 (ortam farkıyla Öncelikli), genel sınır 60
         self.assertEqual(self.b([eleman('mcb_row', [0, 0, 300, 300])], [nokta(150, 150, 56, sira=0)])[1][0][0], 'Öncelikli')
         self.assertEqual(self.b([], [nokta(150, 150, 56)])[1], [])

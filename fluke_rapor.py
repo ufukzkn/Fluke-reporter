@@ -791,10 +791,8 @@ def findings(a):
                 seen.add(('s', sp['sira']))
                 rd = a['dets'][sp['sira']]; elem = f"S{i} · {rd['ad']} #{sp['sira'] + 1} içinde"
                 n = sum(1 for o in a['spots'] if o.get('sira') == sp['sira'] and o['owner'] is None and o['sev'])
-                if n > 1:
-                    txt += f' · sırada {n} sıcak nokta'
-                if rd.get('adet'):
-                    txt += f" · sırada yaklaşık {rd['adet']} cihaz"
+                if ek := ', '.join(([f"yaklaşık {rd['adet']} cihaz"] if rd.get('adet') else []) + ([f'{n} sıcak nokta'] if n > 1 else [])):
+                    txt += ' · ' + ek   # sıra olduğu eleman adında yazıyor ("Röle sırası #17 içinde"), burada yinelenmez
             elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
@@ -976,6 +974,16 @@ def foto_notu(an, sha=None):
         an['notes'] = [x for x in an['notes'] if x not in (BULANIK_NOT, BULANIK_NOT_KABUL)]
         an['notes'].insert(eski[0] if eski else len(an['notes']), metin)
     return an
+
+
+def ekran_notu(an, notlar):
+    """Fotoğraf yerine kamera ekranı gösterilen çekimin notları: başa nedeni tek kısa cümleyle yazılır, aynı şeyi uzun anlatan notlar çıkar
+    ("yaklaşık konum" / "hizalama yok" başlıkta zaten yazar). Yalnız sıcaklığı şüpheli olduğu için ekran gösterilende kendi notu yeter."""
+    if not an.get('ekran_konum') and an['align'] not in ('uyumsuz', 'belirsiz'):
+        return notlar
+    neden = 'bulanık' if (an.get('netlik') or 1) < FOTO_BULANIK else 'ısı görüntüsüyle eşleşmiyor'
+    kalan = [n for n in notlar if n not in (EKRAN_NOT, BULANIK_NOT) and not n.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal'))]
+    return [f'Fotoğraf {neden}; bu yüzden kameranın kendi ekran görüntüsü kullanıldı.'] + kalan
 
 
 def kamera_doymus(an, sha):
@@ -1645,6 +1653,8 @@ def build(out, items, meta, idx):
         if an['align'] != 'atlandi':   # hızlı tarama arama indeksindeki tam ölçümlerin yerini almaz
             idx.put_measurements(row['sha'], measurement_rows(an))
         shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran
+        if ekran:
+            shots[-1]['notes'] = ekran_notu(an, shots[-1]['notes'])
     dates = sorted(s['date'] for s in shots if s['date'])
     meta['tarih_araligi'] = f'Çekimler {dates[0][:10]} – {dates[-1][:10]}' if dates else ''
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
