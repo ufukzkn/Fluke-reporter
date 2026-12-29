@@ -14,6 +14,7 @@ Kullanım: Arayuz.cmd  ya da  .venv-ml/Scripts/python.exe -X utf8 arayuz.py [--a
 """
 import arayuz_ortak   # önce: git yolu, konsolsuz alt süreçler ve modül yolu burada kurulur
 import argparse
+import contextlib
 import cpu_sinir
 import elle
 import io
@@ -308,7 +309,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             self.refresh_arka()
         threading.Thread(target=calis, daemon=True).start()
 
-    # -- sistem: GPU denetimi ve (istenirse) CUDA'lı torch kurulumu
+    # -- sistem: ekran kartı denetimi ve (istenirse) destek paketinin kurulumu
     def sistem_denetle(self):
         kod = ('import importlib.util as u,json,sys;u.find_spec("torch") or sys.exit(print("{}"));import torch;c=torch.cuda.is_available();print(json.dumps({"torch":torch.__version__,"cuda":c,'
                '"cuda_surum":torch.version.cuda,"gpu":torch.cuda.get_device_name(0) if c else None}))')
@@ -324,10 +325,31 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
             d['nvidia'] = r.stdout.strip().splitlines()[0] if r.returncode == 0 and r.stdout.strip() else None
         except Exception:  # noqa: BLE001
             pass
-        d['kurulum'] = self.sistem.get('kurulum') if hasattr(self, 'sistem') else None
+        d.update(self.intel_denetle()); d['kurulum'] = self.sistem.get('kurulum') if hasattr(self, 'sistem') else None
         self.sistem = d
 
-    def gpu_kur(self):
+    INTEL_PAKET = 'openvino==2026.5.1'   # sonuçları denetlenen sürüm; --no-deps: yanında gelen kullanım istatistiği paketi kurulmaz (numpy zaten var)
+
+    @staticmethod
+    def intel_denetle():
+        """intel: bilgisayardaki Intel ekran kartının adı (Windows sürücü kaydından); intel_hazir: destek paketi kurulu ve kart çalışıyorsa adı."""
+        import importlib.util
+        import winreg
+        d = {'intel': None, 'intel_hazir': None}; k = r'SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+        for i in range(8):
+            with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, f'{k}\\{i:04d}') as h:
+                ad = str(winreg.QueryValueEx(h, 'DriverDesc')[0])
+                if 'intel' in ad.lower():
+                    d['intel'] = ad.replace('(R)', '').replace('(TM)', ''); break
+        importlib.invalidate_caches()
+        if d['intel'] and importlib.util.find_spec('openvino'):
+            with contextlib.suppress(Exception):
+                r = subprocess.run([PY, '-X', 'utf8', '-c', 'import tespit;print((tespit.intel_kart() or ("",""))[1])'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8',
+                                   timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                d['intel_hazir'] = d['intel'] if r.returncode == 0 and r.stdout.strip() else None
+        return d
+
+    def gpu_kur(self, tur='nvidia'):
         if self.sistem.get('kurulum') == 'calisiyor':
             return
         log = OUT / '_gpu_kurulum.log'
@@ -335,13 +357,14 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
 
         def isle():
             with open(log, 'w', encoding='utf-8') as f:
-                for paket in (['--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL], ['ultralytics>=8.3,<9']):   # ayrı ayrı: birlikte istenirse pip ekran kartsız torch'u seçebilir
+                for paket in ([['--no-deps', self.INTEL_PAKET]] if tur == 'intel' else [['--upgrade', 'torch', 'torchvision', '--index-url', TORCH_CUDA_URL], ['ultralytics>=8.3,<9']]):   # ayrı ayrı: birlikte istenirse pip ekran kartsız torch'u seçebilir
                     r = subprocess.run([PY, '-m', 'pip', 'install', *paket], stdout=f, stderr=subprocess.STDOUT, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
                     if r.returncode:
                         break
-            self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
-            if self.sistem.get('cuda'):   # kuran kullanmak istiyor
-                ayar_yaz(ekran_karti=True)
+            self.sistem_denetle(); hazir = self.sistem.get('intel_hazir' if tur == 'intel' else 'cuda')
+            self.sistem['kurulum'] = 'bitti' if r.returncode == 0 and hazir else 'hata'
+            if hazir:   # kuran kullanmak istiyor
+                ayar_yaz(ekran_karti='intel' if tur == 'intel' else True)
         threading.Thread(target=isle, daemon=True).start()
 
     TORCH_PAKET = ('torch', 'torchvision', 'ultralytics', 'ultralytics-thop', 'polars', 'polars-runtime-32')   # 1.17.0'dan önce kurulanlar; opencv-python kalır (cv2'yi headless ile paylaşır)
@@ -703,7 +726,7 @@ def make_handler(st):
                 if 'eski_model' in body:   # önceki ana model (varsayılan: kapalı)
                     ayar_yaz(eski_model=bool(body['eski_model'])); st._temiz = False; return self.js({'ok': True})
                 if 'ekran_karti' in body:   # tanıma ekran kartında (varsayılan: kapalı, işlemci)
-                    ayar_yaz(ekran_karti=bool(body['ekran_karti'])); return self.js({'ok': True})
+                    ayar_yaz(ekran_karti='intel' if body['ekran_karti'] == 'intel' else bool(body['ekran_karti'])); return self.js({'ok': True})
                 if 'sira_modeli' in body:   # sıkışık sıraları arayan küçük model (varsayılan: açık)
                     ayar_yaz(sira_modeli=bool(body['sira_modeli'])); st._temiz = False; return self.js({'ok': True})
                 if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)
@@ -828,7 +851,7 @@ def make_handler(st):
                 except (ValueError, subprocess.TimeoutExpired) as ex:
                     return self.js({'hata': str(ex)})
             if self.path == '/api/sistem/kur':
-                st.gpu_kur(); return self.js({'ok': True})
+                st.gpu_kur('intel' if body.get('tur') == 'intel' else 'nvidia'); return self.js({'ok': True})
             if self.path == '/api/sistem/denetle':
                 st.sistem_denetle(); return self.js({**st.sistem, 'acik': ekran_karti()})
             if self.path == '/api/not':

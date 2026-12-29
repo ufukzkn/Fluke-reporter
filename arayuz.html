@@ -329,6 +329,7 @@ details.tech{margin-top:16px;padding:10px 14px}details.tech>summary{cursor:point
 html[data-theme=light] .ay{color-scheme:light}html[data-theme=dark] .ay{color-scheme:dark}
 .ay-nasil{margin-top:4px}.ay-nasil>summary{cursor:pointer;width:max-content;color:var(--acc);font-size:12.5px}.ay-nasil[open]>summary{margin-bottom:3px}
 .ay-nb{display:grid;gap:4px;margin-top:2px;color:var(--mut);font-size:12.5px;line-height:1.45}.ay-nb b{display:inline;font-size:inherit;color:var(--ink)}
+.ay-kart{display:flex;flex-direction:column;gap:8px;align-items:flex-end;max-width:360px}.ay-k1{display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;font-size:13px}
 .ay-s:has(.pal-sec){flex-wrap:wrap}.ay-s:has(.pal-sec) .ay-a{flex:1 1 220px}
 .pal-sec{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .pal-b{display:inline-flex;align-items:center;gap:7px;padding:5px 10px 5px 7px;border-radius:8px;border:1px solid var(--line2);background:var(--surf);color:var(--ink);font:12.5px/1.2 inherit;cursor:pointer;transition:border-color .15s,background-color .15s,box-shadow .15s,transform .08s}
@@ -1170,7 +1171,7 @@ function noktaEksik(i){const p=IX.a.peaks[i],ne=$('#ne'),op=[...ne.options].find
 function uret(){const P=D.durum.filter(p=>p.yollar.length);const T={};
  P.forEach(p=>{const g=p.grup_yol,a=p.alan_yol.includes('/')?p.alan_yol:g;((T[g]=T[g]||{})[a]=T[g][a]||[]).push(p)});
  $('#main').innerHTML=`<h1>Rapor üret</h1><p class="lead">Seçtiğiniz fabrika, alan ya da panolardan <b>bu bilgisayara</b> kendi raporunuzu üretir; ortak RAPORLAR klasörüne yazmaz. <span class="sub" style="cursor:help" title="Analiz edilmemiş çekimler önce analiz edilir; bu bilgisayarda ya da ortak analiz deposunda analizi olanlar yeniden analiz edilmez. Rapor zaten güncelse hemen açılır. Raporların yeri: Ayarlar › Tek raporlar klasörü.">ⓘ</span></p>
- <div class="card sys" id="sys"><span class="sub">Ekran kartı denetleniyor…</span></div>
+ <div class="sys-cip" id="sys"><span class="sub">Ekran kartı denetleniyor…</span></div>
  <div class="filters"><label style="flex:1 1 240px;max-width:380px">Rapor adı<input id="uk" placeholder="ör. Üretim 4 pres + fırın"></label>
  <label title="Yalnız analiz: çekimler analiz edilir, bulgular Bulgular sayfasına düşer; PDF/Excel yazılmaz">İşlem<select id="ui" onchange="islemDeg()"><option value="r">Rapor üret</option><option value="a">Yalnız analiz et (rapor yok)</option></select></label>
  <label>Tarama<select id="ue" onchange="islemDeg()"><option value="">Tam tarama (modelli)</option><option value="1" ${ENS?'':'hidden disabled'}>Tam tarama · 3 model birleşik (≈3 kat yavaş)</option><option value="h">Hızlı tarama (modelsiz)</option></select></label>
@@ -1186,23 +1187,24 @@ function uret(){const P=D.durum.filter(p=>p.yollar.length);const T={};
  <div class="uact"><span class="sub" id="usay">Henüz seçim yok</span><span class="sub" id="utah" style="margin-left:10px"></span><span class="sub" style="margin-left:12px">Bu sekmedeki raporlar ortak klasöre değil, Ayarlar’daki “Tek raporlar klasörü”ne yazılır (varsayılan: bu bilgisayar).</span><span class="sp"></span><button class="btn pr" id="ub" onclick="uretSecili()">${IC.rapor}Seçilenlerden rapor üret</button></div></div>
  <h2>İşler</h2><div id="jobs"></div>`;cpuYukle();islemDeg();
  const sp=new Set(Object.values(SEP.p).flatMap(x=>x.y));document.querySelectorAll('.tree .pn input').forEach(c=>{if(c.dataset.y&&c.dataset.y.split('|').every(y=>sp.has(y))&&sp.size){c.checked=true;let x=c.closest('details');while(x){x.open=true;x=x.parentElement.closest('details')}}});agacUst();sayac();sepBar();jobs();sistem()}
-/* ekran kartı denetimi: CUDA'lı torch var mı, NVIDIA kart var mı */
-async function sistem(){const el=$('#sys');if(!el)return;const S=await J('api/sistem');window._SYS=S;
- if(S.denetleniyor){setTimeout(sistem,1500);return}
- if(S.cuda&&S.acik&&!S.kurulum){el.className='sys-cip';el.innerHTML=sysCip(S)+`<button class="btn sm ghost" onclick="kartSec(false)">İşlemciye dön</button><button class="btn sm ghost" onclick="sistemYenile()" title="Yeniden denetle">${IC.denetle}Denetle</button>`;return}
- el.className='card sys';
- let baslik,acik,btn='';
- if(S.kurulum==='calisiyor'){baslik='GPU desteği kuruluyor';acik='Torch\'un CUDA sürümü indiriliyor (yaklaşık 3 GB, internet hızına göre 5–20 dk). Bu sırada rapor üretmeyin.';setTimeout(sistem,5000)}
- else if(S.cuda){baslik=IC.cip+'Ekran kartı hazır: '+esc(S.gpu);acik=S.acik?'Cihaz tanıma bu kartta çalışır. Hizalama ve rapor yazımı her durumda işlemcide çalışır.':'Şu an işlemci kullanılıyor; şart değil, aynı bulgular çıkar. Kart açılırsa yalnız ilk analizde cihaz tanıma hızlanır. Ek indirme gerekmez.';if(!S.acik)btn=`<button class="btn" onclick="kartSec(true)">Ekran kartını kullan</button>`}
- else if(S.nvidia){baslik='NVIDIA ekran kartı var ('+esc(S.nvidia)+') ama kullanılmıyor';acik='Şart değil: işlemciyle de aynı bulgular çıkar. GPU desteği kurulursa yalnız ilk analiz hızlanır. İndirme yaklaşık 3 GB; tek seferlik.';btn=`<button class="btn" onclick="gpuKur()">${IC.indir}GPU desteğini kur</button>`}
- else{baslik='İşlemci (CPU) ile çalışıyor';acik='Bu bilgisayarda NVIDIA ekran kartı bulunamadı. Rapor yine üretilir, yalnız daha yavaştır. NVIDIA GeForce GTX 16xx / RTX kartlı bir bilgisayarda model aşaması belirgin hızlanır.'}
- if(S.kurulum==='hata')acik+=' Son kurulum denemesi başarısız oldu (ayrıntı: ciktilar/_gpu_kurulum.log).';
- el.innerHTML=`<div class="sp"><b>${baslik}</b><p>${acik}</p></div>${btn}<button class="btn sm" onclick="sistemYenile()" title="Yeniden denetle">${IC.denetle}Denetle</button>`}
-/* ekran kartı hazırsa sayfanın tepesinde kart yerine küçük çip (Rapor üret ve Arşiv raporu) */
-function sysCip(S){return S&&S.cuda&&S.acik?`<span class="cip gpu" title="Cihaz tanıma bu kartta çalışır; hizalama ve rapor yazımı işlemcide">${IC.cip||''}Ekran kartı kullanılıyor: ${esc(S.gpu||'')}</span>`:S&&!S.denetleniyor?`<span class="cip cpu" title="Ekran kartı kullanılmıyor; analizin tamamı işlemcide">İşlemci (CPU) ile çalışıyor</span>`:''}
-async function sistemYenile(){$('#sys').innerHTML='<span class="sub">Ekran kartı denetleniyor…</span>';try{await J('api/sistem/denetle',{})}finally{sistem()}}
-async function kartSec(v){await J('api/cikti',{ekran_karti:v});window._SYS=null;toast(v?'Cihaz tanıma ekran kartında çalışacak':'Cihaz tanıma işlemcide çalışacak');sistem()}
-async function gpuKur(){if(!await dlg({baslik:'GPU desteğini kur',metin:'Torch\'un CUDA (GPU) sürümü indirilip kurulacak.',ozet:[['≈ 3 GB','indirme'],['5–20 dk','süre']],not:'Kurulum sürerken rapor üretmeyin.',tamam:'Kur'}))return;await J('api/sistem/kur',{});sistem()}
+/* ekran kartı: Rapor üret'te yalnız hangi donanımla çalışıldığı yazar; seçenekler Ayarlar › Üretim'de (kartSatir) */
+async function sistem(){const S=await J('api/sistem');window._SYS=S;clearTimeout(window._kartZ);if(S.denetleniyor||S.kurulum==='calisiyor')window._kartZ=setTimeout(sistem,S.denetleniyor?1500:5000);
+ const el=$('#sys');if(el){el.className='sys-cip';el.innerHTML=sysCip(S)||'<span class="sub">Ekran kartı denetleniyor…</span>'}
+ const k=$('#kart');if(k)k.outerHTML=kartSatir(window._KT)}
+function sysCip(S){if(!S||S.denetleniyor)return'';if(S.kurulum==='calisiyor')return`<span class="cip">Ekran kartı desteği kuruluyor</span>`;
+ const ad=S.acik==='intel'?S.intel_hazir:S.acik&&S.cuda?S.gpu||'NVIDIA':'';
+ return ad?`<span class="cip gpu" title="Cihaz tanıma bu kartta çalışır; hizalama ve rapor yazımı işlemcide. Değiştirmek için: Ayarlar › Üretim">${IC.cip||''}Ekran kartı kullanılıyor: ${esc(ad)}</span>`:`<span class="cip cpu" title="Analizin tamamı işlemcide">İşlemci (CPU) ile çalışıyor</span>`}
+async function sistemYenile(){const k=$('#kart .ay-kart');if(k)k.innerHTML='<span class="sub">Denetleniyor…</span>';try{await J('api/sistem/denetle',{})}finally{sistem()}}
+async function kartSec(v){try{await J('api/cikti',{ekran_karti:v});if(window._KT)window._KT.ekran_karti=v;toast(v?'Cihaz tanıma ekran kartında çalışacak':'Cihaz tanıma işlemcide çalışacak')}finally{sistem()}}
+async function gpuKur(intel){if(!await dlg({baslik:intel?'Intel ekran kartı desteğini kur':'NVIDIA ekran kartı desteğini kur',metin:'Şart değil: bulgular aynı kalır, yalnız ilk analiz biraz hızlanır.',ozet:intel?[['76 MB','indirme'],['254 MB','diskte'],['1–3 dk','süre']]:[['≈ 3 GB','indirme'],['5–20 dk','süre']],not:'Kurulum sürerken rapor üretmeyin.',tamam:'Kur'}))return;await J('api/sistem/kur',{tur:intel?'intel':'nvidia'});sistem()}
+/* Ayarlar › Üretim: isteğe bağlı hızlandırma. Uygun kart yoksa yalnız bunu söyler */
+function kartSatir(T){window._KT=T;const S=window._SYS||{denetleniyor:true},sat=(ad,hazir,v,not,kur)=>`<div class="ay-k1"><span><b>${esc(ad)}</b><br><span class="sub">${not}</span></span>${hazir?`<label class="anahtar" title="Cihaz tanıma bu kartta çalışsın"><input type="checkbox" role="switch" ${T.ekran_karti===v?'checked':''} onchange="kartSec(this.checked?${v===true?'true':"'intel'"}:false)"></label>`:kur}</div>`;
+ const L=S.denetleniyor?'<span class="sub">Denetleniyor…</span>':S.kurulum==='calisiyor'?'<span class="sub">Destek paketi kuruluyor. Bu sırada rapor üretmeyin.</span>':
+  (S.nvidia||S.cuda?sat(S.gpu||S.nvidia,S.cuda,true,'Denediğimiz bilgisayarda bütün arşivde yaklaşık 4 dakika kazandırdı.'+(S.cuda?'':' İndirme yaklaşık 3 GB.'),`<button class="btn sm" onclick="gpuKur()">Kur</button>`):'')
+  +(S.intel?sat(S.intel,S.intel_hazir,'intel','Denediğimiz bilgisayarda bütün arşivde yaklaşık 2–3 dakika kazandırdı.'+(S.intel_hazir?'':' İndirme 76 MB.'),`<button class="btn sm" onclick="gpuKur(1)">Kur</button>`):'')
+  ||'<span class="sub">Uygun ekran kartı bulunamadı.</span>';
+ if(S.denetleniyor||S.kurulum==='calisiyor'){clearTimeout(window._kartZ);window._kartZ=setTimeout(sistem,2500)}
+ return aySatir('Ekran kartını kullan'+ONERI('kapalı'),'İsteğe bağlı, kazancı küçüktür: yalnız ilk analizde cihaz tanıma hızlanır, bulgular aynı kalır.'+(S.kurulum==='hata'?' <b>Son kurulum başarısız oldu</b> ya da kart çalışmadı; program işlemciyle sürer (ayrıntı: ciktilar/_gpu_kurulum.log).':''),`<div class="ay-kart">${L}<button class="btn sm ghost" onclick="sistemYenile()" title="Kartı yeniden denetle">${IC.denetle}Denetle</button></div>`).replace('class="ay-s"','id="kart" class="ay-s"')}
 function tik(el){   // fabrika/alan kutusu: altındakilerin hepsi; pano kutusu: yalnız kendisi. Üst kutular kısmi seçimi (—) gösterir
  if(el.closest('summary')){const P=[...el.closest('details').querySelectorAll('.pn:not([hidden]) input')],sec=!P.every(c=>c.checked);P.forEach(c=>c.checked=sec)}   // arama açıkken yalnız görünen panolar
  agacUst();sayac()}
@@ -1634,8 +1636,7 @@ async function ayarlar(){const T=await J('api/ayar_ozet');if(!window._SYS||windo
    `<label class="anahtar" title="Sıkışık sıraları ayrı küçük modelle de ara"><input type="checkbox" role="switch" ${T.sira_modeli!==false?'checked':''} onchange="J('api/cikti',{sira_modeli:this.checked}).then(()=>{toast(this.checked?'Sıkışık sıralar da aranacak':'Sıkışık sıralar aranmayacak');route()}).catch(e=>{route();throw e})"></label>`)
   +aySatir('Önceki tanıma modelini kullan'+ONERI('kapalı'),'Tam taramada 1.18 ve öncesinin modeliyle çalışır. Yeni model daha çok cihaz bulur; bu seçenek yalnız eski sonuçlarla karşılaştırmak içindir. Değişiklik bundan sonra üretilen raporlarda geçerlidir; hazır arşiv raporları güncel sayılmaya devam eder.',
    `<label class="anahtar" title="Tam taramada önceki modeli kullan"><input type="checkbox" role="switch" ${T.eski_model?'checked':''} onchange="J('api/cikti',{eski_model:this.checked}).then(()=>{toast(this.checked?'Önceki model kullanılacak':'Yeni model kullanılacak');route()}).catch(e=>{route();throw e})"></label>`)
-  +(window._SYS?.nvidia&&!window._SYS.cuda?aySatir('Ekran kartını kullan'+ONERI('kapalı'),`${esc(window._SYS.nvidia)} bulundu. Destek paketi kurulursa cihaz tanıma bu kartta yapılır. Bulgular aynıdır, yalnız ilk analiz biraz hızlanır. İndirme yaklaşık 3 GB.`,`<button class="btn" onclick="gpuKur()">Kur</button>`):window._SYS?.cuda||T.ekran_karti?aySatir('Ekran kartını kullan'+ONERI('kapalı'),`Cihaz tanıma ${esc(window._SYS?.gpu||'NVIDIA ekran kartı')} ile yapılır, geri kalan işler işlemcide kalır. Bulgular aynıdır, yalnız ilk analiz biraz hızlanır.`,
-   `<label class="anahtar" title="Cihaz tanıma ekran kartında çalışsın"><input type="checkbox" role="switch" ${T.ekran_karti?'checked':''} onchange="J('api/cikti',{ekran_karti:this.checked}).then(()=>{window._SYS=null;toast(this.checked?'Cihaz tanıma ekran kartında çalışacak':'Cihaz tanıma işlemcide çalışacak');route()}).catch(e=>{route();throw e})"></label>`):'')
+  +kartSatir(T)
   +aySatir('Maksimum işlemci kullanımı'+ONERI('sınırsız'),`Rapor üretilirken bilgisayarın işlemcisinin en çok ne kadarının kullanılacağı.
    <details class="ay-nasil"><summary>Hangisini seçmeliyim?</summary><div class="ay-nb"><div>• <b>Sınırsız:</b> En hızlısı. Bilgisayarı o sırada kullanmayacaksanız bunu seçin.</div><div>• <b>%70:</b> Üretim sürerken e-posta, tarayıcı, Excel gibi işler için.</div><div>• <b>%50 ve altı:</b> Bilgisayar ısınıyor ya da takılıyorsa. Üretim belirgin biçimde uzar; %50’de yaklaşık iki katına çıkabilir.</div><div>• Sınır açıkken diğer programlar önce gelir. Değişiklik çalışan işe de hemen uygulanır; Rapor üret, Arşiv raporu ve burada aynı ayardır.</div></div></details>`,
    cpuSec(T.cpu_sinir))

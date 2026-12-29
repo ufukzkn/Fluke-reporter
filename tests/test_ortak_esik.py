@@ -147,7 +147,7 @@ class Denetim177(unittest.TestCase):
             self.assertEqual((ai.model_anahtari(False, False), ai.model_anahtari(True, False), ai.sira_secenegi()), ('T_tam+sira', 'hizli', ['--eski-model']))
 
     def test_ekran_karti_istege_bagli(self):
-        for a, b in (({}, ['cpu', 'cpu', 'gpu']), ({'ekran_karti': True}, ['gpu', 'cpu', 'gpu'])):
+        for a, b in (({}, ['cpu', 'cpu', 'gpu']), ({'ekran_karti': True}, ['gpu', 'cpu', 'gpu']), ({'ekran_karti': 'intel'}, ['intel', 'cpu', 'gpu']), ({'ekran_karti': 'baska'}, ['cpu', 'cpu', 'gpu'])):
             with mock.patch('arayuz_ortak.ayar_oku', lambda a=a: a):
                 import arayuz_ortak as ao; self.assertEqual([ao.cihaz_sec(x) for x in ('oto', 'cpu', 'gpu')], b)
 

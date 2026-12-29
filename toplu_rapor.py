@@ -964,7 +964,7 @@ def main():
     ap.add_argument('--eski-model', action='store_true', help='tam analizde önceki ana model')
     ap.add_argument('--sirasiz', action='store_true', help='tam analizde küçük sıra modelini çalıştırma')
     ap.add_argument('--max-mb', type=float, default=15, help='bir PDF en çok bu kadar olsun (MB); aşacaksa pano sınırından bölümlenir. 15: Gmail (25 MB, kodlama payıyla ≈18), Outlook.com (20) ve Exchange Online ekine sığar')
-    ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
+    ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'intel', 'cpu'))
     ap.add_argument('--zorla', action='store_true', help='güncel olsa da yeniden üret')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme, yalnız PDF')
     ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme, yalnız Excel')

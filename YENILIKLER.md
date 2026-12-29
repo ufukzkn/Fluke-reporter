@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.21.0 — 29.12.2026
+- Çok sayıda sıcak nokta olan çekimlerde bütün Acil ve Öncelikli noktalar rapora girer. Önceden yalnız en sıcak 30 noktaya bakılıyordu.
+- İsteğe bağlı: cihaz tanıma Intel ekran kartında da çalışabilir (76 MB indirme). Kazancı küçüktür, bulgular aynı kalır.
+- Ekran kartı seçenekleri tek yerde: Ayarlar › Üretim. Rapor üret sayfasında yalnız hangi donanımla çalışıldığı yazar.
+
 ## 1.20.0 — 29.12.2026
 - Fotoğrafı eğik çekilmiş, bu yüzden ısıya oturmayan çekimlerde fotoğraf düzeltilip cihazlar onda da aranıyor; daha çok cihazın derecesi yazılıyor.
 - Isıya biraz kayık oturan çekimlerin yeri kameranın kendi ekranıyla denetlenip düzeltiliyor.

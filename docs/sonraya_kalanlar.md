@@ -36,6 +36,6 @@ Son güncelleme: 15.12.2026.
 3. **Uçtan uca test seti:** Türkçe ve iç içe yollar, pano listesiz arşiv, uzun yol, iki bilgisayar, güncelleme. Kullanıcı şimdilik token ayırmıyor.
 
 ## Şimdilik yapılmayacak (kullanıcı kararı)
-- **OpenVINO (15.12 ölçüldü):** 24 çekimde model CPU'da torch 0,20 s, OpenVINO 0,18 s (sonuçlar birebir aynı), Intel iGPU 0,07 s (1 kutu eksik, skor farkı ≤0,03). Hizalama ise ~2,5 s/çekim; asıl darboğaz o. Kazanç küçük olduğu için eklenmedi.
+- **OpenVINO (15.12 ölçüldü):** 24 çekimde model CPU'da torch 0,20 s, OpenVINO 0,18 s (sonuçlar birebir aynı), Intel iGPU 0,07 s (1 kutu eksik, skor farkı ≤0,03). Hizalama ise ~2,5 s/çekim; asıl darboğaz o. Kazanç küçük; 29.12'de (1.21.0) isteğe bağlı seçenek olarak eklendi: Ayarlar › Üretim, f32 ile sonuçlar işlemciyle aynı.
 - **3 model birleşik:** yaklaşık 3 kat yavaş; hız öncelikli. Ek modeller şirket PC'sinde yok.
 - **Antivirüs istisnası:** BT ile konuşulmalı; yakın zamanda zor.

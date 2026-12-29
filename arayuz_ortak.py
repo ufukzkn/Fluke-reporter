@@ -436,13 +436,14 @@ def eski_model():
 
 
 def ekran_karti():
-    """Ayarlar › Ekran kartını kullan (varsayılan kapalı: işlemci)."""
-    return ayar_oku().get('ekran_karti') is True
+    """Ayarlar › Ekran kartını kullan (varsayılan kapalı: işlemci). Döner: True (NVIDIA) / 'intel' / False."""
+    v = ayar_oku().get('ekran_karti')
+    return v if v in (True, 'intel') else False
 
 
 def cihaz_sec(istek):
     """Rapor üreten komuta verilecek cihaz: 'oto' seçiliyse ayardaki."""
-    return istek if istek != 'oto' else 'gpu' if ekran_karti() else 'cpu'
+    return istek if istek != 'oto' else {True: 'gpu', 'intel': 'intel'}.get(ekran_karti(), 'cpu')
 
 
 def sira_secenegi():   # model ayarları: rapor üreten komutlara eklenir

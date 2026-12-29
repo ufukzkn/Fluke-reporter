@@ -98,7 +98,7 @@ class PaketTest(unittest.TestCase):
     def test_kullanilan_her_paket_listede(self):   # psutil yalnız ultralytics ile geliyordu: torch kalkınca yeni kurulumda eksik kaldı
         import ast
         import sys
-        AD = {'PIL': 'pillow', 'cv2': 'opencv-python-headless', 'webview': 'pywebview'}; SECMELI = {'torch', 'ultralytics', 'System', 'clr'}   # ekran kartı desteği; pywebview'in .NET köprüsü
+        AD = {'PIL': 'pillow', 'cv2': 'opencv-python-headless', 'webview': 'pywebview'}; SECMELI = {'torch', 'ultralytics', 'openvino', 'System', 'clr'}   # ekran kartı desteği; pywebview'in .NET köprüsü
         F = [*KOK.glob('*.py'), KOK / 'tools/is2_temp.py', KOK / 'tools/surecler.py', KOK / 'tools/teshis.py']; yerel = {f.stem for f in [*F, *(KOK / "tools").glob("*.py")]}; kul = set()
         for f in F:
             for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
