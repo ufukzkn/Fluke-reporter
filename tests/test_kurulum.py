@@ -130,7 +130,7 @@ class PaketTest(unittest.TestCase):
             def kur():
                 shutil.rmtree(k, ignore_errors=True); shutil.copytree(d, k, ignore=shutil.ignore_patterns('.git', 'tests')); (k / 'PAKET.txt').write_text(f'1.0.0 ({h})'); (k / 'ciktilar').mkdir(); (k / 'ciktilar' / '_ayarlar.json').write_text('{"a": 1}')
             kur(); acik = [str(t / 'yok.git')]
-            with mock.patch.object(g, 'ROOT', k), mock.patch.object(depo, 'ADRESLER', acik), mock.patch.object(g, 'yavas_kaydet'):
+            with mock.patch.object(g, 'ROOT', k), mock.patch.object(g.rapor_index, 'OUT', k / 'ciktilar'), mock.patch.object(depo, 'ADRESLER', acik), mock.patch.object(g, 'yavas_kaydet'):
                 self.assertIn('final sürümünde', g.guncelleme_durum(True)['bilgi']); self.assertIn('hata', g.guncelle()); self.assertTrue((k / 'PAKET.txt').exists()); self.assertFalse((k / '.git').exists())
                 acik[:] = [d.as_uri()]; self.assertEqual(g.guncelleme_durum(True)['geride'], 0)
                 y = kaydet('1.0.1'); self.assertEqual(g.guncelleme_durum(True)['geride'], 1); r = g.guncelle(); self.assertTrue(r.get('ok'), r); self.assertEqual((r['numara'], [x['surum'] for x in r['gelecek']]), ('1.0.1', ['1.0.1']))
@@ -164,6 +164,26 @@ class PaketTest(unittest.TestCase):
             g = t / 'x_ThermalReporter.zip.ab1'; g.mkdir(); (g / 'ThermalReporter_Kurulum.cmd').write_bytes(z.read('ThermalReporter_Kurulum.cmd'))   # zip açılmadan çift tıklama: GitHub'a gidilmez
             r = subprocess.run(['cmd', '/c', str(g / 'ThermalReporter_Kurulum.cmd')], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
             self.assertEqual(r.returncode, 1); self.assertIn(b'zipin icinden', r.stdout)
+
+
+
+class SurumDenetimi(unittest.TestCase):
+    def test_final_yazisi_yalniz_denetimden_sonra(self):
+        """Ayarlar açılınca denetlenmez; Denetle yenisini bulamazsa "final" olur ve sonraki açılışlarda kalır."""
+        import arayuz_guncelle as g
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(g.rapor_index, 'OUT', pathlib.Path(t)), mock.patch.object(g, 'ROOT', pathlib.Path(t)), \
+                mock.patch.object(g, 'surum_no', lambda: '1.22.0'), mock.patch.object(g, '_guncelleme_bak') as bak:
+            bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0}
+            r = g.guncelleme_durum(False); self.assertEqual((r['final'], r['denetim']), (False, None))
+            self.assertTrue(g.guncelleme_durum(True)['final']); self.assertTrue(g.guncelleme_durum(False)['final'])
+            bak.side_effect = lambda getir: {'dal': 'main', 'geride': 2}; self.assertFalse(g.guncelleme_durum(True)['final'])
+            bak.side_effect = lambda getir: {'dal': 'dev', 'geride': 0}; self.assertFalse(g.guncelleme_durum(False)['final'])
+            with mock.patch.object(g, 'surum_no', lambda: '1.21.0'):
+                bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0}; self.assertFalse(g.guncelleme_durum(True)['final'])
+            (pathlib.Path(t) / 'PAKET.txt').write_text('1.22.0 (abc1234)', encoding='utf-8')   # zip kurulumu: sonuç saklanır
+            bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0, 'numara': '1.22.0'} if getir else {'bilgi': 'paket', 'numara': '1.22.0'}
+            self.assertFalse(g.guncelleme_durum(False)['final']); self.assertTrue(g.guncelleme_durum(True)['final']); self.assertTrue(g.guncelleme_durum(False)['final'])
 
 
 if __name__ == '__main__':

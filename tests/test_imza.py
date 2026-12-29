@@ -344,7 +344,7 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a14-2026-12-29|r24-2026-12-29'
+SURUM = b'a14-2026-12-29|r25-2026-12-29'
 ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'T_final+sira', 'A_v12_tum+A_v13L+A_v15']
