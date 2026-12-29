@@ -53,6 +53,7 @@ OUT = pathlib.Path(_yerel) if _yerel else (
 ANA_MODEL = 'T_final'          # fotoğrafta her cihazı tek tek bulur
 ESKI_MODEL = 'T_tam'           # 1.18'e kadarki ana model: Ayarlar › Önceki tanıma modelini kullan (--eski-model)
 SIRA_MODELI = 'S_tam_n640'     # ana modelin boş bıraktığı yerdeki sıkışık sıralar (Ayarlar › Sıkışık sıraları da ara)
+EKRAN_SINIR = {'vfd': .5}   # kamera ekranında türün en düşük güveni: altındaki 25 sürücü kutusunun çoğu kablo, bara ya da ekran yazısıydı (29.12.2026, gözle)
 EKRAN_MODELI = 'X_duz_n'       # yalnız fotoğraf termale oturmadığında: cihazları kameranın kendi ekranında bulur
 UCLU = ('A_v12_tum', 'A_v13L', 'A_v15')   # "3 model birleşik": 1.8.15'e kadarki model ve yalnız eğitim makinesindeki iki model
 
@@ -73,9 +74,9 @@ def model_anahtari(hizli=False, ensemble=False, sira=True, eski=False):
 # ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
-ONCEKI_ANALIZ = 'a13-2026-12-29'   # a14'te değişmeyen sonuçlar (30'dan az sıcak noktası olan çekimler; Index._ayni) yeniden hesaplanmadan taşınır
+ONCEKI_ANALIZLER = ('a14-2026-12-29', 'a13-2026-12-29')   # bu sürümde aynı çıkacak sonuçları (Index._ayni) yeniden hesaplanmadan taşınır
 TAM_TASINIR = True   # tam taramanın değişmeyen çekimleri de taşınır mı (Index.tasi)
-ANALIZ_SURUM = 'a14-2026-12-29'   # a14: sıcak nokta listesi 30'da kesilmez; a13: oturmayan fotoğraf dik çevrilip onda da cihaz aranır, aranan alanın kenarına oturan fotoğrafın yeri denetlenir; a12: kaymış fotoğraf kamera ekranı üzerinden düzeltilir ya da yeri geri alınır, sıra kutusu cihazlar arasındaki boş yere bölünür; a11: fotoğraf oturmayınca kamera ekranındaki yer dosyadaki bilgiyle de bulunur; a10: kameranın bilinen bozuk pikseli onarılır (1.14.0'da kaldırıldı: yalnız birkaç İzle satırı etkileniyor, sürüm bilerek artırılmadı; eskiler yeni modelle yenilenir); a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+ANALIZ_SURUM = 'a15-2026-12-29'   # a15: kamera ekranında güveni düşük sürücü kutusu alınmaz; a14: sıcak nokta listesi 30'da kesilmez; a13: oturmayan fotoğraf dik çevrilip onda da cihaz aranır, aranan alanın kenarına oturan fotoğrafın yeri denetlenir; a12: kaymış fotoğraf kamera ekranı üzerinden düzeltilir ya da yeri geri alınır, sıra kutusu cihazlar arasındaki boş yere bölünür; a11: fotoğraf oturmayınca kamera ekranındaki yer dosyadaki bilgiyle de bulunur; a10: kameranın bilinen bozuk pikseli onarılır (1.14.0'da kaldırıldı: yalnız birkaç İzle satırı etkileniyor, sürüm bilerek artırılmadı; eskiler yeni modelle yenilenir); a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
 RAPOR_SURUM = 'r25-2026-12-29'   # r25: "elemanlar eşleştirilemedi" yazısı; r24: sıra satırı kısaldı, kamera ekranının nedeni yazılır; r23: ısıya oturmayan fotoğrafın yerine kamera ekranı gösterilir; r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
@@ -894,8 +895,16 @@ class Index:
 
     @staticmethod
     def _ayni(an):
-        """Önceki sürümün analizi bu sürümde de aynı mı çıkar? (a14: yalnız nokta listesi 30'da kesilmiş çekim değişebilir)"""
-        return len(an.get('peaks') or []) < 30
+        """Önceki sürümün analizi bu sürümde de aynı mı çıkar? Değişebilenler: nokta listesi 30'da kesilmiş çekim (a13) ve
+        kamera ekranında güveni düşük sürücü bulunan çekim (a14)."""
+        if an.get('surum') == ONCEKI_ANALIZLER[1] and len(an.get('peaks') or []) >= 30:
+            return False
+        return an.get('surum') == ANALIZ_SURUM or not (an.get('ekran_konum') and any(d['score'] < EKRAN_SINIR.get(d['cls'], 0) for d in an['dets']))
+
+    @staticmethod
+    def _onceki(anahtar):
+        """Anahtar taşınabilir bir sürümden mi?"""
+        return anahtar.split('|')[0] in ONCEKI_ANALIZLER
 
     @staticmethod
     def _tasi(sha, anahtar):
@@ -908,15 +917,15 @@ class Index:
             an = json_oku(f)
         except OSError:   # dosya başka programda açık: sonraki okumada taşınır, tarama durmasın
             return anahtar
-        if not an or an.get('surum') not in (ONCEKI_ANALIZ, ANALIZ_SURUM) or not Index._ayni(an):
+        if not an or an.get('surum') not in (*ONCEKI_ANALIZLER, ANALIZ_SURUM) or not Index._ayni(an):
             return anahtar
-        if an['surum'] == ONCEKI_ANALIZ:
+        if an['surum'] != ANALIZ_SURUM:
             an['surum'] = ANALIZ_SURUM
             try:
                 yaz_atomik(f, json.dumps(an, ensure_ascii=False, default=str), 5)
             except OSError:   # dosya o an açık: sonraki okumada
                 return anahtar
-        return ANALIZ_SURUM + anahtar[len(ONCEKI_ANALIZ):]
+        return ANALIZ_SURUM + anahtar[anahtar.index('|'):]
 
     def _tasinan(self, L):   # [(yeni anahtar, sha, eski anahtar)]
         with self.db.islem():
@@ -924,7 +933,7 @@ class Index:
 
     def tasi(self):
         """Önceki sürümün taşınabilir analizlerinin hepsi; program açılınca ilk taramadan önce çalışır (süre tahmini ve sayılar doğru olsun)."""
-        L = self.q("SELECT sha, anahtar FROM analiz WHERE anahtar LIKE ?", (ONCEKI_ANALIZ + '|%',)) if TAM_TASINIR else []
+        L = [r for o in ONCEKI_ANALIZLER for r in self.q("SELECT sha, anahtar FROM analiz WHERE anahtar LIKE ?", (o + '|%',))] if TAM_TASINIR else []
         if not L:
             return 0
         import concurrent.futures as cf
@@ -938,14 +947,14 @@ class Index:
         if key.endswith('|hizli'):   # hızlı tarama ayrı dosyada; tam analizin (İnceleme, arama) yerini almaz
             f = cache_dir(sha) / 'analiz_hizli.json'
             an = json_oku(f)
-            if an and an.get('surum') == ONCEKI_ANALIZ and key.startswith(ANALIZ_SURUM) and self._ayni(an):
+            if an and an.get('surum') in ONCEKI_ANALIZLER and key.startswith(ANALIZ_SURUM) and self._ayni(an):
                 an['surum'] = ANALIZ_SURUM
                 with contextlib.suppress(OSError):   # dosya açık: analiz elde, sürüm yazısı sonraki okumada güncellenir
                     yaz_atomik(f, json.dumps(an, ensure_ascii=False, default=str), 5)
             return an if an and an.get('surum') == key.split('|')[0] else None
         r = self.db.execute('SELECT anahtar FROM analiz WHERE sha=?', (sha,)).fetchone()
         f = cache_dir(sha) / 'analiz.json'; a = r and r['anahtar']
-        if a and a != key and a.startswith(ONCEKI_ANALIZ + '|') and key == ANALIZ_SURUM + a[len(ONCEKI_ANALIZ):]:
+        if a and a != key and self._onceki(a) and key == ANALIZ_SURUM + a[a.index('|'):]:
             y = self._tasi(sha, a)
             if y != a:
                 self._tasinan([(y, sha, a)]); a = y

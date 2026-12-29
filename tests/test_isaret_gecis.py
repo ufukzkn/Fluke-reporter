@@ -40,6 +40,16 @@ class NumaraDegisince(unittest.TestCase):
         a = self.sinifla(yeni, not_(f'{K} #1', 95.0, self.YER, elle.SEVIYE)); self.assertEqual([(f['no'], f['sev']) for f in a['findings']], [(1, 'Acil'), (2, 'İzle')])
         a = self.sinifla(an(('mpcb', 95.0, 100)), not_(f'{K} #1', 95.0, self.YER)); self.assertEqual(a['findings'], [])   # türü başka okunmuş, yeri ve sıcaklığı aynı
 
+    def test_cizilen_kutuya_seviye(self):
+        """Kutuyu çizen seviyesini de verir; sonradan satırından konan işaret ağır basar; sıcaklığı okunamayan kutu listeyi bozmaz."""
+        K = fr.TR['contactor']; m = f'kutu [100, 100, 150, 200] — not · tür: {K} (contactor)'
+        self.assertNotIn('sev', elle.ayikla(m)); e = elle.ayikla(m + ' · seviye Acil'); self.assertEqual((e['cls'], e['kutu'], e['sev']), ('contactor', [100, 100, 150, 200], 'Acil'))
+        for sev in ('Acil', 'İzle'):
+            a = an(('mcb', 35.0, 300), ('contactor', 40.0, 100)); a['dets'][1].update(elle=True, elle_iste=sev)
+            a = self.sinifla(a); self.assertEqual([(f['no'], f['sev']) for f in a['findings']], [(2, sev)])
+        a = an(('contactor', 40.0, 100)); a['dets'][0].update(elle=True, elle_iste='Acil'); self.assertEqual(self.sinifla(a, not_(f'{K} #1', 40.0, self.YER))['findings'], [])
+        a = an(('contactor', 40.0, 100)); d = a['dets'][0]; d.update(elle=True, elle_iste='Acil'); [d.pop(k) for k in ('tmax', 'dt', 'ir')]; self.assertEqual(self.sinifla(a)['findings'], [])
+
     def test_emin_degilse_bulgu_acik_kalir(self):
         K = fr.TR['contactor']
         for a, e in ((an(('contactor', 95.0, 400)), self.YER), (an(('contactor', 97.0, 100)), self.YER), (an(('mcb', 40.0, 300), ('contactor', 95.0, 100)), '')):

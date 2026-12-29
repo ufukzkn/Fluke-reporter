@@ -146,7 +146,7 @@ def find_root(p):
     for q in [p, *p.parents]:
         if not q.is_dir():   # tek IS2 dosyası verildiyse klasöründen başla
             continue
-        if any(x.name.startswith('01') and 'PANO' in x.name.upper() for x in q.iterdir() if x.is_dir()):
+        if any(tp.liste_klasoru_mu(x.name) for x in q.iterdir() if x.is_dir()):
             return q
     raise SystemExit('Arşiv kökü (01-PANO LİSTELERİ klasörünü içeren) bulunamadı: ' + str(p))
 
@@ -226,7 +226,7 @@ class Detector:
                 return []
             self._ekran = model_ac(f, self.kucuk)
         g = cv2.createCLAHE(3, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY))   # model gri ve kontrastı açılmış ekranla eğitildi
-        return _sirala(self._bul(self._ekran, cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 640))
+        return _sirala(t for t in self._bul(self._ekran, cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 640) if t[2] >= _ri.EKRAN_SINIR.get(t[0], 0))
 
     def __call__(self, img):
         per = [self._bul(m, img, 960, 0.05 if len(self.models) > 1 else CONF) for m in self.models]

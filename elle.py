@@ -28,7 +28,8 @@ def ayikla(metin):
     t, k, n = _TUR.search(metin or ''), _EKRAN.search(metin or '') or _KUTU.search(metin or ''), _NOKTA.search(metin or '')
     if not t or not (k or n):
         return None
-    return {'cls': t[1], ('ekran' if k.re is _EKRAN else 'kutu'): [int(v) for v in k.groups()]} if k else {'cls': t[1], 'nokta': [int(v) for v in n.groups()]}
+    s = _SEV.search(metin); e = {'cls': t[1], **({'sev': s[1]} if s else {})}   # sev: kutuyu çizen seviyesini de verdiyse
+    return {**e, ('ekran' if k.re is _EKRAN else 'kutu'): [int(v) for v in k.groups()]} if k else {**e, 'nokta': [int(v) for v in n.groups()]}
 
 
 SEVIYE = 'Seviye (elle verildi)'
@@ -139,6 +140,14 @@ def karar_isle(an, sira):
         if m and e['ad'] != (ad := f"{dets[k]['ad']} #{k + 1}"):
             e = {**e, 'ad': ad, 'not_ad': e['ad']}   # not_ad: notta yazan ad; arayüz notu bununla bulur
         out.append({**e, 'eski': eski, 'no': None if k is None else k + 1, 'dt': L[0].get('dt')})
+    for k, d in enumerate(dets):   # çizilen kutuya verilen seviye; satırından sonradan konan işaret ağır basar
+        if d.get('elle_iste') and 'tmax' in d and not any(o['no'] == k + 1 for o in out):
+            L = [d, *(p for p in spots if p.get('owner') == k)]; eski = min((x.get('sev') for x in L), key=lambda s: sira[s]); hd = max(L, key=lambda x: x['tmax'])
+            neden = next((x['neden'] for x in L if x.get('sev') == eski and x.get('neden')), [])
+            for x in L:
+                x['sev'] = None
+            for x in {id(y): y for y in (d, hd)}.values():
+                x.update(sev=d['elle_iste'], neden=[f"seviye elle verildi (hesaplanan: {eski or 'Normal'})", *neden], elle_sev=True)
 
 
 def karar_yazi(e):
@@ -227,7 +236,7 @@ def uygula(an, sha, L, is2):
     for e in L:
         if e['cls'] not in fr.TR:
             continue
-        d = {'cls': e['cls'], 'ad': fr.TR[e['cls']], 'score': 1.0, 'elle': True}; q = None
+        d = {'cls': e['cls'], 'ad': fr.TR[e['cls']], 'score': 1.0, 'elle': True, **({'elle_iste': e['sev']} if e.get('sev') else {})}; q = None
         ekran = bool(an.get('ekran_konum'))
         if 'ekran' in e if ekran else 'kutu' in e:   # kutu, analizin kullandığı görüntüde çizilmiş
             b = d['xyxy'] = e.get('ekran') or e['kutu']

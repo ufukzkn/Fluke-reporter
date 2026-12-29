@@ -84,6 +84,25 @@ class Islem(Esik):
         self.assertEqual([(t['ad'], t['fark']) for t in self.st.esik_tablolar()['tablolar']], [(self.ae.VARSAYILAN, 0), ('Yaz dönemi', 1)])
         self.assertIn('hata', self.st.esik_tablo('sil', self.ae.VARSAYILAN)); self.st.esik_tablo('sil', 'Yaz dönemi'); self.assertIn('hata', self.st.esik_tablo('uygula', 'Yaz dönemi'))
 
+    def test_adla_kaydet_ve_listeden_sec(self):
+        """Yalnız bu bilgisayara kaydedilen eşik adıyla listede durur, ortaktaki de seçilebilir; adı olmayan değer kaybolmaz."""
+        ad = lambda: self.st.esik_tablolar()['secili']; k = lambda n, v, **a: self.st.esik_kaydet({**self._tablo(fan=v), '_kendi': True, '_ad': n, **a})  # noqa: E731
+        self.assertEqual(ad(), self.ae.VARSAYILAN); self.assertIn('mesaj', k('Yaz', [41, 51, 61])); self.assertEqual(ad(), 'Yaz')
+        self.assertEqual(k('Yaz', [42, 52, 62]), {'var': True}); self.assertEqual(oe.yerel()['siniflar']['fan']['mutlak'], [41, 51, 61]); self.assertIn('hata', k(self.ae.VARSAYILAN, [42, 52, 62]))
+        k('Yaz', [42, 52, 62], _uzerine=True); self.assertEqual(oe.yerel()['siniflar']['fan']['mutlak'], [42, 52, 62])
+        O = oe.yerel(); O['siniflar']['fan']['mutlak'] = [30, 40, 50]; oe.yaz(self.sis, O); o = next(t for t in self.st.esik_tablolar()['tablolar'] if t.get('ortak'))
+        self.st.esik_esitle('al', o['imza']); self.assertEqual(ad(), self.ae.ORTAK); self.assertNotIn(self.ae.ONCEKI, [t['ad'] for t in self.st.esik_tablolar()['tablolar']])   # adı vardı
+        k('', [33, 43, 53]); self.assertEqual(ad(), ''); self.st.esik_tablo('uygula', 'Yaz'); self.assertIn(self.ae.ONCEKI, [t['ad'] for t in self.st.esik_tablolar()['tablolar']])
+
+    def test_raporlara_ancak_istenince_dokunulur(self):
+        import os
+        out = self.sis.parents[1] / 'c'; (out / 'r1').mkdir(parents=True); f = out / 'r1' / 'rapor.json'; f.write_text('{}'); os.utime(f, (1e9, 1e9)); self.st.idx.q.return_value = [{'ad': 'r1'}]
+        cagri = mock.Mock(side_effect=lambda *a, **k: (os.utime(f, (4e9, 4e9)), mock.Mock(returncode=0, stdout=b''))[1])
+        with mock.patch.object(self.ae, 'OUT', out), mock.patch.object(self.ae.subprocess, 'run', cagri):
+            self.assertEqual(self.st.esik_bekleyen(), {'rapor': 0, 'arsiv': False})
+            self.st.esik_kaydet({**self._tablo(fan=[41, 51, 61]), '_kendi': True}); self.assertFalse(cagri.called); self.assertEqual(self.st.esik_bekleyen(), {'rapor': 1, 'arsiv': True})
+            self.st.esik_yenile(); self.assertEqual(cagri.call_count, 1); self.st.esik_arsiv_tamam(); self.assertEqual(self.st.esik_bekleyen(), {'rapor': 0, 'arsiv': False})
+
     def test_bozuk_esik_dosyasi_kaydetle_onarilir(self):
         """Bozuk dosya varsayılan okunur; kullanıcı değer değiştirmeden Kaydet'e basınca da üretim yeniden açılır."""
         for coz in (lambda: self.st.esik_kaydet({**oe.yerel(), '_kendi': True}), lambda: self.st.esik_tablo('uygula', self.ae.VARSAYILAN)):
@@ -329,6 +348,20 @@ class Tarama173(unittest.TestCase):
             self.assertEqual(len(tp.load_catalogues(k / 'asil', [], onbellek=o)), 2)   # eski sürümün eksik kaydı bir kez yeniden okunur
             tp.load_catalogues(k / 'kopya', [], onbellek=o); (d / 'Ü4 PANO KODLARI.xlsx').write_bytes(b'bozuk')
             self.assertEqual(len(tp.load_catalogues(k / 'asil', [], onbellek=o)), 2)   # son yazan yerel kopyaydı; yedek yine kullanılır
+
+    def test_liste_yeri(self):
+        """Klasör ve Excel adında boşluk / harf farkı hoş görülür; elle seçilen klasör önce gelir, kopunca arşivdekine dönülür."""
+        import termal_pilot as tp
+        for a, b in (('01-PANO LİSTELERİ', True), ('01 - Pano listeleri ', True), ('Pano Listesi', True), ('01pano', True), ('02-ADP', False), ('U3-07001 PANO', False)):
+            self.assertEqual(tp.liste_klasoru_mu(a), b, a)
+        for a, b in (('Ü1 Pano Kodları', 'U1PANOKODLARI'), ('ü1  pano kodları (2)', 'U1PANOKODLARI'), ('ADP-KOMPANZASYON', 'ADPKOMPANSAZYON'), ('Bütçe', None)):
+            self.assertEqual(tp.liste_adi(a), b, a)
+        with tempfile.TemporaryDirectory() as t:
+            k = pathlib.Path(t); self._arsiv(k / 'asil'); d = self._arsiv(k / 'baska'); (d / 'Ü4 PANO KODLARI.xlsx').rename(d / 'ü4 pano kodları 2026.xlsx'); y = k / 'baska' / 'x y'; d.rename(y); A = k / 'ayar.json'
+            with mock.patch.object(ri, 'AYAR', A):
+                self.assertEqual({f.parent.name for f in tp.liste_dosyalari(k / 'asil')}, {'01-PANO LİSTELERİ'})
+                A.write_text(json.dumps({'liste_klasor': str(y)}), encoding='utf-8'); self.assertEqual({f.parent for f in tp.liste_dosyalari(k / 'asil')}, {y}); self.assertEqual(len(tp.load_catalogues(k / 'asil', [])), 2)
+                A.write_text(json.dumps({'liste_klasor': str(k / 'yok')}), encoding='utf-8'); self.assertEqual({f.parent.name for f in tp.liste_dosyalari(k / 'asil')}, {'01-PANO LİSTELERİ'})
 
     def test_liste_okunamadan_uretilen_rapor_eski(self):
         with mock.patch.object(ps, 'kapsam', return_value={'liste': 'x', 'secim': ''}):

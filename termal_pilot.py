@@ -69,6 +69,33 @@ def short_code(value, group):
     return prefix.upper() + '-' + re.sub(r'[^0-9]', '', digits)
 
 
+def liste_klasoru_mu(ad):
+    """Klasör adı pano listesi klasörü mü: "01-PANO LİSTELERİ"; boşluk, tire, büyük/küçük harf ve baştaki numara fark etmez."""
+    t = token(ad)
+    return 'PANO' in t and (t.startswith('01') or 'LISTE' in t)
+
+
+def liste_adi(stem):
+    """Excel adı → CATALOGUES'taki adı ya da None. Birebir tutmazsa sonundaki ek ("(2)", yıl) ve KOMPANZASYON yazımı hoş görülür."""
+    t = token(stem)
+    if t in CATALOGUES.values():
+        return t
+    if 'ADPKOMPAN' in t:
+        return CATALOGUES['02']
+    m = re.match(r'U([1-4])PANOKOD', t)
+    return f'U{m[1]}PANOKODLARI' if m else None
+
+
+def elle_liste():
+    """Ayarlar'da elle seçilen pano listesi klasörü; seçilmediyse ya da şu an ulaşılamıyorsa None (arşivdeki kullanılır)."""
+    from rapor_index import AYAR, json_oku
+    try:
+        y = (json_oku(AYAR) or {}).get('liste_klasor')
+        return Path(y) if y and Path(y).is_dir() else None
+    except OSError:
+        return None
+
+
 def liste_koku(root, derinlik=3):
     """Pano listesi klasörünü (01-…PANO…) içeren klasör: seçilen klasör daha üstteyse (ör. İndirilenler) asıl arşiv kökü.
     Bulunamazsa seçilen klasörün kendisi."""
@@ -76,7 +103,7 @@ def liste_koku(root, derinlik=3):
     for _ in range(derinlik + 1):
         for d in katman:
             try:
-                if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in d.iterdir()):
+                if any(x.is_dir() and liste_klasoru_mu(x.name) for x in d.iterdir()):
                     return d
             except OSError:
                 pass
@@ -152,7 +179,7 @@ def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
         except Exception:  # noqa: BLE001
             imza = None
     n = len(diagnostics); books = _load_catalogues(root, diagnostics)
-    okunamayan = [token(Path(d['yol']).stem) for d in diagnostics[n:] if d['durum'] == LISTE_OKUNAMADI]
+    okunamayan = [liste_adi(Path(d['yol']).stem) for d in diagnostics[n:] if d['durum'] == LISTE_OKUNAMADI]
     if okunamayan:
         try:
             if liste_koku(Path(o['kok'])) == liste_koku(root) or _ayni_listeler(o.get('imza'), root, okunamayan):
@@ -170,15 +197,17 @@ def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
 
 
 def liste_dosyalari(root):
-    """Arşivdeki pano listesi Excel'leri. '~$…': Excel açıkken yanına koyduğu geçici dosya, liste değildir."""
-    return [f for d in sorted(liste_koku(root).iterdir()) if d.is_dir() and d.name.startswith('01')
-            for f in sorted(d.glob('*.xlsx')) if not f.name.startswith('~$')]
+    """Pano listesi Excel'leri: elle seçilen klasörden, yoksa arşivdeki 01-PANO LİSTELERİ'nden. '~$…': Excel açıkken yanına koyduğu
+    geçici dosya, liste değildir. Aynı listeden iki dosya varsa adı birebir tutan önce gelir."""
+    e = elle_liste()
+    D = [e] if e else [d for d in sorted(liste_koku(root).iterdir()) if d.is_dir() and (d.name.startswith('01') or liste_klasoru_mu(d.name))]
+    return [f for d in D for f in sorted(d.glob('*.xlsx'), key=lambda f: (token(f.stem) not in CATALOGUES.values(), f)) if not f.name.startswith('~$')]
 
 
 def _ayni_listeler(imza, root, haric):
     """Önbellek arşivin yerel kopyasından yazılmış olabilir (yol farklı): okunabilen Excel'lerin ad ve boyutları aynıysa aynı listelerdir."""
-    f = {(Path(p).name, b) for p, b, _ in imza or () if token(Path(p).stem) not in haric}
-    g = {(x.name, x.stat().st_size) for x in liste_dosyalari(root) if token(x.stem) not in haric}
+    f = {(Path(p).name, b) for p, b, _ in imza or () if liste_adi(Path(p).stem) not in haric}
+    g = {(x.name, x.stat().st_size) for x in liste_dosyalari(root) if liste_adi(x.stem) not in haric}
     return bool(f) and f == g
 
 
@@ -203,8 +232,8 @@ def _load_catalogues(root, diagnostics):
     books = {}
     root = liste_koku(root)
     for file in liste_dosyalari(root):
-        name = token(file.stem)
-        if name not in CATALOGUES.values() or name in books:
+        name = liste_adi(file.stem)
+        if not name or name in books:
             continue
         try:
             book = load_workbook(file, read_only=True, data_only=True)
@@ -226,7 +255,7 @@ def _load_catalogues(root, diagnostics):
             finally:
                 book.close()
         except (OSError, BadZipFile, KeyError, ValueError) as exc:
-            diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': file.relative_to(root).as_posix(), 'ayrıntı': type(exc).__name__})
+            diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': (file.relative_to(root) if file.is_relative_to(root) else file).as_posix(), 'ayrıntı': type(exc).__name__})
     for name in sorted(set(CATALOGUES.values()) - books.keys()):
         diagnostics.append({'durum': 'Pano listesi eksik veya boş', 'yol': name})
     return books

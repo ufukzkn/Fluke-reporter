@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.22.1 — 29.12.2026
+- Eşik kaydetmek artık raporları kendiliğinden yeniden üretmez. Tek raporları "bu eşiklerle yenile", arşivi "Arşivi buna göre güncelle" düğmesiyle siz yenilersiniz.
+- Eşikler sayfasında "Kullanılan eşikler" listesi: program varsayılanı, ortak klasördeki ve bu bilgisayarda adla kaydettikleriniz. "Yalnız bu bilgisayara kaydet" bir ad sorar.
+- Çizdiğiniz kutuya seviye de verebilirsiniz (Acil, Öncelikli, İzle).
+- Pano listesi Excel'lerinin klasörü Ayarlar'dan, Pano listesi ve IS2 klasörle sayfalarından seçilebilir. Klasör ve dosya adındaki boşluk, büyük/küçük harf farkı sorun çıkarmaz.
+- Fotoğrafı oturmayan çekimlerde kablo ya da baraya "Sürücü" denmesi azaltıldı. Yalnız bu çekimler yeniden analiz edilir.
+- Vazgeç, temizle ve sil düğmeleri kırmızı; Eşikler'deki Düzenle düğmesinin simgesi kalem.
+
 ## 1.22.0 — 29.12.2026
 - Pano dışı ya da yanlış alarm diye kapatılan bulgunun yeri görülebiliyor: çekim sayfasında sarı nottaki "yerini göster" ya da üstteki "Sayılmayanlar" tiki, yeri iki resimde de kesikli çizgiyle gösterir.
 - Önceki / Sonraki düğmeleri çekim ve pano sayfasında aynı yerde: başlığın üstünde, en sağda.

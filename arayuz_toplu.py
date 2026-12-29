@@ -200,7 +200,7 @@ class TopluUretim:
 
     def ayar_ozeti(self):   # Ayarlar sayfasının ihtiyacı: hızlı (rapor klasörleri taranmaz); toplu durumunun da parçası
         a = ayar_oku()
-        return {'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self._arsiv_var(), 'arsiv_secili': self.secili,
+        return {**self.liste_yeri_ozet(), 'arsiv': str(self.root) if self.secili else '', 'arsiv_var': self.secili and self._arsiv_var(), 'arsiv_secili': self.secili,
                 'yeniden_baslat': _kod_imzasi() > BASLANGIC_KODU + 1,
                 'ensemble_var': all((ROOT / rapor_index.model_yolu(m)).exists() for m in rapor_index.UCLU) and importlib.util.find_spec('ultralytics') is not None,   # program dosyaları güncellendi, süreç eski
                 'cikti': str(self.cikti_kok()) if (self.secili or a.get('cikti')) else '', 'cikti_ozel': bool(a.get('cikti')),

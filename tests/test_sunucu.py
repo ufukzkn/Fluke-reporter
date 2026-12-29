@@ -80,15 +80,15 @@ class Taban(ortak.Gecici):
         s, d = self.iste(yol, govde); self.assertEqual(s, 200, (yol, d)); return d
 
 
-AYAR = 'arsiv arsiv_var arsiv_secili yeniden_baslat ensemble_var cikti cikti_ozel tek_cikti tek_ozel excel pdf max_mb palet kopya_sakla oto_onay cpu_sinir onbellek_gb oto_toparla calisma_sakla arsiv_agda kopya_gb'
+AYAR = 'liste_yeri liste_n liste_ozel liste_kopuk arsiv arsiv_var arsiv_secili yeniden_baslat ensemble_var cikti cikti_ozel tek_cikti tek_ozel excel pdf max_mb palet kopya_sakla oto_onay cpu_sinir onbellek_gb oto_toparla calisma_sakla arsiv_agda kopya_gb'
 PANO = 'grup alan kod ad yollar alan_yol grup_yol anahtar cekim raporlu analizli raporlar toplu tam hizli durum'
 # GET adresi → arayüzün okuduğu alanlar ("ad: alt alanlar" ilk ögenin alanları). Yeni alan eklenebilir; eksilen alan testi kaldırır.
 GET = {
     '/api/kurulumlar': {'': 'kurulumlar'}, '/api/guncelleme': {}, '/api/hakkinda': {'': 'numara surumler', 'surumler': 'surum tarih maddeler'}, '/api/guncelleme?getir=1': {},
     '/api/durum': {'': 't durum guncelleniyor tarama', 'durum': PANO, 'tarama': 'ag kopya son_sn'},
     '/api/ara': {'*': 'sha no tur eleman tmax dt sev aciklama yol grup alan pano ad tarih isaret'},
-    '/api/esik': {'': 'siniflar benzer ortam fark_dusur _tr'}, '/api/esik/ortak': {'': 'durum fark sorun kendi _tr'}, '/api/esik/tablolar': {'': 'tablolar hata', 'tablolar': 'ad zaman sabit fark'},
-    '/api/liste?g=04': {'': 'dosya satir diger tarih', 'satir': 'no ad kod qr qr_kod t qr_farkli'}, '/api/panolar': {'': 'satir sorun excel', 'satir': 'kod ad g grup bolge bolge_ad cekim pano', 'sorun': 'durum yol'},
+    '/api/esik': {'': 'siniflar benzer ortam fark_dusur _tr'}, '/api/esik/ortak': {'': 'durum fark sorun kendi _tr'}, '/api/esik/tablolar': {'': 'tablolar hata secili bekleyen', 'bekleyen': 'rapor arsiv', 'tablolar': 'ad zaman sabit fark'},
+    '/api/liste?g=04': {'': 'dosya satir diger tarih', 'satir': 'no ad kod qr qr_kod t qr_farkli'}, '/api/panolar': {'': 'satir sorun excel liste_yeri liste_ozel liste_kopuk', 'satir': 'kod ad g grup bolge bolge_ad cekim pano', 'sorun': 'durum yol'},
     '/api/secim': {'': 'hazir okunuyor gruplar bekleyen'}, '/api/klasorle': {'': 'kaynak hedef alt asama yapilan toplam hata sonuc'}, '/api/klasorle/bekleyen': {'': 'oge geri'},
     '/api/envanter': {'': 'satir tur cekim hizasiz'}, '/api/secenek': {'': 'grup alan alanlar eleman etiketler'},
     '/api/ozet': {'': 'say fabrika en_sicak agac agac_pano cekim_analiz pano_analiz', 'say': 'Acil', 'fabrika': 'grup acil oncelikli izle', 'en_sicak': 'sha tmax eleman aciklama grup pano ad yol n', 'agac': 'grup alan alt acil oncelikli izle pano'},
@@ -109,10 +109,11 @@ POST = [
     ('/api/toplu/dizin-yenile', {'mod': 'hizli'}, {'ok': False}), ('/api/toplu/dizin-yenile', {'mod': 'x'}, {'hata': V}), ('/api/toplu/ac', {'ad': 'Hızlı tarama'}, {'hata': 'henüz üretilmedi'}), ('/api/toplu/ac', {'ad': 'x'}, {'hata': V}), ('/api/toplu/ac', {'ad': 'Tam tarama', 'yol': '../../x.pdf'}, {'hata': V}),
     ('/api/toplu/baslat', {'mod': 'x'}, {'hata': V}), ('/api/toplu/baslat', {'mod': 'hizli', 'kapsam': ['yok']}, {'hata': 'klasör bulunamadı: yok'}), ('/api/toplu/sira', {'mod': 'x'}, {'hata': V}), ('/api/toplu/sira', {'sil': 'x'}, {'hata': V}), ('/api/toplu/iptal', {'mod': 'x'}, {'hata': V}), ('/api/toplu/durdur', {'mod': 'x'}, {'hata': V}),
     ('/api/toplu/uyari-gizle', {'anahtar': 'k'}, {'ok': True}), ('/api/toplu/eski-durdur', {'mod': 'hizli'}, {'hata': V}), ('/api/isyon/eylem', {'tur': 'kapat', 'mod': 'hizli', 'pc': 'X', 'pid': 1}, {'hata': V}), ('/api/klasor-deneme', {}, {'satir': V}), ('/api/liste-ac', {'g': '04'}, {'ok': True}), ('/api/klasorle', {'islem': 'x'}, {'hata': V}),
+    ('/api/liste-yeri', {'yol': 'C:/yok'}, {'hata': 'Klasör bulunamadı.'}), ('/api/liste-yeri', {'sec': True}, {'iptal': True}), ('/api/liste-yeri', {'don': True}, {'ok': True}),
     ('/api/arsiv', {'yol': 'C:/yok'}, {'hata': 'klasör bulunamadı'}), ('/api/arsiv', {'sec': True}, {'iptal': True}), ('/api/cikti', {'yol': 'C:/yok'}, {'hata': 'klasör bulunamadı'}), ('/api/cikti', {'sec': True}, {'iptal': True}), ('/api/cikti', {'tek': True, 'sec': True}, {'iptal': True}), ('/api/cikti', {'varsayilan': True}, {'ok': True}), ('/api/cikti', {'tek': True, 'varsayilan': True}, {'ok': True}),
     ('/api/klasor', {'rapor': 'Deneme'}, {'ok': True}), ('/api/klasor', {'rapor': '..'}, {'hata': V}), ('/api/is/duraklat', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/devam', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/kaldir', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/iptal', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/teslim', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/geri', {'is': 'x'}, {'ok': True}), ('/api/bol/ac', {'is': 'x'}, {'hata': V}),
     ('/api/analiz', {'yol': 'yok'}, {'hata': 'bilinmeyen çekim'}), ('/api/sistem/kur', {}, {'ok': True}), ('/api/sistem/denetle', {}, {'cuda': False}), ('/api/yenile', {}, {'ok': True, 't': V}), ('/api/guncelle', {}, {'ok': True}), ('/api/yeniden-baslat', {}, {'ok': True}), ('/api/edge', {}, {'ok': True}), ('/api/gunluk_gonder', {}, {'ok': True}), ('/api/olay', {'olay': 'x'}, {'ok': True}), ('/api/yavas', {'sn': 1}, {'ok': True}),
-    ('/api/esik', {}, {'hata': V}), ('/api/esik/esitle', {'yon': 'al'}, {'hata': V}), ('/api/esik/kendi', {}, {'mesaj': V}), ('/api/esik/tablo', {'islem': 'kaydet', 'ad': 'T'}, {'mesaj': '“T” kaydedildi.'}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'mesaj': V}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'hata': V}),
+    ('/api/esik', {}, {'hata': V}), ('/api/esik/esitle', {'yon': 'al'}, {'hata': V}), ('/api/esik/kendi', {}, {'mesaj': V}), ('/api/esik/yenile', {}, {'mesaj': V}), ('/api/esik/arsiv', {}, {'ok': True}), ('/api/esik/tablo', {'islem': 'kaydet', 'ad': 'T'}, {'mesaj': '“T” kaydedildi.'}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'mesaj': V}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'hata': V}),
     ('/api/onbellek-sil', {}, {'ok': True}), ('/api/torch-kaldir', {}, {'ok': True}),
 ]
 # Kendi testi olanlar (sözleşme listesinde yok)

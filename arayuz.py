@@ -439,7 +439,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         if baska:
             self._cek, self._okunmamis = [], {}; ortak_kayit.kenara_al(self.idx)
         self.refresh()
-        uyari = '' if any(x.is_dir() and x.name.startswith('01') and 'PANO' in x.name.upper() for x in p.iterdir()) \
+        uyari = '' if tp.elle_liste() or any(x.is_dir() and tp.liste_klasoru_mu(x.name) for x in p.iterdir()) \
             else 'Pano listesi (01-PANO LİSTELERİ) yok: panolar klasör adıyla anılacak.'
         return {'ok': True, 'arsiv': str(p), 'uyari': uyari}
 
@@ -758,6 +758,8 @@ def make_handler(st):
                     return self.js(st.klasorle(body) if self.path == '/api/klasorle' else st.secim_yap(body))
                 except ValueError as ex:
                     return self.js({'hata': str(ex)})
+            if self.path == '/api/liste-yeri':   # pano listesi Excel'lerinin klasörü: {yol} | {sec: true} | {don: true} (arşivdeki)
+                return self.js(st.liste_yeri(body))
             if self.path == '/api/arsiv':   # arşiv kökünü değiştir: {yol} ya da {sec: true} (klasör seçme penceresi)
                 return self.js(st.arsiv_degis(body.get('yol'), bool(body.get('sec'))))
             if self.path == '/api/toplu/toparla':   # {mod, plan:true} → yapılacaklar; {mod} → uygula (arayüz onay aldıktan sonra)
@@ -907,6 +909,10 @@ def make_handler(st):
                 return self.js(st.esik_esitle(str(body.get('yon', '')), str(body.get('imza', ''))))
             if self.path == '/api/esik/kendi':    # fark bilinerek bu bilgisayarın eşikleriyle devam
                 return self.js(st.esik_kendi())
+            if self.path == '/api/esik/yenile':   # Raporlar'daki raporları şimdiki eşiklerle yenile (yalnız kullanıcı isteyince)
+                return self.js(st.esik_yenile())
+            if self.path == '/api/esik/arsiv':    # arşiv hatırlatması görüldü: kullanıcı üretimi başlattı ya da kapattı
+                return self.js(st.esik_arsiv_tamam())
             if self.path == '/api/esik/tablo':    # {islem: kaydet|uygula|sil, ad}: adlandırılmış özel tablolar
                 return self.js(st.esik_tablo(str(body.get('islem', '')), str(body.get('ad', '')), bool(body.get('uzerine'))))
             self.send(404, '{"hata":"yok"}')
