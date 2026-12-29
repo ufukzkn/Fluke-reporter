@@ -61,7 +61,7 @@ class Taban(ortak.Gecici):
             return gercek(cmd, *a, **k)
         t.yama(arayuz_isler.subprocess, 'Popen', type('Popen', (), {'__new__': lambda c, *a, **k: baslat(*a, **k)}))
         t.yama(arayuz_isler.cpu_sinir, 'bagla', lambda *a: None); t.yama(arayuz.os, 'startfile', lambda f: cls.cagri.append(('ac', f)), create=True); t.yama(edge_temizlik, 'bul', lambda *a: []); t.yama(iy, 'surec_dogrula', lambda *a: None)
-        for m, ad in ((arayuz, 'guncelle'), (arayuz, 'yeniden_baslat'), (arayuz, 'edge_temizle'), (arayuz, 'guncelleme_durum'), (arayuz.State, 'gunluk_gonder'), (arayuz.State, 'gpu_kur'), (arayuz.State, 'torch_kaldir'), (arayuz_toplu, 'klasor_penceresi'), (arayuz, 'klasor_penceresi'), (arayuz_liste, 'klasor_penceresi'), (arayuz_liste, 'is2_penceresi')):
+        for m, ad in ((arayuz, 'guncelle'), (arayuz, 'yeniden_baslat'), (arayuz, 'edge_temizle'), (arayuz, 'guncelleme_durum'), (arayuz.State, 'gunluk_gonder'), (arayuz.State, 'gpu_kur'), (arayuz.State, 'paket_kaldir'), (arayuz_toplu, 'klasor_penceresi'), (arayuz, 'klasor_penceresi'), (arayuz_liste, 'klasor_penceresi'), (arayuz_liste, 'is2_penceresi')):
             t.yama(m, ad, lambda *a, ad=ad, **k: cls.cagri.append((ad, a[-1:], k)) or ({'ok': True} if 'pencere' not in ad else ''))
         cls.sunucu = ac(arayuz.make_handler(cls.s)); cls.kapi = cls.sunucu.server_address[1]; threading.Thread(target=cls.sunucu.serve_forever, kwargs={'poll_interval': .02}, daemon=True).start()
         t.addCleanup(cls.sunucu.server_close); t.addCleanup(cls.sunucu.shutdown); cls.sha = {r['yol'].rsplit('/', 1)[1][:-4]: r['sha'] for r in cls.s.idx.q('SELECT yol, sha FROM dosya')}
@@ -114,7 +114,7 @@ POST = [
     ('/api/klasor', {'rapor': 'Deneme'}, {'ok': True}), ('/api/klasor', {'rapor': '..'}, {'hata': V}), ('/api/is/duraklat', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/devam', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/kaldir', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/iptal', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/teslim', {'is': 'x'}, {'hata': 'iş bulunamadı'}), ('/api/is/geri', {'is': 'x'}, {'ok': True}), ('/api/bol/ac', {'is': 'x'}, {'hata': V}),
     ('/api/analiz', {'yol': 'yok'}, {'hata': 'bilinmeyen çekim'}), ('/api/sistem/kur', {}, {'ok': True}), ('/api/sistem/denetle', {}, {'cuda': False}), ('/api/yenile', {}, {'ok': True, 't': V}), ('/api/guncelle', {}, {'ok': True}), ('/api/yeniden-baslat', {}, {'ok': True}), ('/api/edge', {}, {'ok': True}), ('/api/gunluk_gonder', {}, {'ok': True}), ('/api/olay', {'olay': 'x'}, {'ok': True}), ('/api/yavas', {'sn': 1}, {'ok': True}),
     ('/api/esik', {}, {'hata': V}), ('/api/esik/esitle', {'yon': 'al'}, {'hata': V}), ('/api/esik/kendi', {}, {'mesaj': V}), ('/api/esik/yenile', {}, {'mesaj': V}), ('/api/esik/arsiv', {}, {'ok': True}), ('/api/esik/tablo', {'islem': 'kaydet', 'ad': 'T'}, {'mesaj': '“T” kaydedildi.'}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'mesaj': V}), ('/api/esik/tablo', {'islem': 'sil', 'ad': 'T'}, {'hata': V}),
-    ('/api/onbellek-sil', {}, {'ok': True}), ('/api/torch-kaldir', {}, {'ok': True}),
+    ('/api/onbellek-sil', {}, {'ok': True}), ('/api/sistem/kaldir', {'tur': 'intel'}, {'ok': True}),
 ]
 # Kendi testi olanlar (sözleşme listesinde yok)
 AYRI = {'/api/secim', '/api/not', '/api/yeniden-analiz'}
@@ -252,7 +252,7 @@ class Isleyis(Taban):
 
 
 class TorchKaldirma(unittest.TestCase):
-    """Ayarlar › Bakım: ekran kartı kullanıyorsa, yeni paket eksikse ya da üretim sürüyorsa PyTorch'a dokunulmaz."""
+    """Ayarlar › Ekran kartını kullan: denetim ya da kurulum sürüyorsa, yeni paket eksikse ya da üretim sürüyorsa PyTorch'a dokunulmaz."""
     def test_ne_zaman_kaldirilir(self):
         from importlib import metadata
         import types
@@ -266,14 +266,20 @@ class TorchKaldirma(unittest.TestCase):
         def pip(cmd, **k):
             cagri.append(cmd); kurulu.discard('torch'); return types.SimpleNamespace(returncode=0, stderr='')
         s = types.SimpleNamespace(TORCH_PAKET=arayuz.State.TORCH_PAKET, sistem={'cuda': False}, _is_suruyor=lambda: suruyor, sistem_denetle=lambda: None)
-        s.torch_durum = lambda: arayuz.State.torch_durum(s); kaldir = lambda: arayuz.State.torch_kaldir(s); suruyor = False
+        s.torch_durum = lambda: arayuz.State.torch_durum(s); s._torch_kaldir = lambda: arayuz.State._torch_kaldir(s); s._intel_kaldir = lambda: arayuz.State._intel_kaldir(s)
+        kaldir = lambda t='nvidia': arayuz.State.paket_kaldir(s, t); suruyor = False; ayar = []
         with unittest.mock.patch.object(metadata, 'distribution', dag), unittest.mock.patch.object(metadata, 'version', lambda a: dag(a) and '1'), \
-                unittest.mock.patch.object(arayuz.subprocess, 'run', pip), unittest.mock.patch.object(arayuz, 'yavas_kaydet', lambda *a: None):
-            for S in ({'cuda': True}, {'denetleniyor': True}, {'cuda': False, 'hata': 'denetlenemedi'}, {'cuda': False, 'kurulum': 'calisiyor'}):
+                unittest.mock.patch.object(arayuz.subprocess, 'run', pip), unittest.mock.patch.object(arayuz, 'yavas_kaydet', lambda *a: None), unittest.mock.patch.object(arayuz, 'ekran_karti', lambda: 'intel'), \
+                unittest.mock.patch.object(arayuz, 'ayar_yaz', lambda **k: ayar.append(k)), unittest.mock.patch.object(arayuz.shutil, 'rmtree', lambda *a, **k: None):
+            for S in ({'denetleniyor': True}, {'cuda': False, 'hata': 'denetlenemedi'}, {'cuda': False, 'kurulum': 'calisiyor'}):
                 s.sistem = S; self.assertIn('hata', kaldir(), S)
             s.sistem = {'cuda': False}; kurulu.discard('onnxruntime'); self.assertIn('hata', kaldir()); kurulu.add('onnxruntime')
             suruyor = True; self.assertIn('sürüyor', kaldir()['hata']); suruyor = False; self.assertEqual(cagri, [])
             self.assertEqual(kaldir(), {'ok': True, 'gb': .5}); self.assertIn('torch', cagri[0]); self.assertNotIn('opencv-python', cagri[0]); self.assertFalse(s.torch_durum()['kaldirilabilir'])
+            self.assertEqual(ayar, [])   # Intel kullanılırken PyTorch'u kaldırmak ayarı değiştirmez
+            kurulu.add('torch'); s.sistem = {'cuda': True}; self.assertTrue(kaldir()['ok'])   # kart kullanıyorsa da kullanıcı isterse kaldırılır
+            s.sistem = {'intel_paket': False}; self.assertEqual(kaldir('intel'), {'ok': True}); self.assertIn('openvino', cagri[-1]); self.assertEqual(ayar, [{'ekran_karti': False}])
+            s.sistem = {'intel_paket': True}; self.assertIn('hata', kaldir('intel'))
 
 
 class BeklemeSirasi(unittest.TestCase):

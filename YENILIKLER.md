@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.22.3 — 29.12.2026
+- Çekim sayfasında işaretlerin yeri tek bir "yerlerini göster" tikiyle açılıp kapanır; üçten çok işaret kaydırılabilir listede durur.
+- PyTorch ve Intel ekran kartı desteği Ayarlar › Üretim › Ekran kartını kullan satırındaki "Kaldır" düğmesiyle kaldırılabilir.
+
 ## 1.22.2 — 29.12.2026
 - Fotoğrafı ısı görüntüsüyle hiç eşleşmeyen çekimde raporda ve pano sayfasında kamera ekranı yerine gerçek fotoğraf gösterilir; altında sıcak yeri göstermeyebileceği yazar.
 - Ayarlar sadeleşti: otomatik başlatma, otomatik toparlama, sıkışık sıralar ve önceki model en alttaki kapalı "Gelişmiş üretim seçenekleri" bölümünde.
