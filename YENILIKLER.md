@@ -8,6 +8,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Önceki / Sonraki düğmeleri çekim ve pano sayfasında aynı yerde: başlığın üstünde, en sağda.
 - Ayarlar açılınca sürüm kendiliğinden denetlenmez; yalnız Denetle düğmesiyle bakılır. Yenisi yoksa "Final sürüm" yazar ve bir sonraki denetime kadar kalır.
 - Raporda "hizalama yok: eleman sıcaklıkları okunmadı" yerine "elemanlar eşleştirilemedi" yazar. Sıcak noktalar ve dereceleri eskisi gibi listelenir.
+- Zip ile kurulan program, git ayarı farklı bilgisayarlarda da güncellenir; "Analiz et ve incele" Ayarlar'daki ekran kartı seçimine uyar.
 
 ## 1.21.0 — 29.12.2026
 - Çok sayıda sıcak nokta olan çekimlerde bütün Acil ve Öncelikli noktalar rapora girer. Önceden yalnız en sıcak 30 noktaya bakılıyordu.

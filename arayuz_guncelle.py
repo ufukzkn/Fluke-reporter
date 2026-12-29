@@ -207,11 +207,14 @@ def _paket_bagla():
     try:
         if gecici.exists():
             temizle(gecici)   # yarıda kalmış önceki deneme
+        if not yeni:
+            _git('remote', 'set-url', 'origin', adres)   # eski kurulumun depo adresi kapanmış olabilir
         k, _, e = _git('clone', '-q', '--no-checkout', '-b', 'main', adres, str(gecici), zaman=1800) if yeni else _git('fetch', '-q', 'origin', zaman=1800)
         if k:
             return _git_hata(e)
         if yeni:
             (gecici / '.git').rename(ROOT / '.git')
+        _git('config', 'core.autocrlf', 'true')   # paketteki dosyalar CRLF; yoksa git hepsini "yerel değişiklik" sayıp güncellemez
         k, _, e = _git('reset', '-q', kayit)
         if k:
             if yeni:

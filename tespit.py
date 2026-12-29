@@ -37,10 +37,16 @@ class Intel:
     BOY = 2   # en çok bu kadar farklı fotoğraf boyutu derlenir (ilki ~15 sn); seyrek boyutlar işlemcide
 
     def __init__(self, yol, onbellek):
-        import openvino as ov
         self.cpu = oturum(yol); self.get_inputs, self.get_modelmeta = self.cpu.get_inputs, self.cpu.get_modelmeta
-        self.cihaz = intel_kart()[0]; self.c = ov.Core(); self.c.set_property({'CACHE_DIR': str(onbellek)})
         self.bayt = pathlib.Path(yol).read_bytes(); self.q = {}; self.kilit = threading.Lock()
+        try:
+            import openvino as ov
+            self.cihaz = intel_kart()[0]; self.c = ov.Core(); self.c.set_property({'CACHE_DIR': str(onbellek)})
+        except Exception as e:  # noqa: BLE001
+            self._birak(e)
+
+    def _birak(self, e):
+        print(f'UYARI Intel ekran kartı kullanılamadı ({type(e).__name__}); işlemci kullanılıyor.', flush=True); self.q, self.BOY = {}, 0
 
     def run(self, adlar, girdi):
         try:
@@ -52,7 +58,7 @@ class Intel:
                 if boy in self.q:
                     return [np.array(v) for v in self.q[boy].infer(girdi).values()]
         except Exception as e:  # noqa: BLE001
-            print(f'UYARI Intel ekran kartı kullanılamadı ({type(e).__name__}); işlemci kullanılıyor.', flush=True); self.q, self.BOY = {}, 0
+            self._birak(e)
         return self.cpu.run(adlar, girdi)
 
 

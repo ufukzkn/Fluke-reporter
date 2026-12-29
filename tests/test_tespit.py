@@ -77,6 +77,8 @@ class Tespit(unittest.TestCase):
             o = tespit.Intel(f, t); g = lambda n: {'images': np.zeros((1, 3, n, n), np.float32)}  # noqa: E731
             self.assertEqual([o.run(None, g(n))[0] for n in (32, 32, 64, 96)], [1., 1., 1., 'islemci']); self.assertEqual((derlenen, o.c.cihaz), ([(1, 3, 32, 32), (1, 3, 64, 64)], 'GPU.1'))
             infer.side_effect = RuntimeError('sürücü'); self.assertEqual([o.run(None, g(32)) for _ in 'ab'], [['islemci']] * 2); self.assertEqual(yaz.call_count, 1)
+            with mock.patch.object(Cekirdek, 'set_property', side_effect=RuntimeError('sürücü')):   # destek paketi hiç açılamazsa da işlemci
+                self.assertEqual(tespit.Intel(f, t).run(None, g(32)), ['islemci'])
         with mock.patch.dict(sys.modules, {'openvino': None}), mock.patch('builtins.print'):
             self.assertEqual(F.cihaz_sec('intel'), ('cpu', 'CPU'))
 
