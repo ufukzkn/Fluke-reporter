@@ -153,7 +153,13 @@ def find_root(p):
 
 # ---------------------------------------------------------------- tespit
 def cihaz_sec(istek='oto'):
-    """YOLO'nun çalışacağı cihaz: 'gpu' / 'cpu' / 'oto' (CUDA varsa GPU). (cihaz, okunur ad) döner."""
+    """YOLO'nun çalışacağı cihaz: 'gpu' / 'intel' / 'cpu' / 'oto' (CUDA varsa GPU). (cihaz, okunur ad) döner."""
+    if istek == 'intel':
+        k = tespit.intel_kart()
+        if k:
+            return 'intel', 'Intel ekran kartı · ' + k[1]
+        print('UYARI Intel ekran kartı istendi ama destek paketi ya da sürücüsü yok; işlemci kullanılıyor.', flush=True)
+        return 'cpu', 'CPU'
     from importlib import metadata, util
     try:   # ekran kartı destekli torch yoksa torch hiç yüklenmez (açılışı birkaç saniye, ağ klasöründe dakikalar)
         var = istek != 'cpu' and '+cu' in metadata.version('torch') and util.find_spec('ultralytics') is not None
@@ -172,11 +178,11 @@ def cihaz_sec(istek='oto'):
 
 
 def model_ac(yol, device):
-    """İşlemcide .onnx (hafif, torch'suz); ekran kartında ya da .onnx açılamıyorsa torch + ultralytics."""
+    """İşlemcide ve Intel ekran kartında .onnx (hafif, torch'suz); NVIDIA ekran kartında ya da .onnx açılamıyorsa torch + ultralytics."""
     f = tespit.onnx_yolu(yol); neden = 'dosya yok'
-    if device == 'cpu' and f.exists():
+    if device in ('cpu', 'intel') and f.exists():
         try:
-            return tespit.Model(f)
+            return tespit.Model(f, OUT / '_openvino' if device == 'intel' else None)
         except Exception as e:  # noqa: BLE001   paket yok ya da açılamıyor, dosya yarım inmiş: varsa .pt ile sürer
             neden = f'{type(e).__name__}: {str(e)[:200]}'; print(f'UYARI {f.name} açılamadı ({neden}); torch deneniyor', flush=True)
     try:
@@ -202,13 +208,14 @@ class Detector:
     def __init__(self, weights, cihaz='oto', sira=False):
         self.device, self.ad = cihaz_sec(cihaz)
         self.models = [model_ac(ROOT / w, self.device) for w in weights]
-        self.sira = model_ac(ROOT / _ri.model_yolu(_ri.SIRA_MODELI), self.device) if sira else None; self._ekran = None
+        self.kucuk = 'cpu' if self.device == 'intel' else self.device   # küçük modeller işlemcide zaten hızlı; Intel kartta her biri ayrıca hazırlık ister
+        self.sira = model_ac(ROOT / _ri.model_yolu(_ri.SIRA_MODELI), self.kucuk) if sira else None; self._ekran = None
         print('CIHAZ ' + self.ad, flush=True)
 
     def _bul(self, m, img, boy, sinir=CONF):   # "yoksay": eğitimde seçilemeyen eleman işareti, tespit değildir
         if isinstance(m, tespit.Model):
             return [d for d in m.bul(img, boy, sinir) if d[0] != 'yoksay']
-        r = m.predict(img, imgsz=boy, conf=sinir, verbose=False, device=self.device)[0]
+        r = m.predict(img, imgsz=boy, conf=sinir, verbose=False, device='cpu' if self.device == 'intel' else self.device)[0]
         return [(m.names[int(c)], b, float(s)) for c, b, s in zip(r.boxes.cls.tolist(), r.boxes.xyxy.tolist(), r.boxes.conf.tolist())
                 if m.names[int(c)] != 'yoksay']
 
@@ -217,7 +224,7 @@ class Detector:
         if self._ekran is None:
             if not (f := ROOT / _ri.model_yolu(_ri.EKRAN_MODELI)).exists():
                 return []
-            self._ekran = model_ac(f, self.device)
+            self._ekran = model_ac(f, self.kucuk)
         g = cv2.createCLAHE(3, (8, 8)).apply(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY))   # model gri ve kontrastı açılmış ekranla eğitildi
         return _sirala(self._bul(self._ekran, cv2.cvtColor(g, cv2.COLOR_GRAY2BGR), 640))
 
@@ -297,6 +304,9 @@ def _js(o):
     return o
 
 
+TEPE_KARSI = 30   # faz karşılaştırması en sıcak bu kadar noktayla yapılır; nokta listesi kesilmez (29.12.2026'ya dek o da 30'da kesiliyordu)
+
+
 def tepeler(T, amb, dets, ok):
     """Termal tepe noktaları ve elemanlarla ilişkileri.
     Sahip (owner): nokta eleman kutusunun içinde (±6 px); ya da noktanın SICAK BÖLGESİ (tepeye bağlı, ortam ile tepe arasındaki
@@ -304,9 +314,9 @@ def tepeler(T, amb, dets, ok):
     hizalama payı yüzünden sıcak gövdenin kutudan taşan kısmını aynı elemana bağlar (ör. trafonun üst kenarı).
     Yakın (near): sahibi yoksa 50 px içindeki en yakın eleman (yorumda adıyla anılır)."""
     sm = cv2.GaussianBlur(np.asarray(T, np.float32), (0, 0), 3)
-    pk = peaks(T, amb)[:30]
+    hepsi = peaks(T, amb); pk = hepsi[:TEPE_KARSI]
     tepe = []
-    for x, y, tmax in pk:
+    for x, y, tmax in hepsi:
         ref_f = phase_ref(x, y, pk)
         owner = alt = near = sira = None; bolge = False
         if ok:
@@ -1408,7 +1418,7 @@ def render_html(out, shots, meta, embed=True):
             for s, gizli in zip(grup, sigmayan_izle(grup, sayfa_alan)):
                 sw = min((f['sev'] for f in s['findings']), key=lambda x: SEV_ORDER[x], default=None)
                 hz = (' · <b class="warn">yaklaşık konum: eleman sıcaklıkları yaklaşık</b>' if s.get('hiza_yaklasik') else
-                      '' if s['align'] in ('kabul', 'atlandi') else ' · <b class="warn">hizalama yok: eleman sıcaklıkları okunmadı</b>')
+                      '' if s['align'] in ('kabul', 'atlandi') else ' · <b class="warn">elemanlar eşleştirilemedi</b>')
                 h.append(f'<div class="shot" id="{s["anchor"]}"><div class="hd"><h3>{e(s["file"])}{" " + pill(sw) if sw else ""}</h3>'
                          f'<span class="sub">{e(s["date"][:16])} · ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C{hz}</span></div>'
                          f'<div class="imgs"><div class="im"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}"></div>'
@@ -1700,7 +1710,7 @@ def main(argv=None):
     ap.add_argument('--eski-model', action='store_const', dest='model', const=ESKI_MODEL, help='önceki ana modelle (Ayarlar › Önceki tanıma modelini kullan)')
     ap.add_argument('--sirasiz', action='store_true', help='küçük sıra modelini çalıştırma (Ayarlar › Sıkışık sıraları da ara kapalıyken)')
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
-    ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
+    ap.add_argument('--cihaz', choices=('oto', 'gpu', 'intel', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
     ap.add_argument('--excelsiz', action='store_true', help='Excel üretme (yalnız PDF; HTML ara dosya olarak kalır)')
     ap.add_argument('--pdfsiz', action='store_true', help='PDF üretme (yalnız Excel; HTML ara dosya olarak kalır)')
     ap.add_argument('--hizli', action='store_true', help='modelsiz hızlı genel tarama: hizalama ve eleman tanıma yok, yalnız termal sıcak noktalar')

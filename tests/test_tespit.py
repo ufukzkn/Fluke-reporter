@@ -54,6 +54,41 @@ class Tespit(unittest.TestCase):
             with mock.patch('importlib.metadata.version', lambda ad: '2.0+cu1'), mock.patch('importlib.util.find_spec', lambda ad: 1), mock.patch.dict(sys.modules, {'torch': None}):
                 self.assertEqual(F.cihaz_sec('oto'), ('cpu', 'CPU'))
 
+    def test_intel_istege_bagli(self):
+        """Intel seçeneği: kart varsa orada çalışır; seyrek fotoğraf boyutu ve hata işlemciye düşer; kart yoksa işlemci seçilir."""
+        import tempfile
+        import types
+        from unittest import mock
+        import fluke_rapor as F
+        derlenen = []
+
+        class Cekirdek:
+            available_devices = ['CPU', 'GPU.0', 'GPU.1']
+            def get_property(self, d, _): return {'CPU': 'Intel(R) Core', 'GPU.0': 'NVIDIA RTX', 'GPU.1': 'Intel(R) Graphics'}[d]
+            def set_property(self, _): pass
+            def read_model(self, _): return types.SimpleNamespace(reshape=lambda b: derlenen.append(tuple(b)))
+            def compile_model(self, m, cihaz, ayar):
+                self.cihaz = cihaz; assert ayar['INFERENCE_PRECISION_HINT'] == 'f32'
+                return types.SimpleNamespace(create_infer_request=lambda: types.SimpleNamespace(infer=infer))
+        infer = mock.Mock(side_effect=lambda g: {0: np.array([1.])}); cpu = mock.Mock(); cpu.run.return_value = ['islemci']
+        with mock.patch.dict(sys.modules, {'openvino': types.SimpleNamespace(Core=Cekirdek)}), mock.patch.object(tespit, 'oturum', lambda y: cpu), \
+                tempfile.TemporaryDirectory() as t, mock.patch('builtins.print') as yaz:
+            f = pathlib.Path(t) / 'm.onnx'; f.write_bytes(b'x'); self.assertEqual(F.cihaz_sec('intel'), ('intel', 'Intel ekran kartı · Intel(R) Graphics'))
+            o = tespit.Intel(f, t); g = lambda n: {'images': np.zeros((1, 3, n, n), np.float32)}  # noqa: E731
+            self.assertEqual([o.run(None, g(n))[0] for n in (32, 32, 64, 96)], [1., 1., 1., 'islemci']); self.assertEqual((derlenen, o.c.cihaz), ([(1, 3, 32, 32), (1, 3, 64, 64)], 'GPU.1'))
+            infer.side_effect = RuntimeError('sürücü'); self.assertEqual([o.run(None, g(32)) for _ in 'ab'], [['islemci']] * 2); self.assertEqual(yaz.call_count, 1)
+            with mock.patch.object(Cekirdek, 'set_property', side_effect=RuntimeError('sürücü')):   # destek paketi hiç açılamazsa da işlemci
+                self.assertEqual(tespit.Intel(f, t).run(None, g(32)), ['islemci'])
+        with mock.patch.dict(sys.modules, {'openvino': None}), mock.patch('builtins.print'):
+            self.assertEqual(F.cihaz_sec('intel'), ('cpu', 'CPU'))
+
+    def test_sicak_nokta_listesi_kesilmez(self):   # 30'dan çok nokta: hepsi listede, faz karşılaştırması en sıcak 30'la
+        import fluke_rapor as F
+        T = np.full((576, 768), 25., np.float32)
+        for i in range(40):
+            y, x = 60 + 90 * (i // 8), 50 + 90 * (i % 8); T[y - 8:y + 9, x - 8:x + 9] = 90 - i * .5
+        L = F.tepeler(T, 25., [], False); self.assertEqual(len(L), 40); self.assertAlmostEqual(min(p['tmax'] for p in L), 70.5, 1)
+
     def test_onnx_dosyalari_imzada(self):   # .onnx değişince analizler yenilenir; hepsi pakette
         for m in (ri.ANA_MODEL, ri.SIRA_MODELI, ri.EKRAN_MODELI):
             y = tespit.onnx_yolu(ri.model_yolu(m)); self.assertTrue((KOK / y).exists(), y); self.assertIn(y.as_posix(), [pathlib.Path(x).as_posix() for x in ri.MODEL_DOSYALARI])

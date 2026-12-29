@@ -196,7 +196,7 @@ def _paket_bagla():
     değişmez, yalnız pakette olmayanlar (test, etiket) eklenir; sonrası bildiğimiz güncelleme. Döner: hata ya da None."""
     kayit = _paket_kaydi()[1]
     if not kayit or not shutil.which('git'):
-        return guncelleme_durum(False)['bilgi']
+        return _guncelleme_bak(False)['bilgi']
     adres = depo.calisan(_git)
     if not adres:
         return DEPO_KAPALI
@@ -207,11 +207,14 @@ def _paket_bagla():
     try:
         if gecici.exists():
             temizle(gecici)   # yarıda kalmış önceki deneme
+        if not yeni:
+            _git('remote', 'set-url', 'origin', adres)   # eski kurulumun depo adresi kapanmış olabilir
         k, _, e = _git('clone', '-q', '--no-checkout', '-b', 'main', adres, str(gecici), zaman=1800) if yeni else _git('fetch', '-q', 'origin', zaman=1800)
         if k:
             return _git_hata(e)
         if yeni:
             (gecici / '.git').rename(ROOT / '.git')
+        _git('config', 'core.autocrlf', 'true')   # paketteki dosyalar CRLF; yoksa git hepsini "yerel değişiklik" sayıp güncellemez
         k, _, e = _git('reset', '-q', kayit)
         if k:
             if yeni:
@@ -228,7 +231,24 @@ def _paket_bagla():
             shutil.rmtree(gecici, ignore_errors=True)
 
 
+FINAL_SURUM = (1, 22, 0)   # bu ve sonrası: denetimde yenisi bulunmazsa Ayarlar'da "Final sürüm" yazar
+
+
 def guncelleme_durum(getir):
+    """Ayarlar › Program. İnternete yalnız getir (Denetle düğmesi) bakar; son denetimin zamanı ve sonucu saklanır, sayfa sonradan
+    açıldığında o gösterilir."""
+    f = rapor_index.OUT / '_guncelleme.json'; k = rapor_index.json_oku(f) or {}; r = _guncelleme_bak(getir); paket = (ROOT / 'PAKET.txt').exists()
+    if getir and 'hata' not in r:
+        k = {'zaman': int(time.time()), 'paket': r if paket else None}
+        rapor_index.yaz_atomik(f, json.dumps(k, ensure_ascii=False), 5)
+    elif paket and (k.get('paket') or {}).get('numara') == surum_no():   # paketten kurulumda sunucu bilgisi yerelde durmaz
+        r = k['paket']
+    r['denetim'] = k.get('zaman')
+    r['final'] = bool(r['denetim'] and not r.get('geride') and r.get('dal') == 'main' and _sv(surum_no()) >= FINAL_SURUM)
+    return r
+
+
+def _guncelleme_bak(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
     if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum: depo açıksa ilk güncellemede git'e bağlanır (_paket_bagla), kapalıysa final sürüm
         p, kayit = _paket_kaydi()
@@ -238,7 +258,7 @@ def guncelleme_durum(getir):
                 yeni = not uc.startswith(kayit)
                 return {'dal': 'main', 'ana': 'main', 'surum': p, 'numara': surum_no(), 'geride': int(yeni), 'yerel_degisiklik': False, 'notlar': [],
                         'yeniler': ['Yeni sürüm GitHub’da hazır. İlk güncellemede programın tamamı bir kez iner (birkaç dakika).'] if yeni else []}
-        return {'bilgi': f'Uygulama final sürümünde; sürüm paketinden kuruldu ({p}). Yeni sürüm çıkarsa zip dosyasını bir klasöre çıkarıp içindeki '
+        return {'bilgi': f'{"Uygulama final sürümünde; s" if getir else "S"}ürüm paketinden kuruldu ({p}). Yeni sürüm çıkarsa zip dosyasını bir klasöre çıkarıp içindeki '
                          '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
         try:

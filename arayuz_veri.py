@@ -8,7 +8,7 @@ import subprocess
 import termal_pilot as tp
 import threading
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ELLE_DISI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
-    elle_uygula, sira_secenegi, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
+    elle_uygula, cihaz_sec, sira_secenegi, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
 
@@ -301,7 +301,7 @@ class VeriSorgu:
         yol = str(yol)
         if not any(yol in v for v in self.kaynak.values()):
             raise ValueError('bilinmeyen çekim')
-        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--kok', str(self.root), '--yalniz-analiz', '--isci', '1', *sira_secenegi()],
+        r = subprocess.run([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), yol, '--kok', str(self.root), '--yalniz-analiz', '--isci', '1', '--cihaz', cihaz_sec('oto'), *sira_secenegi()],
                            cwd=self.root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, env=self.alt_env(),
                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         sat = next((l for l in r.stdout.splitlines() if l.startswith('ANALIZ ')), '')

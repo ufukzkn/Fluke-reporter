@@ -294,23 +294,16 @@ class Indeks(ortak.Gecici):
         self.assertIsNone(i.analysis('ab1', 'a2|M')); self.assertIsNone(i.analysis('ab1', 'a2|hizli')); self.assertIsNone(i.analysis('yok', 'a1|M'))
 
     def test_onceki_surumun_analizi_tasinir(self):
-        """Yeni sürümde aynı çıkacak analiz (fotoğrafı oturan, sıcaklığı şüpheli) yeniden hesaplanmaz; oturmayan yeniden analiz edilir."""
+        """Yeni sürümde aynı çıkacak analiz yeniden hesaplanmaz; nokta listesi 30'da kesilmiş olan yeniden analiz edilir."""
         self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZ, ri.ANALIZ_SURUM; an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[]); i = ri.Index(); self.addCleanup(i.db.close)
-        T = {'aa': ('kabul', False), 'bb': ('uyumsuz', False), 'cc': ('belirsiz', True), 'dd': ('kabul', False)}
-        for s, (h, sup) in T.items():
-            i.put_analysis(s * 32, e + '|M', {**an, 'align': h, 'suspect': sup}, ortaga=False)
+        T = {'aa': ('kabul', 0), 'bb': ('kabul', 30), 'cc': ('belirsiz', 29), 'dd': ('uyumsuz', 0)}
+        for s, (h, n) in T.items():
+            i.put_analysis(s * 32, e + '|M', {**an, 'align': h, 'peaks': [{}] * n}, ortaga=False)
         self.assertIsNone(i.analysis('aa' * 32, y + '|BaskaModel')); self.assertEqual(i.analysis('aa' * 32, y + '|M')['surum'], y)
         self.assertIsNone(i.analysis('bb' * 32, y + '|M')); self.assertEqual((i.tasi(), i.tasi()), (2, 0))
         self.assertEqual(i.anahtarli(y + '|M'), {'aa' * 32, 'cc' * 32, 'dd' * 32}); self.assertEqual(i.load_analysis('bb' * 32)['surum'], e)
         i.put_analysis('aa' * 32, e + '|hizli', {**an, 'align': 'atlandi'}, ortaga=False); self.assertEqual(i.analysis('aa' * 32, y + '|hizli')['surum'], y)
-
-    def test_degisebilecek_cekim_tasinmaz(self):
-        """a13: kamera ekranından bulunan ve aranan alanın kenarına oturan çekim yeniden analiz edilir."""
-        self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZ, ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close); k = 768 / 850
-        orta, kenar = ((k, 384 - k * x, k, 288 - k * 430) for x in (643, 699)); T = {'aa': dict(affine=orta), 'bb': dict(affine=kenar), 'cc': dict(affine=orta, ekran_konum=True)}
-        for s, x in T.items():
-            i.put_analysis(s * 32, e + '|M', dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[], align='kabul', **x), ortaga=False)
-        self.assertEqual((i.tasi(), i.anahtarli(y + '|M')), (1, {'aa' * 32}))
+        i.put_analysis('bb' * 32, e + '|hizli', {**an, 'align': 'atlandi', 'peaks': [{}] * 30}, ortaga=False); self.assertIsNone(i.analysis('bb' * 32, y + '|hizli'))
 
     def test_tam_analiz_tasinmaz_hizli_tasinir(self):
         """Tam analizi değiştiren sürüm (TAM_TASINIR kapalı): fotoğrafı oturan da yeniden hesaplanır, hızlı taramanın sonucu kalır."""
@@ -351,7 +344,7 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a13-2026-12-29|r24-2026-12-29'
+SURUM = b'a14-2026-12-29|r25-2026-12-29'
 ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'T_final+sira', 'A_v12_tum+A_v13L+A_v15']

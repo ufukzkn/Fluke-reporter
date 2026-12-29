@@ -3,6 +3,18 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.22.0 — 29.12.2026
+- Pano dışı ya da yanlış alarm diye kapatılan bulgunun yeri görülebiliyor: çekim sayfasında sarı nottaki "yerini göster" ya da üstteki "Sayılmayanlar" tiki, yeri iki resimde de kesikli çizgiyle gösterir.
+- Önceki / Sonraki düğmeleri çekim ve pano sayfasında aynı yerde: başlığın üstünde, en sağda.
+- Ayarlar açılınca sürüm kendiliğinden denetlenmez; yalnız Denetle düğmesiyle bakılır. Yenisi yoksa "Final sürüm" yazar ve bir sonraki denetime kadar kalır.
+- Raporda "hizalama yok: eleman sıcaklıkları okunmadı" yerine "elemanlar eşleştirilemedi" yazar. Sıcak noktalar ve dereceleri eskisi gibi listelenir.
+- Zip ile kurulan program, git ayarı farklı bilgisayarlarda da güncellenir; "Analiz et ve incele" Ayarlar'daki ekran kartı seçimine uyar.
+
+## 1.21.0 — 29.12.2026
+- Çok sayıda sıcak nokta olan çekimlerde bütün Acil ve Öncelikli noktalar rapora girer. Önceden yalnız en sıcak 30 noktaya bakılıyordu.
+- İsteğe bağlı: cihaz tanıma Intel ekran kartında da çalışabilir (76 MB indirme). Kazancı küçüktür, bulgular aynı kalır.
+- Ekran kartı seçenekleri tek yerde: Ayarlar › Üretim. Rapor üret sayfasında yalnız hangi donanımla çalışıldığı yazar.
+
 ## 1.20.0 — 29.12.2026
 - Fotoğrafı eğik çekilmiş, bu yüzden ısıya oturmayan çekimlerde fotoğraf düzeltilip cihazlar onda da aranıyor; daha çok cihazın derecesi yazılıyor.
 - Isıya biraz kayık oturan çekimlerin yeri kameranın kendi ekranıyla denetlenip düzeltiliyor.

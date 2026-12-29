@@ -3,6 +3,7 @@
 Ekran kartıyla çalışma ve .onnx'i olmayan modeller torch + ultralytics ister (fluke_rapor.Detector)."""
 import ast
 import pathlib
+import threading
 
 import cv2
 import numpy as np
@@ -20,9 +21,51 @@ def oturum(yol):
     return ort.InferenceSession(pathlib.Path(yol).read_bytes(), o, providers=['CPUExecutionProvider'])   # bayt: yolda Türkçe harf olabilir
 
 
+def intel_kart():
+    """OpenVINO kuruluysa ve Intel ekran kartını görüyorsa (cihaz kodu, adı); yoksa None."""
+    try:
+        import openvino as ov
+        c = ov.Core()
+        return next(((d, ad) for d in c.available_devices if d.startswith('GPU') and 'Intel' in (ad := c.get_property(d, 'FULL_DEVICE_NAME'))), None)
+    except Exception:  # noqa: BLE001   paket ya da sürücü yok: işlemciyle sürer
+        return None
+
+
+class Intel:
+    """onnxruntime oturumunun yerine geçer; aynı .onnx'i Intel ekran kartında tam hassasiyetle (f32) çalıştırır: 40 fotoğrafta işlemciyle
+    aynı kutular (29.12.2026; yarım hassasiyet 8'inde farklıydı). Derleme fotoğraf boyutu başına bir kez, önbellekten. Hata olursa işlemci sürer."""
+    BOY = 2   # en çok bu kadar farklı fotoğraf boyutu derlenir (ilki ~15 sn); seyrek boyutlar işlemcide
+
+    def __init__(self, yol, onbellek):
+        self.cpu = oturum(yol); self.get_inputs, self.get_modelmeta = self.cpu.get_inputs, self.cpu.get_modelmeta
+        self.bayt = pathlib.Path(yol).read_bytes(); self.q = {}; self.kilit = threading.Lock()
+        try:
+            import openvino as ov
+            self.cihaz = intel_kart()[0]; self.c = ov.Core(); self.c.set_property({'CACHE_DIR': str(onbellek)})
+        except Exception as e:  # noqa: BLE001
+            self._birak(e)
+
+    def _birak(self, e):
+        print(f'UYARI Intel ekran kartı kullanılamadı ({type(e).__name__}); işlemci kullanılıyor.', flush=True); self.q, self.BOY = {}, 0
+
+    def run(self, adlar, girdi):
+        try:
+            with self.kilit:
+                boy = next(iter(girdi.values())).shape
+                if boy not in self.q and len(self.q) < self.BOY:
+                    m = self.c.read_model(self.bayt); m.reshape(list(boy))
+                    self.q[boy] = self.c.compile_model(m, self.cihaz, {'PERFORMANCE_HINT': 'LATENCY', 'INFERENCE_PRECISION_HINT': 'f32'}).create_infer_request()
+                if boy in self.q:
+                    return [np.array(v) for v in self.q[boy].infer(girdi).values()]
+        except Exception as e:  # noqa: BLE001
+            self._birak(e)
+        return self.cpu.run(adlar, girdi)
+
+
 class Model:
-    def __init__(self, yol):
-        self.o = oturum(yol); self.giris = self.o.get_inputs()[0].name
+    def __init__(self, yol, intel=None):
+        """intel: Intel ekran kartında çalışırken derleme önbelleğinin klasörü; None ise işlemci."""
+        self.o = Intel(yol, intel) if intel else oturum(yol); self.giris = self.o.get_inputs()[0].name
         self.names = ast.literal_eval(self.o.get_modelmeta().custom_metadata_map['names'])
 
     def bul(self, img, boy, sinir):

@@ -98,7 +98,7 @@ class PaketTest(unittest.TestCase):
     def test_kullanilan_her_paket_listede(self):   # psutil yalnız ultralytics ile geliyordu: torch kalkınca yeni kurulumda eksik kaldı
         import ast
         import sys
-        AD = {'PIL': 'pillow', 'cv2': 'opencv-python-headless', 'webview': 'pywebview'}; SECMELI = {'torch', 'ultralytics', 'System', 'clr'}   # ekran kartı desteği; pywebview'in .NET köprüsü
+        AD = {'PIL': 'pillow', 'cv2': 'opencv-python-headless', 'webview': 'pywebview'}; SECMELI = {'torch', 'ultralytics', 'openvino', 'System', 'clr'}   # ekran kartı desteği; pywebview'in .NET köprüsü
         F = [*KOK.glob('*.py'), KOK / 'tools/is2_temp.py', KOK / 'tools/surecler.py', KOK / 'tools/teshis.py']; yerel = {f.stem for f in [*F, *(KOK / "tools").glob("*.py")]}; kul = set()
         for f in F:
             for n in ast.walk(ast.parse(f.read_text(encoding='utf-8'))):
@@ -125,17 +125,20 @@ class PaketTest(unittest.TestCase):
 
             def kaydet(sv):
                 (d / 'SURUM').write_text(sv); (d / 'YENILIKLER.md').write_text(f'## {sv} — 01.01.2026\n- yeni {sv}\n', encoding='utf-8'); (d / 'a.py').write_text(f'x = "{sv}"\n'); git('add', '-A'); git('commit', '-qm', sv); return git('log', '-1', '--format=%h')
-            git('init', '-qb', 'main'); (d / '.gitignore').write_text('ciktilar/\nPAKET.txt\n'); (d / 'tests' / 't.py').write_text('t'); (d / 'config' / 'esik_tablosu.json').write_text('{}'); h = kaydet('1.0.0')
+            git('init', '-qb', 'main'); git('config', 'core.autocrlf', 'true'); (t / 'gitcfg').write_text('[core]\n\tautocrlf = false\n'); (d / '.gitignore').write_text('ciktilar/\nPAKET.txt\n'); (d / 'tests' / 't.py').write_text('t'); (d / 'config' / 'esik_tablosu.json').write_text('{}'); h = kaydet('1.0.0')
 
             def kur():
                 shutil.rmtree(k, ignore_errors=True); shutil.copytree(d, k, ignore=shutil.ignore_patterns('.git', 'tests')); (k / 'PAKET.txt').write_text(f'1.0.0 ({h})'); (k / 'ciktilar').mkdir(); (k / 'ciktilar' / '_ayarlar.json').write_text('{"a": 1}')
             kur(); acik = [str(t / 'yok.git')]
-            with mock.patch.object(g, 'ROOT', k), mock.patch.object(depo, 'ADRESLER', acik), mock.patch.object(g, 'yavas_kaydet'):
+            with mock.patch.object(g, 'ROOT', k), mock.patch.object(g.rapor_index, 'OUT', k / 'ciktilar'), mock.patch.object(depo, 'ADRESLER', acik), mock.patch.object(g, 'yavas_kaydet'), \
+                    mock.patch.dict(os.environ, {'GIT_CONFIG_GLOBAL': str(t / 'gitcfg')}):   # git satır sonu ayarı kapalı bilgisayar: paketteki CRLF dosyalar "yerel değişiklik" sayılmaz
                 self.assertIn('final sürümünde', g.guncelleme_durum(True)['bilgi']); self.assertIn('hata', g.guncelle()); self.assertTrue((k / 'PAKET.txt').exists()); self.assertFalse((k / '.git').exists())
                 acik[:] = [d.as_uri()]; self.assertEqual(g.guncelleme_durum(True)['geride'], 0)
                 y = kaydet('1.0.1'); self.assertEqual(g.guncelleme_durum(True)['geride'], 1); r = g.guncelle(); self.assertTrue(r.get('ok'), r); self.assertEqual((r['numara'], [x['surum'] for x in r['gelecek']]), ('1.0.1', ['1.0.1']))
                 self.assertEqual((k / 'a.py').read_text(), 'x = "1.0.1"\n'); self.assertEqual((k / 'ciktilar' / '_ayarlar.json').read_text(), '{"a": 1}'); self.assertFalse((k / 'PAKET.txt').exists() or (k / '_bag').exists())
                 kaydet('1.0.2'); q = g.guncelleme_durum(True); self.assertEqual((q['geride'], q['yerel_degisiklik'], q['yeni_numara']), (1, False, '1.0.2')); self.assertTrue(g.guncelle().get('ok'))   # sonrası git kurulumu gibi
+                bas = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=k, capture_output=True, text=True).stdout.strip(); subprocess.run(['git', 'remote', 'set-url', 'origin', str(t / 'yok.git')], cwd=k)
+                (k / 'PAKET.txt').write_text(f'1.0.2 ({bas})'); kaydet('1.0.3'); self.assertTrue(g.guncelle().get('ok')); self.assertFalse((k / 'PAKET.txt').exists())   # git kurulumunun üstüne paket, eski depo adresi kapanmış
                 subprocess.run(['cmd', '/c', 'rmdir', '/s', '/q', str(k)], capture_output=True); kur(); (k / 'a.py').write_text('benim'); self.assertIn('yerel değişiklik', g.guncelle()['hata']); self.assertEqual((k / 'a.py').read_text(), 'benim'); self.assertNotEqual(y, h)
 
     def test_paket_icerigi(self):
@@ -164,6 +167,26 @@ class PaketTest(unittest.TestCase):
             g = t / 'x_ThermalReporter.zip.ab1'; g.mkdir(); (g / 'ThermalReporter_Kurulum.cmd').write_bytes(z.read('ThermalReporter_Kurulum.cmd'))   # zip açılmadan çift tıklama: GitHub'a gidilmez
             r = subprocess.run(['cmd', '/c', str(g / 'ThermalReporter_Kurulum.cmd')], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, creationflags=subprocess.CREATE_NO_WINDOW)
             self.assertEqual(r.returncode, 1); self.assertIn(b'zipin icinden', r.stdout)
+
+
+
+class SurumDenetimi(unittest.TestCase):
+    def test_final_yazisi_yalniz_denetimden_sonra(self):
+        """Ayarlar açılınca denetlenmez; Denetle yenisini bulamazsa "final" olur ve sonraki açılışlarda kalır."""
+        import arayuz_guncelle as g
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(g.rapor_index, 'OUT', pathlib.Path(t)), mock.patch.object(g, 'ROOT', pathlib.Path(t)), \
+                mock.patch.object(g, 'surum_no', lambda: '1.22.0'), mock.patch.object(g, '_guncelleme_bak') as bak:
+            bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0}
+            r = g.guncelleme_durum(False); self.assertEqual((r['final'], r['denetim']), (False, None))
+            self.assertTrue(g.guncelleme_durum(True)['final']); self.assertTrue(g.guncelleme_durum(False)['final'])
+            bak.side_effect = lambda getir: {'dal': 'main', 'geride': 2}; self.assertFalse(g.guncelleme_durum(True)['final'])
+            bak.side_effect = lambda getir: {'dal': 'dev', 'geride': 0}; self.assertFalse(g.guncelleme_durum(False)['final'])
+            with mock.patch.object(g, 'surum_no', lambda: '1.21.0'):
+                bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0}; self.assertFalse(g.guncelleme_durum(True)['final'])
+            (pathlib.Path(t) / 'PAKET.txt').write_text('1.22.0 (abc1234)', encoding='utf-8')   # zip kurulumu: sonuç saklanır
+            bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0, 'numara': '1.22.0'} if getir else {'bilgi': 'paket', 'numara': '1.22.0'}
+            self.assertFalse(g.guncelleme_durum(False)['final']); self.assertTrue(g.guncelleme_durum(True)['final']); self.assertTrue(g.guncelleme_durum(False)['final'])
 
 
 if __name__ == '__main__':
