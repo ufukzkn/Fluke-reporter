@@ -108,10 +108,14 @@ return [false,true].map(dt=>bulguTablo('s',a,[{durum:'açık',etiket:'Seviye',me
 class Sozlesme(Node):
     def test_derece_okuma_olcegi(self):   # kutular kamera ekranındaysa W=640'tır, dönüşüm yine 1280×960'a göredir (fluke_rapor.to_ir)
         kod = """let ok=[];const bos=()=>{},rd={style:{}},st={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})},f={dataset:{},addEventListener:bos,querySelector:s=>s==='.st'?st:rd,parentNode:{querySelector:()=>null},getBoundingClientRect:()=>({left:0,top:0})};
-const sicaklik=(x,y)=>{ok=[x,y];return null},IX={hz:1,a:{W:640,H:480,affine:[.6,10,.6,20]}};""" + tanim('figBagla') + "\nfigBagla(f,'v');f.onmousemove({clientX:50,clientY:50});return ok.map(Math.round)"
+const sicaklik=(x,y)=>{ok=[x,y];return null},IX={hz:1,a:{W:640,H:480,affine:[.6,10,.6,20]}},imlec=bos;""" + tanim('figBagla') + "\nfigBagla(f,'v');f.onmousemove({clientX:50,clientY:50});return ok.map(Math.round)"
         self.assertEqual(self.calistir(kod), [394, 308])
         kod = kod.replace("figBagla(f,'v')", "figBagla(f,'t',{tw:848,a:IX.a})").replace('width:100,height:100', 'width:848,height:636')   # pano sayfası: termalin sağında ölçek var, görsel ortalanmış
         self.assertEqual(self.calistir(kod.replace('clientX:50,clientY:50', 'clientX:400,clientY:230')), [400, 200])
+
+    def test_iki_resim_arasi_konum(self):   # imleç ve çizilen kutu öteki resimde: gidiş-dönüş aynı yer; hizalama yoksa hiç gösterilmez
+        kod = "const IX={hz:1,a:{W:640,H:480,affine:[.6,10,.5,20]}};" + tanim('esle') + "\nconst t=esle('v',320,240),v=esle('t',...t);IX.hz=0;return [...t,...v.map(Math.round),esle('v',1,1)]"
+        self.assertEqual(self.calistir(kod), [394, 260, 320, 240, None])
 
     def test_betik_derlenir(self):
         for i, k in enumerate(re.findall(r'<script>(.*?)</script>', HTML, re.S)):

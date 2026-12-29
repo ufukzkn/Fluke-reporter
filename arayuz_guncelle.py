@@ -236,8 +236,12 @@ FINAL_SURUM = (1, 22, 0)   # bu ve sonrası: denetimde yenisi bulunmazsa Ayarlar
 
 def guncelleme_durum(getir):
     """Ayarlar › Program. İnternete yalnız getir (Denetle düğmesi) bakar; son denetimin zamanı ve sonucu saklanır, sayfa sonradan
-    açıldığında o gösterilir."""
-    f = rapor_index.OUT / '_guncelleme.json'; k = rapor_index.json_oku(f) or {}; r = _guncelleme_bak(getir); paket = (ROOT / 'PAKET.txt').exists()
+    açıldığında o gösterilir. Final sürümde sonuç bir kez saklanır: sayfa açılınca git'e de sorulmaz (yavaş bilgisayarda birkaç saniye sürüyordu)."""
+    f = rapor_index.OUT / '_guncelleme.json'; k = rapor_index.json_oku(f) or {}; kayit = ROOT / '.git/logs/HEAD'   # her güncelleme, dal ya da kayıt değişikliğinde yazılır
+    damga = [surum_no(), kayit.stat().st_mtime if kayit.exists() else 0]
+    if not getir and k.get('damga') == damga:
+        return k['son']
+    r = _guncelleme_bak(getir); paket = (ROOT / 'PAKET.txt').exists()
     if getir and 'hata' not in r:
         k = {'zaman': int(time.time()), 'paket': r if paket else None}
         rapor_index.yaz_atomik(f, json.dumps(k, ensure_ascii=False), 5)
@@ -245,6 +249,8 @@ def guncelleme_durum(getir):
         r = k['paket']
     r['denetim'] = k.get('zaman')
     r['final'] = bool(r['denetim'] and not r.get('geride') and r.get('dal') == 'main' and _sv(surum_no()) >= FINAL_SURUM)
+    if r['final']:
+        rapor_index.yaz_atomik(f, json.dumps({**k, 'damga': damga, 'son': r}, ensure_ascii=False), 5)
     return r
 
 
