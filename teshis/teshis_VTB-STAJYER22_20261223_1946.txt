@@ -1,0 +1,63 @@
+THERMALREPORTER HIZ KARŞILAŞTIRMASI (bugünkü sürüm / hızlandırma denemesi)
+Günlük: C:\Users\ufuk.ozkan\AppData\Local\Programs\FlukeReporter\teshis\teshis_VTB-STAJYER22_20261223_1946.txt
+
+[1/8] Ortam bilgisi  (tahmini 5-20 sn)
+------------------------------------------------------------------------------
+Tarih            : 23.12.2026 19:46:38
+Bilgisayar       : VTB-STAJYER22 | kullanıcı: ufuk.ozkan
+Windows          : Windows-11-10.0.26200-SP0
+Program klasörü  : C:\Users\ufuk.ozkan\AppData\Local\Programs\FlukeReporter | yerel disk | 128.8 GB boş
+Çalışma klasörü  : C:\Users\ufuk.ozkan\AppData\Local\Programs\FlukeReporter
+Python           : C:\Users\ufuk.ozkan\AppData\Local\Programs\FlukeReporter\.venv-ml\Scripts\python.exe | 3.13.17
+Sanal ortam      : C:\Users\ufuk.ozkan\AppData\Local\Programs\FlukeReporter\.venv-ml | yerel disk
+   pyvenv.cfg    : home = C:\Users\ufuk.ozkan\AppData\Local\Programs\Python\Python313
+   pyvenv.cfg    : version = 3.13.17
+   pyvenv.cfg    : executable = C:\Users\ufuk.ozkan\AppData\Local\Programs\Python\Python313\python.exe
+C: diski         : 128.8 GB boş
+Bellek           : 15.8 GB, boşta 6.6 GB | çekirdek: 4 / 8
+İşlemci          : Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz
+WebView2         : 159.0.4402.78
+Defender         : gerçek zamanlı koruma: False, ağ dosyası taraması: True
+Diğer antivirüs  : Windows Defender, CrowdStrike Falcon Sensor
+Ağ bağlantısı    : eczacibasi.com.tr (Ethernet 3); eczacibasi.com.tr (Wi-Fi)
+VPN bağdaştırıcı : PANGP Virtual Ethernet Adapter Secure
+Çalışan Fluke    : 19536 arayuz.py | 27708 arayuz.py
+Ayar: arşiv      : S:\Bakim_Onarim\ORTAK\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI | ağ sürücüsü (eşlenmiş)
+Ayar: çıktı      : S:\Bakim_Onarim\ORTAK\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI\RAPORLAR | ağ sürücüsü (eşlenmiş) (varsayılan: arşivin içinde RAPORLAR)
+
+[2/8] Arşiv ve deneme klasörü (30-70 çekim)  (tahmini ağda 10 sn - 1 dk)
+------------------------------------------------------------------------------
+  Arşiv: S:\Bakim_Onarim\ORTAK\TERMAL KAMERA KONTROLLERİ\2026 KAYITLARI | ağ sürücüsü (eşlenmiş)
+  Seçildi: 02-ADP-KOMPANZASYON\U1-TR12ADP12 (36 çekim, 19 MB)
+  Toplam: 36 çekim, 19 MB
+
+[3/8] Çekimleri ve programın iki kopyasını hazırlama  (tahmini 10 sn - 2 dk)
+------------------------------------------------------------------------------
+
+[4/8] yerel kopyadan, 1. tur: bugünkü ve hızlı sürüm  (tahmini 36 çekim, iki kez; 2 - 8 dk)
+------------------------------------------------------------------------------
+  bugünkü 1. tur: 51 sn (1.41 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 43 s), 47 s → C:\Users\ufuk.ozkan\AppData\Lo
+  hızlı   1. tur: 51 sn (1.41 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 42 s), 46 s → C:\Users\ufuk.ozkan\AppData\Lo
+
+[5/8] yerel kopyadan, 2. tur: bugünkü ve hızlı sürüm  (tahmini 36 çekim, iki kez; 2 - 8 dk)
+------------------------------------------------------------------------------
+  hızlı   2. tur: 48 sn (1.33 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 39 s), 43 s → C:\Users\ufuk.ozkan\AppData\Lo
+  bugünkü 2. tur: 51 sn (1.41 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 43 s), 46 s → C:\Users\ufuk.ozkan\AppData\Lo
+
+[6/8] ağdaki arşivden, 1. tur: bugünkü ve hızlı sürüm  (tahmini 36 çekim, iki kez; 2 - 8 dk)
+------------------------------------------------------------------------------
+  bugünkü 1ag. tur: 76 sn (2.11 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 40 s), 44 s → C:\Users\ufuk.ozkan\AppData\Lo
+  hızlı   1ag. tur: 89 sn (2.48 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 54 s), 58 s → C:\Users\ufuk.ozkan\AppData\Lo
+
+[7/8] ağdaki arşivden, 2. tur: bugünkü ve hızlı sürüm  (tahmini 36 çekim, iki kez; 2 - 8 dk)
+------------------------------------------------------------------------------
+  hızlı   2ag. tur: 73 sn (2.03 sn/çekim) | en yüksek bellek 1.0 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 38 s), 42 s → C:\Users\ufuk.ozkan\AppData\Lo
+  bugünkü 2ag. tur: 75 sn (2.08 sn/çekim) | en yüksek bellek 1.1 GB | Edge kapandı (0 sn) | çıkış 0 | 18 çekim (36 yeni analiz, 0 önbellekten, 0 ortak arşivden; analiz 43 s), 47 s → C:\Users\ufuk.ozkan\AppData\Lo
+
+[8/8] Sonuçların karşılaştırılması  (tahmini 5 sn)
+------------------------------------------------------------------------------
+  Analiz dosyaları: 73 / 73, farklı 0 []
+  SONUÇ yerel kopyadan: bugünkü 51 sn, hızlı 49 sn (-3%)
+  SONUÇ ağdaki arşivden: bugünkü 75 sn, hızlı 81 sn (+8%)
+
+Bitti: toplam 9.3 dk. Günlük: C:\Users\ufuk.ozkan\AppData\Local\Programs\FlukeReporter\teshis\teshis_VTB-STAJYER22_20261223_1946.txt
