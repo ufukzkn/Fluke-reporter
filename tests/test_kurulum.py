@@ -199,6 +199,11 @@ class OlcumBetigi(unittest.TestCase):
                 self.assertTrue(hasattr(arayuz, d.attr), d.attr)
         self.assertTrue(arayuz.State.INTEL_PAKET.startswith('openvino=='))
 
+    def test_sonuclar_gonderilir(self):   # openvino_ sonucu ne ölçünce ne de "Sonuçları gönder" ile gidiyordu (29.12.2026)
+        gonder = (KOK / 'tools/TeshisGonder.cmd').read_text(encoding='utf-8')
+        for f in ('openvino_olcum.py', 'torchsuz_olcum.py'):
+            self.assertIn('teshis_gonder.gonder(', (KOK / 'tools' / f).read_text(encoding='utf-8')); self.assertIn(f"'{f.split('_')[0]}_'", gonder)
+
 
 if __name__ == '__main__':
     unittest.main()

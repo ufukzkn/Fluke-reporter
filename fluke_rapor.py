@@ -986,13 +986,15 @@ def foto_notu(an, sha=None):
     return an
 
 
-def ekran_notu(an, notlar):
-    """Fotoğraf yerine kamera ekranı gösterilen çekimin notları: başa nedeni tek kısa cümleyle yazılır, aynı şeyi uzun anlatan notlar çıkar
+def ekran_notu(an, notlar, ekran=True):
+    """Fotoğraf yerine kamera ekranı gösterilen (ekran) ya da fotoğrafı ısıyla eşleşmeyen çekimin notları: başa nedeni tek kısa cümleyle yazılır, aynı şeyi uzun anlatan notlar çıkar
     ("yaklaşık konum" / "hizalama yok" başlıkta zaten yazar). Yalnız sıcaklığı şüpheli olduğu için ekran gösterilende kendi notu yeter."""
     if not an.get('ekran_konum') and an['align'] not in ('uyumsuz', 'belirsiz'):
         return notlar
     neden = 'bulanık' if (an.get('netlik') or 1) < FOTO_BULANIK else 'ısı görüntüsüyle eşleşmiyor'
     kalan = [n for n in notlar if n not in (EKRAN_NOT, BULANIK_NOT) and not n.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal'))]
+    if not ekran:
+        return [f'Fotoğraf {neden}; sıcak yeri göstermeyebilir, ısı görüntüsüne bakın.'] + kalan
     return [f'Fotoğraf {neden}; bu yüzden kameranın kendi ekran görüntüsü kullanıldı.'] + kalan
 
 
@@ -1004,9 +1006,9 @@ def kamera_doymus(an, sha):
 
 
 def ekran_mi(an, sha):
-    """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (elemanlar ekranda bulunduysa, fotoğraf ısıya oturmadıysa ya da
-    sıcaklık şüpheliyse; ekran doymamışsa). Kamera ekranı ısıyla aynı kareyi gösterir."""
-    return bool(an.get('ekran_konum')) or (an['align'] in ('uyumsuz', 'belirsiz') or an['suspect']) and not kamera_doymus(an, sha)
+    """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (elemanlar ekranda bulunduysa ya da
+    sıcaklık şüpheliyse; ekran doymamışsa). Hiç eşleşmeyen çekimde fotoğraf gösterilir (Ufuk'un kararı, 29.12.2026)."""
+    return bool(an.get('ekran_konum')) or an['suspect'] and not kamera_doymus(an, sha)
 
 
 # Hızlı taramada fotoğraf hizalanmaz; sıcak noktaların fotoğraftaki YAKLAŞIK yeri, termal karenin fotoğraftaki ortalama
@@ -1029,7 +1031,7 @@ def foto_ir(x, y, W=1280):
 
 def draw_images(an, sha):
     """Rapor görselleri (sade): yalnız bulgu veren elemanlar renkli ve numaralı; diğer ölçülen elemanlar ince çerçeve, yazısız.
-    Termalde yalnız elemana bağlanamayan bulgu noktaları (S1 …) ve bulgu veren elemanların ince çerçevesi; değerler tabloda."""
+    Termalde yalnız elemana bağlanamayan bulgu noktaları (S1 …; hizası kabul edilen fotoğrafta da) ve bulgu veren elemanların ince çerçevesi; değerler tabloda."""
     f, fs, _ = _fonts(); cd = cache_dir(sha)
     show_thumb = ekran_mi(an, sha)
     im = Image.open(cd / ('k.jpg' if show_thumb else 'v.jpg')).convert('RGB'); dr = ImageDraw.Draw(im, 'RGBA')
@@ -1057,6 +1059,7 @@ def draw_images(an, sha):
                     dr.arc([x - rr, y - rr, x + rr, y + rr], a0, a0 + 18, fill=sev_color(sp['sev']), width=4)
                 dr.text((x + rr + 3, y - 12), f"S{i}", fill=sev_color(sp['sev']), font=f, stroke_width=3, stroke_fill='black')
     th = Image.open(cd / 't.jpg').convert('RGB'); dt = ImageDraw.Draw(th)
+    A = an.get('affine') if an['align'] == 'kabul' and not show_thumb else None   # S noktası, hizası kabul edilen fotoğrafta da halkalanır
     if not an['suspect']:
         for k, d in enumerate(an['dets']):
             if 'ir' in d and k in flagged:
@@ -1068,6 +1071,11 @@ def draw_images(an, sha):
             x, y = sp['x'], sp['y']
             dt.ellipse([x - 11, y - 11, x + 11, y + 11], outline='#00e5ff', width=3)
             dt.text((x + 13, y - 10), f"S{i}", fill='#00e5ff', font=fs, stroke_width=3, stroke_fill='black')
+            if A:
+                q = im.width / 1280; x, y = (x - A[1]) / A[0] * q, (y - A[3]) / A[2] * q; col = sev_color(sp['sev'])
+                for w, c in ((7, 'black'), (4, col)):
+                    dr.ellipse([x - 14, y - 14, x + 14, y + 14], outline=c, width=w)
+                dr.text((x + 18, y - 12), f"S{i}", fill=col, font=f, stroke_width=3, stroke_fill='black')
     return im, scale_bar(th, an['lo'], an['hi']), show_thumb
 
 
@@ -1398,7 +1406,7 @@ def render_html(out, shots, meta, embed=True):
     son_alan = None
     for g, sec, pan, ad, n, c, tm, anc, ss in sorted(prow, key=lambda r: (r[0], r[1], -r[5]['Acil'], -r[5]['Öncelikli'], -r[5]['İzle'], r[2])):
         ws = next((k for k in ('Acil', 'Öncelikli', 'İzle') if c[k]), None)
-        cs = ' · '.join(f'{c[k]} {k.lower()}' for k in ('Acil', 'Öncelikli', 'İzle') if c[k]) or 'bulgu yok'
+        cs = ' · '.join(f"{c[k]} {k.replace('İ', 'i').lower()}" for k in ('Acil', 'Öncelikli', 'İzle') if c[k]) or 'bulgu yok'
         ss = sorted(ss, key=lambda s: (min((SEV_ORDER[f['sev']] for f in s['findings']), default=3), s['date']))
         sayfalar = sayfala(ss)
         for pi, grup in enumerate(sayfalar):
@@ -1663,8 +1671,7 @@ def build(out, items, meta, idx):
         if an['align'] != 'atlandi':   # hızlı tarama arama indeksindeki tam ölçümlerin yerini almaz
             idx.put_measurements(row['sha'], measurement_rows(an))
         shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran
-        if ekran:
-            shots[-1]['notes'] = ekran_notu(an, shots[-1]['notes'])
+        shots[-1]['notes'] = ekran_notu(an, shots[-1]['notes'], ekran)
     dates = sorted(s['date'] for s in shots if s['date'])
     meta['tarih_araligi'] = f'Çekimler {dates[0][:10]} – {dates[-1][:10]}' if dates else ''
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')

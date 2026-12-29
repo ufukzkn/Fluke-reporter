@@ -100,7 +100,7 @@ def hafif_gorsel(test, excel=False):
     def ciz(an, sha, d, ad):
         for u in 'vt':
             im.save(d / f'{ad}_{u}.jpg')
-        return im
+        return bool(an.get('ekran_konum'))
     test.yama(fluke_rapor, 'draw', ciz); test.yama(fluke_rapor, '_src', lambda out, ad, gomulu: ad)
     excel or test.yama(fluke_rapor, 'render_xlsx', lambda out, shots, ad, g=(): (out / f'{ad}.xlsx').write_bytes(b'x'))
 

@@ -127,6 +127,9 @@ class KutuRengi(unittest.TestCase):
             for f, b in (('v.jpg', (1280, 960)), ('t.jpg', (768, 576))):
                 fr.Image.new('RGB', b).save(pathlib.Path(t) / f)
             self.assertEqual(fr.draw_images(a, 'x')[0].getpixel((650, 401)), ImageColor.getrgb(fr.sev_color('Acil')))
+            nokta = dict(x=300, y=200, tmax=70.0, sev='Öncelikli', owner=None); a.update(align='kabul', affine=[.75, -100, .75, -50], suspect=False, spots=[nokta])   # fotoğrafta (533, 333)
+            renk = ImageColor.getrgb(fr.sev_color('Öncelikli')); al = lambda: fr.draw_images(a, 'x')[0].getpixel((533, 333 - 12))
+            self.assertEqual(al(), renk); a['align'] = 'uyumsuz'; self.assertNotEqual(al(), renk); a['align'] = 'kabul'; nokta['owner'] = 0; self.assertNotEqual(al(), renk)   # elemana bağlı nokta halkalanmaz
 
 
 if __name__ == '__main__':

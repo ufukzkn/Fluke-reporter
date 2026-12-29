@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.22.2 — 29.12.2026
+- Fotoğrafı ısı görüntüsüyle hiç eşleşmeyen çekimde raporda ve pano sayfasında kamera ekranı yerine gerçek fotoğraf gösterilir; altında sıcak yeri göstermeyebileceği yazar.
+- Ayarlar sadeleşti: otomatik başlatma, otomatik toparlama, sıkışık sıralar ve önceki model en alttaki kapalı "Gelişmiş üretim seçenekleri" bölümünde.
+- Bulgu listesi ve Çekimler’de seviye artık tiklenerek süzülür: Acil, Öncelikli, İzle istenen birleşimle.
+- Düğme renkleri anlamına göre: iş başlatan mavi, vazgeç ve kaldır kırmızı, kaydet yeşil; düzenle kalemi sarı.
+- Intel ölçümünün sonucu kendiliğinden gönderilir; "Sonuçları gönder" de onu alır.
+- Tam raporda bir cihaza bağlanamayan sıcak nokta (S1, S2…) artık fotoğrafın üstünde de halkayla gösterilir.
+- Kamera ekranında kabloya "Bara", düğme ya da şaltere "Priz" denmesi azaltıldı.
+
 ## 1.22.1 — 29.12.2026
 - Eşik kaydetmek artık raporları kendiliğinden yeniden üretmez. Tek raporları "bu eşiklerle yenile", arşivi "Arşivi buna göre güncelle" düğmesiyle siz yenilersiniz.
 - Eşikler sayfasında "Kullanılan eşikler" listesi: program varsayılanı, ortak klasördeki ve bu bilgisayarda adla kaydettikleriniz. "Yalnız bu bilgisayara kaydet" bir ad sorar.

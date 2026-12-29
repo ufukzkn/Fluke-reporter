@@ -224,7 +224,7 @@ class Isleyis(Taban):
         def yavas(an, *a, **k):
             r = asil(an, *a, **k)
             if not bir:
-                bir.append(1); self.ok('/api/not', {'sha': s, 'etiket': 'Yanlış alarm', 'metin': next(f"{x['eleman']} ({x['tmax']} °C, {x['sev']}): x" for x in self.ok(f'/api/ara?sev==Acil') if x['sha'] == s)}); self.assertEqual(acil(), n - 1)
+                bir.append(1); self.ok('/api/not', {'sha': s, 'etiket': 'Yanlış alarm', 'metin': next(f"{x['eleman']} ({x['tmax']} °C, {x['sev']}): x" for x in self.ok(f'/api/ara?sev=Acil') if x['sha'] == s)}); self.assertEqual(acil(), n - 1)
             return r
         with unittest.mock.patch.object(fr, 'classify', yavas):
             self.assertTrue(ao.olcum_tazele(True))
@@ -245,7 +245,7 @@ class Isleyis(Taban):
         self.assertIn('En az bir', self.ok('/api/cikti', {'excel': False})['hata']); d = json.loads(ao.AYAR_F.read_text(encoding='utf-8')) if hasattr(ao, 'AYAR_F') else ao.ayar_oku(); self.assertEqual((d['excel'], d['pdf'], d['max_mb']), (True, False, 5)); self.ok('/api/cikti', {'excel': False, 'pdf': True, 'max_mb': 15}); self.ok('/api/cikti', {'cpu_sinir': 0})
 
     def test_ana_sayfa_ile_bulgu_listesi(self):
-        o, L = self.ok('/api/ozet')['say'], self.ok('/api/ara'); self.assertEqual({k: v['bulgu'] for k, v in o.items()}, {k: sum(r['sev'] == k for r in L) for k in o}); self.assertEqual(self.ok('/api/ara?sev==Acil&q=90001')[0]['pano'], 'Ü2-90001'); self.assertEqual(self.ok('/api/ara?q=ş%27";--'), [])
+        o, L = self.ok('/api/ozet')['say'], self.ok('/api/ara'); self.assertEqual({k: v['bulgu'] for k, v in o.items()}, {k: sum(r['sev'] == k for r in L) for k in o}); self.assertEqual(self.ok('/api/ara?sev=Acil&q=90001')[0]['pano'], 'Ü2-90001'); self.assertEqual(self.ok('/api/ara?q=ş%27";--'), [])
 
     def test_kapi_tek_sahipli(self):   # program iki kez açılırsa ikincisi sunucu kurmaz
         self.assertIsNone(arayuz.sunucu_ac(self.kapi, 1)); self.assertRaises(OSError, arayuz.Sunucu, ('127.0.0.1', self.kapi), None)

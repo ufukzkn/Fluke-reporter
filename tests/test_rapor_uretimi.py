@@ -348,7 +348,7 @@ class Tam(Uretim):
     def test_hizalanamayan(self):
         self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='', affine=None, direct=None)); import hiza_ek
         self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None); self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'S1 · hizalama yok')])
-        self.assertEqual(s['dets'], []); self.assertTrue(any(n.endswith('kameranın kendi ekran görüntüsü kullanıldı.') for n in s['notes']))
+        self.assertEqual(s['dets'], []); self.assertTrue(s['notes'][0].endswith('sıcak yeri göstermeyebilir, ısı görüntüsüne bakın.')); self.assertFalse(any('kendi ekran görüntüsü kullanıldı' in n for n in s['notes']))   # hiç eşleşmeyen: gerçek fotoğraf
 
     def test_yaklasik_konum(self):
         # üç kademe de kabul edemezse dördüncü kademe (yaklaşık konum) kabul eder: sıcaklıklar atanır, not rapor, Excel ve indekste
