@@ -162,12 +162,12 @@ def main():
             yer = {f.parent.name for f in h.rglob('*.IS2')}; assert len(list(d.parent.rglob('*.IS2'))) == len(F), 'kaynak değişti'
             assert len(list(h.rglob('*.IS2'))) == n, (n, yer); assert {Y[0].split('/')[-1], Y[1].split('/')[-1]} <= yer, yer; return f'{len(F)} dosyadan {n} çekim (aynı içerik bir kez) → {sorted(yer)}'
 
-        def esik_rapor():   # eşik kaydı tek raporu kendi seçimleriyle yeniler; klasör değiştiyse ya da kopya silindiyse de çekim kaybetmez
+        def esik_rapor():   # eşik kaydı rapora dokunmaz; istenince tek raporu kendi seçimleriyle yeniler; klasör değiştiyse ya da kopya silindiyse de çekim kaybetmez
             g = dict(yollar=[Y[2]], kapsam='Esik', excel=False); j = is_bitsin(uret(**g)['is']); d = k / 'ciktilar' / j['rapor']; oku = lambda: json.loads((d / 'rapor.json').read_text('utf-8'))
             guncel = lambda: (r := uret(**g)).get('hazir') or is_bitsin(r['is'])['durum'] == 'guncel'
-            def esik(v):
-                E = iste('/api/esik'); E.pop('_tr'); E['siniflar']['_genel']['mutlak'] = [v, v + 10, v + 20]; r = iste('/api/esik', {**E, '_kendi': True}); assert not r.get('hata'), r; return r['mesaj']
-            once = oku(); esik(47); s = oku(); assert s['meta']['imza'] != once['meta']['imza'], 'rapor yenilenmedi'
+            def esik(v, yenile=True):
+                E = iste('/api/esik'); E.pop('_tr'); E['siniflar']['_genel']['mutlak'] = [v, v + 10, v + 20]; r = iste('/api/esik', {**E, '_kendi': True}); assert not r.get('hata'), r; return iste('/api/esik/yenile', {})['mesaj'] if yenile else r['mesaj']
+            once = oku(); esik(47, False); assert oku() == once and iste('/api/esik/tablolar')['bekleyen']['rapor'], 'eşik kaydı rapora dokundu'; iste('/api/esik/yenile', {}); s = oku(); assert s['meta']['imza'] != once['meta']['imza'], 'rapor yenilenmedi'
             assert s['meta']['model_anahtari'] == 'hizli' and all(x['align'] == 'atlandi' for x in s['shots']) and not list(d.glob('*.xlsx')) and list(d.glob('*.pdf')), 'seçimler korunmadı'
             assert s['meta']['dosya_adi'] == once['meta']['dosya_adi'] and guncel(), 'yenilenen rapor güncel değil'
             f = a / Y[2] / 'IR_ESIK.IS2'; shutil.copy2(next(next(arsiv.glob('05-*')).rglob('*.IS2')), f)   # analizi olmayan çekim

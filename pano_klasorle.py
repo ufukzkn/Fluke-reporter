@@ -470,11 +470,12 @@ def _karar_topla(k):
 
 def liste_kopyala(hedef, liste_kok):
     """Hedefte pano listesi yoksa Excel'leri de koyar: klasör tek başına arşiv olarak açılabilsin."""
-    kay = [d for d in Path(liste_kok).iterdir() if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper()]
-    if not kay or any(d.is_dir() and d.name.startswith('01') and d.name != kay[0].name for d in Path(hedef).iterdir()):
+    e = tp.elle_liste(); kay = [e] if e else [d for d in Path(liste_kok).iterdir() if d.is_dir() and tp.liste_klasoru_mu(d.name)]
+    ad = kay and (kay[0].name if tp.liste_klasoru_mu(kay[0].name) else '01-PANO LİSTELERİ')
+    if not kay or any(d.is_dir() and (d.name.startswith('01') or tp.liste_klasoru_mu(d.name)) and d.name != ad for d in Path(hedef).iterdir()):
         return 0
     from rapor_index import yaz_atomik
-    d = Path(hedef) / kay[0].name; d.mkdir(exist_ok=True); n = 0   # klasör varsa yalnız eksikler: önceki kopya yarıda kesilmiş olabilir
+    d = Path(hedef) / ad; d.mkdir(exist_ok=True); n = 0   # klasör varsa yalnız eksikler: önceki kopya yarıda kesilmiş olabilir
     for f in sorted(kay[0].glob('*.xlsx')):
         if not f.name.startswith('~$') and not (d / f.name).exists():
             yaz_atomik(d / f.name, f.read_bytes()); z = f.stat(); os.utime(d / f.name, (z.st_atime, z.st_mtime)); n += 1
@@ -542,7 +543,7 @@ class Is:
             def f():
                 L = Listeler(self.liste_kok, onbellek)
                 if not L.kod:
-                    raise ValueError('Pano listeleri (01-PANO LİSTELERİ içindeki Excel dosyaları) bulunamadı; kodlar tanınamaz.')
+                    raise ValueError('Pano listeleri (01-PANO LİSTELERİ içindeki Excel dosyaları) bulunamadı; kodlar tanınamaz. Yerini Pano listesi sayfasındaki ya da Ayarlar’daki “Excel klasörü” düğmesiyle gösterin.')
                 self.plan = planla(self.kaynak, self.hedef, L, arsiv, self.alt, self.elle, self._ilerle, lambda: self._dur, self.okunmus)
                 self.adlar = {o['kod']: L.kod[o['kod']][1] for o in self.plan['oge'] if o['kod']}
                 self.asama = 'hazir'

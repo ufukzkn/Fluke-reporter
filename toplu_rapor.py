@@ -106,8 +106,9 @@ def _robocopy(kay, hed, desen, ek, kayit=None, dene=3, ara=5):
 
 def _liste_isleri(lk, root, ayna):
     """Pano listesi klasörlerinin (01-PANO LİSTELERİ) yerel kopyaya eşitleme işleri."""
+    from termal_pilot import liste_klasoru_mu
     return [(d, ayna / d.relative_to(root), ['*.xlsx', '*.xls'], ['/MIR']) for d in lk.iterdir()
-            if d.is_dir() and d.name.startswith('01') and 'PANO' in d.name.upper()]
+            if d.is_dir() and liste_klasoru_mu(d.name)]
 
 
 def _kopya_farki(root, ayna, kapsamlar):

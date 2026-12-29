@@ -189,5 +189,16 @@ class SurumDenetimi(unittest.TestCase):
             self.assertFalse(g.guncelleme_durum(False)['final']); self.assertTrue(g.guncelleme_durum(True)['final']); self.assertTrue(g.guncelleme_durum(False)['final'])
 
 
+class OlcumBetigi(unittest.TestCase):
+    def test_intel_olcumu_paket_adini_bulur(self):
+        """OpenVINO_Olc.cmd paketi kurulu olmayan bilgisayarda kurar; paket adı State içinde (29.12.2026: modülde aranıyordu)."""
+        import ast
+        import arayuz
+        for d in ast.walk(ast.parse((KOK / 'tools/openvino_olcum.py').read_text(encoding='utf-8'))):
+            if isinstance(d, ast.Attribute) and isinstance(d.value, ast.Name) and d.value.id == 'arayuz':
+                self.assertTrue(hasattr(arayuz, d.attr), d.attr)
+        self.assertTrue(arayuz.State.INTEL_PAKET.startswith('openvino=='))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -117,8 +117,8 @@ class PanoListeleri:
         return self._klas
 
     def panolar(self):
-        if not self.root.is_dir():
-            return {'satir': [], 'hata': 'Arşiv klasörü seçilmedi ya da ulaşılamıyor.'}
+        if not self.root.is_dir() and not tp.elle_liste():
+            return {'satir': [], 'hata': 'Arşiv klasörü seçilmedi ya da ulaşılamıyor.', **self.liste_yeri_ozet()}
         L = pano_klasorle.Listeler(self.root, OUT / '_pano_listeleri_ekran.json')
         dur = {p.get('anahtar'): p for p in self.status}; out = []
         for t, (g, adlar) in L.kod.items():
@@ -126,20 +126,55 @@ class PanoListeleri:
             out.append({'kod': pano_klasorle.kod_yaz(t), 'ad': adlar, 'g': g, 'grup': tp.GROUPS[g], 'bolge': b,
                         'bolge_ad': f'{b} · {rapor_index.tr_baslik(pano_klasorle.BOLGE[b])}' if b else '',
                         'cekim': p.get('cekim', 0), 'pano': p.get('kod') if p.get('cekim') else ''})
-        return {'satir': out, 'sorun': L.sorun, 'excel': [f.name for f in self.liste_excel()]}
+        return {'satir': out, 'sorun': L.sorun, 'excel': [f.name for f in self.liste_excel()], **self.liste_yeri_ozet()}
 
     def liste_excel(self):
-        """Arşivdeki pano listesi Excel'leri (programın okudukları)."""
+        """Pano listesi Excel'leri (programın okudukları; liste başına bir dosya)."""
         try:
-            return [f for f in tp.liste_dosyalari(self.root) if tp.token(f.stem) in tp.CATALOGUES.values()]
+            L = {}
+            for f in tp.liste_dosyalari(self.root):
+                if k := tp.liste_adi(f.stem):
+                    L.setdefault(k, f)
+            return list(L.values())
         except OSError:
             return []
+
+    def liste_yeri_ozet(self):
+        """Pano listesi klasörü: şu an okunan yer, elle seçilmiş mi, seçilen yere ulaşılamıyor mu."""
+        y = ayar_oku().get('liste_klasor') or ''; o = getattr(self, '_ly', None)
+        if o and o[0] == (str(self.root), y) and time.time() - o[1] < 30:   # durum sorgusu sık gelir; ağdaki klasör her seferinde taranmasın
+            return dict(o[2])
+        L = self.liste_excel() if self._arsiv_var() or tp.elle_liste() else []
+        r = {'liste_yeri': str(L[0].parent) if L else '', 'liste_n': len(L), 'liste_ozel': y, 'liste_kopuk': bool(y) and not tp.elle_liste()}
+        self._ly = ((str(self.root), y), time.time(), r); return dict(r)
+
+    def liste_yeri(self, b):
+        """Pano listesi Excel'lerinin klasörünü elle seçer ({sec} pencere, {yol} yazılan) ya da arşivdekine döner ({don})."""
+        if self.kuyruk or self._bende_is_var():   # süren üretimin yarısı eski, yarısı yeni adlarla çıkmasın
+            return {'hata': 'Rapor üretimi sürüyor ya da sırada iş var. Bitince ya da iptal edince değiştirin.'}
+        if b.get('don'):
+            ayar_yaz(liste_klasor=''); self.refresh(); return {'ok': True, **self.liste_yeri_ozet()}
+        yol = b.get('yol')
+        if b.get('sec'):
+            yol = klasor_penceresi('Pano listesi Excel dosyalarının bulunduğu klasörü seçin', next((f.parent for f in self.liste_excel()), self.root if self.root.is_dir() else pathlib.Path.home()))
+            if yol is None:
+                return {'hata': 'Klasör seçme penceresi açılamadı; "Yolu yaz…" ile klasör yolunu yapıştırın.'}
+            if not yol:
+                return {'iptal': True}
+        p = pathlib.Path(str(yol or '')).expanduser()
+        p = p.parent if p.is_file() else p
+        if not p.is_dir():
+            return {'hata': 'Klasör bulunamadı.'}
+        if not any(tp.liste_adi(f.stem) for f in p.glob('*.xlsx') if not f.name.startswith('~$')):
+            return {'hata': 'Bu klasörde pano listesi Excel’i yok. Beklenen adlar: “Ü1 Pano Kodları” … “Ü4 Pano Kodları”, “ADP-KOMPANSAZYON” (.xlsx).'}
+        ayar_yaz(liste_klasor=str(p.resolve())); self.refresh()
+        return {'ok': True, **self.liste_yeri_ozet()}
 
     def liste_sayfa(self, g):
         """Bir pano listesi Excel'i, sayfa görünümü için: Excel sırasıyla satırlar ve karekod resimleri. Değişmeyen dosya bellekten."""
         import base64
         import pano_liste
-        ad = tp.CATALOGUES.get(g); f = next((x for x in self.liste_excel() if tp.token(x.stem) == ad), None)
+        ad = tp.CATALOGUES.get(g); f = next((x for x in self.liste_excel() if tp.liste_adi(x.stem) == ad), None)
         if not f:
             return {'hata': 'Bu listenin Excel dosyası bulunamadı ya da arşive ulaşılamıyor.'}
         try:
