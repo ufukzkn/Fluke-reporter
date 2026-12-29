@@ -290,8 +290,7 @@ class VeriSorgu:
                            notes=an['notes'], satirlar=fr.satir_topla(an, an['findings']), elle_karar=an.get('elle_karar') or [],
                            spots=[{'x': p['x'], 'y': p['y']} for p in an.get('spots', [])], dets=[{k: d[k] for k in ('ir', 'xyxy', 'ad', 'tmax', 'yaklasik') if d.get(k) is not None} for d in an['dets']],
                            W=an['W'], H=an['H'], affine=an.get('affine'), ekran_konum=bool(an.get('ekran_konum')), suspect=bool(an['suspect']), notlar=self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)), ekran=fr.ekran_mi(an, sha))
-                if rec['ekran']:
-                    rec['notes'] = fr.ekran_notu(an, rec['notes'])
+                rec['notes'] = fr.ekran_notu(an, rec['notes'], rec['ekran'])
             shots.append(rec)
         shots.sort(key=lambda r: (r['dosya'], r['yol']))   # çekim numarası sabit kalsın: işaret konunca ya da eşik değişince sıra oynamaz; seviye şeritteki renkten görünür
         return {'pano': info, 'cekimler': shots, 'aksiyon': fr.AKSIYON}
