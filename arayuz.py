@@ -36,7 +36,7 @@ from arayuz_esik import EsikIslemleri
 from arayuz_guncelle import guncelle, guncelleme_durum, hakkinda, kisayol_duzelt, kurulum_kaydi, kurulumlar, yeniden_baslat
 from arayuz_notlar import NotOrtak
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, DURUM_ONB, ETIKETLER, PALET_BG, PENCERE_HAZIR, PY, ROOT, SIRA_F, TOPLU_ONB,
-    TORCH_CUDA_URL, _OLCUM_KILIT, _ag_yolu_, _fr, ayar_oku, ayar_yaz, edge_bekci, edge_temizle, elle_uygula, is_parcaciklari,
+    TORCH_CUDA_URL, _OLCUM_KILIT, _ag_yolu_, _fr, ayar_oku, ayar_yaz, edge_bekci, edge_temizle, ekran_karti, elle_uygula, is_parcaciklari,
     klasor_penceresi, olcum_tazele, onbellek_bakim, onbellek_boyut, onbellek_gb, yavas_kaydet)
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from rapor_index import Index, OUT, kod_okunur, rapor_dosya
@@ -340,6 +340,8 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
                     if r.returncode:
                         break
             self.sistem_denetle(); self.sistem['kurulum'] = 'bitti' if r.returncode == 0 else 'hata'
+            if self.sistem.get('cuda'):   # kuran kullanmak istiyor
+                ayar_yaz(ekran_karti=True)
         threading.Thread(target=isle, daemon=True).start()
 
     TORCH_PAKET = ('torch', 'torchvision', 'ultralytics', 'ultralytics-thop', 'polars', 'polars-runtime-32')   # 1.17.0'dan önce kurulanlar; opencv-python kalır (cv2'yi headless ile paylaşır)
@@ -583,7 +585,7 @@ def make_handler(st):
             if p == '/api/isler':
                 return self.js([st.job(k) for k in sorted(st.jobs, reverse=True)])
             if p == '/api/sistem':
-                return self.js(st.sistem)
+                return self.js({**st.sistem, 'acik': ekran_karti()})
             if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
                 return self.js({**rapor_index.esik_yukle(), '_tr': _fr().ESIK_AD})
             if p.startswith('/zip/'):
@@ -700,6 +702,8 @@ def make_handler(st):
                     ayar_yaz(onbellek_gb=onbellek_gb(body['onbellek_gb'])); st.onbellek_temizle(); return self.js({'ok': True, 'onbellek_gb': onbellek_gb()})
                 if 'eski_model' in body:   # önceki ana model (varsayılan: kapalı)
                     ayar_yaz(eski_model=bool(body['eski_model'])); st._temiz = False; return self.js({'ok': True})
+                if 'ekran_karti' in body:   # tanıma ekran kartında (varsayılan: kapalı, işlemci)
+                    ayar_yaz(ekran_karti=bool(body['ekran_karti'])); return self.js({'ok': True})
                 if 'sira_modeli' in body:   # sıkışık sıraları arayan küçük model (varsayılan: açık)
                     ayar_yaz(sira_modeli=bool(body['sira_modeli'])); st._temiz = False; return self.js({'ok': True})
                 if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)
@@ -826,7 +830,7 @@ def make_handler(st):
             if self.path == '/api/sistem/kur':
                 st.gpu_kur(); return self.js({'ok': True})
             if self.path == '/api/sistem/denetle':
-                st.sistem_denetle(); return self.js(st.sistem)
+                st.sistem_denetle(); return self.js({**st.sistem, 'acik': ekran_karti()})
             if self.path == '/api/not':
                 if isinstance(body.get('id'), list):   # Notlar: seçilenler birlikte
                     ids = [int(x) for x in body['id'][:5000]]; sh = {r['sha'] for i in ids for r in st.idx.q('SELECT sha FROM notlar WHERE id=?', (i,))}

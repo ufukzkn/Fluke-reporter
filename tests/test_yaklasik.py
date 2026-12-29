@@ -52,6 +52,27 @@ class Kopru(unittest.TestCase):
         c, s = np.cos(.12), np.sin(.12); A = self.A.copy(); A[:, :2] = 1.6 * np.array([[c, -s], [s, c]])
         self.assertIsNone(hiza_ek.kopru_affine(A, self.dogru()[0]))
 
+    def test_ekrana_tasinan(self):   # dik çevrilen fotoğraftaki kutu, fotoğraftaki yerin ekran karşılığına düşer
+        c, s = np.cos(.1), np.sin(.1); A = self.A.copy(); A[:, :2] = 1.6 * np.array([[c, -s], [s, c]]); im = np.zeros((960, 1280, 3), np.uint8); im[590:610, 790:810] = 255
+        b = io.BytesIO(); Image.fromarray(im).save(b, 'PNG'); B = self.dogru()[0]; o, tasi = hiza_ek.ekrana_tasinan(b.getvalue(), (A, 40), B, self.VL)
+        y, x = np.nonzero(o[..., 0] > 200); k = tasi([x.min(), y.min(), x.max(), y.max()]); np.testing.assert_allclose([(k[0] + k[2]) / 2, (k[1] + k[3]) / 2], A @ [400, 300, 1], atol=1.5)
+        for es, yer in ((None, B), ((A, 19), B), ((A, 40), hiza_ek.ekran_affine(0, 100))):
+            self.assertIsNone(hiza_ek.ekrana_tasinan(b.getvalue(), es, yer, self.VL))
+
+    def test_kaynak_birlestir(self):
+        e, f = ('mcb', [10, 10, 50, 50], .9), ('relay', [12, 12, 48, 48], .8); g, h = ('mcb', [100, 100, 140, 140], .7), ('mcb', [630, 100, 700, 140], .7); r = ('mcb_row', [0, 0, 300, 60], .5)
+        self.assertEqual(fr.kaynak_birlestir([e, r], [f, g, h, r]), [('relay', e[1], .8), g, r]); self.assertEqual(fr.kaynak_birlestir([e], [f]), [e]); self.assertEqual(fr.kaynak_birlestir([], []), [])
+        self.assertEqual(fr.kaynak_birlestir([e], [('mcb', [15, 0, 55, 40], .8), g]), [('mcb', e[1], .8), ('mcb', [95, 110, 135, 150], .7)])   # ortak eleman ekrandaki yerini alır, yalnız fotoğrafta olan aynı kadar kayar
+
+    def test_kenar_denetimi(self):
+        from unittest import mock
+        k = 768 / 850; B = self.dogru()[0]; b = io.BytesIO(); Image.new('RGB', (640, 480)).save(b, 'PNG'); yer = lambda x: (k, 384 - k * x, k, 288 - k * 430)  # noqa: E731
+        d = lambda s, x: {'score': s, 'W': 850, 'x0': x - 425, 'y0': 430 - 850 * .375}  # noqa: E731
+        with mock.patch.object(hiza_ek, 'ekran_konumu', return_value=B):
+            for x, es, yeni, n in ((699, 40, .4, 760), (699, 40, .32, 699), (699, 19, .4, 699), (643, 40, .4, 643)):
+                with mock.patch.object(hiza_ek.ta, 'direct_to_ir', side_effect=[d(yeni, 760), d(.3, 699)]):
+                    a = hiza_ek.kenar_denetimi(dict(status='kabul', affine=yer(x), reason=''), (self.A, es), b'', b.getvalue(), None, self.VL)['affine']; self.assertAlmostEqual((384 - a[1]) / a[0], n, delta=.01)
+
     def test_denetim(self):
         from unittest import mock
         B, d = self.dogru(); b = io.BytesIO(); Image.new('RGB', (640, 480)).save(b, 'PNG'); den = lambda al, es, vl=self.VL: hiza_ek.kopru_denetimi(al, es, b.getvalue(), None, vl)

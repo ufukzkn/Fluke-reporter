@@ -796,3 +796,60 @@ def kopru_denetimi(al, es, thumb_b, T, vl):
     if kabul:
         return {'status': 'belirsiz', 'affine': None, 'fit': al.get('fit'), 'ref': None, 'reason': 'fotoğraf ile ısı karesi arasında kamera oynamış; önceki yer geri alındı: ' + al['reason']}
     return al
+
+def _zincir(A, B):
+    """Fotoğraf (1280×960) → termal (768×576), dönme dahil 2×3: fotoğraf → ekran (A), ekran → termal (B)."""
+    return (np.array([[B[0] * 2, 0, B[1]], [0, B[2] * 2, B[3]], [0, 0, 1.]]) @ np.vstack([A @ np.diag([.5, .5, 1.]), [0, 0, 1]]))[:2]
+
+
+def _yazili_yere_uyar(B, vl):
+    """Fotoğraf katmanının ekranda bulunan yeri, kameranın dosyaya yazdığı yere yakın mı (KOPRU_SAPMA)?"""
+    _, x0, _, y0 = ekran_affine()
+    return np.hypot((B[1] - x0) / 1.2 - EKRAN_X, (B[3] - y0) / 1.2 - EKRAN_Y[0] - EKRAN_Y[1] * vl[16]) < KOPRU_SAPMA
+
+
+KENAR_X, KENAR_Y = (583, 697), (333, 587)   # doğrudan aramanın baktığı alanın kenarı (direct_to_ir: 580–700, 330–590)
+KENAR_KAZANC, KENAR_FARK = .03, 16   # yeni yer en az bu kadar daha iyi uymalı ve bu kadar termal pikselden uzak olmalı
+
+
+def kenarda(affine):
+    """Fotoğrafın bulunan yeri, doğrudan aramanın baktığı alanın kenarında mı?"""
+    ax, bx, ay, by = affine; cx, cy = (384 - bx) / ax, (288 - by) / ay
+    return not (KENAR_X[0] < cx < KENAR_X[1] and KENAR_Y[0] < cy < KENAR_Y[1])
+
+
+def kenar_denetimi(al, es, vis_b, thumb_b, T, vl):
+    """Oturmuş fotoğrafın yeri aranan alanın tam kenarındaysa doğrusu dışarıda kalmış olabilir: kamera ekranı üzerinden bilinen yerin
+    çevresine de bakılır, açıkça daha iyi uyuyorsa oraya geçilir. Öteki her durumda al aynen döner."""
+    if al['status'] != 'kabul' or al.get('kopru') or al.get('yaklasik') or not es or es[1] < KOPRU_YENI or not vl or 16 not in vl:
+        return al
+    if not kenarda(al['affine']):
+        return al
+    ax, bx, ay, by = al['affine']; cx, cy = (384 - bx) / ax, (288 - by) / ay
+    B = ekran_konumu(np.asarray(Image.open(io.BytesIO(thumb_b)).convert('RGB').resize((640, 480))), T, vl)
+    if B is None:
+        return al
+    M = _zincir(es[0], B); c = np.linalg.solve(M[:, :2], np.array([384, 288.]) - M[:, 2])
+
+    def ara(x, y, W0, r, dw):
+        W = [w for w in range(800, 921, 10) if abs(w - W0) <= dw]; r = r * W0 / 768
+        d = ta.direct_to_ir(vis_b, T, W, (x - r, x + r), (y - r, y + r), opt=ta.VARSAYILAN) if W else None
+        return d if d and d['score'] > 0 else None
+    yeni, eski = ara(*c, 768 / np.hypot(*M[:, 0]), 36, 20), ara(cx, cy, 768 / ax, 8, 6)
+    if not yeni or not eski or yeni['score'] - eski['score'] < KENAR_KAZANC:
+        return al
+    N = ta._affine_768(direct=yeni)
+    if max(np.hypot(ax * x + bx - N[0] * x - N[1], ay * y + by - N[2] * y - N[3]) for x in (250, 1030) for y in (180, 780)) <= KENAR_FARK:
+        return al
+    return {**al, 'affine': tuple(float(q) for q in N), 'direct': yeni, 'reason': f'aranan alanın dışında daha iyi uyan yer kamera ekranı üzerinden bulundu ({es[1]} ortak nokta)'}
+
+
+def ekrana_tasinan(vis_b, es, B, vl):
+    """Isıya oturmayan (dönük ya da kaymış) fotoğraf kamera ekranıyla güçlü eşleşiyorsa ısıya göre dik çevrilir ki elemanlar onda da aranabilsin.
+    Döner: (dik fotoğraf RGB, onun kutusunu 640×480 kamera ekranına taşıyan işlev) ya da None."""
+    if not es or es[1] < KOPRU_YENI or not vl or 16 not in vl or not _yazili_yere_uyar(B, vl):
+        return None
+    im = np.asarray(Image.open(io.BytesIO(vis_b)).convert('RGB')); H, W = im.shape[:2]
+    M = es[0] @ np.diag([640 / W, 480 / H, 1.]); s = float(np.hypot(*M[:, 0])); R = M[:, :2] / s; c = np.array([W / 2, H / 2])   # fotoğrafın kendi pikseli → ekran
+    o = cv.warpAffine(im, np.hstack([R, (c - R @ c)[:, None]]), (W, H), flags=cv.INTER_CUBIC, borderValue=(114, 114, 114)); t = M @ np.array([*c, 1]) - s * c
+    return o, lambda b: [b[0] * s + t[0], b[1] * s + t[1], b[2] * s + t[0], b[3] * s + t[1]]

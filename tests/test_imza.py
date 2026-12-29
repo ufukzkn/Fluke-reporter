@@ -304,6 +304,14 @@ class Indeks(ortak.Gecici):
         self.assertEqual(i.anahtarli(y + '|M'), {'aa' * 32, 'cc' * 32, 'dd' * 32}); self.assertEqual(i.load_analysis('bb' * 32)['surum'], e)
         i.put_analysis('aa' * 32, e + '|hizli', {**an, 'align': 'atlandi'}, ortaga=False); self.assertEqual(i.analysis('aa' * 32, y + '|hizli')['surum'], y)
 
+    def test_degisebilecek_cekim_tasinmaz(self):
+        """a13: kamera ekranından bulunan ve aranan alanın kenarına oturan çekim yeniden analiz edilir."""
+        self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZ, ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close); k = 768 / 850
+        orta, kenar = ((k, 384 - k * x, k, 288 - k * 430) for x in (643, 699)); T = {'aa': dict(affine=orta), 'bb': dict(affine=kenar), 'cc': dict(affine=orta, ekran_konum=True)}
+        for s, x in T.items():
+            i.put_analysis(s * 32, e + '|M', dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[], align='kabul', **x), ortaga=False)
+        self.assertEqual((i.tasi(), i.anahtarli(y + '|M')), (1, {'aa' * 32}))
+
     def test_tam_analiz_tasinmaz_hizli_tasinir(self):
         """Tam analizi değiştiren sürüm (TAM_TASINIR kapalı): fotoğrafı oturan da yeniden hesaplanır, hızlı taramanın sonucu kalır."""
         self.yama(ri, 'TAM_TASINIR', False); e, y = ri.ONCEKI_ANALIZ, ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close); an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[]); A = 'aa' * 32
@@ -343,7 +351,7 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a12-2026-12-29|r22-2026-12-28'
+SURUM = b'a13-2026-12-29|r23-2026-12-29'
 ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'T_final+sira', 'A_v12_tum+A_v13L+A_v15']
