@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import unittest
+import zipfile
 
 from openpyxl import load_workbook
 
@@ -319,9 +320,9 @@ class Tam(Uretim):
     def test_eleman_bulgusu_ve_indeks(self):
         self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman'], f['no'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 1, 95.0)])
         self.assertEqual([(d['cls'], d.get('tmax')) for d in s['dets']], [('contactor', 95.0), ('mcb', 30.0), ('mcb_row', None)]); m = self.j()['meta']
-        self.assertEqual((m['model'], m['model_anahtari'], m['dosya_adi']), ('T_tam + sira', 'T_tam+sira', 'Üretim 2 - Deneme Bölgesi - 2 pano - Termal rapor 2026-12-01'))
+        self.assertEqual((m['model'], m['model_anahtari'], m['dosya_adi']), ('T_final + sira', 'T_final+sira', 'Üretim 2 - Deneme Bölgesi - 2 pano - Termal rapor 2026-12-01'))
         i = ri.Index(); self.addCleanup(i.db.close); self.assertEqual([(r['tur'], r['tmax'], r['sev']) for r in i.q('SELECT * FROM olcum WHERE sha=? ORDER BY no', (s['sha'],))], [('contactor', 95, 'Acil'), ('mcb', 30, 'Normal')])
-        self.assertEqual({(r['hiza'], r['anahtar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', ri.ANALIZ_SURUM + '|T_tam+sira')})
+        self.assertEqual({(r['hiza'], r['anahtar']) for r in i.q('SELECT * FROM analiz')}, {('kabul', ri.ANALIZ_SURUM + '|T_final+sira')})
 
     def test_hizli_ve_tam_karismaz(self):
         self.uret(); n = self.det; self.assertEqual(n, 3); self.assertIn('0 yeni analiz', self.uret('--zorla')); self.assertEqual(self.det, n)
@@ -443,6 +444,9 @@ class Okuma(ortak.Gecici):
 
     def test_bozuk_satir(self):
         import numpy as np
+        with zipfile.ZipFile(ortak.is2_yap(self.t / 'a.IS2', 25)) as z: ic = dict(fr.is2_temp._fields(z.read('CalTempDataRex.gpbenc')))[4]   # toplu okuma, tek tek okumayla aynı; sayı dışında alan varsa eski yola döner
+        no, d = fr.is2_temp._toplu_oku(ic); self.assertEqual(list(zip(no.tolist(), d.tolist())), list(fr.is2_temp._fields(ic)))
+        self.assertEqual([x.tolist() for x in fr.is2_temp._toplu_oku(b'\x58' + b'\xff' * 9 + b'\x01')], [[11], [-1]]); self.assertIsNone(fr.is2_temp._toplu_oku(b'\x62\x01\x05')); self.assertIsNone(fr.is2_temp._toplu_oku(ic + b'\x80'))
         p = np.arange(12).reshape(4, 3); p[3, 1] = 32000; o, n = fr.is2_temp.bozuk_onar(p); self.assertEqual((n, o[3].tolist(), o[:3].tolist()), (1, [6, 7, 8], p[:3].tolist())); self.assertEqual(p[3, 1], 32000)
 
 

@@ -52,7 +52,7 @@ from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, ko
 
 CONF = 0.35
 import rapor_index as _ri  # noqa: E402
-MODEL, MODELS = _ri.model_yolu(_ri.ANA_MODEL), [_ri.model_yolu(m) for m in _ri.UCLU]   # MODELS: "3 model birleşik"
+MODEL, ESKI_MODEL, MODELS = _ri.model_yolu(_ri.ANA_MODEL), _ri.model_yolu(_ri.ESKI_MODEL), [_ri.model_yolu(m) for m in _ri.UCLU]   # MODELS: "3 model birleşik"
 ESIK = _ri.esik_yukle()   # cihaz bazlı TASLAK eşikler (varsayılan + Eşikler sayfasında kaydedilenler)
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]
 SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
@@ -229,10 +229,7 @@ class Detector:
             from eval_unmasked import wbf
             out = [p for p in wbf(per) if p[2] >= CONF]
         out = _sirala(out)
-        if self.sira:   # sıra kutusu yalnız ana modelin boş bıraktığı yere eklenir; tek tek bulunan cihazların yerine geçmez
-            var = [b for _, b, _ in out]
-            out += [d for d in _sirala(self._bul(self.sira, img, 640)) if ortulen(d[1], var) < .5]
-        return out
+        return siralari_ekle(out, _sirala(self._bul(self.sira, img, 640, SIRA_CONF))) if self.sira else out
 
 
 def _sirala(L):
@@ -245,6 +242,44 @@ def ortulen(b, kutular):
     for q in kutular:
         m |= ((ys >= q[1]) & (ys <= q[3]))[:, None] & ((xs >= q[0]) & (xs <= q[2]))[None, :]
     return float(m.mean())
+
+
+SIRA_CONF = .25   # sıra modelinin güven sınırı
+
+
+def _bos_parcalar(b, var):
+    """Sıra kutusunun, tek tek bulunan cihazlarca (var) kaplanmayan parçaları, komşu cihazların genişliği (komşu yoksa None) ve uzun ekseni."""
+    e = 0 if b[2] - b[0] >= b[3] - b[1] else 1; k = 1 - e; kisa = b[k + 2] - b[k]
+    ic = [q for q in var if min(b[e + 2], q[e + 2]) > max(b[e], q[e]) and min(b[k + 2], q[k + 2]) - max(b[k], q[k]) >= .35 * min(kisa, q[k + 2] - q[k])]
+    if not ic:
+        return [b], None, e
+    w = min(float(np.median([q[e + 2] - q[e] for q in ic])), 1.2 * kisa); out, x = [], b[e]
+    for a, c in [*sorted((max(b[e], q[e]), min(b[e + 2], q[e + 2])) for q in ic), (b[e + 2], b[e + 2])]:
+        if a - x >= max(w, .4 * kisa):
+            q = list(b); q[e], q[e + 2] = x, a; out.append(q)
+        x = max(x, c)
+    return out, w, e
+
+
+def siralari_ekle(tekler, siralar):
+    """Sıra kutusu yalnız ana modelin boş bıraktığı yere eklenir: tek tek bulunan cihazların kapladığı yer çıkarılır, kalan her
+    boş parça ayrı sıra olur. Bir cihazlık parça sıra değil, o türün tek cihazıdır; karışık sıranınki atılır (türü belli değil)."""
+    var, ek = [b for _, b, _ in tekler], []
+    for c, b, s in siralar:
+        if c not in ROW_BASE:
+            continue
+        parca, w, e = _bos_parcalar(b, var)
+        if not parca:   # öndeki cihazlar sırayı boydan boya kaplıyor ama arkadaki sıra açıkta: sıra bütün kalır
+            parca, w = [b], None
+        for q in parca:
+            if ortulen(q, var + [x[1] for x in ek]) >= .5:
+                continue
+            if w and q != b and q[e + 2] - q[e] < 1.6 * w:
+                if ROW_BASE[c] != '_genel':
+                    ek.append((ROW_BASE[c], q, s))
+            else:
+                ek.append((c, q, s))
+    return tekler + ek
 
 
 # ---------------------------------------------------------------- tek çekim analizi (eşikten bağımsız; önbelleğe girer)
@@ -407,7 +442,11 @@ def hazirla(path, hizli=False):
         # ölçümden çizilen termal konur; ekran yazıları (Fluke logosu vb.) olmadığından eşleşme yalnız daha temiz olur.
         thumb = olcumden_ekran(T)
         bio = io.BytesIO(); thumb.save(bio, 'JPEG', quality=90); thumb_b = bio.getvalue()
-    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path),
+    es = None
+    if not (hizli or doymus):
+        import hiza_ek
+        es = hiza_ek.ekran_eslesmesi(vis_b, thumb_b, T)
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path), eslesme=es,
                 al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
 
 
@@ -471,6 +510,12 @@ def analyze(path, det, hazir=None):
                 al = al4
                 if not preds:
                     preds = det(vis)
+        # hakem: fotoğraf ↔ kamera ekranı eşleşmesi (kaymış yeri düzeltir ya da geri alır, oturmamışı oturtur)
+        if hz.get('eslesme'):
+            import hiza_ek
+            al = hiza_ek.kopru_denetimi(al, hz['eslesme'], thumb_b, T, hz.get('vl'))
+            if al['status'] == 'kabul' and not preds:
+                preds = det(vis)
         if al['status'] == 'uyumsuz':
             preds = []
     ekran_konum = False
@@ -1617,6 +1662,7 @@ def main(argv=None):
     ap.add_argument('--kok', help='arşiv kökü (verilmezse 01-PANO LİSTELERİ klasörü aranır)')
     ap.add_argument('--isci', type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)), help='hizalama için işçi süreç sayısı (1: paralel yok)')
     ap.add_argument('--model', default=MODEL)
+    ap.add_argument('--eski-model', action='store_const', dest='model', const=ESKI_MODEL, help='önceki ana modelle (Ayarlar › Önceki tanıma modelini kullan)')
     ap.add_argument('--sirasiz', action='store_true', help='küçük sıra modelini çalıştırma (Ayarlar › Sıkışık sıraları da ara kapalıyken)')
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
@@ -1648,8 +1694,8 @@ def main(argv=None):
     if a.ensemble and not all((ROOT / w).exists() for w in MODELS):   # ek modeller depoda yok (yalnız eğitim makinesinde)
         print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle devam ediliyor.', flush=True)
         weights = [MODEL]
-    sira = weights == [MODEL] and not a.sirasiz and (ROOT / _ri.model_yolu(_ri.SIRA_MODELI)).exists()
-    model_ad = _ri.model_anahtari(sira=sira) if weights == [MODEL] else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
+    tek = weights in ([MODEL], [ESKI_MODEL]); sira = tek and not a.sirasiz and (ROOT / _ri.model_yolu(_ri.SIRA_MODELI)).exists()
+    model_ad = _ri.model_anahtari(sira=sira, eski=weights == [ESKI_MODEL]) if tek else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
     mkey = ('hizli' if a.hizli else model_ad) + (f'|limit{a.limit}' if a.limit else '')
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
             and not parca_eksik(out, a.max_mb):
@@ -1898,7 +1944,7 @@ def rerender(out):
     if not kaynak:
         raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
     anahtar, _, limit = (m.get('model_anahtari') or 'A_v12_tum').partition('|limit')
-    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tekler = [_ri.model_anahtari(sira=x) for x in (True, False)]
+    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tekler = {_ri.model_anahtari(sira=x, eski=e): ['--eski-model' if e else f'--model={MODEL}', *([] if x else ['--sirasiz'])] for e in (False, True) for x in (True, False)}
     if anahtar != 'hizli':   # üretildiği modelin analizi artık yoksa (eski üçlü) eldeki tek modelli analizle yenilenir ve öyle damgalanır
         idx = Index(); var = {r['anahtar'].removeprefix(ANALIZ_SURUM + '|') for s in d.get('shots', []) for r in idx.q('SELECT anahtar FROM analiz WHERE sha=?', (s['sha'],))}
         if anahtar not in var:
@@ -1906,7 +1952,7 @@ def rerender(out):
     arsiv = (_ri.json_oku(_ri.AYAR) or {}).get('arsiv'); kok = m.get('kok') or arsiv   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
     if arsiv and kok != arsiv and _ayna_mi(kok, arsiv):   # ağdaki arşivin yerel kopyasından üretilmiş; kopya iş bitince silinir
         kaynak = [str(pathlib.Path(arsiv) / pathlib.Path(k).relative_to(kok)) if pathlib.Path(k).is_relative_to(kok) else k for k in kaynak]; kok = arsiv
-    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble'], tekler[0]: [f'--model={MODEL}'], tekler[1]: ['--sirasiz']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
+    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble'], **tekler}.get(anahtar, ['--model', ag[anahtar]] if anahtar in ag else None)
     if tur is None:
         raise SystemExit(f'Raporun modeli ({anahtar}) bu bilgisayarda yok; yeniden üretin.')
     pdf, excel = (rapor_dosya(out, x).exists() for x in ('.pdf', '.xlsx'))

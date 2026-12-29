@@ -430,8 +430,13 @@ def sira_acik():
     return ayar_oku().get('sira_modeli', True) is not False
 
 
-def sira_secenegi():   # rapor üreten komutlara eklenir
-    return [] if sira_acik() else ['--sirasiz']
+def eski_model():
+    """Ayarlar › Önceki tanıma modelini kullan (varsayılan kapalı)."""
+    return ayar_oku().get('eski_model') is True
+
+
+def sira_secenegi():   # model ayarları: rapor üreten komutlara eklenir
+    return (['--eski-model'] if eski_model() else []) + ([] if sira_acik() else ['--sirasiz'])
 
 
 def ayar_yaz(**kw):

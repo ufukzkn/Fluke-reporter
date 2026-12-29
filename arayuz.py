@@ -698,6 +698,8 @@ def make_handler(st):
                     yavas_kaydet(f'AYAR işlemci sınırı %{y or "yok"} · çalışan {n} işe uygulandı'); return self.js({'ok': True, 'uygulanan': n, 'cpu_sinir': y})
                 if 'onbellek_gb' in body:   # yerel analiz önbelleğinin üst sınırı; aşan kısım hemen (arka planda) temizlenir
                     ayar_yaz(onbellek_gb=onbellek_gb(body['onbellek_gb'])); st.onbellek_temizle(); return self.js({'ok': True, 'onbellek_gb': onbellek_gb()})
+                if 'eski_model' in body:   # önceki ana model (varsayılan: kapalı)
+                    ayar_yaz(eski_model=bool(body['eski_model'])); st._temiz = False; return self.js({'ok': True})
                 if 'sira_modeli' in body:   # sıkışık sıraları arayan küçük model (varsayılan: açık)
                     ayar_yaz(sira_modeli=bool(body['sira_modeli'])); st._temiz = False; return self.js({'ok': True})
                 if 'oto_onay' in body:   # başlatma onayı dokunulmazsa 10 sn sonra kendiliğinden onaylansın mı (varsayılan: evet)

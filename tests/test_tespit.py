@@ -32,6 +32,15 @@ class Tespit(unittest.TestCase):
         r = subprocess.run([sys.executable, '-X', 'utf8', '-c', kod], cwd=KOK, capture_output=True, text=True, encoding='utf-8'); self.assertEqual(r.returncode, 0, r.stderr[-800:])
         c = json.loads(r.stdout.strip().splitlines()[-1]); self.assertEqual(c[:2], [['cpu', 'CPU'], True]); self.assertIsInstance(c[2], list); self.assertIsInstance(c[4], int)
 
+    def test_sira_bolunur(self):   # tek tek bulunan cihazlar da sıra kutusu da kaybolmaz: sıra yalnız boş yerde kalır
+        from fluke_rapor import siralari_ekle
+        tek = [('mcb', [x, 0, x + 20, 60], .9) for x in (100, 120)]; ek = lambda c, b, t=tek: siralari_ekle(t, [(c, b, .5)])[len(t):]
+        self.assertEqual(ek('mcb_row', [0, 0, 240, 60]), [('mcb_row', [0, 0, 100, 60], .5), ('mcb_row', [140, 0, 240, 60], .5)])
+        self.assertEqual(ek('mcb_row', [75, 0, 140, 60]), [('mcb', [75, 0, 100, 60], .5)])   # tek cihazlık boşluk
+        self.assertEqual(ek('device_row', [75, 0, 140, 60]), []); self.assertEqual(ek('mcb_row', [100, 0, 140, 60]), [])
+        self.assertEqual(ek('mcb_row', [0, 200, 240, 260]), [('mcb_row', [0, 200, 240, 260], .5)]); self.assertEqual(ek('mcb_row', [0, 0, 240, 60], []), [('mcb_row', [0, 0, 240, 60], .5)])
+        self.assertEqual(ek('mcb_row', [0, -70, 240, 60], [('mcb', [x, 0, x + 20, 60], .9) for x in range(0, 240, 20)]), [('mcb_row', [0, -70, 240, 60], .5)])   # öndekiler boydan boya, arka sıra açıkta: kaybolmaz
+
     def test_bozuk_model_ve_paket(self):   # yarım inmiş .onnx ya da açılamayan paket: torch varsa onunla sürer, yoksa ne yapılacağını yazar
         import tempfile
         from unittest import mock
