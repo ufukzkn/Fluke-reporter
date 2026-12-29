@@ -1,0 +1,21 @@
+﻿Denenen sürüm 1.13.1, kurulu sürüm 1.7.17, bilgisayar VTB-STAJYER22
+TAMAM  Tek rapor: PDF, Excel, zip (6.4 sn) · Üretim 2 - Pres Arkası Yükleme Bantları Bölgesi - 2 pano - hızlı tarama
+TAMAM  Güncel rapor yeniden üretilmez (0.0 sn)
+TAMAM  Duraklat ve devam (5.4 sn) · duraklatıldı, sürdü, bitti
+TAMAM  İptal (1.2 sn) · iptal
+TAMAM  Klasör başına ayrı rapor (6.3 sn)
+TAMAM  Eşik değişince tek rapor (69.9 sn)
+TAMAM  Arşiv raporu (hızlı) (15.2 sn) · 2 PDF, hepsi güncel
+TAMAM  Yeni çekim gelince yalnız o klasör eskir (0.3 sn)
+TAMAM  Arşiv raporunu iptal, İş yönetimi (9.1 sn)
+TAMAM  Toparla (0.1 sn)
+TAMAM  Eşikler (26.5 sn)
+TAMAM  İşçi açıkken eşik değişmesi (2.8 sn) · Acil 0 → 15
+TAMAM  Notlar (0.1 sn)
+TAMAM  IS2 klasörle: önizle, kopyala (0.7 sn) · 7 dosyadan 6 çekim (aynı içerik bir kez) → ['Ü2-06004', 'Ü2-06006', 'Ü2-07001']
+TAMAM  Klasör denemesi (0.1 sn) · {'satir': ['Sonuç: sorun yok, okuma ve yazma çalışıyor (0 sn)', 'Denenen yer: C:\\Users\\ufuk.ozkan\\AppData\\Local\\Tem
+TAMAM  Önbelleği sil (0.1 sn) · {'ok': True, 'n': 21, 'gb': 0.001086891}
+SONUÇ: hepsi tamam
+TAMAM  Tam tarama (32.1 sn) · 6 çekim, 2 PDF; karşılaştırılacak eski analiz yok
+SONUÇ: hepsi tamam
+SONUÇ: sürüm 1.13.1 bu bilgisayarda sorunsuz çalıştı.
