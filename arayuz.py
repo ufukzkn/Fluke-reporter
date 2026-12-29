@@ -25,6 +25,7 @@ import pano_secim
 import pathlib
 import rapor_index
 import re
+import shutil
 import socket
 import subprocess
 import termal_pilot as tp
@@ -335,14 +336,15 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         """intel: bilgisayardaki Intel ekran kartının adı (Windows sürücü kaydından); intel_hazir: destek paketi kurulu ve kart çalışıyorsa adı."""
         import importlib.util
         import winreg
-        d = {'intel': None, 'intel_hazir': None}; k = r'SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+        d = {'intel': None, 'intel_hazir': None, 'intel_paket': False}; k = r'SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
         for i in range(8):
             with contextlib.suppress(OSError), winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, f'{k}\\{i:04d}') as h:
                 ad = str(winreg.QueryValueEx(h, 'DriverDesc')[0])
                 if 'intel' in ad.lower():
                     d['intel'] = ad.replace('(R)', '').replace('(TM)', ''); break
         importlib.invalidate_caches()
-        if d['intel'] and importlib.util.find_spec('openvino'):
+        d['intel_paket'] = importlib.util.find_spec('openvino') is not None   # kurulu ama kart çalışmıyorsa da kaldırılabilsin
+        if d['intel'] and d['intel_paket']:
             with contextlib.suppress(Exception):
                 r = subprocess.run([PY, '-X', 'utf8', '-c', 'import tespit;print((tespit.intel_kart() or ("",""))[1])'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8',
                                    timeout=120, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
@@ -370,7 +372,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     TORCH_PAKET = ('torch', 'torchvision', 'ultralytics', 'ultralytics-thop', 'polars', 'polars-runtime-32')   # 1.17.0'dan önce kurulanlar; opencv-python kalır (cv2'yi headless ile paylaşır)
 
     def torch_durum(self):
-        """Ayarlar › Bakım: eski sürümden kalan PyTorch gereksiz mi? Ekran kartı onu kullanıyorsa ya da yeni paket eksikse dokunulmaz."""
+        """PyTorch'un kapladığı yer ve kaldırılabilir mi. İşlemciyle çalışan paket eksikse dokunulmaz: kaldırınca program çalışamaz."""
         import tespit
         from importlib import metadata
         b = 0
@@ -384,14 +386,33 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         except metadata.PackageNotFoundError:
             hazir = False
         S = self.sistem
-        return {'gb': b / 1e9, 'kaldirilabilir': bool(b) and hazir and not S.get('denetleniyor') and not S.get('hata') and not S.get('cuda') and S.get('kurulum') != 'calisiyor'}
+        return {'gb': b / 1e9, 'kaldirilabilir': bool(b) and hazir and not S.get('denetleniyor') and not S.get('hata') and S.get('kurulum') != 'calisiyor'}
 
-    def torch_kaldir(self):
+    def paket_kaldir(self, tur):
+        """Ayarlar › Üretim › Ekran kartını kullan: gpu_kur'un kurduğunu kaldırır (tur: nvidia = PyTorch, intel = OpenVINO); program işlemciyle sürer."""
         if self._is_suruyor():
             return {'hata': 'Rapor üretimi sürüyor; bitince yeniden deneyin.'}
+        if self.sistem.get('kurulum') == 'calisiyor':
+            return {'hata': 'Destek paketi kuruluyor; bitince yeniden deneyin.'}
+        r = self._intel_kaldir() if tur == 'intel' else self._torch_kaldir()
+        if r.get('ok') and ekran_karti() == ('intel' if tur == 'intel' else True):
+            ayar_yaz(ekran_karti=False)
+        return r
+
+    def _intel_kaldir(self):
+        r = subprocess.run([PY, '-X', 'utf8', '-m', 'pip', 'uninstall', '-y', '--disable-pip-version-check', 'openvino', 'openvino-telemetry'], capture_output=True, text=True,
+                           encoding='utf-8', errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        shutil.rmtree(OUT / '_openvino', ignore_errors=True)   # kart için derlenen modeller (fluke_rapor.model_yukle)
+        self.sistem_denetle(); kaldi = self.sistem.get('intel_paket')
+        yavas_kaydet(f'BAKIM OpenVINO kaldırıldı: çıkış {r.returncode} {r.stderr.strip()[-300:]}')
+        if r.returncode or kaldi:
+            return {'hata': 'Intel desteği tam kaldırılamadı (dosyası açık olabilir). Programı kapatıp açın, sonra yeniden deneyin; program çalışmayı sürdürür.'}
+        return {'ok': True}
+
+    def _torch_kaldir(self):
         d = self.torch_durum()
         if not d['kaldirilabilir']:
-            return {'hata': 'PyTorch kaldırılmadı: kurulu değil ya da bu bilgisayarda kullanılıyor.'}
+            return {'hata': 'PyTorch kaldırılmadı: kurulu değil ya da onsuz çalışmak için gereken paket eksik.'}
         r = subprocess.run([PY, '-X', 'utf8', '-m', 'pip', 'uninstall', '-y', '--disable-pip-version-check', *self.TORCH_PAKET], capture_output=True, text=True, encoding='utf-8',
                            errors='replace', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self._paket_tamam = False; self.sistem_denetle(); kalan = self.torch_durum()['gb']
@@ -749,8 +770,8 @@ def make_handler(st):
                 return self.js(st.klasor_deneme())
             if self.path == '/api/liste-ac':
                 return self.js(st.liste_ac(body))
-            if self.path == '/api/torch-kaldir':
-                return self.js(st.torch_kaldir())
+            if self.path == '/api/sistem/kaldir':
+                return self.js(st.paket_kaldir('intel' if body.get('tur') == 'intel' else 'nvidia'))
             if self.path == '/api/onbellek-sil':
                 return self.js(st.onbellek_sil())
             if self.path in ('/api/klasorle', '/api/secim'):
