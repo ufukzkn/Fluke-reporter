@@ -7,7 +7,7 @@ param([string]$Hedef = '', [string]$Kaynak = '', [switch]$Sessiz, [switch]$Ortam
 # -KisayolYok: kısayol ve Windows "Uygulamalar" kaydı yapılmaz (deneme kurulumları için)
 $ErrorActionPreference = 'Continue'
 $GITHUB = 'https://github.com/ufukzkn/Fluke-reporter.git'   # herkese açık repo (oturum gerekmez)
-$MODELLER = @('models\runs\T_tam\weights\last.pt', 'models\runs\S_tam_n640\weights\last.pt', 'models\runs\X_duz_n\weights\last.pt', 'models\sira_sayac.pt', 'models\runs\T_tam\weights\last.onnx', 'models\runs\S_tam_n640\weights\last.onnx', 'models\runs\X_duz_n\weights\last.onnx', 'models\sira_sayac.onnx', 'models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
+$MODELLER = @('models\runs\T_final\weights\last.pt', 'models\runs\T_final\weights\last.onnx', 'models\runs\T_tam\weights\last.pt', 'models\runs\S_tam_n640\weights\last.pt', 'models\runs\X_duz_n\weights\last.pt', 'models\sira_sayac.pt', 'models\runs\T_tam\weights\last.onnx', 'models\runs\S_tam_n640\weights\last.onnx', 'models\runs\X_duz_n\weights\last.onnx', 'models\sira_sayac.onnx', 'models\runs\A_v12_tum\weights\best.pt', 'models\runs\A_v13L\weights\best.pt', 'models\runs\A_v15\weights\best.pt')
 # Kaynak: başlatıcının (ThermalReporter_Kurulum.cmd) bulunduğu klasör ya da sihirbazın kendi klasörü (repodan çalıştırılınca).
 # Program dosyaları GitHub'dan gelir (git ile ya da zip olarak); kaynak klasörden yalnız ek modeller ve arşiv önerisi alınır.
 $kaynak = if ($Kaynak) { [IO.Path]::GetFullPath($Kaynak).TrimEnd('\') } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
@@ -114,10 +114,10 @@ Adim "Kaynak" "anında"
 Bilgi "Başlatıldığı yer: $kaynak $(if (AgYolu $kaynak) { '(ağ klasörü)' } else { '(yerel disk)' })"
 Bilgi "Bilgisayar: $env:COMPUTERNAME | kullanıcı: $env:USERNAME"
 # Sürüm paketi (tools\Surum_Paketi_Olustur.cmd; içinde PAKET.txt): program dosyaları yalnız bu klasörden kopyalanır,
-# GitHub'a hiç gidilmez, git gerekmez (GitHub'dan bağımsız dağıtım). Python paketleri yine internetten kurulur.
+# kurulumda GitHub'a gidilmez (GitHub'dan bağımsız dağıtım). git yine de kurulur: depo açıkken program içinden güncellenebilsin; kurulamazsa sorun değil.
 $paket = Test-Path (Join-Path $kaynak 'PAKET.txt')
 $paketAdi = $(if ($paket) { (Get-Content (Join-Path $kaynak 'PAKET.txt') -Raw).Trim() } else { '' })
-if ($paket) { Bilgi "Sürüm paketi: $paketAdi (GitHub kullanılmaz; program dosyaları bu klasörden kopyalanır)" }
+if ($paket) { Bilgi "Sürüm paketi: $paketAdi (program dosyaları bu klasörden kopyalanır)" }
 function GitBul {   # komut yolunda yoksa bilinen klasörlerde (yalnız bu oturumun yoluna eklenir; program da aynı yerlere bakar)
     if (Get-Command git -ErrorAction SilentlyContinue) { return $true }
     $adaylar = @("$env:ProgramFiles\Git\cmd", "${env:ProgramFiles(x86)}\Git\cmd", "$env:LOCALAPPDATA\Programs\Git\cmd") +
@@ -128,17 +128,18 @@ function GitBul {   # komut yolunda yoksa bilinen klasörlerde (yalnız bu oturu
     }
     return $false
 }
-$git = (-not $GitYok) -and (-not $paket) -and (GitBul)   # -GitYok: git olmayan bilgisayarı denemek için
-if (-not $git -and -not $GitYok -and -not $paket -and (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Bilgi "git yok: yalnız bu kullanıcı için kuruluyor (yönetici izni gerekmez; programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa program zip olarak kurulur."
+$git = (-not $GitYok) -and (GitBul)   # -GitYok: git olmayan bilgisayarı denemek için
+if (-not $git -and -not $GitYok -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+    Bilgi "git yok: yalnız bu kullanıcı için kuruluyor (yönetici izni gerekmez; programın kendi içinden güncellenmesini sağlar; ~60 MB, 1-3 dk). Olmazsa kurulum yine sürer."
     if ($true) {
         winget install --id Git.Git -e --source winget --scope user --silent --accept-source-agreements --accept-package-agreements
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
         $git = GitBul
-        if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); program zip olarak kurulacak." }
+        if ($git) { Bilgi "git kuruldu." } else { Uyari "git kurulamadı (yönetici izni gerekebilir); kurulum git olmadan sürüyor." }
     }
 }
-Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu klasörden alınır)' } else { 'yok (program dosyaları bu klasörden kopyalanacak)' }))
+if ($paket) { Bilgi ("git: " + $(if ($git) { 'var (GitHub açıkken program kendi içinden güncellenebilir)' } else { 'yok (yeni sürüm yine zip ile kurulur)' })); $git = $false }   # paketin dosyaları her zaman bu klasörden
+else { Bilgi ("git: " + $(if ($git) { 'var (en güncel sürüm GitHub''dan, olmazsa bu klasörden alınır)' } else { 'yok (program dosyaları bu klasörden kopyalanacak)' })) }
 
 Adim "Kurulum yeri" "anında"
 # Varsayılan: %LOCALAPPDATA%\Programs\ThermalReporter (yönetici izni gerekmez, profille dolaşmaz; VS Code vb. kullanıcı kurulumlarının yeri)
@@ -229,7 +230,7 @@ if (-not $yontem -and -not $paket) {   # git yok ya da GitHub'dan klonlanamadı:
 }
 if ($paket -and $yerinde) { $yontem = "sürüm paketi, çıkarıldığı yerde ($paketAdi)"; Bilgi 'Program dosyaları zaten yerinde; kopyalama gerekmiyor.' }
 if (-not $yontem) {
-    if ($paket -and (Test-Path (Join-Path $Hedef '.git'))) { Bilgi "Önceki kurulum git'le yapılmış; .git kalır ama güncellemeler bundan sonra sürüm paketiyle." }
+    if ($paket -and (Test-Path (Join-Path $Hedef '.git'))) { Bilgi "Önceki kurulum git'le yapılmış; .git kalır; GitHub açıkken program içinden güncelleme sürer." }
     Bilgi "Program dosyaları kuruluyor (etiket, test ve geçici klasörler hariç)..."
     $s = Get-Date
     robocopy $kopyaKaynagi $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `

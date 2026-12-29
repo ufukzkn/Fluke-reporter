@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.19.0 — 29.12.2026
+- Yeni tanıma modeli: rölelerin, akım trafolarının ve trafoların daha çoğunu buluyor. Sıcak yerin hangi cihaz olduğu daha sık yazıyor.
+- Önceki model silinmedi: Ayarlar › Üretim'de "Önceki tanıma modelini kullan" ile açılır.
+- Fotoğrafı ısı görüntüsüne kaymış oturan çekimler artık kameranın kendi ekranıyla denetleniyor; kayma düzeltiliyor ya da konum "kesin değil" sayılıyor.
+- Yan yana dizili cihazlarda aradaki boş yerler ayrı ayrı tanınıyor, arkada kalan sıra kaybolmuyor.
+- Çekim dosyaları daha hızlı okunuyor.
+- Zip ile kurulan program da GitHub açıkken Ayarlar › Program'dan güncellenebiliyor. Kurulum, git yoksa onu da kuruyor.
+- Güncellemeden sonra ilk tam taramada bütün çekimler yeniden analiz edilir. Hızlı taramanın hazır sonuçları kalır.
+
 ## 1.18.1 — 28.12.2026
 - Fotoğrafı ısı görüntüsüne oturtulamayan çekimlerde analiz, çekim başına yaklaşık bir saniye daha hızlı. Sonuçlar aynı.
 

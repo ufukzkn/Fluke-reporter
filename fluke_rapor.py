@@ -52,7 +52,7 @@ from rapor_index import ANALIZ_SURUM, OUT, Index, cache_dir, imza, guncel_mi, ko
 
 CONF = 0.35
 import rapor_index as _ri  # noqa: E402
-MODEL, MODELS = _ri.model_yolu(_ri.ANA_MODEL), [_ri.model_yolu(m) for m in _ri.UCLU]   # MODELS: "3 model birleşik"
+MODEL, ESKI_MODEL, MODELS = _ri.model_yolu(_ri.ANA_MODEL), _ri.model_yolu(_ri.ESKI_MODEL), [_ri.model_yolu(m) for m in _ri.UCLU]   # MODELS: "3 model birleşik"
 ESIK = _ri.esik_yukle()   # cihaz bazlı TASLAK eşikler (varsayılan + Eşikler sayfasında kaydedilenler)
 SEV = [(None, 'Acil', '#c62828'), (None, 'Öncelikli', '#ef6c00'), (None, 'İzle', '#f9a825')]
 SEV_ORDER = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2, None: 3}
@@ -1662,6 +1662,7 @@ def main(argv=None):
     ap.add_argument('--kok', help='arşiv kökü (verilmezse 01-PANO LİSTELERİ klasörü aranır)')
     ap.add_argument('--isci', type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2)), help='hizalama için işçi süreç sayısı (1: paralel yok)')
     ap.add_argument('--model', default=MODEL)
+    ap.add_argument('--eski-model', action='store_const', dest='model', const=ESKI_MODEL, help='önceki ana modelle (Ayarlar › Önceki tanıma modelini kullan)')
     ap.add_argument('--sirasiz', action='store_true', help='küçük sıra modelini çalıştırma (Ayarlar › Sıkışık sıraları da ara kapalıyken)')
     ap.add_argument('--zorla', action='store_true', help='rapor güncel olsa da yeniden üret')
     ap.add_argument('--cihaz', choices=('oto', 'gpu', 'cpu'), default='oto', help='YOLO cihazı (oto: CUDA varsa GPU)')
@@ -1693,8 +1694,8 @@ def main(argv=None):
     if a.ensemble and not all((ROOT / w).exists() for w in MODELS):   # ek modeller depoda yok (yalnız eğitim makinesinde)
         print('UYARI: 3 model birleşik için ek model dosyaları kurulu değil; tek modelle devam ediliyor.', flush=True)
         weights = [MODEL]
-    sira = weights == [MODEL] and not a.sirasiz and (ROOT / _ri.model_yolu(_ri.SIRA_MODELI)).exists()
-    model_ad = _ri.model_anahtari(sira=sira) if weights == [MODEL] else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
+    tek = weights in ([MODEL], [ESKI_MODEL]); sira = tek and not a.sirasiz and (ROOT / _ri.model_yolu(_ri.SIRA_MODELI)).exists()
+    model_ad = _ri.model_anahtari(sira=sira, eski=weights == [ESKI_MODEL]) if tek else '+'.join(pathlib.Path(w).parent.parent.name for w in weights)
     mkey = ('hizli' if a.hizli else model_ad) + (f'|limit{a.limit}' if a.limit else '')
     if out and not a.zorla and not a.yalniz_analiz and guncel_mi(out, sources, mkey, EXCEL, PDF, root) \
             and not parca_eksik(out, a.max_mb):
@@ -1943,7 +1944,7 @@ def rerender(out):
     if not kaynak:
         raise SystemExit('Bu rapor eski biçimde; kaynak klasörle yeniden üretin.')
     anahtar, _, limit = (m.get('model_anahtari') or 'A_v12_tum').partition('|limit')
-    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tekler = [_ri.model_anahtari(sira=x) for x in (True, False)]
+    ag = {pathlib.Path(w).parent.parent.name: w for w in MODELS}; tekler = {_ri.model_anahtari(sira=x, eski=e): ['--eski-model' if e else f'--model={MODEL}', *([] if x else ['--sirasiz'])] for e in (False, True) for x in (True, False)}
     if anahtar != 'hizli':   # üretildiği modelin analizi artık yoksa (eski üçlü) eldeki tek modelli analizle yenilenir ve öyle damgalanır
         idx = Index(); var = {r['anahtar'].removeprefix(ANALIZ_SURUM + '|') for s in d.get('shots', []) for r in idx.q('SELECT anahtar FROM analiz WHERE sha=?', (s['sha'],))}
         if anahtar not in var:
@@ -1951,7 +1952,7 @@ def rerender(out):
     arsiv = (_ri.json_oku(_ri.AYAR) or {}).get('arsiv'); kok = m.get('kok') or arsiv   # ilk sürümlerin raporunda arşiv yolu yazmıyordu
     if arsiv and kok != arsiv and _ayna_mi(kok, arsiv):   # ağdaki arşivin yerel kopyasından üretilmiş; kopya iş bitince silinir
         kaynak = [str(pathlib.Path(arsiv) / pathlib.Path(k).relative_to(kok)) if pathlib.Path(k).is_relative_to(kok) else k for k in kaynak]; kok = arsiv
-    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble'], tekler[0]: [f'--model={MODEL}'], tekler[1]: ['--sirasiz']}.get(anahtar) or (['--model', ag[anahtar]] if anahtar in ag else None)
+    tur = {'hizli': ['--hizli'], '+'.join(ag): ['--ensemble'], **tekler}.get(anahtar, ['--model', ag[anahtar]] if anahtar in ag else None)
     if tur is None:
         raise SystemExit(f'Raporun modeli ({anahtar}) bu bilgisayarda yok; yeniden üretin.')
     pdf, excel = (rapor_dosya(out, x).exists() for x in ('.pdf', '.xlsx'))

@@ -315,7 +315,7 @@ class Isler(Ekran):
     def test_tahmin(self):
         self.oku(); T = self.s.uret_tahmin; r = T([A], True); self.assertEqual([r[k] for k in ('cekim', 'hazir', 'yeni', 'yetmez')], [3, 0, 3, '']); S = [x['sha'] for x in self.s.idx.q('SELECT yol, sha FROM dosya') if x['yol'].startswith(A)]; yaz(ri.cache_dir(S[0]) / 'analiz_hizli.json', '{}'); self.assertEqual(T([A], True)['hazir'], 1)
         yaz(ri.cache_dir(S[0]) / 'analiz.json', '{}'); self.assertEqual(T([A])['hazir'], 0)   # dosya var ama hangi modelle belli değil
-        o = self.h.parent / '_sistem/analiz_ortak/x'; yaz(o / '_anahtar.txt', ri.ANALIZ_SURUM + '|T_tam+sira'); yaz(o / f'{S[1]}.json', '{}'); self.assertEqual((T([A])['hazir'], T([A], ensemble=True)['hazir']), (1, 0)); self.yama(arayuz_isler.shutil, 'disk_usage', lambda p: type('D', (), {'free': 1})); self.assertIn('GB gerekli', T([A])['yetmez'])
+        o = self.h.parent / '_sistem/analiz_ortak/x'; yaz(o / '_anahtar.txt', ri.ANALIZ_SURUM + '|T_final+sira'); yaz(o / f'{S[1]}.json', '{}'); self.assertEqual((T([A])['hazir'], T([A], ensemble=True)['hazir']), (1, 0)); self.yama(arayuz_isler.shutil, 'disk_usage', lambda p: type('D', (), {'free': 1})); self.assertIn('GB gerekli', T([A])['yetmez'])
 
     def test_ana_liste(self):
         yaz(ri.rapor_dosya(self.out / 'Rapor 1', '.pdf')); self.s.ana_liste_yaz(); f = self.out / self.s.ANA_LISTE; m = f.read_text(encoding='utf-8'); self.assertIn('Rapor%201/', m); t = f.stat().st_mtime_ns; self.s.ana_liste_yaz(); self.assertEqual(f.stat().st_mtime_ns, t)

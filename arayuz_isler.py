@@ -13,13 +13,13 @@ import subprocess
 import threading
 import time
 import toplu_rapor as tr
-from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, sira_acik, sira_secenegi, yavas_kaydet
+from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, eski_model, sira_acik, sira_secenegi, yavas_kaydet
 from rapor_index import OUT, dosya_adi_temizle, guncel_mi, klasor_sec, konum_adi, rapor_dosya
 
 
 def model_anahtari(hizli, ensemble):
     """Rapor ve analiz anahtarındaki model bölümü, bu bilgisayarın ayarıyla."""
-    return rapor_index.model_anahtari(hizli, ensemble, sira_acik())
+    return rapor_index.model_anahtari(hizli, ensemble, sira_acik(), eski_model())
 
 
 class RaporIsleri:

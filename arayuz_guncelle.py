@@ -4,6 +4,7 @@ import json
 import os
 import platform
 import rapor_index
+import re
 import shutil
 import subprocess
 import sys
@@ -62,9 +63,8 @@ def _sv(s):   # '1.10.2' → (1, 10, 2): sürümleri sayı olarak karşılaştı
 
 def yenilikler(metin, sonra=None, en_cok=None):
     """YENILIKLER.md → [{'surum', 'tarih', 'maddeler'}], en yeni önce; sonra verilirse yalnız ondan yeni sürümler."""
-    import re as _re
     out = []
-    for blok in _re.split(r'(?m)^## ', metin or '')[1:]:
+    for blok in re.split(r'(?m)^## ', metin or '')[1:]:
         bas, _, govde = blok.partition('\n')
         sv, _, tarih = bas.partition('—')
         sv = sv.strip()
@@ -184,11 +184,60 @@ def kurulumlar(st):
 ESKI_DALLAR = {'claude/devir-notu', 'old-main', 'antigravity'}   # eski kurulum/deneme dalları: main'e geçiş önerilir
 
 
+def _paket_kaydi():
+    """PAKET.txt: "1.19.0 (abc1234)" → (bütün yazı, paketin yapıldığı kayıt ya da None)."""
+    p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
+    m = re.search(r'\(([0-9a-f]{7,40})\b', p)
+    return p, m and m[1]
+
+
+def _paket_bagla():
+    """Zip'ten kurulmuş programı git'e bağlar: geçmiş iner, paketin yapıldığı kayıt kurulu sürüm sayılır. Program dosyaları
+    değişmez, yalnız pakette olmayanlar (test, etiket) eklenir; sonrası bildiğimiz güncelleme. Döner: hata ya da None."""
+    kayit = _paket_kaydi()[1]
+    if not kayit or not shutil.which('git'):
+        return guncelleme_durum(False)['bilgi']
+    adres = depo.calisan(_git)
+    if not adres:
+        return DEPO_KAPALI
+    gecici = ROOT / '_bag'; yeni = not (ROOT / '.git').exists()
+
+    def temizle(yol):
+        shutil.rmtree(yol, onerror=lambda f, y, _: (os.chmod(y, 0o700), f(y)))   # git'in salt okunur dosyaları
+    try:
+        if gecici.exists():
+            temizle(gecici)   # yarıda kalmış önceki deneme
+        k, _, e = _git('clone', '-q', '--no-checkout', '-b', 'main', adres, str(gecici), zaman=1800) if yeni else _git('fetch', '-q', 'origin', zaman=1800)
+        if k:
+            return _git_hata(e)
+        if yeni:
+            (gecici / '.git').rename(ROOT / '.git')
+        k, _, e = _git('reset', '-q', kayit)
+        if k:
+            if yeni:
+                temizle(ROOT / '.git')
+            return _git_hata(e)
+        _git('checkout-index', '-a', '-q')   # var olan dosyaya dokunmaz
+        (ROOT / 'PAKET.txt').unlink()
+        yavas_kaydet(f'GUNCELLEME sürüm paketi git\'e bağlandı: {kayit} · {adres}')
+        return None
+    except (OSError, subprocess.SubprocessError) as e:
+        return f'Güncelleme hazırlanamadı: {e}'
+    finally:
+        if gecici.exists():
+            shutil.rmtree(gecici, ignore_errors=True)
+
+
 def guncelleme_durum(getir):
     """Uygulama içi güncelleme: dal, son sürüm, sunucuda bekleyen değişiklikler. getir: önce git fetch."""
-    import shutil
-    if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum (GitHub kullanılmaz; eski kurulumdan kalan .git olsa da)
-        p = (ROOT / 'PAKET.txt').read_text(encoding='utf-8', errors='replace').strip()
+    if (ROOT / 'PAKET.txt').exists():   # sürüm paketinden kurulum: depo açıksa ilk güncellemede git'e bağlanır (_paket_bagla), kapalıysa final sürüm
+        p, kayit = _paket_kaydi()
+        if getir and kayit and shutil.which('git') and (adres := depo.calisan(_git)):
+            _, uc, _ = _git('ls-remote', adres, 'refs/heads/main')
+            if uc:
+                yeni = not uc.startswith(kayit)
+                return {'dal': 'main', 'ana': 'main', 'surum': p, 'numara': surum_no(), 'geride': int(yeni), 'yerel_degisiklik': False, 'notlar': [],
+                        'yeniler': ['Yeni sürüm GitHub’da hazır. İlk güncellemede programın tamamı bir kez iner (birkaç dakika).'] if yeni else []}
         return {'bilgi': f'Uygulama final sürümünde; sürüm paketinden kuruldu ({p}). Yeni sürüm çıkarsa zip dosyasını bir klasöre çıkarıp içindeki '
                          '"ThermalReporter_Kurulum.cmd" dosyasını çalıştırın; ayarlar ve önbellek korunur.', 'numara': surum_no()}
     if not shutil.which('git') or not (ROOT / '.git').exists():
@@ -257,6 +306,8 @@ def esik_tasi():
 
 def guncelle():
     """Bulunduğu dalı (eski deneme dalındaysa main'e geçerek) yalnız ileri sarar (--ff-only); yerel değişiklik varsa dokunmaz."""
+    if (ROOT / 'PAKET.txt').exists() and (h := _paket_bagla()):
+        return {'hata': h}
     if esik_tasi():   # eski sürümün eşik kaydı güncellemeyi engellemesin
         yavas_kaydet('GUNCELLEME eski eşik kaydı config/esik_kullanici.json dosyasına taşındı')
     d = guncelleme_durum(True)

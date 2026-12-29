@@ -961,6 +961,7 @@ def main():
     ap.add_argument('--hedef', default='', help='rapor kökü (varsayılan: arşiv kökünde RAPORLAR; kaynak klasörlere dokunulmaz)')
     ap.add_argument('--tam', action='store_true', help='modelli tam analiz (varsayılan: hızlı tarama)')
     ap.add_argument('--ensemble', action='store_true', help='tam analizde tek model yerine 3 model birleşik (≈3 kat yavaş)')
+    ap.add_argument('--eski-model', action='store_true', help='tam analizde önceki ana model')
     ap.add_argument('--sirasiz', action='store_true', help='tam analizde küçük sıra modelini çalıştırma')
     ap.add_argument('--max-mb', type=float, default=15, help='bir PDF en çok bu kadar olsun (MB); aşacaksa pano sınırından bölümlenir. 15: Gmail (25 MB, kodlama payıyla ≈18), Outlook.com (20) ve Exchange Online ekine sığar')
     ap.add_argument('--cihaz', default='oto', choices=('oto', 'gpu', 'cpu'))
@@ -1273,7 +1274,7 @@ def main():
             cmd = ['--liste', str(wd / 'kaynaklar.txt'), '--cikti', str(wd),
                    '--kok', str(root), '--kapsam', rel.as_posix(), '--cihaz', a.cihaz, '--isci', str(isci)] \
                 + (['--parca', f'{pi}/{len(parcalar)}'] if len(parcalar) > 1 else []) \
-                + (['--ensemble'] if a.tam and a.ensemble else ['--sirasiz'] if a.tam and a.sirasiz else [] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else []) \
+                + (['--ensemble'] if a.tam and a.ensemble else [*(['--eski-model'] if a.eski_model else []), *(['--sirasiz'] if a.sirasiz else [])] if a.tam else ['--hizli']) + (['--zorla'] if a.zorla else []) \
                 + (['--excelsiz'] if a.excelsiz else []) + (['--pdfsiz'] if a.pdfsiz else [])
             ts = time.time()
             with kilit:

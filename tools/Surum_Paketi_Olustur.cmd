@@ -6,7 +6,7 @@ rem  tek zip yapar: ThermalReporter-<surum>.zip
 rem  Kullanim:  Surum_Paketi_Olustur.cmd [hedef klasor]
 rem  Hedef verilmezse programin "dist" klasorune yazilir.
 rem  Zipin icinde yalniz ThermalReporter_Kurulum.cmd ve yaninda ThermalReporter klasoru vardir. Cmd
-rem  programi cikarildigi klasorde kurar; GitHub kullanmaz (PAKET.txt isareti). Python paketleri kurulumda internetten iner.
+rem  programi cikarildigi klasorde kurar; dosyalari GitHub'dan almaz (PAKET.txt isareti); git varsa depo acikken Guncelle calisir. Python paketleri kurulumda internetten iner.
 rem  Yalniz programin calismasi icin gerekenler girer: cekim, etiket, test, not, ayar, cikti ve islenmemis degisiklik girmez.
 rem  Asagidaki liste tests\test_kurulum.py ile denetlenir.
 rem ================================================================
