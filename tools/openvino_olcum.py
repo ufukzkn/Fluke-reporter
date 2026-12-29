@@ -77,8 +77,12 @@ def main():
     print('\n'.join(satir))
     d = KOK / 'teshis'
     d.mkdir(exist_ok=True)
-    (d / f'openvino_{time.strftime("%Y%m%d_%H%M")}.txt').write_text('\n'.join(satir), encoding='utf-8')
-    print(f'\nToplam {time.time() - T0:.0f} sn. Sonuç teshis klasörüne de yazıldı; hiçbir yere gönderilmedi.')
+    f = d / f'openvino_{time.strftime("%Y%m%d_%H%M")}.txt'
+    f.write_text('\n'.join(satir), encoding='utf-8')
+    print(f'\nToplam {time.time() - T0:.0f} sn. Sonuç gönderiliyor (10-30 sn)…', flush=True)
+    import teshis_gonder
+    ok, m = teshis_gonder.gonder(f)
+    print(f'  Gönderildi: {m}' if ok else f'  GÖNDERİLEMEDİ: {m}\n  Sonuç burada duruyor: {f}\n  Sonra tools\\TeshisGonder.cmd ile gönderebilirsiniz.')
 
 
 if __name__ == '__main__':

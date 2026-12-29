@@ -1,5 +1,5 @@
 @echo off
-rem Program klasorundeki teshis\ sonuclarindan her turun EN SON dosyasini (teshis_, surum_deneme_, torchsuz_) GitHubdaki ayri "teshis" dalina gonderir.
+rem Program klasorundeki teshis\ sonuclarindan her turun EN SON dosyasini (teshis_, surum_deneme_, torchsuz_, openvino_) GitHubdaki ayri "teshis" dalina gonderir.
 rem Programa, arsive ve raporlara dokunmaz. Tek basina calisir: herhangi bir klasore kaydedip cift tiklayin. Sure: 10-30 sn.
 chcp 65001 >nul
 title Sonuclari gonder
@@ -20,7 +20,7 @@ exit /b
     if (-not (& $kurulu $kok)) { Write-Host 'Seçilen yerde kurulu program yok, bir şey gönderilmedi.'; return }
   }
   Write-Host "Program: $kok"
-  $dosya = foreach ($a in 'teshis_', 'surum_deneme_', 'torchsuz_') { Get-ChildItem -LiteralPath (Join-Path $kok 'teshis') -Filter "$a*.txt" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 }
+  $dosya = foreach ($a in 'teshis_', 'surum_deneme_', 'torchsuz_', 'openvino_') { Get-ChildItem -LiteralPath (Join-Path $kok 'teshis') -Filter "$a*.txt" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 }
   if (-not $dosya) { Write-Host "Gönderilecek sonuç yok: $kok\teshis"; return }
   Set-Location -LiteralPath $kok
   foreach ($d in $dosya) {
