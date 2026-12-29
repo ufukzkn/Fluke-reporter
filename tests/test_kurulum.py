@@ -180,6 +180,8 @@ class SurumDenetimi(unittest.TestCase):
             bak.side_effect = lambda getir: {'dal': 'main', 'geride': 0}
             r = g.guncelleme_durum(False); self.assertEqual((r['final'], r['denetim']), (False, None))
             self.assertTrue(g.guncelleme_durum(True)['final']); self.assertTrue(g.guncelleme_durum(False)['final'])
+            bak.side_effect = AssertionError('final sürümde sayfa açılınca git sorulmaz'); self.assertTrue(g.guncelleme_durum(False)['final'])
+            (pathlib.Path(t) / '.git/logs').mkdir(parents=True); (pathlib.Path(t) / '.git/logs/HEAD').write_text('x'); self.assertRaises(AssertionError, g.guncelleme_durum, False)   # program değişti: yeniden bakılır
             bak.side_effect = lambda getir: {'dal': 'main', 'geride': 2}; self.assertFalse(g.guncelleme_durum(True)['final'])
             bak.side_effect = lambda getir: {'dal': 'dev', 'geride': 0}; self.assertFalse(g.guncelleme_durum(False)['final'])
             with mock.patch.object(g, 'surum_no', lambda: '1.21.0'):

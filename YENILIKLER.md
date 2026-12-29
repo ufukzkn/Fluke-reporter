@@ -3,6 +3,11 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.22.4 — 29.12.2026
+- Çekim sayfasında imlecin yeri ve çizdiğiniz "Eksik kutu" aynı anda öteki resimde de görünür. Kutu artık termalde de çizilebilir.
+- İşlemci ve ekran kartı yazılarının kendi simgesi var.
+- Final sürümde Ayarlar açılınca sürüm bilgisi beklemeden gelir; yeni sürüm yalnız Denetle’ye basınca aranır.
+
 ## 1.22.3 — 29.12.2026
 - Çekim sayfasında işaretlerin yeri tek bir "yerlerini göster" tikiyle açılıp kapanır; üçten çok işaret kaydırılabilir listede durur.
 - PyTorch ve Intel ekran kartı desteği Ayarlar › Üretim › Ekran kartını kullan satırındaki "Kaldır" düğmesiyle kaldırılabilir.
