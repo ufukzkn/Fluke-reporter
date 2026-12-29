@@ -7,7 +7,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - Fotoğrafı ısı görüntüsüyle hiç eşleşmeyen çekimde raporda ve pano sayfasında kamera ekranı yerine gerçek fotoğraf gösterilir; altında sıcak yeri göstermeyebileceği yazar.
 - Ayarlar sadeleşti: otomatik başlatma, otomatik toparlama, sıkışık sıralar ve önceki model en alttaki kapalı "Gelişmiş üretim seçenekleri" bölümünde.
 - Bulgu listesi ve Çekimler’de seviye artık tiklenerek süzülür: Acil, Öncelikli, İzle istenen birleşimle.
-- Düğme renkleri anlamına göre: iş başlatan mavi, vazgeç ve kaldır kırmızı, kaydet yeşil; düzenle kalemi sarı.
+- Düğme renkleri anlamına göre: iş başlatan mavi, vazgeç ve kaldır kırmızı, kaydet yeşil.
 - Intel ölçümünün sonucu kendiliğinden gönderilir; "Sonuçları gönder" de onu alır.
 - Tam raporda bir cihaza bağlanamayan sıcak nokta (S1, S2…) artık fotoğrafın üstünde de halkayla gösterilir.
 - Kamera ekranında kabloya "Bara", düğme ya da şaltere "Priz" denmesi azaltıldı.
