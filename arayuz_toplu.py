@@ -15,7 +15,7 @@ import threading
 import time
 import toplu_rapor as tr
 from arayuz_guncelle import BASLANGIC_KODU, _kod_imzasi, surum_no
-from arayuz_ortak import (AG_BEKLEME, PALET_BG, PY, ROOT, SIRA_F, YAVAS_LOG, _ag_yolu_, ayar_oku, ayar_yaz, calisanlar, eski_model, is_parcaciklari, sira_acik, sira_secenegi,
+from arayuz_ortak import (AG_BEKLEME, PALET_BG, PY, ROOT, SIRA_F, YAVAS_LOG, _ag_yolu_, ayar_oku, ayar_yaz, calisanlar, cihaz_sec, ekran_karti, eski_model, is_parcaciklari, sira_acik, sira_secenegi,
     kilit_bilgi, klasor_penceresi, onbellek_bakim, onbellek_gb, yavas_kaydet)
 from rapor_index import OUT, rapor_dosya
 from toplu_rapor import pid_canli
@@ -207,7 +207,7 @@ class TopluUretim:
                 'tek_cikti': str(self.tek_kok()), 'tek_ozel': bool(a.get('tek_cikti')), 'yapi': a.get('yapi', 'agac'),
                 'excel': bool(a.get('excel')), 'pdf': a.get('pdf', True) is not False, 'max_mb': a.get('max_mb', 15),
                 'palet': a.get('palet') if a.get('palet') in PALET_BG else 'mevcut',
-                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'sira_modeli': sira_acik(), 'eski_model': eski_model(), 'cpu_sinir': self.cpu_yuzde(), 'onbellek_gb': onbellek_gb(), 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
+                'kopya_sakla': bool(a.get('kopya_sakla')), 'oto_onay': a.get('oto_onay', True) is not False, 'sira_modeli': sira_acik(), 'eski_model': eski_model(), 'ekran_karti': ekran_karti(), 'cpu_sinir': self.cpu_yuzde(), 'onbellek_gb': onbellek_gb(), 'oto_toparla': a.get('oto_toparla', True) is not False, 'calisma_sakla': bool(a.get('calisma_sakla')), 'arsiv_agda': bool(self.secili and _ag_yolu_(self.root)), 'kopya_gb': self.kopya_boyutu() / 1e9}
 
     def toplu_eksik(self, mod, bekle=3):
         """Hesap arka planda, tür başına tek iş parçacığında: istek en çok `bekle` sn bekler, sonra son bilinen sonucu
@@ -613,7 +613,7 @@ class TopluUretim:
             if not self._icinde(k):
                 return {'hata': f'klasör bulunamadı: {k}'}
         b = bicim or self.bicim_ayar()
-        cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz,
+        cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz_sec(cihaz),
                '--hedef', str(self.cikti_kok())] \
             + (['--tam'] if mod == 'tam' else []) + ([] if mod != 'tam' else ['--ensemble'] if ensemble else sira_secenegi()) + (['--zorla'] if zorla else []) \
             + ([] if b['excel'] else ['--excelsiz']) + ([] if b['pdf'] else ['--pdfsiz']) + ['--max-mb', str(b['max_mb'])] \

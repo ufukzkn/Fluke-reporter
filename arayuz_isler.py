@@ -13,7 +13,7 @@ import subprocess
 import threading
 import time
 import toplu_rapor as tr
-from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, eski_model, sira_acik, sira_secenegi, yavas_kaydet
+from arayuz_ortak import ISLER_F, PY, ROOT, ayar_oku, cihaz_sec, eski_model, sira_acik, sira_secenegi, yavas_kaydet
 from rapor_index import OUT, dosya_adi_temizle, guncel_mi, klasor_sec, konum_adi, rapor_dosya
 
 
@@ -88,7 +88,7 @@ class RaporIsleri:
             ad += f" ({hashlib.sha1('|'.join(sorted(yollar)).encode()).hexdigest()[:6]})"
         kok_h = self.tek_kok() / self.YEREL_TOPLU / ad; out = OUT / '_bol' / jid; out.mkdir(parents=True, exist_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *yollar, '--arsiv', str(self.root), '--hedef', str(kok_h),
-               '--cihaz', cihaz, '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else sira_secenegi())) \
+               '--cihaz', cihaz_sec(cihaz), '--is-adi', 'bol_' + jid, '--liste-adi', ad] + ([] if hizli else ['--tam'] + (['--ensemble'] if ensemble else sira_secenegi())) \
             + (['--zorla'] + (['--en-erken', str(ilk)] if ilk else []) if zorla else []) + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) \
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else []) + ['--max-mb', str(self.bicim_ayar()['max_mb'])]
         j = {'id': jid, 'tur': 'bol', 'basla_ilk': ilk or time.time(), 'rapor': f'{self.YEREL_TOPLU}/{ad}/{self.TOPLU[mod]}', 'hedef': str(kok_h / self.TOPLU[mod]),
@@ -134,7 +134,7 @@ class RaporIsleri:
         (out / 'kaynaklar.txt').write_text('\n'.join(yollar), encoding='utf-8')
         (out / '_duraklat').unlink(missing_ok=True)
         cmd = [PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--liste', str(out / 'kaynaklar.txt'), '--cikti', str(out),
-               '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz] \
+               '--kok', str(self.root), '--kapsam', kapsam or (yollar[0] if len(yollar) == 1 else f'{len(yollar)} seçim'), '--cihaz', cihaz_sec(cihaz)] \
             + (['--hizli'] if hizli else ['--ensemble'] if ensemble else sira_secenegi()) + (['--zorla'] if zorla else []) + (['--yalniz-analiz'] if analiz else []) \
             + ([] if pdf else ['--pdfsiz']) + ([] if excel else ['--excelsiz']) + (['--max-mb', str(mmb)] if mmb else []) + (['--ad', ad] if ad and not analiz else []) \
             + (['--ad-ek', ek] if not analiz and ek else [])
@@ -220,7 +220,7 @@ class RaporIsleri:
         except OSError:
             pass
         yeni = len(shas - hazir)
-        gpu = cihaz != 'cpu' and bool(getattr(self, 'sistem', {}).get('cuda'))   # seçilen cihaz; GPU seçilip yoksa işlemci
+        gpu = cihaz_sec(cihaz) == 'gpu' and bool(getattr(self, 'sistem', {}).get('cuda'))   # seçilen cihaz; GPU seçilip yoksa işlemci
         a_alt, a_ust = (0.3, 1.0) if hizli else (0.8, 1.5) if gpu else (4.0, 8.0)
         if ensemble:   # 3 model: model aşaması ≈3 kat
             a_alt, a_ust = a_alt * 2.5, a_ust * 3

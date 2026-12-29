@@ -146,6 +146,11 @@ class Denetim177(unittest.TestCase):
         with mock.patch('arayuz_ortak.ayar_oku', lambda: {'eski_model': True}):
             self.assertEqual((ai.model_anahtari(False, False), ai.model_anahtari(True, False), ai.sira_secenegi()), ('T_tam+sira', 'hizli', ['--eski-model']))
 
+    def test_ekran_karti_istege_bagli(self):
+        for a, b in (({}, ['cpu', 'cpu', 'gpu']), ({'ekran_karti': True}, ['gpu', 'cpu', 'gpu'])):
+            with mock.patch('arayuz_ortak.ayar_oku', lambda a=a: a):
+                import arayuz_ortak as ao; self.assertEqual([ao.cihaz_sec(x) for x in ('oto', 'cpu', 'gpu')], b)
+
     def test_imza_baslangictaki_esikle(self):
         self.assertEqual(ri.imza([], 'm'), ri.imza([], 'm', esik=ri.esik_baytlari())); self.assertNotEqual(ri.imza([], 'm'), ri.imza([], 'm', esik=b'eski'))
 

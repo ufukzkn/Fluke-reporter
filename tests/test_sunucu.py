@@ -202,7 +202,7 @@ class Dosyalar(Taban):
 
 class Isleyis(Taban):
     def test_uret_cakisma_iptal(self):
-        g = {'yollar': [f'{A}/Ü2-90001'], 'hizli': True, 'kapsam': 'K', 'cihaz': 'bozuk'}; r = self.ok('/api/uret', g); self.assertEqual((r['is'], r['durum'], r['kapsam']), (r['id'], 'calisiyor', 'K')); self.assertEqual(self.p[0].cmd[self.p[0].cmd.index('--cihaz') + 1], 'oto')
+        g = {'yollar': [f'{A}/Ü2-90001'], 'hizli': True, 'kapsam': 'K', 'cihaz': 'bozuk'}; r = self.ok('/api/uret', g); self.assertEqual((r['is'], r['durum'], r['kapsam']), (r['id'], 'calisiyor', 'K')); self.assertEqual(self.p[0].cmd[self.p[0].cmd.index('--cihaz') + 1], 'cpu')
         self.assertEqual(self.ok('/api/uret', {**g, 'yollar': [A]}), {'cakisma': ['K']}); self.assertEqual([j['id'] for j in self.ok('/api/isler')], [r['id']]); self.p[0].kod = 1; self.assertEqual(self.ok('/api/isler')[0]['durum'], 'hata'); self.assertEqual(self.ok('/api/is/kaldir', {'is': r['id']}), {'ok': True}); self.assertEqual(self.ok('/api/isler'), [])
         self.assertEqual(self.ok('/api/is/geri', {'is': r['id']}), {'ok': True}); self.assertEqual(len(self.ok('/api/isler')), 1); self.ok('/api/is/iptal', {'is': r['id']}); j = self.ok('/api/isler')[0]; self.assertEqual((j['durum'], j['devam_edebilir']), ('iptal', False)); self.ok('/api/is/kaldir', {'is': r['id']})
 

@@ -343,12 +343,12 @@ class Tam(Uretim):
         self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='x', affine=None, direct=None)); self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None)
         self.uret(); s = self.j()['shots'][0]; self.assertEqual(kez[0], (480, 640, 3))
         self.assertEqual([(f['sev'], f['eleman'], f['tmax']) for f in s['findings']], [('Acil', 'Kontaktör #1', 95.0)]); self.assertTrue(s['hiza_yaklasik'] and s['ekran'])
-        self.assertTrue(any(n.startswith('Yaklaşık konum: fotoğraf termal kareye oturmadı') for n in s['notes']))
+        self.assertTrue(s['notes'][0].startswith('Fotoğraf ') and s['notes'][0].endswith('kameranın kendi ekran görüntüsü kullanıldı.')); self.assertNotIn(fr.EKRAN_NOT, s['notes'])
 
     def test_hizalanamayan(self):
         self.yama(fr.ta, 'align', lambda v, k, T: dict(status='uyumsuz', reason='', affine=None, direct=None)); import hiza_ek
         self.yama(hiza_ek, 'ucuncu_deneme', lambda *a: None); self.uret(); s = self.j()['shots'][0]; self.assertEqual([(f['sev'], f['eleman']) for f in s['findings']], [('Acil', 'S1 · hizalama yok')])
-        self.assertEqual(s['dets'], []); self.assertTrue(any('aynı anı göstermiyor' in n for n in s['notes']))
+        self.assertEqual(s['dets'], []); self.assertTrue(any(n.endswith('kameranın kendi ekran görüntüsü kullanıldı.') for n in s['notes']))
 
     def test_yaklasik_konum(self):
         # üç kademe de kabul edemezse dördüncü kademe (yaklaşık konum) kabul eder: sıcaklıklar atanır, not rapor, Excel ve indekste

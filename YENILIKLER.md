@@ -3,6 +3,15 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.20.0 — 29.12.2026
+- Fotoğrafı eğik çekilmiş, bu yüzden ısıya oturmayan çekimlerde fotoğraf düzeltilip cihazlar onda da aranıyor; daha çok cihazın derecesi yazılıyor.
+- Isıya biraz kayık oturan çekimlerin yeri kameranın kendi ekranıyla denetlenip düzeltiliyor.
+- Fotoğrafı ısı görüntüsüyle eşleşmeyen çekimlerde raporda fotoğraf yerine kamera ekranı gösteriliyor; iki resim artık aynı yere bakıyor.
+- Kamera ekranı gösterilen çekimin altında nedeni kısaca yazıyor: fotoğraf bulanık ya da ısı görüntüsüyle eşleşmiyor.
+- Cihaz sıralarında yazı kısaldı: "sırada" sözü yinelenmiyor, örneğin "yaklaşık 3 cihaz, 2 sıcak nokta".
+- Cihaz tanıma varsayılan olarak işlemcide çalışır. NVIDIA ekran kartı isteyen Ayarlar › Üretim'den ya da Rapor üret sayfasından açar.
+- Güncellemeden sonra yalnız değişebilecek çekimler (yaklaşık 470) yeniden analiz edilir. 1.18 ve öncesinden gelenlerde hepsi yeniden analiz edilir.
+
 ## 1.19.0 — 29.12.2026
 - Yeni tanıma modeli: rölelerin, akım trafolarının ve trafoların daha çoğunu buluyor. Sıcak yerin hangi cihaz olduğu daha sık yazıyor.
 - Önceki model silinmedi: Ayarlar › Üretim'de "Önceki tanıma modelini kullan" ile açılır.

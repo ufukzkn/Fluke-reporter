@@ -474,6 +474,27 @@ def gorsel_tamamla(sha, path):
     gorsel_kaydet(cd, gorsel_uret(path)); return True
 
 
+def kaynak_birlestir(ekran, foto):
+    """Kamera ekranında ve fotoğrafta bulunan elemanlar (ikisi de ekran pikselinde): çok bulan esas alınır, ötekinden yalnız üst üste
+    binmeyenler eklenir. Yer her zaman ekrandan gelir (ısıyla aynı kare): ikisinde de bulunan ekrandaki kutusunu alır, yalnız fotoğrafta bulunan
+    ortakların ortanca kayması kadar kaydırılır. Fotoğrafın sıra kutuları ve ekranın dışına düşenler alınmaz."""
+    alan = lambda b: max(1, (b[2] - b[0]) * (b[3] - b[1]))  # noqa: E731
+    ortak = lambda a, b: max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))  # noqa: E731
+    tekil = [d for d in ekran if d[0] not in NO_TEMP]
+    foto = [d for d in foto if d[0] not in NO_TEMP]
+    benzer = lambda a, b: ortak(a, b) / (alan(a) + alan(b) - ortak(a, b))  # noqa: E731
+    es, kalan = {}, list(range(len(tekil)))
+    for i, k in sorted(((i, k) for i in range(len(foto)) for k in kalan), key=lambda q: -benzer(foto[q[0]][1], tekil[q[1]][1])):
+        if i not in es and k in kalan and benzer(foto[i][1], tekil[k][1]) >= .3:
+            es[i] = tekil[k][1]; kalan.remove(k)
+    fark = np.median([np.subtract(b, foto[i][1]) for i, b in es.items()], axis=0) if es else np.zeros(4)
+    kay = [round(float(fark[0] + fark[2]) / 2), round(float(fark[1] + fark[3]) / 2)]
+    foto = [(c, es.get(i) or [b[0] + kay[0], b[1] + kay[1], b[2] + kay[0], b[3] + kay[1]], s) for i, (c, b, s) in enumerate(foto)]
+    foto = [(c, [max(0, b[0]), max(0, b[1]), min(640, b[2]), min(480, b[3])], s) for c, b, s in foto if ortak(b, (0, 0, 640, 480)) >= .5 * alan(b)]
+    esas, yan = (foto, tekil) if len(foto) > len(tekil) else (tekil, foto)
+    return _sirala(esas + [d for d in yan if all(ortak(d[1], k[1]) <= .3 * min(alan(d[1]), alan(k[1])) for k in esas)]) + [d for d in ekran if d[0] in NO_TEMP]
+
+
 def analyze(path, det, hazir=None):
     """Tek IS2 çekiminin eşikten bağımsız analizi. Döner: (analiz sözlüğü, temel görseller {'v','k','t'}).
     hazir: hazirla(path) sonucu (işçi süreçte önceden hesaplanmış); yoksa burada hesaplanır."""
@@ -514,6 +535,7 @@ def analyze(path, det, hazir=None):
         if hz.get('eslesme'):
             import hiza_ek
             al = hiza_ek.kopru_denetimi(al, hz['eslesme'], thumb_b, T, hz.get('vl'))
+            al = hiza_ek.kenar_denetimi(al, hz['eslesme'], vis_b, thumb_b, T, hz.get('vl'))
             if al['status'] == 'kabul' and not preds:
                 preds = det(vis)
         if al['status'] == 'uyumsuz':
@@ -523,7 +545,10 @@ def analyze(path, det, hazir=None):
     if not hizli and al['status'] != 'kabul' and not doymus and float(T.min()) <= TMIN_PLAUSIBLE and hasattr(det, 'ekran'):
         import hiza_ek
         e = np.asarray(thumb.resize((640, 480)))
-        if (A := hiza_ek.ekran_konumu(e, T, hz.get('vl'))) and (bulunan := det.ekran(e)):
+        A = hiza_ek.ekran_konumu(e, T, hz.get('vl')); bulunan = det.ekran(e) if A else []
+        if A and (dik := hiza_ek.ekrana_tasinan(vis_b, hz.get('eslesme'), A, hz.get('vl'))):   # fotoğraf dönük ya da kaymış: dik çevrilip onda da aranır
+            bulunan = kaynak_birlestir(bulunan, [(c, [round(v) for v in dik[1](b)], s) for c, b, s in det(Image.fromarray(dik[0]))])
+        if bulunan:
             preds, (W, H), ekran_konum = bulunan, (640, 480), True   # kutular bundan sonra ekran pikselinde
             al = {**al, 'status': 'kabul', 'affine': A, 'reason': 'elemanlar kamera ekranından bulundu; fotoğraf: ' + al['reason']}
     ok = al['status'] == 'kabul'
@@ -766,10 +791,8 @@ def findings(a):
                 seen.add(('s', sp['sira']))
                 rd = a['dets'][sp['sira']]; elem = f"S{i} · {rd['ad']} #{sp['sira'] + 1} içinde"
                 n = sum(1 for o in a['spots'] if o.get('sira') == sp['sira'] and o['owner'] is None and o['sev'])
-                if n > 1:
-                    txt += f' · sırada {n} sıcak nokta'
-                if rd.get('adet'):
-                    txt += f" · sırada yaklaşık {rd['adet']} cihaz"
+                if ek := ', '.join(([f"yaklaşık {rd['adet']} cihaz"] if rd.get('adet') else []) + ([f'{n} sıcak nokta'] if n > 1 else [])):
+                    txt += ' · ' + ek   # sıra olduğu eleman adında yazıyor ("Röle sırası #17 içinde"), burada yinelenmez
             elif sp.get('near') is not None:
                 nd = a['dets'][sp['near']]; elem = f"S{i} · {nd['ad']} #{sp['near'] + 1} yanı"
                 txt += ' · bağlantı/kablo ucu olabilir'
@@ -953,6 +976,16 @@ def foto_notu(an, sha=None):
     return an
 
 
+def ekran_notu(an, notlar):
+    """Fotoğraf yerine kamera ekranı gösterilen çekimin notları: başa nedeni tek kısa cümleyle yazılır, aynı şeyi uzun anlatan notlar çıkar
+    ("yaklaşık konum" / "hizalama yok" başlıkta zaten yazar). Yalnız sıcaklığı şüpheli olduğu için ekran gösterilende kendi notu yeter."""
+    if not an.get('ekran_konum') and an['align'] not in ('uyumsuz', 'belirsiz'):
+        return notlar
+    neden = 'bulanık' if (an.get('netlik') or 1) < FOTO_BULANIK else 'ısı görüntüsüyle eşleşmiyor'
+    kalan = [n for n in notlar if n not in (EKRAN_NOT, BULANIK_NOT) and not n.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal'))]
+    return [f'Fotoğraf {neden}; bu yüzden kameranın kendi ekran görüntüsü kullanıldı.'] + kalan
+
+
 def kamera_doymus(an, sha):
     """Analizde işaretlendiyse ondan; eski önbellek kayıtlarında kamera ekranı görüntüsünden."""
     if 'kamera_doymus' in an:
@@ -961,9 +994,9 @@ def kamera_doymus(an, sha):
 
 
 def ekran_mi(an, sha):
-    """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (elemanlar ekranda bulunduysa, fotoğraf uyumsuz ya da sıcaklık
-    şüpheliyse; ekran doymamışsa)."""
-    return bool(an.get('ekran_konum')) or (an['align'] == 'uyumsuz' or an['suspect']) and not kamera_doymus(an, sha)
+    """Raporda görünür fotoğraf yerine kamera ekranı gösterilsin mi (elemanlar ekranda bulunduysa, fotoğraf ısıya oturmadıysa ya da
+    sıcaklık şüpheliyse; ekran doymamışsa). Kamera ekranı ısıyla aynı kareyi gösterir."""
+    return bool(an.get('ekran_konum')) or (an['align'] in ('uyumsuz', 'belirsiz') or an['suspect']) and not kamera_doymus(an, sha)
 
 
 # Hızlı taramada fotoğraf hizalanmaz; sıcak noktaların fotoğraftaki YAKLAŞIK yeri, termal karenin fotoğraftaki ortalama
@@ -1620,6 +1653,8 @@ def build(out, items, meta, idx):
         if an['align'] != 'atlandi':   # hızlı tarama arama indeksindeki tam ölçümlerin yerini almaz
             idx.put_measurements(row['sha'], measurement_rows(an))
         shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran
+        if ekran:
+            shots[-1]['notes'] = ekran_notu(an, shots[-1]['notes'])
     dates = sorted(s['date'] for s in shots if s['date'])
     meta['tarih_araligi'] = f'Çekimler {dates[0][:10]} – {dates[-1][:10]}' if dates else ''
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')

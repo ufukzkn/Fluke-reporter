@@ -435,6 +435,16 @@ def eski_model():
     return ayar_oku().get('eski_model') is True
 
 
+def ekran_karti():
+    """Ayarlar › Ekran kartını kullan (varsayılan kapalı: işlemci)."""
+    return ayar_oku().get('ekran_karti') is True
+
+
+def cihaz_sec(istek):
+    """Rapor üreten komuta verilecek cihaz: 'oto' seçiliyse ayardaki."""
+    return istek if istek != 'oto' else 'gpu' if ekran_karti() else 'cpu'
+
+
 def sira_secenegi():   # model ayarları: rapor üreten komutlara eklenir
     return (['--eski-model'] if eski_model() else []) + ([] if sira_acik() else ['--sirasiz'])
 
