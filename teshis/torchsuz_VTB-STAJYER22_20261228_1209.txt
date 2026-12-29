@@ -1,0 +1,12 @@
+Torch'suz çalışma denemesi · 28.12.2026 12:07 · VTB-STAJYER22 · Intel64 Family 6 Model 142 Stepping 12, GenuineIntel · 8 iş parçacığı
+
+                                     bugünkü (torch)     torch'suz
+Açılış, bilgisayarda ilk kez                  2.8 sn        1.6 sn
+Açılış, sonraki seferler                      2.8 sn        0.6 sn
+İlk fotoğraf                                 2.63 sn       0.28 sn
+Fotoğraf başına                              0.32 sn       0.29 sn
+Bellek (en yüksek)                            597 MB        333 MB
+Diskte paketler                               531 MB         52 MB
+
+Bulunan elemanlar: 282/282 kutu aynı (birebir aynı sonuç)
+"İlk kez" satırında torch'un dosyaları önceki adımda bir kez okunmuş olur; bilgisayar yeni açıldığında torch daha da yavaş başlar.
