@@ -57,15 +57,8 @@ class VeriSorgu:
                 v.append(a['isaret'])
         else:   # elle pano dışı işaretlenen nokta aramada çıkmaz; Notlar'da ve "Elle işaret" süzgecinde durur
             w.append(f"NOT (o.tur='_nokta' AND {ELLE_DISI})")
-        s = a.get('sev', '')
-        if s == 'b':
-            w.append("o.sev!='Normal'")
-        elif s in ('Acil', 'Öncelikli'):
-            w.append(f"({SEVQ.replace('sev', 'o.sev')}) <= ?"); v.append(0 if s == 'Acil' else 1)
-        elif s == 'Normal':
-            w.append("o.sev='Normal'")
-        elif s in ('=Öncelikli', '=İzle'):   # Özet ağacındaki sayılar tam bu seviyeyi sayar
-            w.append('o.sev=?'); v.append(s[1:])
+        if a.get('sev'):
+            k, d = coklu_kosul(a['sev'], lambda x: ('o.sev=?', [x])); w.append(k); v += d
         if a.get('tmin'):
             w.append('o.tmax>=?'); v.append(float(a['tmin']))
         k, d = tarih_kosulu(a); w += k; v += d
@@ -134,10 +127,9 @@ class VeriSorgu:
         }.get(a.get('tani', ''))
         if tani:
             w.append(f'({tani})')
-        if a.get('sev') in ('0', '1', '2'):   # en yüksek seviye: 0 Acil, 1 Öncelikli+, 2 İzle+
-            w.append(f"(SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha)<=?"); v.append(int(a['sev']))
-        elif a.get('sev') == 'yok':   # hiç bulgusu (İzle ve üstü) olmayan çekim
-            w.append(f"COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),9)>2")
+        if a.get('sev'):   # çekimin en ağır bulgusu; 'yok' = hiç bulgusu (İzle ve üstü) olmayan
+            S = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2}
+            k, d = coklu_kosul(a['sev'], lambda x: (f'COALESCE((SELECT MIN({SEVQ}) FROM olcum o WHERE o.sha=a.sha),3)=?', [S.get(x, 3)])); w.append(k); v += d
         k, d = tarih_kosulu(a); w += k; v += d
         k, d = metin_kosulu(a.get('q'), ('d.pano', 'd.ad', 'd.yol'))
         if k:

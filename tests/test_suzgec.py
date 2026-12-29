@@ -8,6 +8,7 @@ import arayuz_veri
 import rapor_index as ri
 
 A, Ö, İ, N = 'Acil', 'Öncelikli', 'İzle', 'Normal'
+B = '|'.join((A, Ö, İ))   # yalnız bulgular (arayuz.html SEVB)
 U2, ADP = 'Üretim 2', 'ADP–Kompanzasyon'
 # (yol, sha, grup, alan, pano, ad, tarih, hiza, elemanlar/noktalar: (no, tür, eleman, tmax, dt, seviye, açıklama))
 VERI = [
@@ -41,7 +42,7 @@ class Sorgu(ortak.Gecici):
 
 class Ara(Sorgu):
     def test_seviye(self):
-        self.assertEqual({s: self.n(sev=s) for s in ('', 'b', A, Ö, N, '=Öncelikli', '=İzle')}, {'': 10, 'b': 7, A: 3, Ö: 5, N: 3, '=Öncelikli': 2, '=İzle': 2})
+        self.assertEqual({s: self.n(sev=s) for s in ('', B, A, Ö, İ, N, f'{A}|{Ö}', f'{A}|{İ}', f'!{N}')}, {'': 10, B: 7, A: 3, Ö: 2, İ: 2, N: 3, f'{A}|{Ö}': 5, f'{A}|{İ}': 5, f'!{N}': 7})
 
     def test_tam_taramasi_olmayan(self):
         n = lambda **a: self.v.tam_yok(a)['n']  # noqa: E731
@@ -59,7 +60,7 @@ class Ara(Sorgu):
 
     def test_sayi_tarih_metin_birlikte(self):
         self.assertEqual((self.n(tmin='76'), self.n(dtmin='50'), self.n(bas='2026-07-15', bit='2026-07-31'), self.n(bas='2026-08-01')), (4, 3, 5, 1))
-        self.assertEqual((self.n(q='fırın'), self.n(q='FIRIN', sev='b'), self.n(q='oct tr99'), self.n(q='OCT-TR99'), self.n(q='%')), (4, 3, 0, 2, 0))
+        self.assertEqual((self.n(q='fırın'), self.n(q='FIRIN', sev=B), self.n(q='oct tr99'), self.n(q='OCT-TR99'), self.n(q='%')), (4, 3, 0, 2, 0))
         self.assertEqual((self.n(eleman='Kondansatör|Fan'), self.n(eleman='!Kondansatör|Fan'), self.n(eleman='Kondansatör', sev=A)), (3, 7, 1))
 
     def test_neden(self):
@@ -83,7 +84,7 @@ class Ara(Sorgu):
 
 class AnaSayfa(Sorgu):
     """Ana sayfadaki sayıya tıklanınca Bulgu listesi aynı sayıda satır göstermeli."""
-    KOD = {A: ('acil', A), Ö: ('oncelikli', '=Öncelikli'), İ: ('izle', '=İzle')}
+    KOD = {A: ('acil', A), Ö: ('oncelikli', Ö), İ: ('izle', İ)}
 
     def test_toplamlar(self):
         o = self.v.ozet()
@@ -99,7 +100,7 @@ class AnaSayfa(Sorgu):
         for r in o['agac']:
             for k, q in self.KOD.values():
                 self.assertEqual(r[k], self.n(sev=q, grup=r['grup'], alan=r['alan'], alt=r['alt']), r)
-            self.assertEqual(r['pano'], len({x['pano'] for x in self.v.ara({'sev': 'b', 'grup': r['grup'], 'alan': r['alan'], 'alt': r['alt']})}))
+            self.assertEqual(r['pano'], len({x['pano'] for x in self.v.ara({'sev': B, 'grup': r['grup'], 'alan': r['alan'], 'alt': r['alt']})}))
         self.assertEqual(sum(r['pano'] for r in o['agac_pano']), o['pano_analiz'])
 
     def test_en_sicak(self):
@@ -115,7 +116,7 @@ class Listeler(Sorgu):
     def test_envanter(self):
         e = self.v.envanter(); self.assertEqual((sum(r[5] for r in e['satir']), sum(r[6] for r in e['satir']), e['cekim'], e['hizasiz']), (6, 3, 5, 1))
         for g, al, alt, pano, el, n, b in e['satir']:
-            q = dict(yer='eleman', eleman=el, grup=g, alan=al, alt=alt, q=pano); self.assertEqual((self.n(**q), self.n(sev='b', **q)), (n, b))
+            q = dict(yer='eleman', eleman=el, grup=g, alan=al, alt=alt, q=pano); self.assertEqual((self.n(**q), self.n(sev=B, **q)), (n, b))
         self.assertEqual({r[3] for r in self.v.envanter('ana')['satir']}, {'OCT-TR99ADP1', 'U1-TR98ADP3'}); self.assertEqual(e['tur']['Fan'], 'fan')
 
     def c(self, **a):
@@ -127,7 +128,7 @@ class Listeler(Sorgu):
 
     def test_cekimler(self):
         c = self.c; self.assertEqual(c(), ['s1', 's2', 's3', 's4', 's5'])   # kopya ve analiz edilmemiş çekim yok
-        self.assertEqual({s: c(sev=s) for s in ('0', '1', '2', 'yok')}, {'0': ['s1', 's2', 's4'], '1': ['s1', 's2', 's4'], '2': ['s1', 's2', 's3', 's4'], 'yok': ['s5']})
+        self.assertEqual({s: c(sev=s) for s in (A, Ö, f'{A}|{Ö}', B, İ, 'yok', f'{İ}|yok')}, {A: ['s1', 's2', 's4'], Ö: [], f'{A}|{Ö}': ['s1', 's2', 's4'], B: ['s1', 's2', 's3', 's4'], İ: ['s3'], 'yok': ['s5'], f'{İ}|yok': ['s3', 's5']})
         self.assertEqual({t: c(tani=t) for t in ('yok', 'hepsi', 'karisik', 'hicbiri')}, {'yok': ['s3'], 'hepsi': ['s1', 's4'], 'karisik': ['s2'], 'hicbiri': ['s3']})
         self.assertEqual((c(hiza='belirsiz'), c(uyari='karanlık'), c(uyari='!karanlık|pano_disi'), c(uyari='pano_disi'), c(uyari='Kimlik')), (['s3'], ['s3'], ['s1', 's4', 's5'], ['s2'], []))
         self.assertEqual((c(bas='2026-07-15', bit='2026-08-01'), c(q='ana'), c(q='şalt')), (['s2', 's3', 's4'], ['s4', 's5'], ['s2']))
