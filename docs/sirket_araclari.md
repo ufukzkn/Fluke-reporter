@@ -12,6 +12,7 @@ Hepsi program klasöründeki `tools\` içinde, çift tıklayınca çalışır. K
 | `Teshis3.cmd` | Arşivi yerel diske kopyalama ve eşitleme süresi. **Sonucu sormadan gönderir** | ağa göre değişir | `teshis\teshis3_<PC>_<tarih>.txt` |
 | `Teshis4.cmd` | Aynı klasörü ağdan ve yerel kopyadan üretip kıyaslar. **Sonucu sormadan gönderir** | ağa göre değişir | `teshis\teshis4_<PC>_<tarih>.txt` |
 | `Hiz_Karsilastir.cmd` | Bugünkü sürümle hızlandırma denemesini kıyaslar. **Bitince sonucu sormadan GitHub'daki `teshis` dalına gönderir** | 15-40 dk | `teshis\` |
+| `OpenVINO_Olc.cmd` | Bu bilgisayarda tanıma modelinin hızını ölçer: işlemci ile Intel ekran kartı. Ayar değişmez, sonuç hiçbir yere gönderilmez; paket yoksa kurar (76 MB) | 2-8 dk | `teshis\openvino_<tarih>.txt` |
 | `OpenVINO_Kaldir.cmd` | Intel ekran kartı desteğini (Ayarlar › Üretim) kaldırır | kısa | |
 | `TeshisGonder.cmd` | En son teşhis günlüğünü GitHub'daki `teshis` dalına gönderir | kısa | |
 
