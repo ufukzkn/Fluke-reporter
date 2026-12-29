@@ -1,0 +1,13 @@
+
+================================================================
+ SONUÇ · Intel(R) UHD Graphics 620 (iGPU)
+================================================================
+                           fotoğraf başına     bütün arşiv
+ işlemci                          0.284 sn         11.7 dk
+ Intel kart                       0.213 sn          8.8 dk
+----------------------------------------------------------------
+ Aynı sonuç: 24 / 24 fotoğraf
+ Kart en çok 2.9 dk kazandırır (bütün arşiv, 2473 çekim).
+ Süreler yalnız tanıma modelinindir; hizalama ve rapor yazma değişmez.
+ Raporlar birkaçı yan yana üretildiği için gerçek kazanç daha az olur.
+================================================================
