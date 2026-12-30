@@ -40,6 +40,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tools'))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
+import hiz_cekirdek  # noqa: E402
 import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
@@ -468,8 +469,9 @@ def hazirla(path, hizli=False):
     if not (hizli or doymus):
         import hiza_ek
         es = hiza_ek.ekran_eslesmesi(vis_b, thumb_b, T)
-    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path), eslesme=es,
-                al=dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T))
+    al = dict(HIZLI_AL) if hizli else ta.align(vis_b, thumb_b, T)
+    return dict(vis_b=vis_b, thumb_b=thumb_b, T=T, info=info, doymus=doymus, vl=vl_bilgisi(path), eslesme=es, al=al,
+                piramit=None if hizli or al['status'] == 'kabul' else hiz_cekirdek.piramit_al())   # sonraki denemeler aynı puanları ister (≈0,3 MB)
 
 
 def gorsel_uret(path):
@@ -523,6 +525,8 @@ def analyze(path, det, hazir=None):
     hz = hazir or hazirla(path)
     vis_b, thumb_b, T, info, doymus, al = hz['vis_b'], hz['thumb_b'], hz['T'], hz['info'], hz['doymus'], hz['al']
     vis = Image.open(io.BytesIO(vis_b)).convert('RGB'); W, H = vis.size
+    if hz.get('piramit'):
+        hiz_cekirdek.piramit_koy(*hz['piramit'])
     bright = float(np.asarray(vis.convert('L')).mean())
     med = float(np.median(T))
     amb = float(np.percentile(T, AMB_PCT))

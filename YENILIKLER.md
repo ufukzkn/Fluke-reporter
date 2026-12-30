@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.24.1 — 30.12.2026
+- Tam tarama hızlandı: aynı hesaplar daha az işlemle yapılıyor. Bulgular, sıcaklıklar ve cihazlar aynı kalıyor; yeniden üretmek gerekmiyor.
+
 ## 1.24.0 — 30.12.2026
 
 - Isıya oturmuş ama kaymış fotoğraflar artık kamera ekranına bakılarak doğru yere alınıyor (arşivde 23 çekim); kutular ve sıcak noktalar doğru cihaza denk geliyor.

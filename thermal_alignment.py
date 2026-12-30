@@ -7,6 +7,8 @@ import cv2 as cv
 import numpy as np
 from PIL import Image
 
+import hiz_cekirdek as hc
+
 WIDTH, HEIGHT = 640, 480
 MIN_SIMILARITY = .35
 SCALES = tuple(i / 100 for i in range(104, 193, 2))
@@ -21,18 +23,17 @@ def gradient_features(image):
     gx = cv.Sobel(blurred, cv.CV_32F, 1, 0)
     gy = cv.Sobel(blurred, cv.CV_32F, 0, 1)
     norm = np.sqrt(gx * gx + gy * gy) + 1e-4
-    weight = np.minimum(norm / np.quantile(norm, .91), 1)
+    weight = np.minimum(norm / hc.yuzdelik(norm, .91), 1)
     return np.stack(((gx * gx - gy * gy) * weight / norm**2, 2 * gx * gy * weight / norm**2), axis=-1)
 
 
 def rgb(image_bytes):
-    with Image.open(io.BytesIO(image_bytes)) as image:
-        return np.asarray(image.convert('RGB').resize((WIDTH, HEIGHT), Image.Resampling.BILINEAR))
+    return np.asarray(hc.foto(image_bytes, 'RGB').resize((WIDTH, HEIGHT), Image.Resampling.BILINEAR))
 
 
 def _match_score(search, tpl, mask, norm):
-    cross = cv.matchTemplate(search, tpl, cv.TM_CCORR)
-    energy = cv.matchTemplate(np.sum(search * search, axis=2), mask, cv.TM_CCORR)
+    cross = hc.eslestir(search, tpl)
+    energy = hc.eslestir(np.sum(search * search, axis=2), mask)
     return cross / (np.sqrt(np.maximum(energy, 1)) * norm)
 
 
@@ -151,7 +152,7 @@ def _orient_features(gray, blur):
     g = cv.GaussianBlur(gray.astype(np.float32), (0, 0), blur)
     gx, gy = cv.Sobel(g, cv.CV_32F, 1, 0), cv.Sobel(g, cv.CV_32F, 0, 1)
     norm = np.sqrt(gx * gx + gy * gy) + 1e-4
-    weight = np.minimum(norm / np.quantile(norm, .9), 1)
+    weight = np.minimum(norm / hc.yuzdelik(norm, .9), 1)
     return np.stack(((gx * gx - gy * gy) * weight / norm**2, 2 * gx * gy * weight / norm**2), axis=-1)
 
 
@@ -159,15 +160,15 @@ def refine_to_ir(visible, temperature, fit, radius=80):
     """2. aşama: kamera ekranındaki birleşik görüntü (fusion) IR'ye göre paralaks kadar kayık olabilir.
     Ekran eşleşmesiyle (fit) yerleştirilmiş görünür kenarları doğrudan sıcaklık matrisinin kenarlarıyla
     eşleyip ek kaymayı (dx, dy; 640×480 ekran pikseli) bulur. temperature: IR kare °C (herhangi boyut)."""
-    vis = np.asarray(Image.open(io.BytesIO(visible)).convert('L').resize((WIDTH, HEIGHT)), np.float32)
+    vis = np.asarray(hc.foto(visible, 'L').resize((WIDTH, HEIGHT)), np.float32)
     m = np.float32([[fit['scale'], 0, fit['tx']], [0, fit['scale'], fit['ty']]])
     fv = _orient_features(cv.warpAffine(vis, m, (WIDTH, HEIGHT)), 3.0) * \
         cv.warpAffine(np.ones_like(vis), m, (WIDTH, HEIGHT))[..., None]
     t = cv.resize(np.asarray(temperature, np.float32), (WIDTH, HEIGHT))
     t = (t - t.min()) / (np.ptp(t) + 1e-6) * 255
     tpl = _orient_features(t, 1.5)[radius:HEIGHT - radius, radius:WIDTH - radius]
-    cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
-    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+    cross = hc.eslestir(fv, tpl)
+    energy = hc.eslestir(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32))
     score = cross / (np.sqrt(np.maximum(energy, 1)) * np.linalg.norm(tpl) + 1e-9)
     _, best, _, (x, y) = cv.minMaxLoc(score)
     return {'dx': radius - x, 'dy': radius - y, 'score': float(best), 'score_at_zero': float(score[radius, radius]),
@@ -194,6 +195,24 @@ def _vis_norm(vl):
     return cv.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8)).apply(u8).astype(np.float32)
 
 
+def _piramit_tepesi(p, cands):
+    """direct_to_ir'in seçimi (m2), yalnız aranan alanın puanlarıyla: en iyi tepe, 22 pikselden uzaktaki ikinci tepe, dilim adayları."""
+    best = None
+    for W, f, xa, ya, _, s in p:
+        x0, y0 = (np.arange(s.shape[1]) + xa - hc.PAY) / f, (np.arange(s.shape[0]) + ya - hc.PAY) / f
+        if cands is not None:
+            cyb = ((y0 + W * .375) // 30).astype(int)
+            for b in np.unique(cyb):
+                r = np.flatnonzero(cyb == b); q = s[r[0]:r[-1] + 1]; jj, ii = np.unravel_index(q.argmax(), q.shape)
+                if q[jj, ii] > cands.get(b, {'score': -2})['score']:
+                    cands[b] = {'score': float(q[jj, ii]), 'W': W, 'x0': float(x0[ii]), 'y0': float(y0[r[0] + jj])}
+        j, i = np.unravel_index(s.argmax(), s.shape)
+        if best is None or s[j, i] > best['score']:
+            far = np.hypot(np.arange(s.shape[0])[:, None] - j, np.arange(s.shape[1])[None] - i) > 22
+            best = {'score': float(s[j, i]), 'second': float(np.where(far, s, -1).max()), 'W': W, 'x0': float(x0[i]), 'y0': float(y0[j])}
+    return best
+
+
 def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590), margin=12,
                  cands=None, opt=None):
     """Önizlemeye bakmadan görünür fotoğrafı (1280×960'a indirgenmiş) doğrudan sıcaklık kenarlarına eşler.
@@ -201,19 +220,25 @@ def direct_to_ir(visible, temperature, widths=range(800, 921, 10), center_x=(580
     eşleşmelerde W medyan 850 (830–860), merkez x 643±8, merkez y 387–469 bulundu (yakın çekimde 548 görüldü) (kameranın VLImageInfo'ya
     yazdığı 800 px / 246 / y değeri gerçek paralaksla ilişkisiz). Aralıklar bu dağılımın genişletilmiş hâlidir."""
     opt = opt or {}
-    vl = np.asarray(Image.open(io.BytesIO(visible)).convert('L').resize((1280, 960)), np.float32)
+    vl = np.asarray(hc.foto(visible, 'L').resize((1280, 960)), np.float32)
     if opt.get('vis'):
         vl = _vis_norm(vl)
     t = cv.resize(np.asarray(temperature, np.float32), (384, 288), interpolation=cv.INTER_AREA)
     t = _t_norm(t, opt.get('tn', 'ptp'))
     tpl = _orient_features(t, 1.2)[margin:288 - margin, margin:384 - margin]
+    if opt.get('m2') and margin == hc.PAY:
+        p = hc.piramit(vl, tpl, widths, center_x, center_y)
+        if p:
+            if cands is not None:   # ikinci ve üçüncü deneme bu puanları yeniden kullanır
+                hc.piramit_koy(hc.piramit_izi(vl, t), p)
+            return _piramit_tepesi(p, cands)
     tn = np.linalg.norm(tpl)
     best = None
     for W in widths:
         f = 384 / W
         fv = _orient_features(cv.resize(vl, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA), 1.2)
-        cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
-        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+        cross = hc.eslestir(fv, tpl)
+        energy = hc.eslestir(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32))
         score = cross / (np.sqrt(np.maximum(energy, 1)) * tn + 1e-9)
         ys, xs = np.mgrid[:score.shape[0], :score.shape[1]]
         x0, y0 = (xs - margin) / f, (ys - margin) / f
@@ -322,6 +347,7 @@ HOT_EXCLUDE = {'device_row', 'mcb_row', 'rcd_row', 'mpcb_row', 'contactor_row', 
                'busbar', 'terminal_block'}
 
 
+@hc.bir_kez
 def hot_device_surface(temperature, boxes, widths=range(800, 921, 10), center_x=(580, 700), center_y=(330, 590),
                        margin=12, dt=4.0):
     """boxes: görünür 1280×960 düzleminde [x0, y0, x1, y1]. Döner {frac, W, x0, y0, mass} ya da None."""
@@ -337,7 +363,7 @@ def hot_device_surface(temperature, boxes, widths=range(800, 921, 10), center_x=
     for W in widths:
         f = 384 / W
         m = cv.resize(mask, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA)
-        s = cv.matchTemplate(m, h, cv.TM_CCORR) / tot
+        s = hc.eslestir(m, h) / tot
         ys, xs = np.mgrid[:s.shape[0], :s.shape[1]]
         X0, Y0 = (xs - margin) / f, (ys - margin) / f
         ok = ((X0 + W / 2 >= center_x[0]) & (X0 + W / 2 <= center_x[1]) &
@@ -378,7 +404,7 @@ def _orient_ms(gray, blurs=(1.2, 2.8), weights=(0.55, 0.45)):
         g = cv.GaussianBlur(gray, (0, 0), b)
         gx, gy = cv.Sobel(g, cv.CV_32F, 1, 0), cv.Sobel(g, cv.CV_32F, 0, 1)
         norm = np.sqrt(gx * gx + gy * gy) + 1e-4
-        wt = np.minimum(norm / (float(np.quantile(norm, 0.90)) + 1e-4), 1.0)
+        wt = np.minimum(norm / (float(hc.yuzdelik(norm, 0.90)) + 1e-4), 1.0)
         nsq = norm * norm
         acc += w * np.stack(((gx * gx - gy * gy) * wt / nsq, 2.0 * gx * gy * wt / nsq), axis=-1)
     return acc
@@ -415,18 +441,9 @@ def _core_ok(fit, quad, core):
     return fit['similarity'] >= 0.40 and quad >= 0.35   # ortadaki nişangâh iç bölgeyi örttüyse
 
 
-def _score_pyramid(vl_1280, t_384, widths=range(800, 921, 10), margin=12):
-    tpl = _orient_features(t_384, 1.2)[margin:288 - margin, margin:384 - margin]
-    tn = float(np.linalg.norm(tpl))
-    ones = np.ones(tpl.shape[:2], np.float32)
-    pyr = []
-    for W in widths:
-        f = 384.0 / W
-        fv = _orient_features(cv.resize(vl_1280, (round(1280 * f), round(960 * f)), interpolation=cv.INTER_AREA), 1.2)
-        cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
-        energy = cv.matchTemplate(np.sum(fv * fv, axis=2), ones, cv.TM_CCORR)
-        pyr.append((int(W), f, cross / (np.sqrt(np.maximum(energy, 1.0)) * tn + 1e-9)))
-    return pyr
+def _score_pyramid(vl_1280, t_384):
+    m = hc.PAY; tpl = _orient_features(t_384, 1.2)[m:288 - m, m:384 - m]
+    return hc.tam_piramit(vl_1280, t_384, tpl)
 
 
 def _pick(pyr, center_x=(580, 700), center_y=(330, 590), margin=12, prior_lam=0.0):
@@ -467,8 +484,8 @@ def _refine_v2(vis_640, t_640, fit, max_shift=72, margin=28):
     wmask = cv.warpAffine(np.ones_like(vis_640), m, size)
     fv = _orient_ms(warped, blurs=(1.4, 2.8), weights=(0.5, 0.5)) * (wmask > 0.99)[..., None]
     tpl = _orient_ms(t_640, blurs=(1.3, 2.6), weights=(0.5, 0.5))[margin:HEIGHT - margin, margin:WIDTH - margin]
-    cross = cv.matchTemplate(fv, tpl, cv.TM_CCORR)
-    energy = cv.matchTemplate(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32), cv.TM_CCORR)
+    cross = hc.eslestir(fv, tpl)
+    energy = hc.eslestir(np.sum(fv * fv, axis=2), np.ones(tpl.shape[:2], np.float32))
     score = cross / (np.sqrt(np.maximum(energy, 1.0)) * float(np.linalg.norm(tpl)) + 1e-9)
     _, best, _, (x, y) = cv.minMaxLoc(score)
     dx, dy = P - x, P - y
@@ -490,7 +507,7 @@ def witness_retry(visible, preview, temperature, al, boxes):
     """'belirsiz' align() sonucu için tanıklı ikinci deneme. Yeni karar sözlüğü döner (align() ile aynı anahtarlar);
     sonuç yine 'belirsiz' ya da 'uyumsuz' olabilir. boxes: hot_device_confirm ile aynı (görünür 1280×960)."""
     fit = al.get('fit')
-    vis_pil = Image.open(io.BytesIO(visible)).convert('L')
+    vis_pil = hc.foto(visible, 'L')
     vl_1280 = _vis_norm(np.asarray(vis_pil.resize((1280, 960)), np.float32))
     vis_640 = _vis_norm(np.asarray(vis_pil.resize((WIDTH, HEIGHT)), np.float32))
     T = np.asarray(temperature, np.float32)
