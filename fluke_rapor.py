@@ -1276,10 +1276,11 @@ def sayilan(shots):
 
 def tekrar_isle(shots, analizler, kok):
     """Aynı panonun peş peşe çekimlerinde aynı cihazın uyarısı bir kez sayılır; iki satıra da ötekinin adı yazılır."""
-    P = defaultdict(list); S = {s['sha']: s for s in shots}
+    P = defaultdict(list); S = {}
     for s, an in zip(shots, analizler):
         b = {f['no']: (f['sev'], f['tmax']) for f in s['findings'] if f['no']}
         if b and an['align'] != 'atlandi':
+            S[s['sha']] = s
             P[(s['group'], s['section'], s['panel'], s['title'] or '')].append({'sha': s['sha'], 'yol': pathlib.Path(kok) / s['source'], 'tarih': s['date'], 'W': an['W'], 'H': an['H'],
                                                                                'dets': [(d['cls'], d['xyxy']) for d in an['dets']], 'bulgu': b})
     F = lambda x: next(f for f in S[x[0]]['findings'] if f['no'] == x[1])  # noqa: E731
