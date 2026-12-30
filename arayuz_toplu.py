@@ -44,15 +44,15 @@ class TopluUretim:
         x = next((x for x in L if x['cikti'] == c), None) or next((x for x in L if not baska(x)), None)   # ikincisi: aynı arşiv başka yoldan açıldı
         if not x:
             return {'son_kapsam': [], 'baska_arsiv': self.KAPSAM_YOK}
-        return {'son_kapsam': x['kapsam'], **({'baska_arsiv': baska(x)} if baska(x) else {})}
+        return {'son_kapsam': x['kapsam'], 'son_zorla': x.get('zorla', 0), **({'baska_arsiv': baska(x)} if baska(x) else {})}
 
-    def _kapsam_yaz(self, mod, kapsam):   # Sürdür için; çıktı klasörü başına son çalıştırma, en yenisi başta
+    def _kapsam_yaz(self, mod, kapsam, zorla=0):   # Sürdür için; çıktı klasörü başına son çalıştırma, en yenisi başta. zorla: yeniden üretimin ilk başladığı an
         f = OUT / f'_toplu_{mod}_kapsam.json'; c = str(self.cikti_kok())
         try:
             L = [x for x in json.loads(f.read_text(encoding='utf-8')) if isinstance(x, dict) and x['cikti'] != c]
         except Exception:  # noqa: BLE001
             L = []
-        rapor_index.yaz_atomik(f, json.dumps([{'cikti': c, 'kapsam': kapsam, **self.arsiv_izi(kapsam)}, *L[:19]], ensure_ascii=False), 5)
+        rapor_index.yaz_atomik(f, json.dumps([{'cikti': c, 'kapsam': kapsam, 'zorla': zorla, **self.arsiv_izi(kapsam)}, *L[:19]], ensure_ascii=False), 5)
 
     def toplu_durum(self):
         modlar = []
@@ -291,20 +291,21 @@ class TopluUretim:
         by = {}
         for x in dz:
             by.setdefault(tr.birim_of(x), []).append(x)
-        out, sha_of, tum = [], None, {}
+        out, sha_of, tum, bl = [], None, {}, list(tr.birimler(self.root, [''], haric=[hedef.parent, hedef]))
         try:
             dokum = {f.name for f in (tr.sis(hedef) / '_kaynak').iterdir()}
         except OSError:
             dokum = set()
-        for b, uy in tr.birimler(self.root, [''], haric=[hedef.parent, hedef]):
+        for b, uy in bl:
             rel = b.relative_to(self.root).as_posix(); es = by.get(rel); ki, n = tr.kaynak_imza(self.root, uy); tum[rel] = n
             if not es:
                 out.append({'birim': rel, 'neden': 'yeni', 'cekim': n, 'yeni': n, 'ne': ['hiç üretilmemiş']}); continue
             im = tr.parca_imza(self.root, uy); ad = sorted({k for x in es for k in tr.ad_degisen(x, im)})
             if es[0].get('ki') == ki and tr.dokum_yolu(hedef, rel).name not in dokum:   # eski raporların çekim listesi: sonraki değişiklikte hangi dosya olduğu bilinsin
                 tr.dokum_yaz(hedef, rel, ki, tr.kaynak_dokum(self.root, uy))
-            oi_ok = es[0].get('oi') in tr.ortak_imzalar(self.root, uy, tr.kabul_anahtarlari(mod))
-            eksik = [x for x in bicim if not all((hedef / e['yol']).with_suffix(x).exists() for e in es)]
+            yarim = any(not e.get('oi') for e in es)   # son üretimde bir dosyası yazılamadı (birinde açıktı)
+            oi_ok = not yarim and es[0].get('oi') in tr.ortak_imzalar(self.root, uy, tr.kabul_anahtarlari(mod))
+            eksik = tr.bicim_eksik(hedef, es, bicim)
             buyuk = '.pdf' in bicim and tr.sinir_asan(es, float(a.get('max_mb', 15))) \
                 and f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}" not in set(a.get('gizli_uyari', []))   # kullanıcı kapattıysa gösterilmez
             if oi_ok and not ad and not eksik and not buyuk and rel not in elle_e and len(es) == es[0].get('bolumler', 1):
@@ -325,14 +326,15 @@ class TopluUretim:
                 ne += [t for k, t in (('esik', 'eşikler değişti'), ('surum', 'program sürümü değişti')) if e_im.get(k) != im[k]]
             elif not oi_ok and not degisti:
                 ne.append('eşikler ya da program sürümü değişti')
+            ne += ['bir dosyası son üretimde yazılamadı (açık olabilir)'] if yarim else []
             ne += ['elle işaretler değişti'] if rel in elle_e else []
             ne += (['PDF/Excel eksik'] if eksik else []) + (['bölümü MB sınırını aşıyor'] if buyuk else [])
             if fark:
                 yeni = len(fark['yeni'])
             out.append({'ne': ne, 'fark': {k: [y[len(rel) + 1:] if y.startswith(rel + '/') else y for y in v[:40]] for k, v in fark.items() if v} if fark else None,
-                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'elle' if rel in elle_e else 'bicim',
+                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'yazilamadi' if yarim and all(e_im.get(k) == im[k] for k in ('esik', 'surum')) else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'elle' if rel in elle_e else 'bicim',
                         'cekim': n, 'yeni': yeni, 'anahtar': f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}"})
-        r = {'birimler': out, 'toplam': len(by), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
+        r = {'birimler': out, 'toplam': len(by), 'eski_ad': tr.eski_adli(self.root, hedef, by, bl), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
         self._eks[mod] = (anahtar, r)
         return r
 
@@ -342,10 +344,10 @@ class TopluUretim:
         kayıtları, eskimiş Dizin.html. Hiçbir şey silinmez: artık dosyalar _eski/, kayıtlar _kapanan/ altına taşınır."""
         import is_yonetimi
         if mod not in self.TOPLU or not self.root.is_dir():
-            return {'yeniden': [], 'suren': [], 'artik': [], 'kayit': [], 'dizin': False}
+            return {'yeniden': [], 'suren': [], 'acik': [], 'artik': [], 'kayit': [], 'dizin': False}
         hedef = self.cikti_kok() / self.TOPLU[mod]
         E = self.toplu_eksik(mod)['birimler']
-        yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim')}
+        yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim', 'yazilamadi')}
         # son bilinen toplu durum yeter (yalnız hata listesi okunur); her seferinde baştan hesap ağda dakikalar sürüyordu (19.12.2026)
         m = next((x for x in (self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else self.toplu_durum())['modlar']
                   if x['mod'] == mod), {})
@@ -360,11 +362,14 @@ class TopluUretim:
         iste = self._iste(mod); suren = [{'birim': b, 'durum': d} for b in sorted(yeniden) if (d := iste(b))]
         for x in suren:
             yeniden.pop(x['birim'])
-        artik = []
+        artik, acik = [], []
         try:
             dz = tr.dizin_oku(hedef)
         except OSError:
             dz = None
+        for b in [b for b, n in sorted(yeniden.items()) if n in ('yazilamadi', 'hata')]:   # dosyası hâlâ açık: yeniden üretmek yine yazamaz; kapanınca toparlanır
+            if F := tr.yazilamayan_dosyalar(hedef, [x for x in dz or [] if tr.birim_of(x) == b]):
+                yeniden.pop(b); acik.append({'birim': b, 'dosya': F})
         if dz is not None:   # dizindeki her klasörde, dizinde adı geçmeyen rapor dosyaları (yarım kalmış / eski bölümler)
             beklenen = {}
             for x in dz:
@@ -385,7 +390,7 @@ class TopluUretim:
         kayit = [j for j in is_yonetimi.listele(self.cikti_kok(), self.TOPLU)['isler'] if j['mod'] == mod and j['bende'] and j['durum'] == 'sahipsiz']
         dizin = (tr.sis(hedef) / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
                                                        or (hedef / 'Dizin.html').stat().st_mtime < (tr.sis(hedef) / '_dizin.json').stat().st_mtime)
-        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'suren': suren, 'artik': artik,
+        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'suren': suren, 'acik': acik, 'artik': artik,
                 'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor') or ((p := self.toplu_p.get(mod)) and p.poll() is None))}   # yeni başlayan iş son bilinen durumda henüz yok
 
     def toparla(self, mod, cihaz='oto', ensemble=False):
@@ -416,6 +421,20 @@ class TopluUretim:
         yavas_kaydet(f"TOPARLA uygulandı {mod}: yeniden={[(x['birim'], x['neden']) for x in P['yeniden']]} artik={P['artik']} "
                      f"kayit={P['kayit']} → {' · '.join(yap) or 'yalnız rapor listesi yenilendi'}"[:2000])   # teşhis
         return {'ok': True, 'yapilan': yap}
+
+    def eski_adliyi_kaldir(self, mod, birim):
+        """Adı değişen klasörün eski adla duran raporu: listeden çıkar, dosyaları _eski klasörüne (kullanıcı onaylayınca)."""
+        if mod not in self.TOPLU or self._mod_calisiyor(mod):
+            return {'hata': 'Üretim sürüyor; bitince yeniden deneyin'}
+        hedef = self.cikti_kok() / self.TOPLU[mod]
+        if birim not in {x['birim'] for x in self._toplu_eksik_hesap(mod).get('eski_ad', [])}:   # arada klasör geri gelmiş olabilir
+            return {'hata': 'Bu klasör artık eski adlı görünmüyor; sayfayı yenileyin'}
+        try:
+            n = tr.eski_adliyi_kaldir(hedef, birim)
+        except OSError as e:
+            return {'hata': str(e)}
+        tr.dizin_tazele(hedef, mod, zorla=True); yavas_kaydet(f'ESKİ AD {mod}: {birim} raporu kenara alındı ({n} dosya)')
+        return {'ok': True, 'dosya': n}
 
     def gunluk_paketi(self):
         """Teşhis için tek metin dosyası: toplu üretim günlükleri, hata veren klasörlerin günlükleri, yavaş istekler.
@@ -594,7 +613,7 @@ class TopluUretim:
         finally:
             self._baslat_kilit.release()
 
-    def _toplu_baslat(self, mod, kapsam, zorla, cihaz, ensemble=False, bicim=None):
+    def _toplu_baslat(self, mod, kapsam, zorla, cihaz, ensemble=False, bicim=None, ilk=0):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
         e = self.paket_eksik()
@@ -615,12 +634,12 @@ class TopluUretim:
         b = bicim or self.bicim_ayar()
         cmd = [PY, '-X', 'utf8', str(ROOT / 'toplu_rapor.py'), *kapsam, '--arsiv', str(self.root), '--cihaz', cihaz_sec(cihaz),
                '--hedef', str(self.cikti_kok())] \
-            + (['--tam'] if mod == 'tam' else []) + ([] if mod != 'tam' else ['--ensemble'] if ensemble else sira_secenegi()) + (['--zorla'] if zorla else []) \
+            + (['--tam'] if mod == 'tam' else []) + ([] if mod != 'tam' else ['--ensemble'] if ensemble else sira_secenegi()) + (['--zorla'] + (['--en-erken', str(ilk)] if ilk else []) if zorla else []) \
             + ([] if b['excel'] else ['--excelsiz']) + ([] if b['pdf'] else ['--pdfsiz']) + ['--max-mb', str(b['max_mb'])] \
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
         if '--excelsiz' in cmd and '--pdfsiz' in cmd:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
-        self._kapsam_yaz(mod, kapsam)
+        self._kapsam_yaz(mod, kapsam, (ilk or time.time()) if zorla else 0)
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_t0[mod] = time.time()   # bu çalıştırmanın başlangıcı: günlükte henüz kendi satırı yokken eskisi gösterilmesin
         y = self.cpu_yuzde()
@@ -704,12 +723,23 @@ class TopluUretim:
                 return {'kopya': False, 'guncel': True, 'birim': len(bl)}
             k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, [], birlesik), 'tam')
             k['birim_hizli'], k['birim_tam'], k['birim_top'] = len(gerek['hizli']), len(gerek['tam']), len(bl)
+            k['uretim'] = [self._rapor_tahmini(gerek[m], hedefler[m], m, b) for m in ('hizli', 'tam')]
         except Exception as e:  # noqa: BLE001
             import traceback; yavas_kaydet('BAŞLATMA kontrolü HATA ' + traceback.format_exc()[-1500:])   # teşhis
             return {'kopya': False, 'uyari': f'{type(e).__name__}: {e}'}
         return {**k, 'kopya': True, 'yetmez': k['bos'] < k['gerekli'], 'sure_dk': round(k['kopyalanacak'] / 10e6 / 60)}
 
-    def kopya_kontrol(self, mod, kapsam, zorla=False, ensemble=False):
+    def _rapor_tahmini(self, gerek, hedef, mod, b):   # onay penceresine: kaç PDF/Excel çıkacak, PDF'ler kaç MB
+        try:
+            dz = tr.dizin_oku(hedef)
+        except Exception:  # noqa: BLE001  dizin okunamadı: genel ortalamayla
+            dz = []
+        try:
+            return {**tr.rapor_tahmini(gerek, self.root, dz, mod, b['max_mb']), 'pdf': b['pdf'], 'excel': b['excel']}
+        except Exception:  # noqa: BLE001  yalnız bilgi: hesaplanamazsa pencere onsuz açılır, başlatma engellenmez
+            return None
+
+    def kopya_kontrol(self, mod, kapsam, zorla=False, ensemble=False, ilk=0):
         """Başlatmadan önce: kopyalanacak yalnız üretilecek klasörler (ortak klasörde güncel olanlar kopyalanmaz)."""
         if not self.yerel_kopya_acik():
             return {'kopya': False}
@@ -720,11 +750,11 @@ class TopluUretim:
             hedef = self.cikti_kok() / self.TOPLU[mod]; b = self.bicim_ayar()
             bl = tr.birimler(self.root, kapsam or [''], haric=[hedef.parent, hedef])
             bic = [x for x, ac in (('.pdf', b['pdf']), ('.xlsx', b['excel'])) if ac]
-            gerek = tr.uretilecekler(self.root, bl, hedef, mod + ('+ens' if mod == 'tam' and ensemble else ''), bic, b['max_mb'], zorla)
+            gerek = tr.uretilecekler(self.root, bl, hedef, mod + ('+ens' if mod == 'tam' and ensemble else ''), bic, b['max_mb'], zorla, ilk)
             if not gerek:
                 return {'kopya': False, 'guncel': True, 'birim': len(bl)}
             k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, kapsam, gerek), mod)
-            k['birim'], k['birim_top'] = len(gerek), len(bl)
+            k['birim'], k['birim_top'], k['uretim'] = len(gerek), len(bl), [self._rapor_tahmini(gerek, hedef, mod, b)]
         except Exception as e:  # noqa: BLE001
             import traceback; yavas_kaydet('BAŞLATMA kontrolü HATA ' + traceback.format_exc()[-1500:])   # teşhis
             return {'kopya': False, 'uyari': f'{type(e).__name__}: {e}'}

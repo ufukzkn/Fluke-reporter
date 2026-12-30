@@ -74,7 +74,7 @@ class Guncellik(Ekran):
 
     def test_yeni_ve_guncel(self):
         r = self.neden(); self.assertEqual({k: (x['neden'], x['cekim'], x['yeni']) for k, x in r.items()}, {A: ('yeni', 3, 3), B: ('yeni', 1, 1)}); self.assertEqual(r[A]['ne'], ['hiç üretilmemiş'])
-        self.assertIsNone(self.tek()); self.s._eks = {}; self.assertEqual({k: v for k, v in self.s._toplu_eksik_hesap('hizli').items() if k != 'birimler'}, {'toplam': 2, 'tum': {A: 3, B: 1}})
+        self.assertIsNone(self.tek()); self.s._eks = {}; self.assertEqual({k: v for k, v in self.s._toplu_eksik_hesap('hizli').items() if k != 'birimler'}, {'toplam': 2, 'eski_ad': [], 'tum': {A: 3, B: 1}})
 
     def test_degisti(self):
         self.dizin(self.kayit(A), self.kayit(B)); ortak.is2_yap(self.a / B / 'Ü3-91001/IR_99.IS2', ek='y'); r = self.neden(); self.assertEqual(list(r), [B])
@@ -116,7 +116,7 @@ class Guncellik(Ekran):
         self.yama(tr.time, 'sleep', lambda s: None); f = tr.sis(self.h) / '_dizin.json'; yaz(f, '[{'); r = self.s.toplu_eksik('hizli')
         self.assertFalse(r['hesaplaniyor']); self.assertIn('Rapor listesi okunamadı (dosya bozuk)', r['hata'])
         m = self.s.toplu_durum()['modlar'][0]; self.assertNotIn('rapor', m); self.assertIn('dosya bozuk', m['dizin_hata'])
-        self.dizin(self.kayit(A), self.kayit(B)); self.assertEqual(self.s.toplu_eksik('hizli'), {'birimler': [], 'toplam': 2, 'tum': {A: 3, B: 1}, 'hesaplaniyor': False})
+        self.dizin(self.kayit(A), self.kayit(B)); self.assertEqual(self.s.toplu_eksik('hizli'), {'birimler': [], 'toplam': 2, 'eski_ad': [], 'tum': {A: 3, B: 1}, 'hesaplaniyor': False})
         e = OSError(22, 'ağ'); e.winerror = 59; self.assertEqual([tr.hata_kodu(x) for x in (e, OSError(5, 'x'), ValueError('x'))], ['Windows hata kodu 59', 'hata kodu 5', 'dosya bozuk'])
 
     def test_okunamayan_dizin(self):   # bütün klasörler "hiç üretilmemiş" görünmesin
@@ -183,6 +183,25 @@ class Toplu(Ekran):
         self.assertEqual({x['birim']: x['durum'] for x in s.toparla_plan('hizli')['suren']}, {A: 'calisiyor'})   # sırası gelmedi
         self.dizin(self.kayit(A), self.kayit(B)); (self.h / A / 'r.pdf').unlink(); p = s.toparla_plan('hizli'); self.assertEqual((p['suren'], [x['birim'] for x in p['yeniden']], p['calisiyor']), ([], [A], True))
         s.toparla('hizli'); self.assertEqual([k['kapsam'] for k in s.kuyruk], [[A]]); self.assertEqual(len(self.p), 1)
+
+    def test_acik_dosya_kapaninca_toparlanir(self):   # açıkken yeniden üretmek yine yazamaz; kapanınca Toparla'ya girer
+        from unittest import mock as m
+        self.dizin(self.kayit(A, oi=''), self.kayit(B))
+        with m.patch.object(tr, 'yazilamayan_dosyalar', lambda h, es: ['r.pdf']):
+            p = self.s.toparla_plan('hizli'); self.assertEqual((p['yeniden'], p['acik']), ([], [{'birim': A, 'dosya': ['r.pdf']}]))
+        p = self.s.toparla_plan('hizli'); self.assertEqual((p['yeniden'], p['acik']), ([{'birim': A, 'neden': 'yazilamadi'}], []))
+        f = self.h / A / 'r.pdf'; z = f.stat().st_mtime_ns; self.assertEqual(tr.yazilamayan_dosyalar(self.h, tr.dizin_oku(self.h)), []); self.assertEqual(f.stat().st_mtime_ns, z)
+        with f.open('rb'):   # gerçekten açık dosya
+            self.assertIn('r.pdf', tr.yazilamayan_dosyalar(self.h, [{'yol': f'{A}/r.pdf'}]))
+
+    def test_adi_degisen_klasor(self):   # eski adla duran rapor söylenir, onaylanınca silinmeden kenara alınır
+        self.dizin(self.kayit(A), self.kayit(B)); y = A.rsplit('/', 1)[0] + '/YENI AD'; (self.a / A).rename(self.a / y); ri.klasor_listesi.__globals__.get('_KLASOR', {}).clear() if '_KLASOR' in ri.klasor_listesi.__globals__ else None
+        self.s._eks = {}; r = self.s._toplu_eksik_hesap('hizli'); self.assertEqual(r['eski_ad'], [{'birim': A, 'yeni': y, 'rapor': 1}])
+        self.assertIn('hata', self.s.eski_adliyi_kaldir('hizli', B)); r = self.s.eski_adliyi_kaldir('hizli', A); self.assertEqual(r, {'ok': True, 'dosya': 1}); self.assertEqual([tr.birim_of(x) for x in tr.dizin_oku(self.h)], [B])
+        self.assertFalse((self.h / A / 'r.pdf').exists()); self.assertEqual(len(list((self.h / '_eski').rglob('r.pdf'))), 1); self.s._eks = {}; self.assertEqual(self.s._toplu_eksik_hesap('hizli')['eski_ad'], [])
+
+    def test_baska_arsivin_raporu_eski_ad_sayilmaz(self):
+        k = self.kayit(B); self.dizin(self.kayit(A), {**k, 'yol': 'X/Y/r.pdf', 'birim': 'X/Y'}); tr.dokum_yaz(self.h, 'X/Y', 'ki', {'X/Y/P/IR_1.IS2': [5, 5]}); self.assertEqual(self.s._toplu_eksik_hesap('hizli')['eski_ad'], [])
 
     def test_toparla_oteki_arsivin_raporunu_tasimaz(self):   # ortak rapor klasörü iki arşivle
         self.dizin(self.kayit(A), self.kayit(B)); eskit(yaz(self.h / A / 'oteki - Part 1.pdf'), yaz(self.h / A / 'artik - Part 1.pdf')); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki - Part 1'})
@@ -252,6 +271,12 @@ class Isler(Ekran):
 
     def test_ag_arsivi_taninir(self):   # ağdaki arşivde önce yerel kopya; yerelde kopya yok
         self.assertFalse(self.s.yerel_kopya_acik()); self.yama(self.s, 'root', pathlib.Path(r'\\sunucu\pay\arsiv')); self.assertTrue(self.s.yerel_kopya_acik()); self.assertTrue(ri._ag_yolu(r'\\sunucu\pay')); self.assertFalse(ri._ag_yolu(self.t))
+
+    def test_onayda_rapor_tahmini(self):
+        self.yama(arayuz.State, 'yerel_kopya_acik', lambda s: True); k, i = self.s.kopya_kontrol('hizli', [], True), self.s.kopya_kontrol_ikisi(True)
+        self.assertEqual(([x['dosya'] for x in k['uretim']], len(i['uretim'])), ([k['birim']], 2)); self.assertTrue(k['uretim'][0]['pdf'])
+        yaz(tr.sis(self.h) / '_dizin.json', '{bozuk'); self.assertEqual(self.s.kopya_kontrol('hizli', [], True)['uretim'][0]['dosya'], k['birim'])   # dizin okunamıyor: tahmin yine çıkar
+        self.yama(tr, 'rapor_tahmini', mock.Mock(side_effect=OSError('ağ'))); k = self.s.kopya_kontrol('hizli', [], True); self.assertEqual((k['kopya'], k['uretim']), (True, [None]))   # tahmin çıkmazsa başlatma engellenmez
 
     def test_kalan_sure(self):
         j = self.bas(); self.log(j, 'TOPLAM 10', '1/10 IR_1 Acil hiza=kabul kaynak=yeni'); h = self.s.hiz[j['id']]; h[0] = (h[0][0] - 60, 1)

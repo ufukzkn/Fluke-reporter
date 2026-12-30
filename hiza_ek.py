@@ -587,13 +587,17 @@ def _kenar_uyumu(T2, P2):
     return float((m1c * m2c * cos2).sum() / np.sqrt((m1c ** 2).sum() * (m2c ** 2).sum() + 1e-9))
 
 
-def dikey_ve_donme(vis_b, T, A):
-    """Isı ve fotoğraf kenarlarını doğrudan karşılaştırır: dikey kayma (768 IR pikseli) ve kadraj dönmesi taraması."""
+def _kenar_olcusu(vis_b, T):
+    """Fotoğrafın (1280×960, gri) ve ısının (384×288, kenarları) doğrudan karşılaştırmaya hazır hâli."""
     v = cv.cvtColor(np.asarray(Image.open(io.BytesIO(vis_b)).convert('RGB').resize((1280, 960))), cv.COLOR_RGB2GRAY)
     v = cv.createCLAHE(3, (8, 8)).apply(v)
     T = np.asarray(T, np.float32); lo, hi = np.percentile(T, [1, 99])
-    T = cv.resize(np.clip((T - lo) / max(hi - lo, 1.5), 0, 1) * 255, (384, 288))
-    ax, bx, ay, by = A
+    return v, _kenar(cv.resize(np.clip((T - lo) / max(hi - lo, 1.5), 0, 1) * 255, (384, 288)), 2.0)
+
+
+def dikey_ve_donme(vis_b, T, A):
+    """Isı ve fotoğraf kenarlarını doğrudan karşılaştırır: dikey kayma (768 IR pikseli) ve kadraj dönmesi taraması."""
+    v, G = _kenar_olcusu(vis_b, T); ax, bx, ay, by = A
 
     def foto(dy, rot):
         M = np.float32([[ax, 0, bx], [0, ay, by + dy]]) * .5
@@ -601,7 +605,6 @@ def dikey_ve_donme(vis_b, T, A):
             R = np.vstack([cv.getRotationMatrix2D((192, 144), rot, 1), [0, 0, 1]])
             M = (R @ np.vstack([M, [0, 0, 1]]))[:2].astype(np.float32)
         return cv.warpAffine(v, M, (384, 288), borderMode=cv.BORDER_REPLICATE)
-    G = _kenar(T, 2.0)
     skor = lambda dy, rot=0: _kenar_uyumu(G, _kenar(foto(dy, rot), 2.0))
     dys = list(range(-72, 73, 6)); S = [skor(y) for y in dys]; y0 = dys[int(np.argmax(S))]
     s1, y1 = max((skor(y), y) for y in range(y0 - 5, y0 + 6, 2))
@@ -781,15 +784,36 @@ def kopru_affine(A, B, alan=.5):
     return tuple(float(q) for q in (a[0], a[1], b[0], b[1])) if np.percentile(e, 90) <= KOPRU_HATA else None
 
 
-def kopru_denetimi(al, es, thumb_b, T, vl):
+KAYMA_FARK, KAYMA_KAZANC = 28, .003   # bütün arşivde ölçüldü (30.12.2026): ikisi birden tutunca 24 çekim, bakılanların hepsinde yeni yer daha iyi
+
+
+def _kaymissa_duzelt(al, yeni, n, vis_b, T):
+    """Isıya oturmuş fotoğraf kamera ekranının gösterdiği yerden belirgin uzaksa ve fotoğrafın kenarları ısınınkilere orada daha iyi
+    uyuyorsa oraya taşınır. İki kanıttan biri eksikse al aynen döner."""
+    if not yeni:
+        return al
+    (a, b, c, d), (e, f, g, h) = al['affine'], yeni
+    if max(np.hypot(a * x + b - e * x - f, c * y + d - g * y - h) for x in (320, 960) for y in (240, 720)) <= KAYMA_FARK:
+        return al
+    foto, G = _kenar_olcusu(vis_b, T)
+    uyum = lambda A: _kenar_uyumu(G, _kenar(cv.warpAffine(foto, np.float32([[A[0], 0, A[1]], [0, A[2], A[3]]]) * .5, (384, 288)), 2.))  # noqa: E731
+    if uyum(yeni) - uyum(al['affine']) < KAYMA_KAZANC:
+        return al
+    return {**al, 'affine': tuple(float(q) for q in yeni), 'kopru': True, 'yaklasik': False, 'reason': f'kaymış yer kamera ekranı üzerinden düzeltildi ({n} ortak nokta)'}
+
+
+def kopru_denetimi(al, es, vis_b, thumb_b, T, vl):
     """Son kademe ve hakem. Oturmuş fotoğrafın yeri kameranın yazdığı yerle açıkça çelişiyorsa yeri düzeltir, düzeltilemiyorsa kabulü geri alır;
     oturmamış fotoğrafı güçlü eşleşmeyle oturtur. Öteki her durumda al aynen döner."""
     if not es or not vl or 16 not in vl:
         return al
     A, n = es; kabul = al['status'] == 'kabul'
-    if kabul and kopru_sapmasi(A, al['affine'], vl) < KOPRU_SAPMA or not kabul and n < KOPRU_YENI:
+    yakin = kabul and kopru_sapmasi(A, al['affine'], vl) < KOPRU_SAPMA
+    if not kabul and n < KOPRU_YENI:
         return al
     B = ekran_konumu(np.asarray(Image.open(io.BytesIO(thumb_b)).convert('RGB').resize((640, 480))), T, vl)
+    if yakin:
+        return _kaymissa_duzelt(al, kopru_affine(A, B) if B else None, n, vis_b, T)
     yeni = kopru_affine(A, B, .5 if kabul else .8) if B else None   # oturmamışta fotoğraf kareyi az kaplıyorsa kamera ekranı daha çok cihaz görür
     if yeni and kopru_sapmasi(A, yeni, vl) < KOPRU_SAPMA:
         return {'status': 'kabul', 'affine': yeni, 'fit': al.get('fit'), 'ref': None, 'kopru': True, 'reason': f'fotoğraf kamera ekranı üzerinden oturtuldu ({n} ortak nokta)'}

@@ -14,6 +14,7 @@ Kritiklik analizde değil rapor anında hesaplanır; eşik tablosu değişince I
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import pathlib
@@ -74,10 +75,10 @@ def model_anahtari(hizli=False, ensemble=False, sira=True, eski=False):
 # ANALIZ_SURUM: çekim analizini (hizalama, tespit, sıcak nokta) değiştiren her değişiklikte artırılır → önbellek yeniden.
 # RAPOR_SURUM: rapordaki içeriği ya da görünümü (PDF/Excel/HTML düzeni, sınıflama, bulgu metinleri) değiştiren her
 # değişiklikte artırılır → raporlar yeniden üretilir. Yalnız arayüz / hız / toplu üretim değişikliklerinde artırılmaz.
-ONCEKI_ANALIZLER = ('a15-2026-12-29', 'a14-2026-12-29', 'a13-2026-12-29')   # bu sürümde aynı çıkacak sonuçları (Index._ayni) yeniden hesaplanmadan taşınır
+ONCEKI_ANALIZLER = ('a16-2026-12-29', 'a15-2026-12-29', 'a14-2026-12-29', 'a13-2026-12-29')   # bu sürümde aynı çıkacak sonuçları (Index._ayni) yeniden hesaplanmadan taşınır
 TAM_TASINIR = True   # tam taramanın değişmeyen çekimleri de taşınır mı (Index.tasi)
-ANALIZ_SURUM = 'a16-2026-12-29'   # a16: bara ve priz de; a15: kamera ekranında güveni düşük sürücü kutusu alınmaz; a14: sıcak nokta listesi 30'da kesilmez; a13: oturmayan fotoğraf dik çevrilip onda da cihaz aranır, aranan alanın kenarına oturan fotoğrafın yeri denetlenir; a12: kaymış fotoğraf kamera ekranı üzerinden düzeltilir ya da yeri geri alınır, sıra kutusu cihazlar arasındaki boş yere bölünür; a11: fotoğraf oturmayınca kamera ekranındaki yer dosyadaki bilgiyle de bulunur; a10: kameranın bilinen bozuk pikseli onarılır (1.14.0'da kaldırıldı: yalnız birkaç İzle satırı etkileniyor, sürüm bilerek artırılmadı; eskiler yeni modelle yenilenir); a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
-RAPOR_SURUM = 'r26-2026-12-29'   # r26: elemana bağlanamayan sıcak nokta (S1 …) fotoğrafta da halkalı; hiç eşleşmeyen çekimde kamera ekranı değil fotoğraf gösterilir; r25: "elemanlar eşleştirilemedi" yazısı; r24: sıra satırı kısaldı, kamera ekranının nedeni yazılır; r23: ısıya oturmayan fotoğrafın yerine kamera ekranı gösterilir; r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
+ANALIZ_SURUM = 'a17-2026-12-30'   # a17: ısıya oturmuş ama kaymış fotoğraf kamera ekranı üzerinden düzeltilir; a16: bara ve priz de; a15: kamera ekranında güveni düşük sürücü kutusu alınmaz; a14: sıcak nokta listesi 30'da kesilmez; a13: oturmayan fotoğraf dik çevrilip onda da cihaz aranır, aranan alanın kenarına oturan fotoğrafın yeri denetlenir; a12: kaymış fotoğraf kamera ekranı üzerinden düzeltilir ya da yeri geri alınır, sıra kutusu cihazlar arasındaki boş yere bölünür; a11: fotoğraf oturmayınca kamera ekranındaki yer dosyadaki bilgiyle de bulunur; a10: kameranın bilinen bozuk pikseli onarılır (1.14.0'da kaldırıldı: yalnız birkaç İzle satırı etkileniyor, sürüm bilerek artırılmadı; eskiler yeni modelle yenilenir); a9: yeni ana model (her cihaz tek tek), sıra modeli, kamera ekranı modeli; a8: üçüncü deneme (hiza_ek: epipolar/karanlık/bulanık/düz termal); a7: ikinci denemede iç bölge kapısı (M4_CORE); a6: hizalamada tanıklı ikinci deneme + bozuk sensör satırı onarımı; a3: tepe ↔ eleman sıcak bölge; a4: sahipsiz tepe sıra kutusuna; a5: hizalama varyant D (yeniden analiz gerekir)
+RAPOR_SURUM = 'r28-2026-12-30'   # r28: çekimin bütün notları yazılır, sayfadan taşan satır kesilmez; r27: sıcak nokta içinde durduğu cihaza yazılır; sırada elle seviye verilen nokta öteki sıcak noktayı gizlemez; önemli notlar PDF'te kesilmez; r26: elemana bağlanamayan sıcak nokta (S1 …) fotoğrafta da halkalı; hiç eşleşmeyen çekimde kamera ekranı değil fotoğraf gösterilir; r25: "elemanlar eşleştirilemedi" yazısı; r24: sıra satırı kısaldı, kamera ekranının nedeni yazılır; r23: ısıya oturmayan fotoğrafın yerine kamera ekranı gösterilir; r21: cihazdan sıcak kablonun derecesi Tmax'ın altında da yazar; r20: o satırda "(elle işaretlendi)"; r19: elle pano dışı işaretlenen yerler tek kısa satırda; r18: konumu kesin olmayan çekimin bulgularında uyarı, zayıf kanıtlı hizalamada 'Hizalama şüpheli' notu; r17: yan yana ısınan aynı tür cihazlar PDF'te tek satır, sırada yaklaşık cihaz sayısı; r16: aynı yöndeki kablo notları tek notta; r15: elemanın kendi ağır sonucu kutusundaki daha serin nokta yüzünden düşmez (ısı komşudan taşıyorsa komşunun satırı yeter); r14: bağlantı ucunun derecesi önce, gövdeninki parantezde; r13: kondansatörün üst bağlantı ucundaki sıcak nokta kondansatöre sayılır; r12: yazılmayan not satırına yer ayrılmaz, İzle'ye daha çok yer kalır; r11: PDF'te İzle bulguları sayfayı uzatmaz, kalan yere yazılır; r10: Acil ve Öncelikli sıcak noktaların hepsi, toplam sınır 8 yerine 24; r9: pano dışı şüphesi yalnız not, seviye hiç inmez; elle eklenen elemanlar; r8: pano dışı olabilecek noktalar ayrı başlıkta; r7: şüpheli çekim/pano 'Doğrulanamadı', hızlı taramada kenar notu; r6: düşük sıcaklıkta göreli fark en çok İzle, alt kenar pano dışı, doğrulanmamış sıcaklıkta Acil yok; r5: görünür fotoğraf bulanıksa not (fluke_rapor.foto_notu); r4: ADP'de trafo öneki alan sayılmaz (adlarda "2 alan" yok); r3: bölüm adı 'Part N', ilk sayfa özeti açıklayıcı; r2: PDF'te bütün bulgular (kesme yok), sayfalar bulgu sayısına göre
 SURUM_IMZASI = f'{ANALIZ_SURUM}|{RAPOR_SURUM}'.encode()
 CACHE = OUT / 'onbellek'
 DB = OUT / 'index.sqlite'
@@ -219,12 +220,20 @@ def esik_degerleri(E):
 
 
 def esik_baytlari():
-    """Rapor imzasına giren eşik baytları. Kullanıcı dosyası yoksa eskisiyle aynı (mevcut raporlar güncel kalır)."""
-    b = ESIK_VARSAYILAN.read_bytes()
-    try:
-        return b + ESIK_KULLANICI.read_bytes()
-    except OSError:
+    """Rapor imzasına giren eşikler. Kullanıcı dosyası yoksa eskisiyle aynı (mevcut raporlar güncel kalır). Dosyanın yazılışı değil değerler
+    girer: satır sonu ya da eksik satır yüzünden aynı eşikli iki bilgisayar birbirinin raporunu eski saymasın (30.12.2026)."""
+    b = ESIK_VARSAYILAN.read_bytes().replace(b'\r\n', b'\n')
+    if not ESIK_KULLANICI.exists():
         return b
+    if not esik_saglam():
+        return b + ESIK_KULLANICI.read_bytes()
+    E = esik_degerleri(esik_yukle())
+    return b if E == esik_degerleri(json.loads(b)) else b + esik_ozeti(E).encode()
+
+
+def esik_ozeti(E=None):
+    """Eşik değerlerinin kısa imzası (verilmezse şu an geçerli olanlar)."""
+    return hashlib.sha1(json.dumps(esik_degerleri(E or esik_yukle()), sort_keys=True).encode()).hexdigest()[:16]
 
 
 def kaynak_ozetle(h, yollar, kok=None):
@@ -895,8 +904,10 @@ class Index:
 
     @staticmethod
     def _ayni(an):
-        """Önceki sürümün analizi bu sürümde de aynı mı çıkar? Değişebilenler: nokta listesi 30'da kesilmiş çekim (a13) ve
+        """Önceki sürümün analizi bu sürümde de aynı mı çıkar? Değişebilenler: fotoğrafı ısıya oturmuş çekim (a16 ve öncesi; yeri kaymış olabilir), nokta listesi 30'da kesilmiş çekim (a13) ve
         kamera ekranında güveni düşük sürücü ya da bara bulunan çekim (a15 ve öncesi)."""
+        if an.get('surum') != ANALIZ_SURUM and an.get('align') == 'kabul' and not an.get('ekran_konum') and 'kamera ekranı üzerinden' not in (an.get('align_reason') or ''):
+            return False
         if str(an.get('surum')).startswith('a13-') and len(an.get('peaks') or []) >= 30:
             return False
         return an.get('surum') == ANALIZ_SURUM or not (an.get('ekran_konum') and any(d['score'] < EKRAN_SINIR.get(d['cls'], 0) for d in an['dets']))

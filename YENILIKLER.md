@@ -3,6 +3,22 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.24.0 — 30.12.2026
+
+- Isıya oturmuş ama kaymış fotoğraflar artık kamera ekranına bakılarak doğru yere alınıyor (arşivde 23 çekim); kutular ve sıcak noktalar doğru cihaza denk geliyor.
+- PDF'te çekimin bütün notları yazılıyor ve sayfanın altına sığmayan satır artık kesilmiyor.
+- Sıcak nokta artık üstünde durduğu cihaza yazılıyor; bazı satırlarda yandaki cihaza yazılıyordu.
+- Açık kaldığı için yazılamayan PDF ya da Excel kartta adıyla görünüyor; dosyayı kapatınca program raporu kendiliğinden yeniliyor.
+- Klasörünün adı değişen raporlar için uyarı var. "Eski raporu kenara al" ile eski adlı rapor sayılardan çıkıyor, dosyası silinmiyor.
+- Aynı çekimin "(2)" adlı kopyası ikinci kez analiz edilmiyor; tam tarama kısalıyor.
+- Arşiv raporunun onay penceresinde tahmini PDF sayısı ve toplam boyut yazıyor.
+- Yarım kalan toplu üretime devam edince biten birimler baştan üretilmiyor.
+- "Panoya göre grupla" açıkken "Sonuçlardan rapor" bütün çekimleri alıyor.
+- Eşikler iki pencerede birden değiştirilirse biri öbürünü sessizce silmiyor; elle verilen seviye öteki sıcak noktayı gizlemiyor.
+- Panolara yerleştirme yarıda kesilirse taşınanlar geri alınabiliyor; aynı adlı klasörler karışmıyor.
+- Kamera ekranında çizilen kutu fotoğrafta doğru yere düşüyor.
+- İlk tam taramada fotoğrafı ısıya oturmuş çekimler bir kez yeniden analiz edilir; sonraki üretimler yine hızlıdır.
+
 ## 1.22.5 — 30.12.2026
 - Arşiv raporunda kopyalama bitip rapor üretimi başladığı hâlde ekran bazen iş bitene kadar "Kopyalanıyor" adımında kalıyordu; artık hemen rapor üretimine geçer, biten klasör sayısı ve kalan süre görünür.
 

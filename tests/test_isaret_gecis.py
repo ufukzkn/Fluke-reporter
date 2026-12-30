@@ -116,6 +116,8 @@ class KutununGoruntusu(unittest.TestCase):
     def test_ekran_kutusu(self):
         m = 'ekran kutusu [250, 165, 305, 225]'; d = self.ekle(m, True); self.assertEqual((d['tmax'], d['xyxy']), (90.0, [250, 165, 305, 225]))
         e = self.ekle(m, False); self.assertEqual((e['tmax'], e['ir']), (90.0, d['ir'])); self.assertGreater(e['xyxy'][0], 305)   # analiz fotoğrafa döndü: aynı yer, fotoğraf pikseliyle
+        with mock.patch.object(fr, 'vl_bilgisi', lambda p: {16: 200}):   # fotoğraf katmanının ekrandaki dikey kayması çekimin kaydından
+            k = self.ekle(m, False); self.assertAlmostEqual(k['ir'][1] - e['ir'][1], 1.2 * (hiza_ek.EKRAN_Y[0] + 200 * hiza_ek.EKRAN_Y[1]), delta=1)
         self.assertEqual(self.ekle('kutu [450, 350, 520, 420]', False)['tmax'], 90.0)
 
 

@@ -10,6 +10,7 @@ import re
 import shutil
 import sys
 import unittest
+from unittest import mock
 import zipfile
 
 from openpyxl import load_workbook
@@ -200,7 +201,11 @@ class Hizli(Uretim):
         ri.DB.write_bytes(bozuk); i = ri.Index(); self.assertEqual([tuple(r.values())[:2] + tuple(r.values())[3:] for r in i.q('SELECT * FROM rapor')], once); self.assertEqual(len(i.q('SELECT * FROM rapor_oge')), 3); i.db.close(); self.assertIn('Rapor güncel', self.uret()); self.assertEqual(self.uret('--zorla').count('kaynak='), 3); self.assertEqual([f.read_bytes() for f in ri.DB.parent.glob('index.sqlite.bozuk-*')], [bozuk])
 
     def test_ayni_dosyanin_kopyasi_bir_kez(self):
-        shutil.copy2(self.a / P1 / 'IR_90001.IS2', self.a / P1 / 'IR_90001 (2).IS2'); self.uret(); self.assertEqual(len(self.j()['shots']), 3); self.assertEqual(len(self.j()['kaynaklar']), 4)
+        shutil.copy2(self.a / P1 / 'IR_90001.IS2', self.a / P1 / 'IR_90001 (2).IS2')
+        with mock.patch.object(fr, 'analyze', side_effect=fr.analyze) as an:
+            self.uret()
+        self.assertEqual(an.call_count, 3)   # kopya yeniden analiz edilmez
+        self.assertEqual(len(self.j()['shots']), 3); self.assertEqual(len(self.j()['kaynaklar']), 4)
 
     def test_duraklat_ve_devam(self):
         self.r.mkdir(); (self.r / '_duraklat').write_text(''); s = io.StringIO()
@@ -283,9 +288,16 @@ class Yenile(Uretim):
 
     def test_secimler_korunur(self):
         self.mb = 1; self.uret('--kapsam', 'K', '--ad', 'Benim', '--ad-ek= (1)', '--excelsiz', '--max-mb', '1.5'); once = self.j()['meta']; self.esik(_genel=[60, 96, 99]); self.yenile(); m = self.j()['meta']
-        self.assertEqual({k: m[k] for k in once if k not in ('imza', 'uretim')}, {k: once[k] for k in once if k not in ('imza', 'uretim')}); self.assertNotEqual(m['imza'], once['imza'])
+        D = ('imza', 'uretim', 'esik'); self.assertEqual({k: m[k] for k in once if k not in D}, {k: once[k] for k in once if k not in D}); self.assertNotEqual(m['esik'], once['esik']); self.assertNotEqual(m['imza'], once['imza'])
         self.assertEqual(self.bulgular()[0][1], [('İzle', 95.0)]); self.assertEqual((len(list(self.r.glob('*.xlsx'))), len(list(self.r.glob('* - Part *.pdf')))), (0, 2))
         self.assertTrue(ri.guncel_mi(self.r, m['kaynak_yollar'], 'hizli', excel=False, kok=self.a))
+
+    def test_uretim_surerken_degisen_esik(self):   # Özet/Bulgular eski eşiğin satırlarında kalmasın: yeniden sayılması istenir
+        f = self.out / '_olcum_imza.txt'; f.write_text('x'); self.uret(); self.assertTrue(f.exists()); asil = fr.draw
+
+        def ciz(*a):
+            E = fr.ESIK; self.esik(_genel=[60, 96, 99]); fr.ESIK = E; return asil(*a)
+        self.yama(fr, 'draw', ciz); self.uret('--zorla'); self.assertFalse(f.exists()); self.assertNotEqual(self.j()['meta']['esik'], ri.esik_ozeti())
 
     def test_yalniz_excel_kalir(self):
         self.uret('--pdfsiz', '--limit', '1'); self.esik(_genel=[60, 96, 99]); self.yenile(); self.assertEqual((len(self.j()['shots']), len(list(self.r.glob('*.pdf'))), len(list(self.r.glob('*.xlsx')))), (1, 0, 1))

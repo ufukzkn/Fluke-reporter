@@ -13,6 +13,7 @@ import threading
 import time
 import unicodedata
 import zipfile
+import zlib
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from urllib.parse import unquote_plus
@@ -26,7 +27,7 @@ BOLGE = {1: 'HAMMADDE SAHASI', 2: 'DEĞİRMENLER BÖLGESİ', 3: 'HAVUZLAR BÖLGE
          10: 'PAKETLEME BÖLGESİ', 11: 'SHRİNK MAKİNESİ BÖLGESİ', 12: 'TAŞLAMA BÖLGESİ', 13: 'TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ',
          14: 'SIR HAZIRLAMA BÖLGESİ', 15: 'ARITMA BÖLGESİ', 16: 'TRAFO ODALARI VE DAĞITIM PANOLARI', 17: 'BİNALAR BÖLGESİ', 18: 'TOZEMME PANOLARI'}
 KOD = re.compile(r'(?<![A-Z0-9])(?:(?:OCT|FRIT|GES|U[1-4])[\s+_.-]*(?:TR[\s+_-]*\d{1,2}[\s+_-]*)?ADP[\s+_-]*\d{1,2}'
-                 r'|(?:OCT|U[1-4])[\s+_-]*\d{1,2}[\s+_-]*\d{3,4})(?!\d)')
+                 r'|(?:OCT|U[1-4])[\s+_-]*(?!20[23]\d(?!\d))\d{1,2}[\s+_-]*\d{3,4})(?!\d)')
 
 
 AG_BEKLE = 120   # sn: kopyalama sırasında ağ koparsa bu kadar beklenir
@@ -129,7 +130,7 @@ def qr_oku(p, deneme=3):
             m = json.loads(z.read('metadata.json'))
         a = m.get('assetInfo') if isinstance(m, dict) else None
         return (str(a.get('assetID') or '').strip() if isinstance(a, dict) else ''), None
-    except zipfile.BadZipFile:
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError):
         return '', 'Dosya bozuk ya da yarım kopyalanmış'
     except (OSError, ValueError, KeyError) as e:
         if isinstance(e, OSError) and not isinstance(e, PermissionError) and deneme > 1:
@@ -224,7 +225,7 @@ def planla(kaynaklar, hedef, L, arsiv=None, alt=True, elle=None, ilerleme=None, 
             okunan.append(r); okunmus[str(dosyalar[i][0])] = r
             if ilerleme and (i % 20 == 0 or i + 1 == len(dosyalar)):
                 ilerleme(i + 1, len(dosyalar))
-    D = Duzen(L, hedef, arsiv); oge = []
+    D = Duzen(L, hedef, arsiv); oge = []; kaynak_yeri = {}
     for (p, kok), (qr, bozuk) in zip(dosyalar, okunan):
         rel = p.parent.relative_to(kok).parts
         kl = list(reversed(rel)) + [kok.name]
@@ -243,6 +244,9 @@ def planla(kaynaklar, hedef, L, arsiv=None, alt=True, elle=None, ilerleme=None, 
             boyut = zaman = 0
         if not t_:   # kaynaktaki klasörü korunur: aynı panonun fotoğrafları bir arada kalsın
             yer = '/'.join([KARAR] + [_guvenli(unquote_plus(x)) for x in (kok.name,) + rel[-2:]])
+            ad, n = yer, 1
+            while kaynak_yeri.setdefault(yer, p.parent) != p.parent:   # adları aynı iki ayrı klasör (iki kart, iki bölge) birleşmesin
+                n += 1; yer = f'{ad} ({n})'
         oge.append({'yol': str(p), 'ad': p.name, 'boyut': boyut, 'zaman': zaman, 'qr': ' '.join(unquote_plus(qr).split())[:120], 'klasor': str(p.parent), 'kod': t_, 'kaynak': kay,
                     'neden': neden, 'yer': yer, 'durum': 'kopya', 'bozuk': bool(bozuk), 'oneri': [] if t_ or bozuk else oneriler(L, qr, kl)})
     _cakisma(oge, hedef, dur)
@@ -343,7 +347,7 @@ def uygula(plan, hedef, liste_kok=None, ilerleme=None, dur=None):
     bak = [o for o in plan['oge'] if not o['kod'] and o['durum'] in ('tamam', 'var')]
     if bak:
         s = ['Bu klasördeki çekimlerin hangi panoya ait olduğuna karar verilemedi. Lütfen tek tek bakın.', '']
-        s += [f"{o['yer'][len(KARAR) + 1:]}/{o.get('hedef_ad', o['ad'])}  |  {o['neden']}" + (f"  |  QR: {o['qr']}" if o['qr'] else '') for o in bak]
+        s += [f"{o['yer'][len(KARAR) + 1:]}/{o.get('hedef_ad', o['ad'])}  |  {o['neden']}" + (f"  |  QR: {o['qr']}" if o['qr'] else '') + f"  |  Geldiği yer: {o['klasor']}" for o in bak]
         f = hedef / KARAR / 'NEDEN.txt'
         try:   # önceki klasörlemelerin satırları kalsın
             s += [x for x in f.read_text(encoding='utf-8-sig', errors='replace').splitlines()[2:] if x and x not in s]
@@ -384,14 +388,15 @@ def yerlestir(ogeler, kod, L, arsiv=None):
     if not t:
         raise ValueError(f'Bu kod pano listelerinde yok: {yok or kod}')
     r = {'tasinan': [], 'ayni': [], 'yer': '', 'kod': kod_yaz(t), 'hata': []}
-    for kok in dict.fromkeys(o['kok'] for o in ogeler):
-        yer = Duzen(L, kok, arsiv).yer(t)
-        if not yer:
-            raise ValueError(f'{kod_yaz(t)} kodundan bölge net çıkmıyor; dosyayı elle taşıyın.')
-        r['yer'] = yer; d = Path(kok) / yer; os.makedirs(tr.uzun(d), exist_ok=True)
+    yerler = {kok: Duzen(L, kok, arsiv).yer(t) for kok in dict.fromkeys(o['kok'] for o in ogeler)}
+    if not all(yerler.values()):
+        raise ValueError(f'{kod_yaz(t)} kodundan bölge net çıkmıyor; dosyayı elle taşıyın.')
+    for kok, yer in yerler.items():   # bundan sonra hata yükselmez: taşınanların listesi geri almak için hep döner
+        r['yer'] = yer; d = Path(kok) / yer
         for o in (o for o in ogeler if o['kok'] == kok):
-            p = Path(o['yol']); var = {x.name.casefold(): x for x in d.iterdir() if x.is_file() and x.suffix != '.yaziliyor'}
+            p = Path(o['yol'])
             try:
+                os.makedirs(tr.uzun(d), exist_ok=True); var = {x.name.casefold(): x for x in d.iterdir() if x.is_file() and x.suffix != '.yaziliyor'}
                 b = p.stat().st_size
                 if any(x.stat().st_size == b and _ozet(x) == _ozet(p) for x in var.values()):
                     r['ayni'].append(p.name); continue

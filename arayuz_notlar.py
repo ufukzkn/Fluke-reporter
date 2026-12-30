@@ -35,7 +35,7 @@ def _kaydir(z, fark, onceki=''):
 # kalır (paylasildi=0) ve ortak klasöre ulaşılınca gönderilir.
 class NotOrtak:
     def __init__(self, st):
-        self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.olay = {}; self.son = 0.0
+        self.st = st; self.kilit = threading.Lock(); self.okunan = {}; self.olay = {}; self.son = 0.0; self.son_dizin = None
         import uuid
         db = st.idx.db; var = {r['name'] for r in st.idx.q('PRAGMA table_info(notlar)')}
         for ad, tur in (('uid', 'TEXT'), ('pc', 'TEXT'), ('paylasildi', 'INTEGER DEFAULT 0'), ('durum_bekler', 'TEXT')):   # durum_bekler: gönderilememiş durum değişikliğinin zamanı
@@ -55,6 +55,37 @@ class NotOrtak:
 
     def dosya(self):
         return self.dizin() / (re.sub(r'[^\w.-]', '_', self.pc()) + '.jsonl')
+
+    @staticmethod
+    def _satirlar(f):
+        """Not dosyasının geçerli satırları."""
+        for sat in f.read_text(encoding='utf-8', errors='replace').split('\n'):   # splitlines olmaz: nottaki U+2028 / U+0085 satırı bölüyordu
+            try:
+                x = json.loads(sat)
+            except ValueError:
+                continue
+            if isinstance(x, dict) and x.get('uid'):
+                yield x
+
+    def _klasor_degisti(self):
+        """Rapor klasörü değiştirilip eskisine dönülünce arada eklenen notlar ve verilen kararlar da yazılsın; yalnız o klasörde olmayanlar."""
+        d = self.dizin(); once, self.son_dizin = self.son_dizin, d
+        if once in (None, d):
+            return
+        if not d.parent.parent.is_dir():
+            self.son_dizin = once; return
+        var, son = set(), {}
+        for f in d.glob('*.jsonl') if d.is_dir() else ():
+            for x in self._satirlar(f):
+                if x.get('tip') == 'not':
+                    var.add(x['uid'])
+                elif x.get('tip') == 'durum':
+                    son[x['uid']] = max(son.get(x['uid'], ('', '')), (str(x.get('zaman') or ''), str(x.get('durum') or 'çözüldü')))
+        db = self.st.idx.db; biz = {r['uid'] for r in self.st.idx.q('SELECT uid FROM notlar WHERE pc=? AND uid IS NOT NULL', (self.pc(),))}
+        with db.islem():
+            db.executemany('UPDATE notlar SET paylasildi=0 WHERE uid=?', [(u,) for u in biz - var])
+            db.executemany('UPDATE notlar SET durum_bekler=? WHERE uid=? AND durum=? AND durum_bekler IS NULL',
+                           [(z, u, dd) for u, (z, dd) in self.olay.items() if u in biz | var and z > (s := son.get(u, ('', 'açık')))[0] and dd != s[1]])
 
     def _ekle_satir(self, satirlar):
         if not self.st.cikti_kok().parent.is_dir():   # arşiv / rapor kökü yok (seçilmemiş ya da ağ kopuk): yerelde kalsın
@@ -116,6 +147,7 @@ class NotOrtak:
                 if self.st.idx.q('SELECT 1 FROM notlar WHERE paylasildi=1 AND pc=? LIMIT 1', (self.pc(),)):
                     with db.islem():
                         db.execute('UPDATE notlar SET paylasildi=0 WHERE pc=?', (self.pc(),))
+            self._klasor_degisti()
             gon = self.st.idx.q('SELECT id, uid, sha, etiket, metin, olusma, pc, durum, durum_bekler, paylasildi FROM notlar '
                              'WHERE uid IS NOT NULL AND (paylasildi=0 OR durum_bekler IS NOT NULL)')
             if gon:
@@ -144,16 +176,10 @@ class NotOrtak:
                     st_ = f.stat(); imza = (st_.st_size, st_.st_mtime)
                     if self.okunan.get(str(f)) == imza:
                         continue
-                    satirlar = f.read_text(encoding='utf-8', errors='replace').split('\n')   # splitlines olmaz: nottaki U+2028 / U+0085 satırı bölüyordu
+                    satirlar = list(self._satirlar(f))
                 except OSError:
                     continue
-                for sat in satirlar:
-                    try:
-                        x = json.loads(sat)
-                    except ValueError:
-                        continue
-                    if not isinstance(x, dict) or not x.get('uid'):
-                        continue
+                for x in satirlar:
                     if x.get('tip') == 'not' and x.get('sha'):
                         yeni[x['uid']] = x
                     elif x.get('tip') == 'durum':   # durum, notun kendisinden önce okunmuş olabilir: bellekte tutulur

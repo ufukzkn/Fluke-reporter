@@ -46,6 +46,7 @@ class EsikIslemleri:
     Bir bilgisayar ya ortak klasörle eşittir ya da bilerek kendi eşiğini kullanır (ayar: esik_kendi). Kendi eşiğini kullanırken
     ortak klasöre eşik yazmaz; arşiv raporları ise ortaktır, onun eşikleriyle yazılır."""
     _esik_kilit = threading.RLock()
+    _rapor_esik = {}   # rapor.json → (zaman, üretildiği eşiklerin imzası)
 
     def esik_durum(self):
         """{'durum': esit | farkli | yok (henüz paylaşılmamış) | ulasilamadi, 'kendi', 'fark', …}"""
@@ -73,12 +74,23 @@ class EsikIslemleri:
         return 'Kaydedildi. Hazır raporlar değişmedi; isterseniz Eşikler sayfasından bu değerlerle yenileyin.'
 
     def _eski_esikli(self):
-        """Raporlar sekmesindeki, son eşik değişikliğinden önce üretilmiş raporlar."""
+        """Raporlar sekmesindeki, şimdikinden başka eşiklerle üretilmiş raporlar (eşiği yazmayan eski raporda: son değişiklikten önce üretilenler)."""
         z = (ayar_oku().get('esik_degisti') or {}).get('zaman')
         if not z:
             return []
         L = [OUT / r['ad'] / 'rapor.json' for r in self.idx.q('SELECT ad FROM rapor')]
-        return [f.parent.name for f in L if f.exists() and f.stat().st_mtime < z]
+        simdi = rapor_index.esik_ozeti(); out = []
+        for f in L:
+            try:
+                t = f.stat().st_mtime
+                if self._rapor_esik.get(f, (0,))[0] != t:
+                    self._rapor_esik[f] = (t, ((rapor_index.json_oku(f) or {}).get('meta') or {}).get('esik'))
+            except OSError:
+                continue
+            e = self._rapor_esik[f][1]
+            if e != simdi if e else t < z:
+                out.append(f.parent.name)
+        return out
 
     def esik_bekleyen(self):
         """Eşik değişikliği hangi raporlara daha yansımadı: {'rapor': tekil rapor sayısı, 'arsiv': arşiv raporu hatırlatılsın mı}"""
@@ -118,6 +130,8 @@ class EsikIslemleri:
         if hata:
             return {'hata': hata}
         with self._esik_kilit:
+            if body.get('_yerel') and body['_yerel'] != ortak_esik.imza(ortak_esik.yerel()):   # sayfa açıldıktan sonra başka pencereden kaydedilmiş
+                return {'hata': 'Eşikler bu sayfa açıldıktan sonra başka bir pencerede değişti. Sayfayı yenileyip değişikliğinizi yeniden yapın; hiçbir değer değiştirilmedi.'}
             if body.get('_kendi'):
                 if ad := self._ad(body.get('_ad')):   # adıyla saklanır: listeden yeniden seçilebilir
                     T, hata = self._tablolar_oku()

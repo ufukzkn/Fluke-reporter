@@ -720,8 +720,8 @@ function panoCanli(kart,i){if(kart.dataset.canli)return;kart.dataset.canli=1;con
  TR.forEach((tr,n)=>{const k=anah[n]||[tr.dataset.k];if(!k[0])return;tr.onmouseenter=()=>hl(k,kok());tr.onmouseleave=()=>hl(null,kok())});
  isiAl(s.sha).then(g=>X.T=g).catch(()=>{})}
 /* kaydırınca yerinde kalan şerit: hangi panodayız, hangi çekimdeyiz, listedeki önceki / sonraki pano */
-function panoSira(R){try{sessionStorage.setItem('panol',JSON.stringify(uniq(R.map(r=>r.grup+'|'+r.pano))))}catch(e){}}
-function panoYan(p){let L=[];try{L=JSON.parse(sessionStorage.getItem('panol'))||[]}catch(e){}const i=L.indexOf(p.grup+'|'+p.kod),h=k=>k==null?null:'pano/'+k.split('|').map(encodeURIComponent).join('/');return {i,n:L.length,onc:i>0?h(L[i-1]):null,son:i>=0&&i<L.length-1?h(L[i+1]):null,ad:i>=0&&L[i+1]?L[i+1].split('|')[1]:''}}
+function panoSira(R){try{sessionStorage.setItem('panol',JSON.stringify([...new Set(R.map(r=>r.grup+'|'+r.pano))]))}catch(e){}}
+function panoYan(p){let L=[];try{L=JSON.parse(sessionStorage.getItem('panol'))||[]}catch(e){}const i=L.indexOf(p.grup+'|'+p.kod),h=k=>k==null?null:'pano/'+k.split('|').map(encodeURIComponent).join('/').replace(/'/g,'%27');return {i,n:L.length,onc:i>0?h(L[i-1]):null,son:i>=0&&i<L.length-1?h(L[i+1]):null,ad:i>=0&&L[i+1]?L[i+1].split('|')[1]:''}}
 const panoCip=(s,i)=>`<button onclick="panoGit(${i})" title="${esc(s.dosya)}${s.analiz?panoEn(s)?' · '+panoEn(s):' · bulgu yok':' · analiz edilmedi'}"><i style="background:${SC[panoEn(s)]||'var(--line2)'}"></i>${i+1}</button>`;
 const seritGizli=()=>{try{return localStorage.getItem('pserit')==='0'}catch(e){return false}};
 function seritSec(ac){try{localStorage.setItem('pserit',ac?'1':'0')}catch(e){}const S=$('.pserit');if(S)S.outerHTML=panoSerit(window._P,window._PC);panoIzle()}
@@ -759,7 +759,7 @@ function arama(){$('#main').innerHTML=`<h1>Bulgu listesi</h1><p class="lead">Sat
 async function tamYok(id,yer){let n=0;try{n=(await J('api/tam_yok?'+qs({yerler:$(yer).value}))).n}catch(e){}const k=$(id);if(!k)return;k.hidden=!n;k.innerHTML=n?`<span><b>${n.toLocaleString('tr')} çekimin</b> tam taraması yok, burada görünmez.</span><button class="btn sm" onclick="go('toplu')" title="Arşiv raporu sayfasını açar; tarama oradan başlatılır">Tam taramaya git</button>`:''}
 async function al(){tamYok('#atam','#ag');cipCiz(AD,'a');$('#atm').hidden=!suzVar(AD);const p={yerler:$('#ag').value,neden:$('#ae').value,eleman:$('#at').value,yer:$('#ay').value,hiza:$('#ah').value,isaret:$('#an').value,dtmin:$('#ad').value,...tarAra('#ab','#ac'),sev:$('#as').value||SEVB,tmin:$('#am').value,q:$('#aq').value};
  suzKaydet('arama',AD);const no=window._alNo=(window._alNo||0)+1,gec=()=>no!==window._alNo||!$('#al');let R;   // yazarken eski aramanın yanıtı sonra gelebilir
- try{R=await J('api/ara?'+qs(p))}catch(e){if(!gec()){AR=[];$('#alnot').innerHTML='';$('#al').innerHTML=yukHata(e,'al')}return}if(gec())return;AR=R;const say=(n,b)=>KESIK.arama?'':` <span class="say">${n.toLocaleString('tr')} ${b}</span>`;KESIK.arama=R.length>=SINIR;pgBas('arama');panoSira(R);
+ try{R=await J('api/ara?'+qs(p))}catch(e){if(!gec()){AR=[];$('#alnot').innerHTML='';$('#al').innerHTML=yukHata(e,'al')}return}if(gec())return;AR=window._ARH=R;const say=(n,b)=>KESIK.arama?'':` <span class="say">${n.toLocaleString('tr')} ${b}</span>`;KESIK.arama=R.length>=SINIR;pgBas('arama');panoSira(R);
  $('#agrn').innerHTML=say(new Set(R.map(r=>r.sha)).size,'çekim');$('#apgn').innerHTML=say(new Set(R.map(r=>r.grup+'|'+r.pano)).size,'pano');const bn=R.filter(r=>r.sev!=='Normal').length;
  const grk=$('#apg').checked?r=>r.grup+'|'+r.pano:$('#agr').checked?r=>r.sha:null;if(grk){const g=new Map();AR.forEach(r=>{const kk=grk(r),x=g.get(kk);if(!x)g.set(kk,Object.assign({},r,{_n:0}));else{x._n++;if(SEVR[r.sev]>SEVR[x.sev]||(r.sev===x.sev&&r.tmax>x.tmax))g.set(kk,Object.assign({},r,{_n:x._n}))}});AR=[...g.values()];if($('#apg').checked){const c=new Map();R.forEach(r=>{const k=r.grup+'|'+r.pano;c.has(k)?c.get(k).add(r.sha):c.set(k,new Set([r.sha]))});AR.forEach(r=>r._c=c.get(r.grup+'|'+r.pano).size)}}
  const as=$('#as').value||SEVB,bir=$('#apg').checked?'pano':$('#agr').checked?'çekim':ckUy(as)('Normal')?'ölçüm':'bulgu';
@@ -964,7 +964,7 @@ function evCiz(){if(!EV||!$('#env'))return;cipCiz(EVD,'e');$('#etm').hidden=!suz
 /* Satırdaki cihazdan daha sıcak kablo ya da bağlantı ucu: derecesi Tmax'ın altında (fluke_rapor.yan_derece ile aynı) */
 const yanDerece=f=>{let t=0,a='';for(const m of (f.aciklama||'').matchAll(/(kablo\/bağlantı|bağlantı ucu) da (?:\d+ noktada sıcak, en çok )?(\d+) °C/g))if(+m[2]>t){t=+m[2];a=m[1]}return t>Math.round(f.tmax)?`<br><span class="gv" title="Seviye değişmez; daha kritik olsaydı ayrı satır olurdu">${a.includes('ucu')?'uç':'kablo'} ${t}°</span>`:''};
 const gerekce=t=>esc(t).replace(/\(gövde [^)]*\)/,'<span class="gv">$&</span>');   // gövdenin kendi derecesi küçük: seviyeyi bağlantı ucu belirledi
-async function aramaUret(){const Y=uniq(AR.map(r=>r.yol));if(!Y.length)return toast('Sonuç yok');const k=await dlg({baslik:'Sonuçlardan rapor',metin:'Bulgu listesindeki çekimler tek raporda birleşir.',ozet:[[Y.length,'çekim']],ek:'<div class="dlg-cpu">'+cpuSec(null,1)+'</div>',girdi:'Arama sonucu',etiket:'Rapor adı',tamam:'Rapor üret'});if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ad:k,ensemble:false});if(r&&!r.hazir&&!r.hata)isGit(r)}
+async function aramaUret(){const Y=uniq((window._ARH||AR).map(r=>r.yol));if(!Y.length)return toast('Sonuç yok');const k=await dlg({baslik:'Sonuçlardan rapor',metin:'Bulgu listesindeki çekimler tek raporda birleşir.',ozet:[[Y.length,'çekim']],ek:'<div class="dlg-cpu">'+cpuSec(null,1)+'</div>',girdi:'Arama sonucu',etiket:'Rapor adı',tamam:'Rapor üret'});if(k==null)return;const r=await istek({yollar:Y,kapsam:k,ad:k,ensemble:false});if(r&&!r.hazir&&!r.hata)isGit(r)}
 /* ---------------- İnceleme listesi */
 function inceleme(){$('#main').innerHTML=`<h1>Çekimler</h1><p class="lead">Satır başına bir fotoğraf, gruplanınca bir pano; tıklayınca açılır. <span class="sub" style="cursor:help" title="Hangi fotoğrafta sorun var sorusu için: karanlık, bulanık ya da hizalanamayan çekimler. Bulgusu olmayan çekimler de burada; elle konan işaretler Notlar sekmesinde. Rozetlerin üstüne gelince açıklaması görünür.">ⓘ</span></p>
  <div class="filters">${yerKutu('ig')}
@@ -982,7 +982,7 @@ async function il(){tamYok('#itam','#ig');cipCiz(ID,'i');$('#itm').hidden=!suzVa
  const G=$('#ipg').checked,pn=new Map();R.forEach(r=>{const k=r.grup+'|'+r.pano;pn.has(k)?pn.get(k).push(r):pn.set(k,[r])});$('#ipgn').innerHTML=KESIK.incl?'':` <span class="say">${pn.size.toLocaleString('tr')} pano</span>`;BIRIM.incl=G?'pano':'çekim';
  const IL=G?[...pn.values()].map(panoOzet):R,EK=G?[CKS[0]]:[],ES=G?[CKS[1]]:[];if(PG.incl&&PG.incl.gr!==G){PG.incl.sk=null;PG.incl.gr=G}
  paged('incl',$('#il'),IL,'<tr><th class="ck"><input type="checkbox" title="Listedeki bütün sonuçları seç / bırak (öteki sayfalar dahil) · ipucu: bir kutuya, sonra Shift ile başka bir kutuya tıklayınca aradakiler de seçilir" onchange="sepCHepsi(this.checked)"></th><th>Pano</th>'+EK.join('')+'<th>Dosya</th><th>Hizalama</th><th>En ağır bulgu</th><th class="n">Tmin–Tmax</th><th class="n">Eleman</th><th class="n">Not</th><th>Uyarılar</th></tr>',
- r=>r._L?panoSatir(r):`<tr class="click" onclick="go('incele/${r.sha}')"><td class="ck" onclick="event.stopPropagation()"><input type="checkbox" class="sc" ${SEP.c[r.sha]?'checked':''} onchange="sepC('${r.sha}','${esc(r.yol).replace(/'/g,"\\'")}','${esc(r.pano).replace(/'/g,"\\'")}',this.checked)"></td><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','var(--one)'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(gunTr(r.tarih))}</span></td><td>${hzP(r.hiza,ykl(r.notlar))}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${[...(r.notlar||'').split(' | ').filter(Boolean),...(r.disi?[DISI]:[])].map(rozet).join('')}</td></tr>`,'Bu filtreye uyan çekim yok.',
+ r=>r._L?panoSatir(r):`<tr class="click" onclick="go('incele/${r.sha}')"><td class="ck" onclick="event.stopPropagation()"><input type="checkbox" class="sc" ${SEP.c[r.sha]?'checked':''} onchange="sepC('${r.sha}',${esc(JSON.stringify(r.yol))},${esc(JSON.stringify(r.pano))},this.checked)"></td><td><b>${esc(r.pano)}</b>${r.one?' '+pill('★ öne çıkan','var(--one)'):''}<br><span class="sub">${esc(r.ad)}</span></td><td>${esc(r.yol.split('/').pop())}<br><span class="sub">${esc(gunTr(r.tarih))}</span></td><td>${hzP(r.hiza,ykl(r.notlar))}${r.supheli?' '+pill('şüpheli','#6a1b9a'):''}</td><td>${r.en==null?'':pill(SEVN[r.en],SC[SEVN[r.en]])}</td><td class="n">${r.tmin}–${r.tmax}</td><td class="n">${r.eleman}</td><td class="n">${r.notsay||''}</td><td>${[...(r.notlar||'').split(' | ').filter(Boolean),...(r.disi?[DISI]:[])].map(rozet).join('')}</td></tr>`,'Bu filtreye uyan çekim yok.',
  [null,r=>r.pano,...ES,r=>r.yol.split('/').pop(),r=>HZR[r.hiza],r=>r.en==null?null:SEVR[SEVN[r.en]],r=>r.tmax,r=>r.eleman,r=>r.notsay||0,null]);
  sepBar();PG.incl.gr=G;try{sessionStorage.setItem('incl',JSON.stringify(IL.flatMap(r=>r._L||[r]).map(r=>r.sha)))}catch(e){}}
 /* Çekimler'de panoya göre grup: bir satır = bir pano; seçim kutusu panonun listedeki bütün çekimlerini seçer */
@@ -1002,7 +1002,7 @@ function notlar(){$('#main').innerHTML=`<h1>Notlar</h1><p class="lead">Çekimler
  <div class="filters">${yerKutu('ng')}${coklu('nk','Elle işaret',OPT.etiketler||[])}<label>Durum<select id="nd"><option value="açık">Açık</option><option value="">Tümü</option></select></label><label style="flex:1 1 200px;max-width:320px">Pano / metin<input id="nq" type="search"></label><label title="Eksik ya da yanlış eleman notunda seçilen tür; satır işaretinde elemanın adı">Eleman türü<select id="nu"><option value="">Tümü</option></select></label><span class="sp"></span><button class="btn" id="ntg" disabled onclick="notGeri()">Seçilenleri geri al</button></div>
  <div class="suz-cl"><span id="ncl"></span><button class="btn vaz sm" id="ntm" hidden onclick="suzSifirla(NTD,nlCiz)">${IC.kapat}Filtreleri temizle</button></div><div id="nl"></div>`;NSEC.clear();
  ['#ng','#nd','#nk','#nu'].forEach(s=>$(s).onchange=nlCiz);$('#nq').oninput=nlCiz;suzYukle('notlar',NTD);nl()}
-let _NH=[];const notTur=n=>{const m=/tür: (.+) \([a-z_0-9]+\)\s*$/.exec(n.metin||'');if(m)return m[1];const b=(n.metin||'').split(/ — |: /)[0];return (OPT.eleman||[]).filter(e=>b.includes(e)).sort((x,y)=>y.length-x.length)[0]||''}
+let _NH=[];const notTur=n=>{const m=/tür: ([^·]+) \([a-z_0-9]+\)(?: · seviye [^·]+)?\s*$/.exec(n.metin||'');if(m)return m[1];const b=(n.metin||'').split(/ — |: /)[0];return (OPT.eleman||[]).filter(e=>b.includes(e)).sort((x,y)=>y.length-x.length)[0]||''}
 const NSEC=new Set();let _nGor=[];
 async function notCoz(id,sonra){const r=await J('api/not',{id,durum:'çözüldü'});if(r&&r.hata)return;toast('İşaret geri alındı');sonra()}
 function notSec(id,on){for(const i of id==null?_nGor:[id])on?NSEC.add(i):NSEC.delete(i);nlCiz()}
@@ -1199,7 +1199,7 @@ const _kay=new Map();function kaydir(){const g=new Set();document.querySelectorA
  for(const k of _kay.keys())g.has(k)||_kay.delete(k)}
 new MutationObserver(kaydir).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-selected','open']});
 /* seçilen tür not metnine "tür: Kontaktör (contactor)" olarak yazılır (etiketleme aktarımı bunu okuyabilir) */
-function turYaz(){const t=$('#nt'),m=$('#nm'),b=m.value.replace(/\s*(· )?tür: [^·]*( · seviye [^·]*)?$/,'').replace(/\s+$/,''),s=$('#nsv').value;m.value=b;if(t.value)m.value=b+(!b||/—$/.test(b)?' ':' · ')+`tür: ${t.options[t.selectedIndex].text} (${t.value})`+(s?' · seviye '+s:'')}
+function turYaz(){const t=$('#nt'),m=$('#nm'),b=m.value.replace(/\s*(· )?tür: [^·]*?\([a-z_0-9]+\)( · seviye (Acil|Öncelikli|İzle))?/,'').replace(/\s+$/,''),s=$('#nsv').value;m.value=b;if(t.value)m.value=b+(!b||/—$/.test(b)?' ':' · ')+`tür: ${t.options[t.selectedIndex].text} (${t.value})`+(s?' · seviye '+s:'')}
 async function notEkle(sha){const m=$('#nm').value,ek=/^Eksik eleman/.test($('#ne').value);if(!m.trim())return toast('Not boş; bir açıklama yazın',5000);
  if(ek&&!/(kutu|kutusu|nokta) \[/.test(m)&&$('#nt').value&&!IX.yersiz){IX.yersiz=true;if(!IX.ciz)kutuCiz();return toast('Elemanın yerini resimde sürükleyerek gösterin; aramada çıkması ve sıcak noktaya bağlanması için gerekli. Yalnız not kalsın isterseniz yeniden Kaydet’e basın.',9000)}
  if($('#nsv').value){const yer=/(kutu|kutusu|nokta) \[/.test(m);if(!ek||!yer||!$('#nt').value)return toast('Seviye, çizdiğiniz kutuya verilir: önce Eksik kutu çiz ile yeri, sonra Eleman türünü seçin. Listedeki bir bulgunun seviyesi için satırındaki “seviye ver” düğmesini kullanın.',10000);
@@ -1333,15 +1333,19 @@ function isGit(r){window._vurgu={id:r.is,son:Date.now()+5000,kay:true};toast(`�
  if(location.hash==='#uret')jobs();else go('uret')}
 /* arka planda iş izleme: menüde çalışan iş rozeti, bitince köşede bildirim */
 const IS_SON={};
-const TP_SON={},OTO_TP=new Set();
+const TP_SON={},OTO_TP=new Set(),OTO_TPS={};
 /* Üretim bitince (sırada iş kalmadıysa) Toparla'nın düzelteceği bir şey varsa sorar; dokunulmazsa 10 sn sonra kendiliğinden toparlar.
    Ayarlar › Üretim'den kapatılabilir (varsayılan açık). Tek basışta doğru sonuç: kullanıcı ayrıca Toparla'ya basmak zorunda kalmasın. */
+const OTO_AS={};function acikBekle(mod,x){if(!(x.acik||[]).length||OTO_AS[mod]||window._T&&window._T.oto_toparla===false)return;OTO_TPS[mod]='';   /* dosyası açık klasör: dakikada bir bakılır, kapanınca toparlanır */
+ OTO_AS[mod]=setTimeout(()=>{delete OTO_AS[mod];otoToparla([mod])},60000)}
 async function otoToparla(modlar){OTO_TP.clear();if(window._T&&window._T.oto_toparla===false||window._otoTpCalisiyor)return;window._otoTpCalisiyor=true;
  try{for(const mod of modlar){let x;try{x=await J('api/toplu/toparla',{mod,plan:true})}catch(e){continue}
   const say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
   const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
    x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak (silinmez, _eski klasörüne)']:null,x.kayit.length?[x.kayit.length,'yarıda kalmış iş kaydı kapatılacak']:null].filter(Boolean);
-  if(!L.length)continue;
+  const ak=x.yeniden.map(b=>b.birim+b.neden).join('|');acikBekle(mod,x);
+  if(!L.length||x.calisiyor)continue;
+  if(ak&&OTO_TPS[mod]===ak)continue;OTO_TPS[mod]=ak;   /* aynı klasörler aynı nedenle yine kaldıysa kendiliğinden bir daha denenmez */
   if(!await dlg({baslik:TPA[mod][0]+' bitti · düzeltilecekler var',metin:'Üretim sırasında aşağıdakiler oluştu. Toparla bunları düzeltecek; yeni çekim gelen klasörlere dokunmaz, hiçbir dosya silinmez.',
     ozet:L,notHtml:tpPlanAyrinti(mod,x),tamam:'Toparla',iptalYazi:'Şimdi değil',oto:otoOnay()}))continue;
   const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
@@ -1522,7 +1526,7 @@ async function isyEylem(tur,mod,pc,pid){const j=(window._isy?.isler||[]).find(x=
  if(tur==='durdur'){window._isyBekle[pid]=Date.now();toast('Durdurma isteği gönderildi; 60 sn içinde durmazsa zorla kapatma seçeneği çıkar',6000)}else toast({zorla:'Süreç kapatıldı',kapat:'Kayıtlar kapatıldı (_kapanan klasörüne taşındı)',terk:'Terk edilmiş sayıldı'}[tur]);
  isyYukle();setTimeout(()=>toplu(),1500)}
 /* güncel olmayan klasörler: arşiv yenilenince neyin nereye kaç tane geldiği; yalnız onları üretme */
-const NDN={yeni:['klasörün raporu yok','var(--st-yazi)'],degisti:['klasörde çekimler değişti','var(--onc-yazi)'],ad:['klasörde pano adı ya da seçimi değişti','#3b7dd8'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],elle:['klasörde elle işaretler değişti','#3b7dd8'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
+const NDN={yeni:['klasörün raporu yok','var(--st-yazi)'],degisti:['klasörde çekimler değişti','var(--onc-yazi)'],ad:['klasörde pano adı ya da seçimi değişti','#3b7dd8'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],yazilamadi:['bir dosyası yazılamadı','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],elle:['klasörde elle işaretler değişti','#3b7dd8'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
 let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var||_tpEU)return;const E={},H={};let hs=false;
  _tpEU=true;try{for(const m of T.modlar){const x=await J('api/toplu/eksik?mod='+m.mod).catch(()=>null);if(x&&(x.hesaplaniyor||x.hata))hs=true;E[m.mod]=x&&!((x.hesaplaniyor||x.hata)&&!x.birimler.length)?x:null;H[m.mod]=x&&x.hata}}finally{_tpEU=false}
  if(hs)(clearTimeout(window._tpEkT),window._tpEkT=setTimeout(()=>{if(tab==='toplu'&&window._T)tpEksik(window._T)},15000));   /* hesap arka planda sürüyor: sonra yeniden sorulur */
@@ -1530,9 +1534,10 @@ let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsi
   const h=m.rapor!=null&&n?`<span class="dot" style="background:${NDN.surum[1]};margin-right:6px"></span>${n} klasörün raporu eski sürümle ya da eski eşiklerle üretildi; <b>Güncelle</b> yeniden üretir.`:'';
   (window._tesHTML=window._tesHTML||{})[m.mod]=h;if(el&&el.innerHTML!==h)yamala(el,h)});const ks=T.modlar.filter(m=>m.rapor!=null&&E[m.mod]).map(m=>m.mod);
  const hata=T.modlar.filter(m=>H[m.mod]).map(m=>`<div class="tp-hata"><b>${TPA[m.mod][0]}: güncel olmayan klasörler belirlenemedi.</b><div class="sub">${esc(H[m.mod])}${E[m.mod]?' · aşağıda son bilinen liste':''} · kendiliğinden yeniden denenir</div></div>`).join('');
+ const eskiAd=ks.map(m=>(E[m].eski_ad||[]).length?`<div class="tp-hata"><b>${TPA[m][0]}: ${E[m].eski_ad.length} klasörün eski adıyla raporu duruyor.</b><div class="sub">Klasörün adı değişmiş; aynı çekimler listede ve sayılarda iki kez görünür.</div>${E[m].eski_ad.map(a=>`<div class="tp-hr"><span class="sub"><b>${esc(kodOku(a.birim))}</b> → şimdiki adı <b>${esc(kodOku(a.yeni))}</b> · ${a.rapor} rapor</span><button class="btn sm" data-b="${esc(a.birim)}" data-y="${esc(a.yeni)}" onclick="eskiAdKaldir('${m}',this)">Eski raporu kenara al</button></div>`).join('')}</div>`:'').join('');
  if(!ks.length){window._tpEkHTML=hata;el.innerHTML=hata;return}
  const acik=window._tpEA||{};
- window._tpEkHTML=hata+`<div class="card tp-ek">${ks.map(mod=>{const B=E[mod].birimler,ad=TPA[mod][0];const mesgul=_TM[mod]&&_TM[mod].calisiyor;
+ window._tpEkHTML=hata+eskiAd+`<div class="card tp-ek">${ks.map(mod=>{const B=E[mod].birimler,ad=TPA[mod][0];const mesgul=_TM[mod]&&_TM[mod].calisiyor;
   if(!B.length)return `<div class="tp-ekr"><b>${ad}</b><span class="sub">bütün klasörler güncel</span></div>`;
   const say=k=>B.filter(b=>b.neden===k),yc=B.reduce((t,b)=>t+(b.neden==='degisti'||b.neden==='yeni'?b.yeni||0:0),0),oz=Object.keys(NDN).filter(k=>say(k).length);
   const hedef=B.filter(b=>b.neden!=='surum'),yd=say('yeni').length+say('degisti').length;   /* yd: üstteki uyarının saydığı klasörler */
@@ -1541,8 +1546,8 @@ let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsi
    ${!mesgul&&hedef.length&&hedef.length<B.length?`<div class="eylem" style="margin-top:6px"><button class="btn sm rl" onclick="tpYalniz('${mod}')" title="Yalnız rapor sürümü / eşik değişikliği yüzünden eskiyenler atlanır">${IC.oynat}Yalnız yeni ve değişen ${hedef.length} klasörü üret</button><span class="sub">“Güncelle” hepsini (${B.length}) üretir.</span></div>`:''}</details>`}).join('')}</div>`;
  yamala(el,window._tpEkHTML);window._tpE=E}
 /* Toparla: üretim kararı gerektirmeyen bozuklukları tek seferde düzeltir (yalnız gerektiğinde görünür) */
-const TPN={buyuk:'bölüm sınırı',bicim:'eksik PDF/Excel',hata:'hata',elle:'elle işaret'};
-const TPN_UZUN={buyuk:'PDF, e-posta sınırından büyük çıkmış: bölümlere ayrılarak yeniden üretilir',bicim:'PDF ya da Excel dosyası eksik: yeniden üretilir',hata:'son üretimde hata vermiş: yeniden denenir',elle:'elle işaret kondu ya da geri alındı (pano dışı, yanlış alarm, eklenen eleman…): rapor yeni hâliyle üretilir'};
+const TPN={yazilamadi:'yazılamamış dosya',buyuk:'bölüm sınırı',bicim:'eksik PDF/Excel',hata:'hata',elle:'elle işaret'};
+const TPN_UZUN={yazilamadi:'son üretimde bir dosyası açık olduğu için yazılamamış, artık kapalı: yeniden üretilir',buyuk:'PDF, e-posta sınırından büyük çıkmış: bölümlere ayrılarak yeniden üretilir',bicim:'PDF ya da Excel dosyası eksik: yeniden üretilir',hata:'son üretimde hata vermiş: yeniden denenir',elle:'elle işaret kondu ya da geri alındı (pano dışı, yanlış alarm, eklenen eleman…): rapor yeni hâliyle üretilir'};
 /* "Toparla ne yapacak?": düğmeye basmadan, yapılacak her işi tek tek gösterir (kapalı gelir; açık kalması hatırlanır) */
 function tpPlanAyrinti(mod,x){const li=a=>a.map(t=>`<li>${t}</li>`).join('');const UL='<ul style="margin:4px 0 0;padding-left:20px">';const B=[];
  if(x.yeniden.length)B.push(`<b>Yeniden üretilecek klasörler (${x.yeniden.length})</b>${UL}${li(x.yeniden.map(b=>`${esc(b.birim)} — ${TPN_UZUN[b.neden]||esc(b.neden)}`))}</ul>`);
@@ -1555,8 +1560,9 @@ async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._t
  if(Y[mod]){if(!zorla)return P[mod]&&tpPlanCiz(mod);await Y[mod]}   // yanıt gelmeden yenisi gönderilmez (ağda istekler üst üste birikiyordu)
  const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),c,x};tpPlanCiz(mod)}
 const tpSuren=x=>x.suren&&x.suren.length?`<span class="cip" title="${esc(x.suren.map(b=>b.birim).join('\n'))}">${x.suren.some(b=>b.durum==='calisiyor')?'Toparlanıyor':'Toparlama sırada'}: ${x.suren.length} klasör</span>`:'';
-function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
- const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x);
+const tpAcik=x=>(x.acik||[]).length?`<div class="sub" style="flex-basis:100%"><span class="dot" style="background:#d9a400;margin-right:6px"></span><b>${x.acik.length} klasörün raporu yazılamadı, dosyası açık:</b> ${x.acik.slice(0,3).map(a=>`${esc(kodOku(a.birim))} (${a.dosya.map(esc).join(', ')})`).join(' · ')}${x.acik.length>3?` ve ${x.acik.length-3} klasör daha`:''}. ${window._T&&window._T.oto_toparla===false?'Kapatınca Toparla’ya basın.':'Kapatınca program kendiliğinden yeniler.'}</div>`:'';
+function tpPlanCiz(mod){acikBekle(mod,window._tpP[mod].x);const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
+ const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x)+tpAcik(x);
  (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h){yamala(el,h);tpHizala()}}
 async function toparla(...modlar){const L=[],is=[];let suren=0;
  for(const mod of modlar){await tpPlan(mod,true);const p=(window._tpP||{})[mod];
@@ -1577,6 +1583,9 @@ async function elleSerit(id,kod){let L=[];try{L=(await J('api/toplu/elle')).ceki
 async function elleIncele(p){const L=(window._EL||[]).filter(c=>!p||c.grup===window._P.grup&&c.pano===window._P.kod),n=new Set(L.map(c=>c.birim)).size;
  if(await dlg({baslik:'Raporlara yansımamış işaretler',metin:`${L.length} çekim, ${n} rapor klasörü. Toparla bu klasörlerin raporlarını yeniler.`,notHtml:`<div class="tbl" style="max-height:40vh"><table><tr><th>Pano</th><th>Çekim</th><th>İşaret</th></tr>${L.map(c=>`<tr><td><b>${esc(c.pano)}</b></td><td>${esc(c.dosya)}</td><td>${esc(c.ne.join(', '))}</td></tr>`).join('')}</table></div>`,tamam:p?'Arşiv raporu’na git':'Toparla',iptalYazi:'Kapat'}))p?go('toplu'):elleTopla()}
 const elleTopla=()=>toparla(...Object.keys(TPA).filter(m=>(window._EL||[]).some(c=>c.mod.includes(m))));
+async function eskiAdKaldir(mod,d){const b=d.dataset.b;
+ if(!await dlg({baslik:'Eski adlı rapor kenara alınsın mı?',metin:`${kodOku(b)} klasörünün adı arşivde ${kodOku(d.dataset.y)} olmuş. Eski adla duran rapor listeden ve sayılardan çıkar.`,not:'Dosyalar silinmez, rapor klasöründeki _eski klasörüne taşınır. Yeni adla rapor yoksa Güncelle üretir.',tamam:'Kenara al'}))return;
+ const r=await J('api/toplu/eski-ad',{mod,birim:b});toast(r.hata||`Eski rapor kenara alındı (${r.dosya} dosya)`,7000);toplu()}
 async function uyariGizle(k){await J('api/toplu/uyari-gizle',{anahtar:k});toast('Uyarı kapatıldı; aynı durum için bir daha gösterilmez');toplu()}
 async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>b.neden!=='surum').map(b=>b.birim);if(!B.length)return;
  const x=await topluBaslat({mod,kapsam:B,zorla:false,cihaz:TPS.tam.c,ensemble:mod==='tam'&&TPS.tam.e==='1'});
@@ -1587,13 +1596,16 @@ const tpGovde=mod=>({mod,kapsam:[...TPS[mod].ks],zorla:!!TPS[mod].z,cihaz:TPS.ta
 /* Başlatma kontrolü (ne kopyalanacak, ne kadar yer) yapılamadıysa sessizce başlatma: kullanıcıya sor (kendiliğinden onay yok) */
 async function kontrolHatasi(L){const u=L.filter(k=>!k||k.uyari).map(k=>k&&k.uyari||'yanıt yok');if(!u.length)return true;
  return await dlg({baslik:'Başlatma kontrolü yapılamadı',metin:'Ne kadar kopyalanacağı ve ne kadar yer gerektiği hesaplanamadı: '+u.join(' · ')+'. Yine de başlatılsın mı? Yer yetmezse üretim yarıda kalabilir.',tamam:'Yine de başlat',iptalYazi:'Vazgeç'})}
+/* Onay penceresinde: kaç rapor çıkacak, toplam kaç MB (L: tarama başına bir tahmin; hızlı + tam'da iki) */
+function raporOz(L){L=(L||[]).filter(Boolean);if(!L.length)return[];const{pdf,excel}=L[0],mb=L.reduce((t,x)=>t+x.mb,0),iki=L.length>1?'hızlı / tam, ':'';
+ return[[L.map(x=>x.dosya).join(' / '),`üretilecek ${pdf?'PDF':'Excel'} (${iki}tahmini)${pdf&&excel?'; her birinin Excel’i de':''}`],...(pdf?[[mb<1?'1 MB’tan az':'≈'+(mb<1000?mb+' MB':(mb/1000).toFixed(1).replace('.',',')+' GB'),'PDF’lerin toplam boyutu (tahmini)']]:[])]}
 async function topluBaslat(g){window._tpBas=window._tpBas||{};if(window._tpBas[g.mod]){toast('Bu tarama zaten başlatılıyor',4000);return{hata:'Zaten başlatılıyor'}}
  window._tpBas[g.mod]=1;try{return await _topluBaslat(g)}finally{setTimeout(()=>{delete window._tpBas[g.mod]},2500)}}
 async function _topluBaslat(g){if(!await esikOnay(true))return{hata:'Vazgeçildi'};const t0=Date.now();const bit=hazirlik('Hazırlanıyor: ağdaki arşivde hangi klasörlerin üretileceği ve gereken yer hesaplanıyor');
- const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ensemble:!!g.ensemble}).catch(e=>({uyari:String(e&&e.message||e)}));bit();
+ const k=await J('api/toplu/kopya-kontrol',{mod:g.mod,kapsam:g.kapsam||[],zorla:!!g.zorla,ilk:g.ilk||0,ensemble:!!g.ensemble}).catch(e=>({uyari:String(e&&e.message||e)}));bit();
  if(!await kontrolHatasi([k]))return{hata:'Vazgeçildi'};
  if(k&&k.kopya){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x);
-  const oz=[[MB(k.kopyalanacak),k.kopyalanacak?'kopyalanacak (yeni ya da değişen çekimler)':'kopyalanacak: yok, yerel kopya güncel'],[GB(k.gerekli),'gereken boş alan (raporlar dahil)'],[GB(k.bos),'bu bilgisayarda boş'],[k.sure_dk<1?'1 dakikadan az':'≈'+k.sure_dk+' dk','kopyalama süresi (tahmini)']];
+  const oz=[[MB(k.kopyalanacak),k.kopyalanacak?'kopyalanacak (yeni ya da değişen çekimler)':'kopyalanacak: yok, yerel kopya güncel'],[GB(k.gerekli),'gereken boş alan (raporlar dahil)'],[GB(k.bos),'bu bilgisayarda boş'],[k.sure_dk<1?'<1 dk':'≈'+k.sure_dk+' dk','kopyalama süresi (tahmini)'],...raporOz(k.uretim)];
   if(k.yetmez){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:`Çekimler önce bu bilgisayara kopyalanır (${k.cekim} çekim). Diskte yer açıp yeniden deneyin.`,ozet:oz,iptal:false});return{hata:'Yer yetmediği için başlatılmadı'}}
   if(!await dlg({baslik:'Çekimler önce bu bilgisayara kopyalanacak',metin:`Ağdaki arşivden tek tek okumak çok yavaş olduğu için ${k.birim<k.birim_top?`üretilecek ${k.birim} klasördeki (güncel olan ${k.birim_top-k.birim} klasör kopyalanmaz) `:''}${k.cekim} çekim önce bu bilgisayara kopyalanır, raporlar kopyadan üretilir ve yine ortak klasöre yazılır. ${k.sakla?'Kopya saklanır; sonraki üretimde yalnız yeni çekimler kopyalanır.':'Kopya iş bitince silinir (Ayarlar’dan saklanmasını seçebilirsiniz).'}`,ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç',oto:otoOnay()}))return{hata:'Vazgeçildi'}}
  const oto=k&&k.kopya&&window._dlgOto&&Date.now()-window._dlgOto<3000;
@@ -1617,7 +1629,7 @@ async function ikisiSira(){if(!await esikOnay(true))return toast('Vazgeçildi');
  const K=k1.kopya?[k1]:[];
  if(K.length){const GB=x=>(x/1e9).toFixed(1).replace('.',',')+' GB',MB=x=>x<1e9?Math.round(x/1e6)+' MB':GB(x),mx=f=>Math.max(...K.map(f));
   const kop=mx(k=>k.kopyalanacak),ger=mx(k=>k.gerekli),bos=K[0].bos,sd=mx(k=>k.sure_dk),bh=kh&&kh.kopya?kh.birim:0,bt=kt&&kt.kopya?kt.birim:0;
-  const oz=[[MB(kop),kop?'kopyalanacak (yeni ya da değişen çekimler; iki tarama aynı kopyayı kullanır)':'kopyalanacak: yok, yerel kopya güncel'],[GB(ger),'gereken boş alan (raporlar dahil)'],[GB(bos),'bu bilgisayarda boş'],[sd<1?'1 dakikadan az':'≈'+sd+' dk','kopyalama süresi (tahmini)'],[`${bh} / ${bt}`,'üretilecek klasör (hızlı / tam)']];
+  const oz=[[MB(kop),kop?'kopyalanacak (yeni ya da değişen çekimler; iki tarama aynı kopyayı kullanır)':'kopyalanacak: yok, yerel kopya güncel'],[GB(ger),'gereken boş alan (raporlar dahil)'],[GB(bos),'bu bilgisayarda boş'],[sd<1?'<1 dk':'≈'+sd+' dk','kopyalama süresi (tahmini)'],[`${bh} / ${bt}`,'üretilecek klasör (hızlı / tam)'],...raporOz(k1.uretim)];
   if(K.some(k=>k.yetmez)){await dlg({baslik:'Yer yetmiyor, üretim başlatılmadı',metin:'Çekimler önce bu bilgisayara kopyalanır. Diskte yer açıp yeniden deneyin.',ozet:oz,iptal:false});return toast('Yer yetmediği için başlatılmadı',8000)}
   window._dlgOto=0;if(!await dlg({baslik:'Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak',metin:'Önce hızlı tarama, bitince tam tarama çalışır. Ağdaki arşivden tek tek okumak çok yavaş olduğu için çekimler bir kez bu bilgisayara kopyalanır; iki tarama da bu kopyadan üretilir ve raporlar ortak klasöre yazılır.',ozet:oz,tamam:'Başlat',iptalYazi:'Vazgeç',oto:otoOnay()}))return toast('Vazgeçildi');
   if(window._dlgOto)window._otoNot=`Onay penceresi dokunulmadığı için 10 sn sonra kendiliğinden onaylandı: ${MB(kop)} kopyalanacak, ${GB(ger)} yer kullanılacak. `}
@@ -1760,7 +1772,7 @@ async function ciktiSec(){toast('Klasör seçme penceresi açılıyor…');const
 const uretYazi=x=>(x.zaman?new Date(x.zaman*1000).toLocaleString('tr',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'')+(x.ureten?' · '+esc(x.ureten):'');   // raporu ne zaman, hangi bilgisayar üretti
 function topluEk(m,ad){let h='';
  if(m.hatalar&&m.hatalar.length)h+=`<div class="tp-hata"><div class="ust"><b style="color:#c62828">${m.hatalar.length} klasörde hata</b></div>${m.hatalar.map(x=>`<div class="tp-hr"><span class="sub"><b>${esc(x.birim)}</b> · ${esc(x.mesaj)}</span><button class="btn sm ghost" data-b="${esc(x.birim)}" onclick="gunlukGoster('${m.mod}',this.dataset.b)" title="Bu klasörün motor günlüğü">${IC.pdf}Günlük</button></div>`).join('')}<div style="margin-top:6px"><button class="btn sm" onclick="gunlukGonder(this)" title="Hata veren klasörlerin günlükleri GitHub'daki ayrı 'teshis' dalına gönderilir; rapor ve görüntü gönderilmez">Günlükleri geliştiriciye gönder</button></div></div>`;
- if(m.sonlar&&m.sonlar.length)h+=`<details class="tp-son" ${(window._tpSon||{})[m.mod]?'open':''} ontoggle="(window._tpSon=window._tpSon||{})['${m.mod}']=this.open"><summary class="sub">Son üretilen raporlar</summary>${m.sonlar.map(x=>`<div class="tp-sr"><span title="${esc(x.birim)}">${esc(x.ad)}<br><span class="sub">${uretYazi(x)}</span></span><button class="btn sm" onclick="topluRapor('${esc(ad)}','${esc(x.yol).replace(/'/g,"\\'")}',0)">${IC.pdf}Aç</button><button class="btn sm" onclick="topluRapor('${esc(ad)}','${esc(x.yol).replace(/'/g,"\\'")}',1)">${IC.klasor}Klasörde göster</button></div>`).join('')}</details>`;
+ if(m.sonlar&&m.sonlar.length)h+=`<details class="tp-son" ${(window._tpSon||{})[m.mod]?'open':''} ontoggle="(window._tpSon=window._tpSon||{})['${m.mod}']=this.open"><summary class="sub">Son üretilen raporlar</summary>${m.sonlar.map(x=>`<div class="tp-sr"><span title="${esc(x.birim)}">${esc(x.ad)}<br><span class="sub">${uretYazi(x)}</span></span><button class="btn sm" onclick="topluRapor('${esc(ad)}',${esc(JSON.stringify(x.yol))},0)">${IC.pdf}Aç</button><button class="btn sm" onclick="topluRapor('${esc(ad)}',${esc(JSON.stringify(x.yol))},1)">${IC.klasor}Klasörde göster</button></div>`).join('')}</details>`;
  return h}
 /* hatalı klasörün motor günlüğü: uygulama içi pencerede (bölüm başına) */
 async function gunlukGoster(mod,birim){const x=await J('api/toplu/gunluk?'+qs({mod,birim}));if(x.hata)return toast(x.hata,6000);
@@ -1780,7 +1792,7 @@ async function gunlukGonder(b){if(b.disabled)return;b.disabled=true;toast('Günl
  catch(e){toast('Gönderilemedi: '+e,10000)}finally{b.disabled=false}}
 let _TM={};
 async function ciktiDon(ek){const r=await J('api/cikti',{varsayilan:true,...ek});if(r&&r.hata)return toast(r.hata,8000);route()}   /* varsayılan klasöre dön; üretim sürerken reddin nedeni görünür */
-async function topluSurdur(mod){const m=_TM[mod];if(m&&m.baska_arsiv)return toast(m.baska_arsiv,10000);const x=await topluBaslat({...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:false});
+async function topluSurdur(mod){const m=_TM[mod];if(m&&m.baska_arsiv)return toast(m.baska_arsiv,10000);const x=await topluBaslat({...tpGovde(mod),kapsam:(m&&m.son_kapsam)||[],zorla:!!(m&&m.son_zorla),ilk:m&&m.son_zorla||0});
  if(x.hata)toast(x.hata,10000);else{toast(TPA[mod][0]+' sürdürülüyor.'+(x.not||''),14000);setTimeout(toplu,1500)}}
 async function eskiDurdur(mod){if(!await dlg({baslik:'Eski işi durdur',metin:'Programın eski sürümüyle başlatılan üretim ve onun açtığı motor / Edge süreçleri kapatılır.',not:'O an işlenen klasör yarım kalır; bitmiş klasörlerin raporları korunur. Sonra yeni sürümle Güncelle diyerek kalanları üretebilirsiniz.',tamam:'Durdur'}))return;
  const x=await J('api/toplu/eski-durdur',{mod});if(x.hata)return toast(x.hata,6000);toast('Eski iş durduruldu; artık yeni sürümle başlatabilirsiniz');toplu()}
@@ -1805,7 +1817,7 @@ function kilavuz(){
   `<div class="kv-sat" style="gap:14px"><span class="btn pr kv-vurgu">▷ Hızlı tarama + tam tarama, sırayla</span>${num(1)}<label class="sub" style="display:flex;gap:6px;align-items:center"><input type="checkbox" disabled> güncel olsa da yeniden üret</label>${num(2)}</div>`);
  const s3=sekil('Şekil 3 · Başlatma onayı (dokunulmazsa 10 sn sonra kendiliğinden başlar)',
   `<div class="dlg kv-dlg"><h3>Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak</h3><p>Önce hızlı tarama, bitince tam tarama çalışır. Çekimler bir kez bu bilgisayara kopyalanır; raporlar ortak klasöre yazılır.</p>
-   <div class="dlg-oz"><div><b>32</b><span>klasör</span></div><div><b>2.948</b><span>çekim</span></div><div><b>1,4 GB</b><span>kopyalanacak</span></div><div><b>≈1,5 sa</b><span>süre</span></div></div>
+   <div class="dlg-oz"><div><b>32</b><span>klasör</span></div><div><b>2.948</b><span>çekim</span></div><div><b>1,4 GB</b><span>kopyalanacak</span></div><div><b>50 / 51</b><span>üretilecek PDF (hızlı / tam)</span></div><div><b>≈519 MB</b><span>PDF’lerin toplamı</span></div></div>
    <div class="dlg-b"><span class="btn pr">Başlat (10)</span><span class="btn vaz">Vazgeç</span></div></div>`);
  const kart=(ad,r,a,o,i)=>`<div class="card kv-kart"><b>${ad}</b><div class="kv-say"><div><b>${r}</b><span>rapor</span></div><div><b style="color:var(--acil-yazi)">${a}</b><span>acil</span></div><div><b style="color:var(--onc-yazi)">${o}</b><span>öncelikli</span></div><div><b style="color:var(--izle-yazi)">${i}</b><span>izle</span></div></div><div class="kv-sat" style="padding:0;gap:8px"><span class="btn ik">Güncelle</span><span class="btn kv-vurgu">Klasörü aç</span><span class="btn rl">Rapor listesi</span></div></div>`;
  const s4=sekil('Şekil 4 · İki tarama kartı: sayılar, "Klasörü aç" ve "Rapor listesi"',`<div class="kv-iki">${kart('Hızlı tarama',50,163,226,'1.166')}${kart('Tam tarama (modelli)',51,166,689,'1.244')}</div>`);
