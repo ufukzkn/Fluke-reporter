@@ -1822,6 +1822,8 @@ def main(argv=None):
         atla = {i for i in bekle if (rows[i - 1][1]['yol'], rows[i - 1][1]['sha']) in hatali}; bekle = [i for i in bekle if i not in atla]
     if a.onbellekten and (bekle or not rows):
         raise SystemExit(f'{len(bekle)} çekim yeni ya da yeniden analiz istiyor; rapor değiştirilmedi.' if rows else 'Çekimlere ulaşılamadı; rapor değiştirilmedi.')
+    ilk = {}   # bayt bayt aynı kopya ("(2)" dosyaları) bir kez analiz edilir; ötekiler sonucu indeksten alır (30.12.2026: ADP'de 474 çekim iki kez analiz ediliyordu)
+    bekle = [i for i in bekle if ilk.setdefault(rows[i - 1][1]['sha'], i) == i]
     isci = max(1, min(a.isci, len(bekle)))
     havuz = None; gelecek = {}
     if isci > 1 and len(bekle) > 2:
@@ -1845,6 +1847,8 @@ def main(argv=None):
         an = onb.pop(i); kay = 'önbellek'
         if i in atla:
             diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': 'önceki üretimde analiz edilemedi'}); continue
+        if an is None and ilk.get(row['sha'], i) < i:
+            an = idx.analysis(row['sha'], key)
         if an is None:
             kay = 'yeni'
             if det is None and not a.hizli:
@@ -1854,7 +1858,7 @@ def main(argv=None):
                 if havuz:
                     try:
                         doldur(i)
-                        hz = gelecek.pop(i).result()
+                        hz = gelecek.pop(i).result() if i in gelecek else None   # kopyanın ilki analiz edilememişse sırada yoktur
                         doldur(i + 1)
                     except cf.BrokenExecutor:   # yardımcı süreçlerden biri kapandı (ör. bellek yetmedi): ötekiler de düşer, kalan çekimler tek tek
                         havuz = hz = None; print('Yardımcı süreç kapandı; kalan çekimler tek tek analiz ediliyor (daha yavaş).', flush=True)

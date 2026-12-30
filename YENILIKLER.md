@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.23.2 — 30.12.2026
+
+- Aynı çekimin "(2)" adlı kopyası artık ikinci kez analiz edilmiyor. ADP klasöründe 474 kopya vardı; tam tarama o kadar kısalır, rapor aynı kalır.
+
 ## 1.23.1 — 30.12.2026
 
 - Sıcak nokta artık üstünde durduğu cihaza yazılıyor; bazı satırlarda yandaki cihaza yazılıyordu.
