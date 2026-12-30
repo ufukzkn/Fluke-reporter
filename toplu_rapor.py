@@ -773,8 +773,7 @@ def yazilamayan_dosyalar(hedef, es):
         for b in ('.pdf', '.xlsx'):
             f = (hedef / x['yol']).with_suffix(b)
             try:
-                with open(uzun(f), 'r+b'):
-                    pass
+                os.rename(uzun(f), uzun(f))   # kendi adına taşıma: dosya bir programda açıksa Windows izin vermez, değilse hiçbir şey değişmez
             except PermissionError:
                 out.append(f.name)
             except OSError:   # dosya yok ya da ağ kesik: açık olduğu söylenemez

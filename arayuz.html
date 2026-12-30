@@ -1336,13 +1336,14 @@ const IS_SON={};
 const TP_SON={},OTO_TP=new Set(),OTO_TPS={};
 /* Üretim bitince (sırada iş kalmadıysa) Toparla'nın düzelteceği bir şey varsa sorar; dokunulmazsa 10 sn sonra kendiliğinden toparlar.
    Ayarlar › Üretim'den kapatılabilir (varsayılan açık). Tek basışta doğru sonuç: kullanıcı ayrıca Toparla'ya basmak zorunda kalmasın. */
+const OTO_AS={};function acikBekle(mod,x){if(!(x.acik||[]).length||OTO_AS[mod]||window._T&&window._T.oto_toparla===false)return;OTO_TPS[mod]='';   /* dosyası açık klasör: dakikada bir bakılır, kapanınca toparlanır */
+ OTO_AS[mod]=setTimeout(()=>{delete OTO_AS[mod];otoToparla([mod])},60000)}
 async function otoToparla(modlar){OTO_TP.clear();if(window._T&&window._T.oto_toparla===false||window._otoTpCalisiyor)return;window._otoTpCalisiyor=true;
  try{for(const mod of modlar){let x;try{x=await J('api/toplu/toparla',{mod,plan:true})}catch(e){continue}
   const say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
   const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
    x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak (silinmez, _eski klasörüne)']:null,x.kayit.length?[x.kayit.length,'yarıda kalmış iş kaydı kapatılacak']:null].filter(Boolean);
-  const AS=window._otoAS=window._otoAS||{},ak=x.yeniden.map(b=>b.birim+b.neden).join('|');clearTimeout(AS[mod]);
-  if((x.acik||[]).length){OTO_TPS[mod]='';AS[mod]=setTimeout(()=>otoToparla([mod]),60000)}   /* dosyası açık klasör: dakikada bir bakılır, kapanınca toparlanır */
+  const ak=x.yeniden.map(b=>b.birim+b.neden).join('|');acikBekle(mod,x);
   if(!L.length||x.calisiyor)continue;
   if(ak&&OTO_TPS[mod]===ak)continue;OTO_TPS[mod]=ak;   /* aynı klasörler aynı nedenle yine kaldıysa kendiliğinden bir daha denenmez */
   if(!await dlg({baslik:TPA[mod][0]+' bitti · düzeltilecekler var',metin:'Üretim sırasında aşağıdakiler oluştu. Toparla bunları düzeltecek; yeni çekim gelen klasörlere dokunmaz, hiçbir dosya silinmez.',
@@ -1560,7 +1561,7 @@ async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._t
  const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),c,x};tpPlanCiz(mod)}
 const tpSuren=x=>x.suren&&x.suren.length?`<span class="cip" title="${esc(x.suren.map(b=>b.birim).join('\n'))}">${x.suren.some(b=>b.durum==='calisiyor')?'Toparlanıyor':'Toparlama sırada'}: ${x.suren.length} klasör</span>`:'';
 const tpAcik=x=>(x.acik||[]).length?`<div class="sub" style="flex-basis:100%"><span class="dot" style="background:#d9a400;margin-right:6px"></span><b>${x.acik.length} klasörün raporu yazılamadı, dosyası açık:</b> ${x.acik.slice(0,3).map(a=>`${esc(kodOku(a.birim))} (${a.dosya.map(esc).join(', ')})`).join(' · ')}${x.acik.length>3?` ve ${x.acik.length-3} klasör daha`:''}. ${window._T&&window._T.oto_toparla===false?'Kapatınca Toparla’ya basın.':'Kapatınca program kendiliğinden yeniler.'}</div>`:'';
-function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
+function tpPlanCiz(mod){acikBekle(mod,window._tpP[mod].x);const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
  const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x)+tpAcik(x);
  (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h){yamala(el,h);tpHizala()}}
 async function toparla(...modlar){const L=[],is=[];let suren=0;

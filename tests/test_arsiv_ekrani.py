@@ -191,7 +191,7 @@ class Toplu(Ekran):
             p = self.s.toparla_plan('hizli'); self.assertEqual((p['yeniden'], p['acik']), ([], [{'birim': A, 'dosya': ['r.pdf']}]))
         p = self.s.toparla_plan('hizli'); self.assertEqual((p['yeniden'], p['acik']), ([{'birim': A, 'neden': 'yazilamadi'}], []))
         f = self.h / A / 'r.pdf'; z = f.stat().st_mtime_ns; self.assertEqual(tr.yazilamayan_dosyalar(self.h, tr.dizin_oku(self.h)), []); self.assertEqual(f.stat().st_mtime_ns, z)
-        with m.patch.object(tr, 'open', side_effect=PermissionError(13, 'açık'), create=True):
+        with f.open('rb'):   # gerçekten açık dosya
             self.assertIn('r.pdf', tr.yazilamayan_dosyalar(self.h, [{'yol': f'{A}/r.pdf'}]))
 
     def test_adi_degisen_klasor(self):   # eski adla duran rapor söylenir, onaylanınca silinmeden kenara alınır
