@@ -401,7 +401,7 @@ class BastanSona(Ortak):
 
     def test_girmeyen_cekim_raporda_yazar(self):
         self.yama(fr, 'render_xlsx', L := mock.Mock(side_effect=lambda o, s, b, g=(): (o / f'{b}.xlsx').write_bytes(b'x'))); (self.a / A / 'Ü2-90002/IR_90099.IS2').write_bytes(b'yarim'); self.calistir(A)
-        self.assertEqual(L.call_args[0][3], ['Ü2-90002 / IR_90099.IS2']); self.assertIn('Rapora girmeyen 1 çekim', fr.girmeyen_yaz(L.call_args[0][3]))
+        self.assertEqual(L.call_args[0][3], ['Ü2-90002 / IR_90099.IS2 (yarım kopyalanmış ya da IS2 değil)']); self.assertIn('Rapora girmeyen 1 çekim', fr.girmeyen_yaz(L.call_args[0][3]))
 
     def test_gecici_hata_kendiliginden_duzelir(self):
         say = []

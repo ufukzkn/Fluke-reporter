@@ -1518,7 +1518,7 @@ def method_html():
 
 def girmeyen_yaz(L):
     """Rapora giremeyen çekimler (bozuk ya da okunamayan dosya) raporun kendisinde de yazsın."""
-    return f"Rapora girmeyen {len(L)} çekim (dosya bozuk ya da okunamadı): {', '.join(L[:10])}" + (f' ve {len(L) - 10} çekim daha' if len(L) > 10 else '') if L else ''
+    return f"Rapora girmeyen {len(L)} çekim: {', '.join(L[:10])}" + (f' ve {len(L) - 10} çekim daha' if len(L) > 10 else '') if L else ''
 
 
 def render_xlsx(out, shots, base, girmeyen=()):
@@ -1613,6 +1613,26 @@ def gecici_hata(ex):
     return isinstance(ex, MemoryError) or isinstance(ex, OSError) and ex.errno is not None or any(x in str(ex).lower() for x in ('memory', 'cuda', 'cudnn', 'new thread'))
 
 
+def bozuk_neden(yol):
+    """Rapora giremeyen dosyanın nesi eksik, sade sözle; anlaşılamıyorsa boş."""
+    try:
+        if not os.path.getsize(yol):
+            return 'dosya boş, 0 bayt'
+        with zipfile.ZipFile(yol) as z:
+            ad = z.namelist()
+            if not any(n.startswith('Images/Main/') and n.endswith('.jpg') for n in ad):
+                return 'içinde fotoğraf yok'
+            if not any(n.startswith('Thumbnails/') for n in ad):
+                return 'içinde kamera ekranı yok'
+            if 'CalTempDataRex.gpbenc' not in ad:
+                return 'içinde sıcaklık verisi yok'
+            return 'dosyanın bir bölümü bozuk'
+    except zipfile.BadZipFile:
+        return 'yarım kopyalanmış ya da IS2 değil'
+    except OSError:
+        return ''
+
+
 def collect(sources, root, books, strata, idx, limit=0):
     """Kaynak klasör/dosyalarındaki çekimler → indeks satırları (yeni/değişen dosyalar okunur, diğerleri indeksten)."""
     srcs = [pathlib.Path(s).resolve() for s in sources]
@@ -1620,9 +1640,16 @@ def collect(sources, root, books, strata, idx, limit=0):
             if any(c.path.resolve() == s or c.path.resolve().is_relative_to(s) for s in srcs)]
     if limit:
         caps = caps[:limit]
-    rows, diag = [], []
+    rows, diag = [], []; dolu = {str(p) for c in caps for p in (c.path.resolve(), *c.path.resolve().parents)}
+    if not limit:   # istenen klasörde hiç çekim yoksa (o arada silinmiş, adı değişmiş) rapor bunu söylesin
+        diag += [{'durum': 'Okunamadı', 'yol': s.relative_to(root).as_posix() if s.is_relative_to(root) else str(s), 'ayrıntı': 'çekim bulunamadı', 'neden': 'çekim bulunamadı', 'gecici': False}
+                 for s in srcs if str(s) not in dolu]
     for cap in caps:
-        st = cap.path.stat(); rel = cap.path.relative_to(root).as_posix()
+        rel = cap.path.relative_to(root).as_posix()
+        try:
+            st = cap.path.stat()
+        except OSError as ex:   # listelendikten sonra silindi ya da ağ koptu
+            diag.append({'durum': 'Okunamadı', 'yol': rel, 'ayrıntı': repr(ex), 'gecici': True}); continue
         row = idx.file(rel, st.st_size, st.st_mtime)
         if row and (row['grup'] != tp.GROUPS.get(cap.group, cap.group) or row['alan'] != cap.stratum):
             row = None   # klasör kökü/yapısı değişti (ör. başka üst klasör seçildi): grup/alan adı yeniden çıkarılır
@@ -1630,7 +1657,7 @@ def collect(sources, root, books, strata, idx, limit=0):
             try:
                 info, _ = tp.read_capture(cap, root, books, {})
             except Exception as ex:  # noqa: BLE001
-                diag.append({'durum': 'Okunamadı', 'yol': rel, 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex)}); continue
+                diag.append({'durum': 'Okunamadı', 'yol': rel, 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex), 'neden': bozuk_neden(cap.path)}); continue
             idx.put_file(rel, st.st_size, st.st_mtime, info)
         rows.append((cap, rel, st))
     pano_secim.tazele(idx, [(rel, c.group, c.panel) for c, rel, _ in rows], books)   # güncel pano listesi ve uygulamada seçilen panolar
@@ -1654,7 +1681,8 @@ def shot_record(row, an, stem):
         if e['neden'] != 'pano dışı':
             s['notes'] = s['notes'] + [f"{e['ad']} ({e['tmax']:g} °C) {elle.karar_yazi(e)}."]
     if row['okuma_notu']:
-        s['notes'] = s['notes'] + ['Kimlik/okuma: ' + row['okuma_notu']]
+        N = row['okuma_notu'].split('; '); D = [n for n in N if n.startswith(tp.DENETIM)]; N = [n for n in N if n not in D]
+        s['notes'] = s['notes'] + D + (['Kimlik/okuma: ' + '; '.join(N)] if N else [])
     return s
 
 
@@ -1682,11 +1710,15 @@ def build(out, items, meta, idx):
         (out / _ri.PARCA_ISARET).unlink(missing_ok=True)
     (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     meta['esik'] = _ri.esik_ozeti(ESIK); shots, seen = [], set()
+    ilk, ayni = {}, []   # aynı dosya iki ayrı panoda: rapora ilk panoda girer, ikincisi sessizce kaybolmasın
     E, H = elle.hepsi(), elle.hepsi(hizli=True); meta['elle'] = {}   # elle işaretler (not) → rapora hangi hâliyle girdi
     for row, an in items:
         duraklat_bak('rapor görselleri')
-        if row['sha'] in seen:
-            continue   # bayt bayt aynı kopya ("(2)" dosyaları)
+        if row['sha'] in seen:   # bayt bayt aynı kopya ("(2)" dosyaları)
+            if ilk[row['sha']] != row['pano']:
+                ayni.append(f"{row['pano']} / {pathlib.Path(row['yol']).name} ({ilk[row['sha']]} klasöründeki çekimin aynısı)")
+            continue
+        ilk[row['sha']] = row['pano']
         seen.add(row['sha'])
         if L := (H if an.get('align') == 'atlandi' else E).get(row['sha']):   # hızlı taramada eleman eklenmez, yalnız kararlar geçerli
             elle.uygula(an, row['sha'], L, pathlib.Path(meta.get('kok') or '.') / row['yol'])
@@ -1699,7 +1731,9 @@ def build(out, items, meta, idx):
             idx.put_measurements(row['sha'], measurement_rows(an))
         shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran
         shots[-1]['notes'] = ekran_notu(an, shots[-1]['notes'], ekran)
-    dates = sorted(s['date'] for s in shots if s['date'])
+    if ayni:
+        meta['girmeyen'] = list(dict.fromkeys([*meta.get('girmeyen', ()), *ayni])); print(f'UYARI {len(ayni)} çekim iki ayrı panoda aynı: ' + ', '.join(ayni[:5]), flush=True)
+    dates = sorted(s['date'] for s in shots if s['date']); dates = [d for d in dates if '2015' <= d[:4] and d[:10] <= time.strftime('%Y-%m-%d', time.localtime(time.time() + 86400))] or dates   # kamerasının saati yanlış çekim raporun adını ve tarih aralığını bozmasın
     meta['tarih_araligi'] = f'Çekimler {dates[0][:10]} – {dates[-1][:10]}' if dates else ''
     meta['uretim'] = time.strftime('%d.%m.%Y %H:%M')
     meta['konum'] = konum_adi((s['group'], s['section'], s['panel']) for s in shots)
@@ -1759,7 +1793,7 @@ def main(argv=None):
     esik_b = _ri.esik_baytlari(); ESIK = _ri.esik_yukle()
     sources = list(a.kaynak)
     if a.liste:
-        sources += [l.strip() for l in pathlib.Path(a.liste).read_text(encoding='utf-8').splitlines() if l.strip()]
+        sources += [l for l in pathlib.Path(a.liste).read_text(encoding='utf-8').split('\n') if l.strip()]   # kırpılmaz: klasör adı boşlukla (görünmez olanı da) bitebilir, kırpılınca pano sessizce düşüyordu
     if not sources:
         raise SystemExit('kaynak verilmedi')
     first = pathlib.Path(sources[0])
@@ -1859,7 +1893,7 @@ def main(argv=None):
                         havuz = hz = None; print('Yardımcı süreç kapandı; kalan çekimler tek tek analiz ediliyor (daha yavaş).', flush=True)
                 an, imgs = analyze(cap.path, det, hz or (hazirla(cap.path, True) if a.hizli else None))
             except Exception as ex:  # noqa: BLE001
-                diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex)}); continue
+                diag.append({'durum': 'Analiz hatası', 'yol': row['yol'], 'sha': row['sha'], 'ayrıntı': repr(ex), 'gecici': gecici_hata(ex), 'neden': bozuk_neden(cap.path)}); continue
             gorsel_kaydet(cache_dir(row['sha']), imgs)
             idx.put_analysis(row['sha'], key, an); yeni += 1
         else:
@@ -1894,7 +1928,7 @@ def main(argv=None):
     if girmeyen:
         print(f'UYARI {len(girmeyen)} çekim rapora girmedi (' + (f'{eksik} çekim o an açılamadı ya da analiz edilemedi, yeniden üretin' if eksik else 'dosya bozuk') + '): '
               + ', '.join(pathlib.PurePath(d['yol']).name for d in girmeyen[:5]) + (' …' if len(girmeyen) > 5 else ''), flush=True)
-    meta['girmeyen'] = [' / '.join(pathlib.PurePath(d['yol']).parts[-2:]) for d in girmeyen]
+    meta['girmeyen'] = [' / '.join(pathlib.PurePath(d['yol']).parts[-2:]) + (f" ({n})" if (n := 'o an açılamadı' if d.get('gecici') else d.get('neden')) else '') for d in girmeyen]
     shots = build(out, items, meta, idx)
     if a.max_mb and PDF:
         parcalara_bol(out, items, meta, idx, a.max_mb)

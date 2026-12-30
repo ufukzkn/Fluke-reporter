@@ -133,7 +133,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
     def tarama_kaydet(self, sn, kaynak):   # son taramanın süresi: ağdan taramada arayüz bunu tahmin olarak gösterir
         try:
             f = OUT / '_tarama_suresi.json'
-            d = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
+            d = rapor_index.json_oku(f); d = d if isinstance(d, dict) else {}
             d[f'{self.root}|{kaynak}'] = round(sn, 1); rapor_index.yaz_atomik(f, json.dumps(d, ensure_ascii=False), 5)
         except (OSError, ValueError):
             pass
@@ -143,9 +143,10 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         ag = bool(self.secili) and _ag_yolu_(self.root)
         kopya = ag and bool(ayar_oku().get('kopya_sakla')) and tr.ayna_yolu(self.root).is_dir()
         try:
-            d = json.loads((OUT / '_tarama_suresi.json').read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            d = {}
+            d = rapor_index.json_oku(OUT / '_tarama_suresi.json')
+        except OSError:
+            d = None
+        d = d if isinstance(d, dict) else {}
         return {'ag': ag, 'kopya': kopya, 'son_sn': d.get(f"{self.root}|{'kopya' if kopya else 'ag' if ag else 'yerel'}")}
 
     def refresh(self):
@@ -185,6 +186,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
                                                                 'yollar': [], 'kaynak': [], 'alan_yol': '/'.join(rel[:-1]) if len(rel) >= 2 else (rel[0] if rel else ''),
                                                                 'grup_yol': rel[0] if rel else ''})
                     p['yollar'].append('/'.join(rel)); p['kaynak'] += ys
+        self.liste_sorun = self.liste_denetle(diag, books, panels)
         for g, cat in tp.CATALOGUES.items():   # listede olup hiç ölçülmemiş panolar
             for tok, names in books.get(cat, {}).items():
                 if (g, tok) not in panels:
