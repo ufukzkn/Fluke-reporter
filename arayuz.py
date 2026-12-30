@@ -258,6 +258,13 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         except Exception as ex:  # noqa: BLE001
             yavas_kaydet(f'ORTAK KAYIT okunamadı: {type(ex).__name__}: {ex}')
         try:
+            if self.root == kok and self._okunmamis and (n := ortak_kayit.tasinanlari_al(self.idx, self._okunmamis, cek)):
+                yavas_kaydet(f'KAYIT klasörü değişen {n} çekim yeni yerine geçti')
+            if self.root == kok and (n := ortak_kayit.olmayanlari_ayir(self.idx, tara, [c[0] for c in cek])):
+                yavas_kaydet(f'KAYIT arşivde artık olmayan {n} çekim sayılardan çıkarıldı (notları duruyor)')
+        except Exception as ex:  # noqa: BLE001
+            yavas_kaydet(f'KAYIT ayıklanamadı: {type(ex).__name__}: {ex}')
+        try:
             pano_secim.tazele(self.idx, cek, books)
         except Exception as ex:  # noqa: BLE001
             yavas_kaydet(f'PANO ADI tazelenemedi: {type(ex).__name__}: {ex}')
@@ -606,7 +613,7 @@ def make_handler(st):
                 return self.send(200, b, 'image/jpeg') if b else self.send(404, '{"hata":"yok"}')
             if p == '/api/notlar':
                 st.notort.esitle_bekle(1)
-                return self.js(st.idx.q(f"SELECT n.*, d.pano, d.yol, d.grup, {ALANQ} alan, {ALTQ} alt FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC"))
+                return self.js(st.not_liste())
             if p == '/api/raporlar':
                 threading.Thread(target=st.ana_liste_yaz, daemon=True).start()   # ana liste eksikse / eskiyse tazelenir
                 rs = [r for r in st.idx.q('SELECT * FROM rapor ORDER BY olusma DESC') if (OUT / r['ad']).is_dir()]   # silinmiş klasörler listelenmez

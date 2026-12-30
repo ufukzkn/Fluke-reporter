@@ -18,6 +18,7 @@ import argparse
 import zlib
 import collections
 import concurrent.futures as cf
+import errno
 import json
 import math
 import os
@@ -612,6 +613,30 @@ def uzun(p):   # Windows: 260 karakteri aşan yollar için \\?\ öneki (derin kl
 KOPYA_NEDEN = threading.local()
 
 
+def yazma_nedeni(e, yer='ortak klasöre'):
+    """Yazma hatası kullanıcıya: disk mi dolu, izin mi yok, ağ mı kopuk. Hepsine "ağı denetleyin" denince yanlış yerde aranıyordu."""
+    if disk_dolu(e):
+        return f'{yer} yazılamadı: diskte yer kalmamış; yer açıp yeniden deneyin'
+    if isinstance(e, PermissionError):
+        return f'{yer} yazılamadı: bu klasöre yazma izniniz yok'
+    return f'{yer} yazılamadı ({e.strerror or e}); ağ bağlantısını (VPN) denetleyin'
+
+
+def disk_dolu(e):
+    return e.errno == errno.ENOSPC or getattr(e, 'winerror', None) in (39, 112)
+
+
+def yazma_engeli(d, en_az=200e6):
+    """Klasöre rapor yazılabilir mi? Yazılamıyorsa nedeni, yazılabiliyorsa ''. Üretim başlamadan sorulur: salt okunur klasörde iş hiçbir şey göstermeden
+    kapanıyordu. Henüz oluşmamış klasörde var olan en yakın üst klasöre bakılır."""
+    d = pathlib.Path(d); d = next((x for x in (d, *d.parents) if os.path.isdir(x)), d); f = d / f'_yazma_{platform.node()}_{os.getpid()}.tmp'
+    try:
+        f.write_text('1', encoding='utf-8'); f.unlink(missing_ok=True); bos = shutil.disk_usage(d).free
+    except OSError as e:
+        return yazma_nedeni(e, 'rapor klasörüne')
+    return f'diskte yalnız {bos / 1e6:.0f} MB boş ({d}); yer açıp yeniden deneyin' if bos < en_az else ''
+
+
 def kopyala_atomik(kaynak, hedef_dosya, ustune=True, deneme=12):
     """Ortak klasöre önce geçici adla kopyalar, sonra yerine koyar. Ağ kısa süre koparsa (VPN) ≈2 dk boyunca yeniden dener.
     Başarısızsa False; nedeni KOPYA_NEDEN.metin. ustune=False: hedefte aynı adlı dosya varsa dokunmaz, False döner."""
@@ -633,7 +658,13 @@ def kopyala_atomik(kaynak, hedef_dosya, ustune=True, deneme=12):
         try:
             shutil.copy2(kaynak, tmp); break
         except OSError as e:
-            KOPYA_NEDEN.metin = f'ortak klasöre yazılamadı ({e.strerror or e}); ağ bağlantısını (VPN) denetleyin'
+            KOPYA_NEDEN.metin = yazma_nedeni(e)
+            try:   # yarım kopya dolu diskte yer tutmasın
+                os.unlink(tmp)
+            except OSError:
+                pass
+            if disk_dolu(e):   # beklemek yer açmaz
+                return False
             time.sleep(10)
     else:
         return False
@@ -644,7 +675,7 @@ def kopyala_atomik(kaynak, hedef_dosya, ustune=True, deneme=12):
             KOPYA_NEDEN.metin = 'dosya birinde açık olduğu için güncellenemedi (kapatıp yeniden üretin)'
             time.sleep(2)
         except OSError as e:
-            KOPYA_NEDEN.metin = f'ortak klasöre yazılamadı ({e.strerror or e}); ağ bağlantısını (VPN) denetleyin'
+            KOPYA_NEDEN.metin = yazma_nedeni(e)
             time.sleep(10)
     try:
         pathlib.Path(tmp).unlink(missing_ok=True)
@@ -825,7 +856,8 @@ def yazilamayan_dosyalar(hedef, es):
 
 def eski_adli(root, hedef, by, bl):
     """Raporu duran ama arşivde artık o adla bulunmayan klasörler [{birim, yeni, rapor}]. Raporun çekim listesindeki dosyalar (ad, boyut,
-    zaman) şimdi arşivin başka bir klasöründeyse klasör yeniden adlandırılmış ya da taşınmıştır. Eşleşmeyen sayılmaz: başka arşivin raporu olabilir."""
+    zaman) şimdi arşivin başka bir klasöründeyse klasör yeniden adlandırılmış ya da taşınmıştır. Eşleşmeyen: raporlar arşivin kendi RAPORLAR klasöründeyse
+    klasör silinmiştir (yeni: ''), başka yerdeyse sayılmaz, başka arşivin raporu olabilir."""
     simdi = {b.relative_to(root).as_posix(): uy for b, uy in bl}; aday = {}
     for b in by:
         if b not in simdi:
@@ -846,6 +878,8 @@ def eski_adli(root, hedef, by, bl):
         say = collections.Counter(r for k in D for r in yer.get(k, ()))
         if say and say.most_common(1)[0][1] * 2 >= len(D):   # çekimlerin en az yarısı
             out.append({'birim': b, 'yeni': say.most_common(1)[0][0], 'rapor': len(by[b])})
+        elif not say and pathlib.Path(hedef).parent == pathlib.Path(root) / 'RAPORLAR' and not any(var_mi(root / y) for y in (json_oku(dokum_yolu(hedef, b)) or {}).get('d') or {}):
+            out.append({'birim': b, 'yeni': '', 'rapor': len(by[b])})
     return out
 
 
@@ -855,10 +889,10 @@ def eski_adliyi_kaldir(hedef, birim):
     F = [f for x in es for b in ('.pdf', '.xlsx') if (f := (hedef / x['yol']).with_suffix(b)).exists()]
     if acik := yazilamayan_dosyalar(hedef, es):
         raise PermissionError(f"{acik[0]} birinde açık; kapatıp yeniden deneyin")
-    if dizin_birlestir(hedef, [], cikar={birim}) is None:
-        raise DizinHatasi('Rapor listesi okunamadı; birazdan yeniden deneyin')
-    for f in F:
+    for f in F:   # önce dosyalar: biri taşınamazsa kayıt durur ve yeniden denenir; kaydı silinmiş klasöre Toparla bir daha bakmaz
         y = ek / f.relative_to(hedef); y.parent.mkdir(parents=True, exist_ok=True); os.replace(f, y); n += 1
+    if dizin_birlestir(hedef, [], cikar={birim}) is None:
+        raise DizinHatasi('Dosyalar kenara alındı ama rapor listesi yazılamadı; birazdan yeniden deneyin')
     return n
 
 
@@ -907,7 +941,7 @@ KISA_KILITLER = set()   # şu an tutulan kısa kilitler (dizin yazımı): İptal
 def dizin_birlestir(hedef, kayitlar, cikar=()):
     """Ortak _dizin.json'a bu kayıtların birimlerini işler (başka bilgisayar da yazıyor olabilir: kısa kilit, tazeden oku).
     Diğer birimlerin kayıtları korunur; dosyası gerçekten silinmiş kayıtlar atılır. Birleşmiş dizini döndürür; ortak dizin
-    okunamazsa hiçbir şey yazmaz ve None döndürür (sonraki birleştirmede yeniden denenir). cikar: listeden kaldırılacak birimler."""
+    okunamazsa ya da yazılamazsa (disk dolu, izin yok) None döndürür (sonraki birleştirmede yeniden denenir). cikar: listeden kaldırılacak birimler."""
     dk = sis(hedef) / '_dizin.kilit'; aldim = False
     for _ in range(120):
         if kilit_al(dk) is None:
@@ -920,8 +954,11 @@ def dizin_birlestir(hedef, kayitlar, cikar=()):
             return None
         islenen = {birim_of(x) for x in kayitlar} | set(cikar)
         yeni = [x for x in eski if birim_of(x) not in islenen and var_mi(hedef / x['yol'])] + list(kayitlar)
-        for ad in (DIZIN_YEDEK, '_dizin.json'):
-            yaz_atomik(sis(hedef) / ad, json.dumps(yeni, ensure_ascii=False, indent=1))
+        try:
+            for ad in (DIZIN_YEDEK, '_dizin.json'):
+                yaz_atomik(sis(hedef) / ad, json.dumps(yeni, ensure_ascii=False, indent=1))
+        except OSError:
+            return None
         return yeni
     finally:
         if aldim:   # yalnız kendi aldığı kilidi siler (60 sn bekleyip alamadıysa başkasınınkine dokunmaz)
@@ -1414,7 +1451,7 @@ def main():
             if benimki:   # kilit kalkmadan ortak dizine: başka bilgisayar hemen "hazır" görsün
                 birlesmeyen.add(rel.as_posix())
                 if dizin_birlestir(hedef, benimki) is None:
-                    yaz(f'UYARI {rel}: ortak rapor dizini okunamadı; kayıt iş sonunda yeniden denenecek')
+                    yaz(f'UYARI {rel}: ortak rapor listesi okunamadı ya da yazılamadı; kayıt iş sonunda yeniden denenecek')
                 else:
                     birlesmeyen.discard(rel.as_posix())
         finally:
@@ -1463,7 +1500,7 @@ def main():
             if r.returncode == 3:
                 yaz(f'DURDU {rel} bölüm {pi} (analizler önbellekte; yeniden başlatınca sürer)'); return
             if r.returncode != 0 or not pdf.exists():
-                yaz(f'HATA {rel} bölüm {pi}: çıkış {r.returncode} · {son[0][:200]}'); eksik = True; hatali.add(rel); continue
+                yaz(f'HATA {rel} bölüm {pi}: ' + ('bu bilgisayarın diskinde yer kalmamış; yer açıp yeniden deneyin' if '[Errno 28]' in son[0] else f'çıkış {r.returncode} · {son[0][:200]}')); eksik = True; hatali.add(rel); continue
             rm = (json_oku(wd / 'rapor.json') or {}).get('meta') or {}
             if rm.get('imza') == '':   # rapor eksik (çekim açılamadı) ya da PDF yazılamadı, duran önceki üretimin PDF'i: güncel diye yayımlanmasın
                 yaz(f'HATA {rel} bölüm {pi}: ' + (f"{rm['eksik']} çekim açılamadı ya da analiz edilemedi (dosya başka programda açık, ağ koptu ya da ekran kartı hata verdi)" if rm.get('eksik') else 'PDF yazılamadı (dosya açık ya da Edge yanıt vermedi)'))
@@ -1603,7 +1640,7 @@ def main():
     # yalnız yazılamamış olanlar: hepsi yeniden yazılınca, bu arada başka bilgisayarda yenilenen raporun kaydı eskisine dönüyordu (28.12.2026)
     tum = dizin_birlestir(hedef, [x for x in dizin if birim_of(x) in birlesmeyen])
     if tum is None:   # ağ: ortak dizin okunamadı; eksik bir dizinle eskisinin üstüne yazılmaz
-        yaz('UYARI ortak rapor dizini okunamadı; Dizin.html bu kez güncellenmedi (raporlar yerinde, sonraki çalıştırmada düzelir)')
+        yaz('UYARI ortak rapor listesi okunamadı ya da yazılamadı (ağ, izin ya da dolu disk); Dizin.html bu kez güncellenmedi (raporlar yerinde, sonraki çalıştırmada düzelir)')
     else:
         dizin = tum; dizin_html(hedef, dizin, mod, (time.time() - t_bas) / 60, len(bl), par)
     try:   # yarıda kesilen kopyalamaların artıkları (<ad>.yaziliyor): 1 saatten eskiyse silinir (yalnız çöp, rapor sayılmaz)

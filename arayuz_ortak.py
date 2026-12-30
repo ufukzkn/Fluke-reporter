@@ -183,10 +183,23 @@ def is_parcaciklari():
 _OLCUM_KILIT = threading.Lock()
 
 
+def cekim_yolu(idx, kok, sha):
+    """Çekimin arşivdeki IS2'si (birkaç kopyası varsa ilki); yoksa None. Aynı adla üstüne başka çekim yazılmışsa o dosya bu çekimin değildir:
+    derecesi okunursa eski fotoğrafın üstünde yeni çekimin sıcaklığı görünürdü."""
+    for r in idx.q('SELECT yol, boyut, mtime FROM dosya WHERE sha=? ORDER BY yol', (sha,)):
+        f = pathlib.Path(kok) / r['yol']
+        try:
+            st = os.stat(f)
+        except OSError:
+            continue
+        if st.st_size == r['boyut'] and abs(st.st_mtime - r['mtime']) <= 2:
+            return f
+    return None
+
+
 def elle_uygula(idx, kok, an, sha, L):
     """Elle eklenen elemanları analize katar (elle.py); IS2'nin arşivdeki ilk bulunan kopyası okunur."""
-    yol = next((pathlib.Path(kok) / r['yol'] for r in idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if os.path.exists(pathlib.Path(kok) / r['yol'])), '')
-    return elle.uygula(an, sha, L, yol)
+    return elle.uygula(an, sha, L, cekim_yolu(idx, kok, sha) or '')
 
 
 # aynı cihazın öteki çekimdeki tekrarı (ayni_cihaz.tazele yazar): çekimde görünür, sayılara ve listelere girmez

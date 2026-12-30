@@ -324,7 +324,12 @@ class PanoListeleri:
         return {'satir': r}
 
     def liste(self):
-        return pano_klasorle.Listeler(self.root, OUT / '_pano_listeleri_ekran.json')
+        try:
+            return pano_klasorle.Listeler(self.root, OUT / '_pano_listeleri_ekran.json')
+        except OSError as ex:   # arşive ulaşılamıyor: pano seçimi yine yapılabilsin, son taramadaki listeyle; seçim bağlantı gelince gönderilir
+            if not getattr(self, '_books', None):
+                raise ValueError('Arşive ulaşılamıyor, pano listesi okunamadı. Bağlantı gelince yeniden deneyin.') from ex
+            return pano_klasorle.Listeler(self.root, books=self._books)
 
     def bekleyenler(self):
         """Karar verilemeyenler klasöründe duran çekimler: çıktı klasöründe ve açık arşivde."""

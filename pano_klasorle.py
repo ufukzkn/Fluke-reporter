@@ -53,9 +53,10 @@ def kod_yaz(tok):
 class Listeler:
     """Pano listeleri: kod → (grup, adlar)."""
 
-    def __init__(self, kok, onbellek=None):
+    def __init__(self, kok, onbellek=None, books=None):
+        """books: önceden okunmuş listeler (arşive ulaşılamıyorken)."""
         self.kok = Path(kok); self.sorun = []
-        books = tp.load_catalogues(self.kok, self.sorun, onbellek)
+        books = tp.load_catalogues(self.kok, self.sorun, onbellek) if books is None else books
         self.kod = {}
         for g, ad in tp.CATALOGUES.items():
             for t, adlar in books.get(ad, {}).items():
