@@ -2107,7 +2107,8 @@ def _kayittan_yenile(out, d, mkey, kok, kaynak, parca_mb, pdf, excel, neden):
     global EXCEL, PDF
     idx = Index(); items = []; sha = {s.get('source'): s['sha'] for s in d.get('shots') or []}
     for yol in d.get('kaynaklar') or []:
-        r = idx.q('SELECT * FROM dosya WHERE yol=?', (yol,)); s = r and r[0]['sha']
+        r = idx.q('SELECT * FROM dosya WHERE yol=?', (yol,)) or idx.q('SELECT * FROM dosya_diger WHERE yol=? ORDER BY sha=? DESC, mtime DESC LIMIT 1', (yol, sha.get(yol)))   # arşivden kaldırılmış çekimin kaydı kenarda durur
+        s = r and r[0]['sha']
         an = idx.analysis(s, ANALIZ_SURUM + '|' + mkey.partition('|limit')[0]) if s and sha.get(yol, s) == s else None
         if an is None:
             raise SystemExit(f'{neden} {yol} için kayıtlı analiz de yok; rapor değiştirilmedi.')
