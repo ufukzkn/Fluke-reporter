@@ -43,13 +43,13 @@ def _toplu_oku(b):
     if not len(son) or son[-1] != len(a) - 1:
         return None
     bas = np.r_[0, son[:-1] + 1]
-    n = son - bas + 1
-    if n.max() > 10:
+    n = son - bas + 1; uzun = int(n.max())
+    if uzun > 10:
         return None
-    v = np.zeros(len(son), np.uint64)
-    for k in range(int(n.max())):
-        m = n > k
-        v[m] |= (a[bas[m] + k].astype(np.uint64) & np.uint64(127)) << np.uint64(7 * k)
+    v = (a[bas] & 127).astype(np.uint64)
+    for k in range(1, uzun):
+        m = np.flatnonzero(n > k)
+        v[m] |= (a[bas[m] + k] & 127).astype(np.uint64) << np.uint64(7 * k)
     if len(v) % 2 or np.any(v[::2] & np.uint64(7)):
         return None
     return (v[::2] >> np.uint64(3)).astype(np.int64), v[1::2].astype(np.int64)
