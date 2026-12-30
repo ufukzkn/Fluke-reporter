@@ -195,16 +195,22 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
     for k in kapsamlar:
         islerler.append((root / k, ayna / k, ['*.is2', '*.IS2'], ['/MIR', '/XD', 'RAPORLAR', str(hedef.parent), '_*', '.*']))
     islerler += _liste_isleri(lk, root, ayna)   # adlandırma için
-    bitti = threading.Event()
+    bitti = threading.Event(); sira = threading.Lock()   # sira: kopya bittikten sonra izleyicinin geç kalan son sayımı kayda yazılmasın
 
     def izle():   # ilerleme: arayüzdeki çubuk için kayıt dosyasına 3 sn'de bir, günlüğe 15 sn'de bir
         son_yaz = 0
-        durum_k.update(kopya={'n': 0, 'top': ih['cekim'], 'mb': 0, 'top_mb': round(ih['toplam'] / 1e6), 'sn': 0}); kayit_yaz()
+        with sira:
+            if bitti.is_set():
+                return
+            durum_k.update(kopya={'n': 0, 'top': ih['cekim'], 'mb': 0, 'top_mb': round(ih['toplam'] / 1e6), 'sn': 0}); kayit_yaz()
         while not bitti.wait(3):
             try:
                 b = is2_bilgi([ayna / k for k in kapsamlar if (ayna / k).is_dir()])
                 n, mb, sn = len(b), round(sum(x[0] for x in b.values()) / 1e6), round(time.time() - t)
-                durum_k.update(kopya={'n': n, 'top': ih['cekim'], 'mb': mb, 'top_mb': round(ih['toplam'] / 1e6), 'sn': sn}); kayit_yaz()
+                with sira:
+                    if bitti.is_set():   # sayım sürerken kopya bitti: yazılsaydı ekran üretim boyunca "kopyalanıyor" derdi (29.12.2026)
+                        return
+                    durum_k.update(kopya={'n': n, 'top': ih['cekim'], 'mb': mb, 'top_mb': round(ih['toplam'] / 1e6), 'sn': sn}); kayit_yaz()
                 if time.time() - son_yaz >= 15:
                     son_yaz = time.time(); yaz(f"KOPYA sürüyor: {n}/{ih['cekim']} çekim, {mb}/{round(ih['toplam'] / 1e6)} MB yerelde · {sn} sn")
             except OSError:
@@ -239,7 +245,8 @@ def yerel_kopyala(root, kapsamlar, bl, hedef, yaz, durum_k, kayit_yaz, mod):
                 'üretim başlatılmadı (ağdan tek tek okumak saatler sürer).')
             return None
     finally:
-        bitti.set(); durum_k.pop('kopya', None); kayit_yaz()
+        with sira:
+            bitti.set(); durum_k.pop('kopya', None); kayit_yaz()
     return ayna
 
 

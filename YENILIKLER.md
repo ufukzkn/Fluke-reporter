@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.22.5 — 30.12.2026
+- Arşiv raporunda kopyalama bitip rapor üretimi başladığı hâlde ekran bazen iş bitene kadar "Kopyalanıyor" adımında kalıyordu; artık hemen rapor üretimine geçer, biten klasör sayısı ve kalan süre görünür.
+
 ## 1.22.4 — 29.12.2026
 - Çekim sayfasında imlecin yeri ve çizdiğiniz "Eksik kutu" aynı anda öteki resimde de görünür. Kutu artık termalde de çizilebilir.
 - İşlemci ve ekran kartı yazılarının kendi simgesi var.
