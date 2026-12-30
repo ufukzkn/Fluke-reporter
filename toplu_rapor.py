@@ -32,6 +32,7 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import konsolsuz  # noqa: E402,F401  (alt süreçler konsol penceresi açmasın)
+import motor_bekcisi  # noqa: E402
 from rapor_index import AYAR, OUT, SURUM_IMZASI, esik_baytlari, is2_bilgi, json_oku, kaynak_ozetle, klasor_listesi, program_adi, rapor_dosya, yaz_atomik  # noqa: E402
 
 PY = sys.executable
@@ -1255,10 +1256,10 @@ def main():
     par = max(1, min(a.paralel or max(1, min(4, cek // 4)), len(bl)))
     isci = max(1, min(6, cek // 2 // par))
     durum = {}
-    try:   # bellek denetimi: sınırlamaz, yetmeyecekse uyarır (zayıf makinede yavaşlar, Windows sayfa dosyasına taşar)
+    try:   # bellek denetimi: yetmeyecekse uyarır (zayıf makinede yavaşlar, Windows sayfa dosyasına taşar); tam taramada bekci de düzeni ayarlar
         import psutil
         bos = psutil.virtual_memory().available / 1e9
-        gerek = par * (0.9 if a.tam else 0.3) + par * isci * 0.25
+        gerek = motor_bekcisi.gereken_gb(par, a.tam, isci)
         if bos < gerek:
             yaz(f'UYARI bellek az: boş {bos:.1f} GB, bu iş için ≈{gerek:.1f} GB önerilir (paralel={par}). Diğer programları kapatın; '
                 'yine de çalışır ama yavaşlayabilir.')
@@ -1273,7 +1274,25 @@ def main():
     yerel = threading.local()   # her paralel kanalın kalıcı motoru (model bir kez yüklenir)
     isciler = []
 
-    def isci_calistir(argv, log):
+    def motor_kapat(p):   # donan motor alt süreçleriyle (yardımcılar, Edge) kapatılır; okuyan kanal bunu motorun kapanması olarak görür
+        import psutil
+        try:
+            agaci_kapat(psutil.Process(p.pid))
+        except psutil.Error:
+            pass
+
+    def motor_bosalt():   # sıra bekleyen kanalın boş motoru: belleği geri verir, sonraki iş yeni motorla başlar
+        p = getattr(yerel, 'p', None); yerel.p = None
+        if p is not None:
+            try:
+                p.stdin.close(); p.wait(15)
+            except Exception:  # noqa: BLE001
+                p.kill()
+    bekci = motor_bekcisi.Bekci(yaz, motor_kapat, par, bellek=a.tam and not a.paralel)   # --paralel elle verildiyse düzene dokunulmaz
+
+    def isci_calistir(argv, log, ad):
+        if not bekci.sira(lambda: os.path.exists(durdur), motor_bosalt):
+            return subprocess.CompletedProcess(argv, 3)
         p = getattr(yerel, 'p', None)
         if p is None or p.poll() is not None:
             p = yerel.p = subprocess.Popen([PY, '-X', 'utf8', str(ROOT / 'fluke_rapor.py'), '--isci-modu'], cwd=root,
@@ -1282,6 +1301,7 @@ def main():
                                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             with kilit:
                 isciler.append(p); ALT_SURECLER.append(p)
+        dondu = False; bekci.gir(p, log, ad)
         try:
             p.stdin.write(json.dumps({'argv': argv, 'log': str(log)}, ensure_ascii=False) + '\n'); p.stdin.flush()
             for satir in p.stdout:   # kütüphanelerin doğrudan yazdıkları atlanır; yalnız SONUC satırı beklenir
@@ -1289,9 +1309,11 @@ def main():
                     return subprocess.CompletedProcess(argv, int(satir.split()[1]))
         except (OSError, ValueError):
             pass
-        p.kill(); yerel.p = None   # motor çöktü: bu iş hata, sonraki iş yeni motorla
+        finally:
+            dondu = bekci.cik()
+        p.kill(); yerel.p = None   # motor çöktü ya da donduğu için kapatıldı: bu iş hata, sonraki iş yeni motorla
         with open(log, 'a', encoding='utf-8') as lf:
-            lf.write('\nMotor beklenmedik biçimde kapandı (bellek yetmemiş olabilir).\n')
+            lf.write('\nMotor donduğu için kapatıldı.\n' if dondu else '\nMotor beklenmedik biçimde kapandı (bellek yetmemiş olabilir).\n')
         return subprocess.CompletedProcess(argv, -1)
 
     ertelenen = []
@@ -1353,7 +1375,7 @@ def main():
                 else:
                     birlesmeyen.discard(rel.as_posix())
         finally:
-            tutulan.discard(kb); surenler.discard(rel.as_posix())
+            bekci.birak(); tutulan.discard(kb); surenler.discard(rel.as_posix())
             kilit_birak(kb)
 
     def ilerleme():   # bu çalıştırmanın canlı sayaçları (arayüz çalışırken gösterir): kendi kayıt dosyasına
@@ -1386,7 +1408,7 @@ def main():
             ts = time.time()
             with kilit:
                 calisan.add(wd)
-            r = isci_calistir(cmd, wd / 'uretim.log')
+            r = isci_calistir(cmd, wd / 'uretim.log', str(rel) + (f' bölüm {pi}' if len(parcalar) > 1 else ''))
             with kilit:
                 calisan.discard(wd)
             satirlar = (wd / 'uretim.log').read_text(encoding='utf-8', errors='replace').strip().splitlines()
@@ -1483,7 +1505,7 @@ def main():
                         durum['cihaz'] = ch; yaz('CIHAZ ' + ch); break
             biten.wait(2)
     biten = threading.Event()
-    threading.Thread(target=gozcu, daemon=True).start()
+    threading.Thread(target=gozcu, daemon=True).start(); bekci.basla()
     with cf.ThreadPoolExecutor(par) as ex:
         for bk, fu in [(b, ex.submit(birim_isle, bi, b, uy)) for bi, (b, uy) in enumerate(bl, 1)]:
             try:
@@ -1521,7 +1543,7 @@ def main():
                     yaz(f'HATA {b.relative_to(root)}: {e!r}'[:300]); hatali.add(b.relative_to(root))
                 if b.relative_to(root) not in hatali:
                     yaz(f'DUZELDI {b.relative_to(root)}')
-    biten.set()
+    biten.set(); bekci.dur()
     for p in isciler:   # kalıcı motorlar: stdin kapanınca kendiliğinden biter
         try:
             p.stdin.close(); p.wait(15)
