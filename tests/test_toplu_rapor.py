@@ -8,7 +8,9 @@ import json
 import os
 import pathlib
 import platform
+import shutil
 import sys
+import threading
 import time
 import unittest
 from unittest import mock
@@ -67,6 +69,18 @@ class Birimler(Ortak):
 
     def test_yalniz_degisen_kopyalanir(self):
         a = self.t / 'a'; f, g = [ortak.is2_yap(x / 'P/IR_1.IS2') for x in (a, tr.ayna_yolu(a))]; n = f.stat().st_size; K = lambda: tr.kopya_ihtiyaci(a, ['P'])['kopyalanacak']; t = f.stat().st_mtime; os.utime(g, (t, t)); self.assertEqual(K(), 0); os.utime(g, (t - 9, t - 9)); self.assertEqual(K(), n); g.unlink(); self.assertEqual(K(), n)
+
+    def test_kopya_bitince_ekran_ilerler(self):   # izleyicinin geç kalan son sayımı "kopyalanıyor" kaydını geri açmasın (29.12.2026)
+        a = self.t / 'a'; f = ortak.is2_yap(a / 'P/IR_1.IS2'); (tr.ayna_yolu(a) / 'P').mkdir(parents=True); sayiyor, birak, gercek = threading.Event(), threading.Event(), tr.is2_bilgi; d, izler = {}, []
+
+        def bilgi(y):
+            if threading.current_thread() is not threading.main_thread():
+                izler.append(threading.current_thread()); sayiyor.set(); birak.wait(20)
+            return gercek(y)
+        self.yama(tr, 'is2_bilgi', bilgi); self.yama(tr, '_liste_isleri', lambda *x: [])
+        self.yama(tr, '_robocopy', lambda *x, **k: (sayiyor.wait(20), shutil.copy2(f, tr.ayna_yolu(a) / 'P'), 0)[-1])
+        self.assertEqual(tr.yerel_kopyala(a, ['P'], [], self.h, lambda x: None, d, lambda: None, 'tam'), tr.ayna_yolu(a))
+        self.assertTrue(izler); birak.set(); izler[0].join(20); self.assertNotIn('kopya', d)
 
     def test_sabit_adlar(self):   # değişirse kilitler, kayıtlar ve çalışma klasörleri bulunamaz
         self.assertEqual((tr.birim_ozeti('04/B1'), tr.birim_ozeti('04\\B1')), ('6d84d99dee5e',) * 2); self.assertEqual(tr.sis('x').name, '_sistem')
