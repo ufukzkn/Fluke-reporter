@@ -271,11 +271,17 @@ def birimler(root, kapsamlar, haric=()):
                 gez(d)
     for k in kapsamlar:
         gez(str((root / k).resolve()))
-    out = {}
+    out = {}; ust = {q for p in panolar for q in p.parents}
     for p in dict.fromkeys(panolar):
         b = p.parent if p != root and p.parent != root else p
-        out.setdefault(b, []).append(p)
+        out.setdefault(b, []).extend(_yalniz_kendi(p, ust))
     return sorted(out.items())
+
+
+def _yalniz_kendi(p, ust):
+    """Pano klasörü kaynak olarak bütün altıyla okunur. Altında başka pano klasörü varsa (ust) onun çekimleri iki raporda birden sayılmasın diye,
+    adı boşluk ya da noktayla bitiyorsa Windows klasörü açamadığı için, klasör yerine içindeki IS2 dosyaları verilir."""
+    return [pathlib.Path(y) for y, _, _ in sorted(klasor_listesi(p)[0])] if p in ust or p.name != p.name.rstrip(' .') else [p]
 
 
 def okunamayanlar(root, bl, dene=3):
@@ -681,13 +687,21 @@ def yok_mu(ex):   # dosya gerçekten yok; Python kopuk ağı da (Windows 53, 67)
     return isinstance(ex, FileNotFoundError) and getattr(ex, 'winerror', None) in (None, 2, 3)
 
 
+def _dizin_coz(metin):
+    """Rapor listesinin içeriği; liste değilse ya da hiçbir kaydı tanınmıyorsa ValueError (bozuk dosya sayılır)."""
+    L = json.loads(metin); iyi = [x for x in L if isinstance(x, dict) and isinstance(x.get('yol'), str)] if isinstance(L, list) else None
+    if iyi is None or L and not iyi:
+        raise ValueError('rapor listesi beklenen biçimde değil')
+    return iyi
+
+
 def dizin_oku(hedef):
     """Ortak _dizin.json. Yoksa []. Okunamazsa (ağ kesintisi, başka bilgisayar o an yazıyor) birkaç kez dener, olmazsa OSError:
     okunamayan dizin "boş" sayılırsa birleştirmede bütün eski kayıtlar silinir (15.12.2026: ağda 45 rapor → 1 rapor)."""
     f = sis(hedef) / '_dizin.json'
     for i in range(12):
         try:
-            return json.loads(f.read_text(encoding='utf-8'))
+            return _dizin_coz(f.read_text(encoding='utf-8'))
         except (OSError, ValueError) as ex:
             if yok_mu(ex):
                 return []

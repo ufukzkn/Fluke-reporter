@@ -9,6 +9,7 @@ import os
 import random
 import re
 import struct
+import sys
 import tempfile
 import time
 import unicodedata
@@ -31,6 +32,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 
+sys.path.append(str(Path(__file__).resolve().parent / 'tools'))   # is2_temp
 VERSION = '0.4.0'
 GROUPS = {
     '02': 'ADP–Kompanzasyon', '03': 'Üretim 1', '04': 'Üretim 2',
@@ -156,7 +158,7 @@ def inventory(root, diagnostics, output_dir, sadece=None):
     return strata, groups_found
 
 
-LISTE_OKUNAMADI = 'Pano listesi okunamadı'
+LISTE_OKUNAMADI, LISTE_EKSIK = 'Pano listesi okunamadı', 'Pano listesi eksik veya boş'
 
 
 def load_catalogues(root, diagnostics, onbellek=None, yedek=None):
@@ -229,12 +231,13 @@ def liste_basligi(rows):
 
 
 def _load_catalogues(root, diagnostics):
-    books = {}
+    books, neden = {}, {}
     root = liste_koku(root)
     for file in liste_dosyalari(root):
         name = liste_adi(file.stem)
         if not name or name in books:
             continue
+        neden[name] = f'{file.name}: ilk 10 satırda "PANO ADI" ve "PANO KISA KOD" başlıkları birlikte bulunamadı'
         try:
             book = load_workbook(file, read_only=True, data_only=True)
             try:
@@ -247,6 +250,7 @@ def _load_catalogues(root, diagnostics):
                     if not sutun:
                         continue
                     code_index, name_index = sutun
+                    neden[name] = f'{file.name}: kodu ve adı birlikte dolu satır yok'
                     for row in rows:
                         if len(row) > max(sutun) and row[code_index] and row[name_index]:
                             index[token(row[code_index])].add(' '.join(str(row[name_index]).split()))
@@ -255,9 +259,10 @@ def _load_catalogues(root, diagnostics):
             finally:
                 book.close()
         except (OSError, BadZipFile, KeyError, ValueError) as exc:
+            neden[name] = f'{file.name}: ' + ('başka programda açık ya da ulaşılamıyor' if isinstance(exc, OSError) else 'dosya bozuk ya da yarım kopyalanmış')
             diagnostics.append({'durum': LISTE_OKUNAMADI, 'yol': (file.relative_to(root) if file.is_relative_to(root) else file).as_posix(), 'ayrıntı': type(exc).__name__})
     for name in sorted(set(CATALOGUES.values()) - books.keys()):
-        diagnostics.append({'durum': 'Pano listesi eksik veya boş', 'yol': name})
+        diagnostics.append({'durum': LISTE_EKSIK, 'yol': name, 'ayrıntı': neden.get(name, 'Excel dosyası bulunamadı')})
     return books
 
 
@@ -348,6 +353,14 @@ def eksik_foto(data):
     return n / 2
 
 
+def tarih_supheli(date, mtime=None):
+    """Çekim tarihi olamayacak bir gün mü: dosyanın kendi zamanından (yoksa bugünden) bir günden çok ileride ya da 2015'ten önce."""
+    return bool(date) and (date.year < 2015 or date.timestamp() > (mtime or time.time()) + 86400)
+
+
+DENETIM = 'Dosya denetimi: '   # çekimin içindeki bilgiler birbirini tutmuyorsa yazılan notun başı
+
+
 def read_capture(capture, root, books, seen, exports=None):
     if capture.path.stat().st_size > 64 * 1024 * 1024:
         raise ValueError('IS2 dosya boyutu sınırı aşıldı')
@@ -406,6 +419,10 @@ def read_capture(capture, root, books, seen, exports=None):
             notes.append('Excel adayları / ' + ' | '.join(entries))
     if capture.stratum == UNCLASSIFIED:
         notes.append('Bölge klasörü eşleşmedi')
+    import is2_temp   # yalnız yeni okunan dosyada, bir kez
+    notes += [DENETIM + n for n in is2_temp.denetim(io.BytesIO(content))]
+    if tarih_supheli(date, capture.path.stat().st_mtime):
+        notes.append(f'{DENETIM}çekim tarihi yanlış görünüyor ({date:%d.%m.%Y}), kameranın saati yanlış olabilir')
     info = dict(group=GROUPS[capture.group], section=capture.stratum, panel=code or capture.panel,
                 title=panel_name, asset=asset, date=date, source=source, filename=capture.path.name,
                 match=match, note='; '.join(notes), has_radiometry=has_radiometry,

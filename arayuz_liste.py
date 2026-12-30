@@ -139,14 +139,32 @@ class PanoListeleri:
         except OSError:
             return []
 
+    liste_sorun = []
+
+    @staticmethod
+    def liste_denetle(diag, books, panels):
+        """Pano adlarını sessizce boş bırakan liste sorunları. Yalnız arşivde çekimi olan fabrikalar için: listesi okunamayan ve panolarının
+        önemli bölümü listede bulunmayan (kod sütunu bozulmuş, satırları silinmiş) listeler. panels: {(grup, kod anahtarı): …}, yalnız çekimi olanlar."""
+        out = []; neden = {d['yol']: d.get('ayrıntı', '') for d in diag if d['durum'] == tp.LISTE_EKSIK}
+        for g, ad in tp.CATALOGUES.items():
+            K = [t for (x, t) in panels if x == g and tp.short_code(panels[x, t]['kod'], g)]
+            if not K:
+                continue
+            yok = [t for t in K if t not in books.get(ad, {})]
+            if ad not in books:
+                out.append(f"{tp.GROUPS[g]}: pano listesi okunamadı, {len(K)} panonun adı raporlarda boş kalır. {neden.get(ad, '')}")
+            elif len(yok) >= 3 and len(yok) * 10 >= len(K):
+                out.append(f'{tp.GROUPS[g]}: çekimi olan {len(K)} panonun {len(yok)} tanesi pano listesinde yok, adları boş kalır. Excel\'deki kod sütunu değişmiş ya da satırlar silinmiş olabilir.')
+        return out
+
     def liste_yeri_ozet(self):
         """Pano listesi klasörü: şu an okunan yer, elle seçilmiş mi, seçilen yere ulaşılamıyor mu."""
         y = ayar_oku().get('liste_klasor') or ''; o = getattr(self, '_ly', None)
         if o and o[0] == (str(self.root), y) and time.time() - o[1] < 30:   # durum sorgusu sık gelir; ağdaki klasör her seferinde taranmasın
-            return dict(o[2])
+            return {**o[2], 'liste_sorun': self.liste_sorun}
         L = self.liste_excel() if self._arsiv_var() or tp.elle_liste() else []
         r = {'liste_yeri': str(L[0].parent) if L else '', 'liste_n': len(L), 'liste_ozel': y, 'liste_kopuk': bool(y) and not tp.elle_liste()}
-        self._ly = ((str(self.root), y), time.time(), r); return dict(r)
+        self._ly = ((str(self.root), y), time.time(), r); return {**r, 'liste_sorun': self.liste_sorun}
 
     def liste_yeri(self, b):
         """Pano listesi Excel'lerinin klasörünü elle seçer ({sec} pencere, {yol} yazılan) ya da arşivdekine döner ({don})."""

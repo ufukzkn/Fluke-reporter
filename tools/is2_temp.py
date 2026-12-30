@@ -107,6 +107,43 @@ def bozuk_onar(px):
     return px, int(len(bad))
 
 
+YAYICILIK, ARKA_PLAN, KAMERA = 95, (10, 35), 'TiS75'   # derece modelinin uyduğu kamera ve ayarları (2.947 çekimin hepsi: %95, 19 ya da 22 °C, TiS75+)
+NOKTA_FARK, AYNI = 2.0, .5   # °C. Kamera en sıcak / en soğuk noktanın yerini dosyaya ayrıca yazar: arşivde çözülen kareyle farkı en çok 0,5 (satırı bozuk 3 çekim dışında)
+
+
+def denetim(kaynak):
+    """Çözülen sıcaklık karesi kameranın dosyaya yazdığı öteki bilgilerle uyuşuyor mu? Döner: kullanıcıya sade uyarılar (sorun yoksa []).
+    Dereceleri değiştirmez. Dosya hiç çözülemiyorsa da [] döner: onu analiz zaten bildirir."""
+    v = lambda x: f'{x:g}'.replace('.', ',')  # noqa: E731
+    try:
+        T, bilgi = temperature(kaynak, full=False); out = []
+        with zipfile.ZipFile(kaynak) as z:
+            ad = set(z.namelist())
+            if not bilgi['bozuk_satir']:   # satırı onarılan çekimin kendi notu var
+                for n, tepe in (('Hotpoint', True), ('Coldpoint', False)):
+                    if f'Markers/Standard/{n}.gpbenc' not in ad:
+                        continue
+                    m = dict(_fields(z.read(f'Markers/Standard/{n}.gpbenc'))).get(1); m = dict(_fields(m)) if isinstance(m, bytes) else {}
+                    y, x = min(m.get(2, 0) // 2, T.shape[0] - 1), min(m.get(1, 0) // 2, T.shape[1] - 1); W = T[max(0, y - 2):y + 3, max(0, x - 2):x + 3]
+                    if (T.max() - W.max() if tepe else W.min() - T.min()) > NOKTA_FARK:
+                        out.append(f"sıcaklık verisi bozuk görünüyor, kameranın en {'sıcak' if tepe else 'soğuk'} dediği yer {W.max() if tepe else W.min():.0f} °C "
+                                   f"ama karede {T.max() if tepe else T.min():.0f} °C var. Derecelere güvenmeyin"); break
+            if T.max() - T.min() < AYNI:
+                out.append('karenin her yeri aynı derecede, ısı verisi kaydedilmemiş olabilir')
+            k = dict(_fields(z.read('CameraInfo.gpbenc'))).get(26) if 'CameraInfo.gpbenc' in ad else None
+        k = k.decode('utf-8', 'replace') if isinstance(k, bytes) else ''
+        if k and not k.startswith(KAMERA):
+            out.append(f'başka model kamera ({k}). Dereceler yalnız TiS75+ ile doğrulandı')
+        e, bg, g = round(bilgi['emissivity'] * 100), bilgi['bg_C'], bilgi['gecirgenlik']
+        ayar = ([f'yayıcılık {v(e / 100)}'] if e and e != YAYICILIK else []) + ([f'geçirgenlik {v(g / 100)}'] if g and g != 100 else []) \
+            + ([f'arka plan {bg} °C'] if bg is not None and not ARKA_PLAN[0] <= bg <= ARKA_PLAN[1] else [])
+        if ayar:
+            out.append(f"kamera ayarı alışılmışın dışında ({', '.join(ayar)}). Dereceler yayıcılık 0,95 varsayılarak hesaplandı, yanlış olabilir")
+        return out
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def temperature(path, full=True):
     """°C sıcaklık matrisi döndürür: (T, bilgi). full=True → IR kare boyutu (768×576, en yakın komşu ile 2×).
 
@@ -125,7 +162,7 @@ def temperature(path, full=True):
     idx = w[0] * px + w[1] * s + w[2] * u + w[3] * px * s + w[4]
     T = np.interp(idx, np.arange(len(lut)), lut) / 10.0
     info = {'s': s, 'u': u, 'extrapolated': not (S_RANGE[0] - 0.1 <= s <= S_RANGE[1] + 0.1),
-            'emissivity': f1.get(1, 0) / 100, 'bg_C': f1.get(4), 'sensor_shape': px.shape,
+            'emissivity': f1.get(1, 0) / 100, 'bg_C': f1.get(4), 'gecirgenlik': f1.get(5), 'sensor_shape': px.shape,
             'saturated': bool((idx <= 1094).any() or (idx >= 9403).any()), 'bozuk_satir': bozuk}
     if full:
         T = np.repeat(np.repeat(T, 2, axis=0), 2, axis=1)
