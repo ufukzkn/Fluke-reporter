@@ -253,6 +253,12 @@ class Isler(Ekran):
     def test_ag_arsivi_taninir(self):   # ağdaki arşivde önce yerel kopya; yerelde kopya yok
         self.assertFalse(self.s.yerel_kopya_acik()); self.yama(self.s, 'root', pathlib.Path(r'\\sunucu\pay\arsiv')); self.assertTrue(self.s.yerel_kopya_acik()); self.assertTrue(ri._ag_yolu(r'\\sunucu\pay')); self.assertFalse(ri._ag_yolu(self.t))
 
+    def test_onayda_rapor_tahmini(self):
+        self.yama(arayuz.State, 'yerel_kopya_acik', lambda s: True); k, i = self.s.kopya_kontrol('hizli', [], True), self.s.kopya_kontrol_ikisi(True)
+        self.assertEqual(([x['dosya'] for x in k['uretim']], len(i['uretim'])), ([k['birim']], 2)); self.assertTrue(k['uretim'][0]['pdf'])
+        yaz(tr.sis(self.h) / '_dizin.json', '{bozuk'); self.assertEqual(self.s.kopya_kontrol('hizli', [], True)['uretim'][0]['dosya'], k['birim'])   # dizin okunamıyor: tahmin yine çıkar
+        self.yama(tr, 'rapor_tahmini', mock.Mock(side_effect=OSError('ağ'))); k = self.s.kopya_kontrol('hizli', [], True); self.assertEqual((k['kopya'], k['uretim']), (True, [None]))   # tahmin çıkmazsa başlatma engellenmez
+
     def test_kalan_sure(self):
         j = self.bas(); self.log(j, 'TOPLAM 10', '1/10 IR_1 Acil hiza=kabul kaynak=yeni'); h = self.s.hiz[j['id']]; h[0] = (h[0][0] - 60, 1)
         self.assertAlmostEqual(self.log(j, 'TOPLAM 10', '4/10 IR_4 Acil hiza=kabul kaynak=yeni')['kalan'], 120, delta=30)   # 3 çekim 60 sn: kalan 6 çekim ≈120 sn

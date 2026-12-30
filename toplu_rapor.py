@@ -940,18 +940,38 @@ def ureten(x):   # raporu hangi bilgisayar (kullanıcı) üretti; 1.7.16 öncesi
     return (x.get('pc') or '') + (f" ({x['kullanici']})" if x.get('pc') and x.get('kullanici') else '')
 
 
-def parcala(uyeler, sinir):
+def bolum_siniri(mod, max_mb):
+    """Bir PDF bölümüne en çok kaç çekim konur (dosya max_mb'ı aşmasın)."""
+    return max(40, int(max_mb * 1e6 * 0.9 / BPS0[mod]))
+
+
+def rapor_tahmini(gerek, root, dz, mod, max_mb):
+    """Başlatmadan önce gösterilir: üretilecek dosya sayısı (üretimin kendi bölme kuralıyla) ve PDF'lerin toplam MB'ı.
+    Boyut, klasörün önceki PDF'inin çekim başına MB'ından; ilk kez üretilecekse öteki klasörlerin ortancasından."""
+    import statistics
+    say = lambda d: len(klasor_listesi(d)[0])  # noqa: E731  ağda yeniden taranmaz: birimler'in az önce okuduğu liste
+    mb, n = {}, {}
+    for x in dz:
+        if x.get('n_is2') and x['yol'].lower().endswith('.pdf'):
+            k = birim_of(x); mb[k] = mb.get(k, 0) + x.get('mb', 0); n[k] = x['n_is2']
+    oran = {k: mb[k] / n[k] for k in mb}
+    orta = statistics.median(oran.values()) if oran else 0.11   # 0,11: 2026 arşivinde ölçülen ortanca (iki taramada da)
+    B = [(b.relative_to(root).as_posix(), parcala(u, bolum_siniri(mod, max_mb), say)) for b, u in gerek]
+    return {'dosya': sum(len(p) for _, p in B), 'mb': round(sum(c * oran.get(k, orta) for k, p in B for parca in p for _, c in parca))}
+
+
+def parcala(uyeler, sinir, say=is2_say):
     """Üyeleri (pano klasörleri) bölmeden en çok ~`sinir` çekimlik eşit parçalara ayırır: [[(yol, çekim sayısı)]]."""
-    ogeler = [(d, is2_say(d)) for d in uyeler]
+    ogeler = [(d, say(d)) for d in uyeler]
     ogeler = [(d, n) for d, n in ogeler if n]
     toplam = sum(n for _, n in ogeler)
     k = max(1, math.ceil(toplam / max(1, sinir)))
     hedef = toplam / k   # parçalar eşit büyüklükte olsun (son parça küçük kalmasın)
-    parcalar, cur, say = [], [], 0
+    parcalar, cur, top = [], [], 0
     for d, n in ogeler:
-        if cur and say + n > hedef * 1.15 and len(parcalar) < k - 1:
-            parcalar.append(cur); cur, say = [], 0
-        cur.append((d, n)); say += n
+        if cur and top + n > hedef * 1.15 and len(parcalar) < k - 1:
+            parcalar.append(cur); cur, top = [], 0
+        cur.append((d, n)); top += n
     if cur:
         parcalar.append(cur)
     return parcalar
@@ -1154,7 +1174,7 @@ def main():
     cek = os.cpu_count() or 2
     par = max(1, min(a.paralel or max(1, min(4, cek // 4)), len(bl)))
     isci = max(1, min(6, cek // 2 // par))
-    durum = {'bps': BPS0[mod]}
+    durum = {}
     try:   # bellek denetimi: sınırlamaz, yetmeyecekse uyarır (zayıf makinede yavaşlar, Windows sayfa dosyasına taşar)
         import psutil
         bos = psutil.virtual_memory().available / 1e9
@@ -1267,8 +1287,7 @@ def main():
 
     def birim_uret(bi, b, uyeler, rel, oi, im):
         kaynaklar = kaynak_dokum(root, uyeler)
-        sinir = max(40, int(a.max_mb * 1e6 * 0.9 / durum['bps']))
-        parcalar = parcala(uyeler, sinir)
+        parcalar = parcala(uyeler, bolum_siniri(mod, a.max_mb))
         hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
         uretilen, eksik, kopya, bekleyen = [], False, [], []   # bölümler klasör bütün bitince birlikte ortak klasöre yazılır
         for pi, parca in enumerate(parcalar, 1):

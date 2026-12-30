@@ -704,10 +704,21 @@ class TopluUretim:
                 return {'kopya': False, 'guncel': True, 'birim': len(bl)}
             k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, [], birlesik), 'tam')
             k['birim_hizli'], k['birim_tam'], k['birim_top'] = len(gerek['hizli']), len(gerek['tam']), len(bl)
+            k['uretim'] = [self._rapor_tahmini(gerek[m], hedefler[m], m, b) for m in ('hizli', 'tam')]
         except Exception as e:  # noqa: BLE001
             import traceback; yavas_kaydet('BAŞLATMA kontrolü HATA ' + traceback.format_exc()[-1500:])   # teşhis
             return {'kopya': False, 'uyari': f'{type(e).__name__}: {e}'}
         return {**k, 'kopya': True, 'yetmez': k['bos'] < k['gerekli'], 'sure_dk': round(k['kopyalanacak'] / 10e6 / 60)}
+
+    def _rapor_tahmini(self, gerek, hedef, mod, b):   # onay penceresine: kaç PDF/Excel çıkacak, PDF'ler kaç MB
+        try:
+            dz = tr.dizin_oku(hedef)
+        except Exception:  # noqa: BLE001  dizin okunamadı: genel ortalamayla
+            dz = []
+        try:
+            return {**tr.rapor_tahmini(gerek, self.root, dz, mod, b['max_mb']), 'pdf': b['pdf'], 'excel': b['excel']}
+        except Exception:  # noqa: BLE001  yalnız bilgi: hesaplanamazsa pencere onsuz açılır, başlatma engellenmez
+            return None
 
     def kopya_kontrol(self, mod, kapsam, zorla=False, ensemble=False):
         """Başlatmadan önce: kopyalanacak yalnız üretilecek klasörler (ortak klasörde güncel olanlar kopyalanmaz)."""
@@ -724,7 +735,7 @@ class TopluUretim:
             if not gerek:
                 return {'kopya': False, 'guncel': True, 'birim': len(bl)}
             k = tr.kopya_ihtiyaci(self.root, tr.kopya_kapsami(self.root, kapsam, gerek), mod)
-            k['birim'], k['birim_top'] = len(gerek), len(bl)
+            k['birim'], k['birim_top'], k['uretim'] = len(gerek), len(bl), [self._rapor_tahmini(gerek, hedef, mod, b)]
         except Exception as e:  # noqa: BLE001
             import traceback; yavas_kaydet('BAŞLATMA kontrolü HATA ' + traceback.format_exc()[-1500:])   # teşhis
             return {'kopya': False, 'uyari': f'{type(e).__name__}: {e}'}

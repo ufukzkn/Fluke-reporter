@@ -3,6 +3,9 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.23.0 — 30.12.2026
+- Arşiv raporu başlarken açılan onay penceresinde kaç PDF üretileceği ve PDF’lerin toplam boyutu da (tahmini) yazar.
+
 ## 1.22.5 — 30.12.2026
 - Arşiv raporunda kopyalama bitip rapor üretimi başladığı hâlde ekran bazen iş bitene kadar "Kopyalanıyor" adımında kalıyordu; artık hemen rapor üretimine geçer, biten klasör sayısı ve kalan süre görünür.
 

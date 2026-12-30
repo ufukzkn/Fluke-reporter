@@ -82,6 +82,16 @@ class Birimler(Ortak):
         self.assertEqual(tr.yerel_kopyala(a, ['P'], [], self.h, lambda x: None, d, lambda: None, 'tam'), tr.ayna_yolu(a))
         self.assertTrue(izler); birak.set(); izler[0].join(20); self.assertNotIn('kopya', d)
 
+    def test_rapor_tahmini(self):   # onay penceresi: dosya sayısı üretimin kendi bölme kuralıyla, boyut klasörün önceki PDF'lerinden
+        a = self.t / 'a'
+        for b, k, c in (('B1', 3, 40), ('B2', 1, 10), ('B3', 1, 20)):
+            for p in range(k):
+                for i in range(c):
+                    yaz(a / b / f'P{p}' / f'{i}.IS2', '')
+        g = tr.birimler(a, ['']); dz = [self.kayit('B1', 'r1', mb=4, n_is2=100), self.kayit('B1', 'r2', mb=6, n_is2=100), self.kayit('B2', mb=3, n_is2=10)]; T = lambda d, mb=15: tr.rapor_tahmini(g, a, d, 'tam', mb)
+        self.assertEqual(T(dz), {'dosya': 4, 'mb': 19}); self.assertEqual(T([]), {'dosya': 4, 'mb': 16})   # 120 × 0,1 + 10 × 0,3 + ilk kez üretilen 20 × ortanca 0,2; kayıt yoksa 150 × 0,11 = 16,5 (yuvarlanır)
+        self.assertEqual(T(dz, 99)['dosya'], 3); self.assertEqual(T(dz)['dosya'], sum(len(tr.parcala(u, tr.bolum_siniri('tam', 15))) for _, u in g))
+
     def test_sabit_adlar(self):   # değişirse kilitler, kayıtlar ve çalışma klasörleri bulunamaz
         self.assertEqual((tr.birim_ozeti('04/B1'), tr.birim_ozeti('04\\B1')), ('6d84d99dee5e',) * 2); self.assertEqual(tr.sis('x').name, '_sistem')
         self.assertEqual(tr.dokum_yolu(self.h, '04/B1'), self.h / '_sistem' / '_kaynak' / '6d84d99dee5e.json')
