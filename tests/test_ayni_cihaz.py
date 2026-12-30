@@ -2,6 +2,7 @@
 import pathlib
 import unittest
 from collections import Counter
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -68,6 +69,21 @@ class AyniCihaz(ortak.Gecici):
         self.assertEqual(ac.tazele(idx, self.t), 1); self.assertEqual(ac.tazele(idx, self.t, [b['sha']]), 1)
         r, = idx.q('SELECT * FROM tekrar'); self.assertEqual((r['sha'], r['ana_sha']), (a['sha'], b['sha']))
         idx.put_measurements(b['sha'], []); self.assertEqual(ac.tazele(idx, self.t, [a['sha']]), 0); self.assertEqual(idx.q('SELECT * FROM tekrar'), [])
+
+    def test_elle_eklenen_cihaz_da_bir_kez(self):   # eklenen cihaz analiz dosyasında yoktu: o çekim programın sayımında hiç eşlenmiyordu
+        a = self.cekim(0, 0, {1: ('Acil', 95)}); b = self.cekim(90, 60, {1: ('Acil', 97), 3: ('İzle', 60)}, dk=1); idx = ri.Index(); self.addCleanup(idx.db.close)
+        for c in (a, b):
+            an = {'align': 'belirsiz', 'W': 1280, 'H': 960, 'amb': 25, 'peaks': [], 'dets': [{'cls': t, 'ad': 'Kontaktör', 'xyxy': k} for t, k in c['dets']]}
+            ri.cache_dir(c['sha']).mkdir(parents=True); ri.yaz_atomik(ri.cache_dir(c['sha']) / 'analiz.json', ri.json.dumps(an))
+            with idx.db.islem():
+                idx.db.execute("INSERT INTO dosya(yol, sha, grup, alan, pano, tarih) VALUES(?,?,'G','A','P',?)", (c['yol'].name, c['sha'], c['tarih']))
+            idx.put_measurements(c['sha'], [(n, 'contactor', 'Kontaktör', d, 40, s, 'x') for n, (s, d) in c['bulgu'].items()])
+        self.assertEqual(ac.tazele(idx, self.t), 0)   # 3 numara hiçbir yerde yok: emin olunamaz, ayrı sayılır
+        with idx.db.islem():
+            idx.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?, 'Eksik eleman', 'kutu [700, 500, 800, 600] · tür: Kontaktör (contactor)', 'x')", (b['sha'],))
+        with mock.patch.object(fr.is2_temp, 'temperature', return_value=(np.full((576, 768), 30.), None)):
+            self.assertEqual(ac.tazele(idx, self.t), 1)
+        r, = idx.q('SELECT * FROM tekrar'); self.assertEqual((r['sha'], r['no'], r['ana_sha'], r['ana_no']), (a['sha'], 1, b['sha'], 1))
 
 
 if __name__ == '__main__':

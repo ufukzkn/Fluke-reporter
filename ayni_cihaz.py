@@ -12,20 +12,12 @@ from collections import defaultdict
 import cv2
 import numpy as np
 
+from elle import _ortusme, hepsi, uygula
 from rapor_index import cache_dir, json_oku, yaz_atomik
 
 SURUM = 1            # oturtma yöntemi değişirse artırın: önbellekteki sonuçlar yeniden hesaplanır
 DAKIKA, KOMSU = 10, 4   # en çok bu kadar arayla ve bu kadar sıra ötesine bakılır
 SIRA = {'Acil': 0, 'Öncelikli': 1, 'İzle': 2}
-
-
-def _alan(b):
-    return max(0, b[2] - b[0]) * max(0, b[3] - b[1])
-
-
-def _ortusme(a, b):
-    k = _alan((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])))
-    return k / (_alan(a) + _alan(b) - k + 1e-9)
 
 
 def _noktalar(yol):
@@ -130,16 +122,18 @@ def tazele(idx, kok, shalar=None):
             B[r['sha']][r['no']] = (r['sev'], r['tmax'])
     for s in B:
         P[ad(s)].append(s)
-    satir = []
+    satir = []; E = hepsi() if P else {}
     for S in P.values():
         if len(S) < 2:
             continue
         L = []
         for s in S:
-            an = json_oku(cache_dir(s) / 'analiz.json') or {}
+            an = json_oku(cache_dir(s) / 'analiz.json') or {}; yol = pathlib.Path(kok) / yer[s]['yol']
+            if an.get('dets') is not None and s in E:   # elle eklenen cihazlar analiz dosyasında yok, rapordaki gibi sona eklenir
+                uygula(an, s, E[s], yol)
             D = [(d['cls'], d['xyxy']) for d in an.get('dets') or []]
-            if D and max(B[s]) <= len(D):   # elle eklenen cihaz analizde yok; numarası tutmayan çekim ayrı sayılır
-                L.append({'sha': s, 'yol': pathlib.Path(kok) / yer[s]['yol'], 'tarih': yer[s]['tarih'], 'W': an['W'], 'H': an['H'], 'dets': D, 'bulgu': B[s]})
+            if D and max(B[s]) <= len(D):   # numarası tutmayan çekim (analizi değişmiş) ayrı sayılır
+                L.append({'sha': s, 'yol': yol, 'tarih': yer[s]['tarih'], 'W': an['W'], 'H': an['H'], 'dets': D, 'bulgu': B[s]})
         satir += [(*x, *y) for x, y in pano_tekrar(L).items()]
     with idx.db.islem():
         if istenen is None:
