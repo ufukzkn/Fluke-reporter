@@ -260,7 +260,7 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
         try:
             if self.root == kok and self._okunmamis and (n := ortak_kayit.tasinanlari_al(self.idx, self._okunmamis, cek)):
                 yavas_kaydet(f'KAYIT klasörü değişen {n} çekim yeni yerine geçti')
-            if self.root == kok and (n := ortak_kayit.olmayanlari_ayir(self.idx, tara, [c[0] for c in cek])):
+            if self.root == kok and (n := ortak_kayit.olmayanlari_ayir(self.idx, kok, [c[0] for c in cek])):
                 yavas_kaydet(f'KAYIT arşivde artık olmayan {n} çekim sayılardan çıkarıldı (notları duruyor)')
         except Exception as ex:  # noqa: BLE001
             yavas_kaydet(f'KAYIT ayıklanamadı: {type(ex).__name__}: {ex}')

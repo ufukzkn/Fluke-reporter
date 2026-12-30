@@ -3,6 +3,14 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.26.1 — 30.12.2026
+- Arşivden silinen çekimler Özet, Bulgular ve Çekimler sayılarından düşüyor; dosya geri gelirse bulguları ve notlarıyla geri dönüyor. Ağ koparsa hiçbir şey silinmiş sayılmaz.
+- Pano ya da alan klasörünün adı değişince, çekim başka klasöre taşınınca bulgular ve notlar yeni yerinde hemen görünüyor.
+- Silinen ya da üstüne yenisi yazılan çekimin notu, panosunun adıyla ve “arşivde artık yok” bilgisiyle duruyor.
+- Disk doluysa ya da rapor klasörüne yazma izni yoksa program bunu üretimden önce açıkça söylüyor.
+- Arşivden silinmiş klasörün eski raporu için “Eski raporu kenara al” çıkıyor.
+- Ağ yokken de pano seçilebiliyor; seçim bağlantı gelince gönderiliyor.
+
 ## 1.26.0 — 30.12.2026
 - Aynı cihaz, panonun peş peşe çekilmiş iki fotoğrafında da uyarı veriyorsa bir kez sayılıyor. En ağır olanı sayılır; çekim sayfalarında ikisi de durur ve öteki çekimin adı yanında yazar. Emin olunamayan cihazlar ayrı sayılmaya devam eder.
 - Raporlar yeniden üretilince sayılar güncellenir; çekimlerin yeniden taranması gerekmez.

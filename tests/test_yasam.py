@@ -59,6 +59,10 @@ class Cekim(ortak.Gecici):
     def test_ag_koparsa_kayit_silinmez(self):
         self.yama(tr, 'var_mi', lambda f: True); (self.a / Y1).unlink(); self.tara(); self.assertEqual(self.durum()[0], 4)
 
+    def test_yerel_kopya_eksikse_kayit_silinmez(self):   # tarama yerel kopyadan yapılır; "yok" kararı arşivin kendisine sorulur
+        k = self.t / 'kopya'; shutil.copytree(self.a, k); (k / Y1).unlink(); self.yama(self.s, 'tarama_koku', lambda *a: k); self.tara(); self.assertEqual(self.durum()[0], 4)
+        (self.a / Y1).unlink(); self.tara(); self.assertEqual(self.durum()[0], 3)
+
     def test_ustune_yazilan(self):
         """Aynı adla yeniden çekim: eski işaret yeni çekime geçmez, notu panosuyla durur; yeni dosyanın derecesi eski çekimde gösterilmez."""
         e = self.sha()[Y1]; self.assertEqual(ao.cekim_yolu(self.s.idx, self.a, e), self.a / Y1); ortak.is2_yap(self.a / Y1, 30, ((200, 200, 60),), 'Ü2-90001', ek='yeni', zaman=ortak.ZAMAN + 900)

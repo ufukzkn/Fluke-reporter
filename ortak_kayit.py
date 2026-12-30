@@ -81,7 +81,8 @@ def tasinanlari_al(idx, yerel, cek):
 
 def olmayanlari_ayir(idx, kok, yollar):
     """Arşivden silinmiş, taşınmış ya da klasörünün adı değişmiş çekimlerin kaydı kenara geçer (geri gelirse geri_al getirir): Özet, Bulgular ve
-    Çekimler onları eski yerleriyle saymasın. yollar: taramada bulunanlar. Dosyanın gerçekten yok olduğuna ayrıca bakılır; ağ koptuysa dokunulmaz."""
+    Çekimler onları eski yerleriyle saymasın. yollar: taramada bulunanlar. kok: arşivin kendisi (yerel kopya değil: kopya eksikse çekim silinmiş sayılmasın).
+    Dosyanın gerçekten yok olduğuna ayrıca bakılır; ağ koptuysa dokunulmaz."""
     import toplu_rapor
     Y = set(yollar); aday = [r['yol'] for r in idx.q('SELECT yol FROM dosya') if r['yol'] not in Y] if Y else []
     if not aday:
