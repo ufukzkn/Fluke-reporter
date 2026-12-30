@@ -7,7 +7,7 @@ import rapor_index
 import subprocess
 import termal_pilot as tp
 import threading
-from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ELLE_DISI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
+from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ELLE_DISI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, TEKRAR, YAKLASIK, _fr,
     elle_uygula, cihaz_sec, sira_secenegi, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
@@ -66,10 +66,15 @@ class VeriSorgu:
         if k:
             w.append(k); v += d
         sql = (f"SELECT o.*, d.yol, d.grup, {ALANQ} alan, d.pano, d.ad, substr(d.tarih,1,10) tarih, "
-               f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret FROM olcum o "
-               f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {' AND '.join(w)} "
+               f"(SELECT group_concat(DISTINCT n.etiket) FROM notlar n WHERE {self.NOT_SATIR}) isaret, "
+               "(SELECT group_concat(DISTINCT x.yol) FROM tekrar t JOIN dosya x ON x.sha=t.sha WHERE t.ana_sha=o.sha AND t.ana_no=o.no) ayni FROM olcum o "
+               f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE NOT {TEKRAR} AND {' AND '.join(w)} "
                f"ORDER BY {SEVQ.replace('sev', 'o.sev')}, o.tmax DESC LIMIT {SATIR_SINIR}")   # envanterdeki toplamlar da eksiksiz listelensin
-        return self._pano_cekim(self.idx.q(sql, v))
+        R = self.idx.q(sql, v)
+        for r in R:
+            if a_ := r.pop('ayni'):
+                r['aciklama'] += f" · aynı cihaz, {', '.join(sorted({pathlib.PurePosixPath(y).stem for y in a_.split(',')}))} çekiminde de var"
+        return self._pano_cekim(R)
 
     def tam_yok(self, a):
         """Tam taraması olmayan çekim sayısı (seçili yerde): Bulgu listesi ve Çekimler bunları gösteremez, sayfa söyler."""
@@ -86,7 +91,7 @@ class VeriSorgu:
         if k:
             w += f' AND {k}'; v = d
         r = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, d.pano, o.eleman, o.tur, COUNT(*) n, SUM(o.sev!='Normal') b FROM olcum o "
-                       f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE {w} GROUP BY 1, 2, 3, 4, 5, 6", v)
+                       f"JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha) WHERE NOT {TEKRAR} AND {w} GROUP BY 1, 2, 3, 4, 5, 6", v)
         a = self.idx.q("SELECT COUNT(*) n, SUM(hiza!='kabul') h FROM analiz WHERE sha IN (SELECT sha FROM dosya)")[0]
         return {'satir': [[x['grup'], x['alan'], x['alt'] or '', x['pano'], x['eleman'], x['n'], x['b']] for x in r], 'tur': {x['eleman']: x['tur'] for x in r}, 'cekim': a['n'], 'hizasiz': a['h'] or 0}
 
@@ -165,18 +170,18 @@ class VeriSorgu:
         J = "JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=o.sha)"
         say = {r['sev']: r for r in self.idx.q(
             f"SELECT o.sev, COUNT(*) bulgu, COUNT(DISTINCT o.sha) cekim, COUNT(DISTINCT d.grup||'|'||d.pano) pano FROM olcum o {J} "
-            "WHERE o.sev!='Normal' GROUP BY o.sev")}
+            f"WHERE o.sev!='Normal' AND NOT {TEKRAR} GROUP BY o.sev")}
         fab = self.idx.q(f"SELECT d.grup, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, SUM(o.sev='İzle') izle FROM olcum o {J} "
-                         "WHERE o.sev!='Normal' GROUP BY d.grup ORDER BY d.grup")
+                         f"WHERE o.sev!='Normal' AND NOT {TEKRAR} GROUP BY d.grup ORDER BY d.grup")
         # en sıcak Acil'ler: çekim başına bir satır (en sıcak bulgusu)
         top = self.idx.q(f"SELECT o.sha, MAX(o.tmax) tmax, o.eleman, o.aciklama, d.grup, d.pano, d.ad, d.yol, "
                          f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil') n FROM olcum o {J} "
-                         f"WHERE o.sev='Acil' AND NOT {PANO_DISI} GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")   # pano dışı olabilecekler kartta ayrıca sayılır
+                         f"WHERE o.sev='Acil' AND NOT {TEKRAR} AND NOT {PANO_DISI} GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")   # pano dışı olabilecekler kartta ayrıca sayılır
         for sv, x in say.items():
             x['disi'] = self.idx.q(f"SELECT COUNT(*) n FROM olcum o {J} WHERE o.sev=? AND {PANO_DISI}", (sv,))[0]['n']
         # grup → alan (ADP: fabrika) → trafo ağacı: her düğümde Acil / Öncelikli / İzle bulgu sayısı ve pano sayısı
         agac = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, SUM(o.sev='Acil') acil, SUM(o.sev='Öncelikli') oncelikli, "
-                          f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' GROUP BY 1, 2, 3")
+                          f"SUM(o.sev='İzle') izle, COUNT(DISTINCT d.pano) pano FROM olcum o {J} WHERE o.sev!='Normal' AND NOT {TEKRAR} GROUP BY 1, 2, 3")
         # aynı ağaçta analiz edilmiş bütün panolar (bulgusu olmayanlar dahil): Pano sütunundaki "/ toplam"
         tum = self.idx.q(f"SELECT d.grup, {ALANQ} alan, {ALTQ} alt, COUNT(DISTINCT d.pano) pano FROM analiz o {J} GROUP BY 1, 2, 3")
         return {'say': say, 'fabrika': fab, 'en_sicak': top, 'agac': agac, 'agac_pano': tum,
@@ -196,7 +201,8 @@ class VeriSorgu:
         fr = _fr(); an = self.analiz_oku(sha); L = elle.hepsi().get(sha)
         if not an or an.get('align') == 'atlandi':
             return 'çekim henüz analiz edilmemiş; analiz edilince eklenecek' if L else ''
-        fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an)); elle.yer_sakla({sha: an})
+        import ayni_cihaz
+        fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an)); elle.yer_sakla({sha: an}); ayni_cihaz.tazele(self.idx, self.root, [sha])
         with self._elle_kilit:
             s = self._elle_oku(); s.pop(sha, None)
             if L and an.get('_elle'):   # IS2'ye ulaşılamadıysa yazılmaz: arka plan yeniden dener

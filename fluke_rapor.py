@@ -45,6 +45,7 @@ import termal_pilot as tp  # noqa: E402
 import thermal_alignment as ta  # noqa: E402
 import is2_temp  # noqa: E402
 from sample_report import thermal_sharpness, BLUR_T, DARK, BAND  # noqa: E402
+import ayni_cihaz  # noqa: E402
 import elle  # noqa: E402
 import pano_secim  # noqa: E402
 import sira_sayac  # noqa: E402
@@ -1268,6 +1269,31 @@ AKSIYON = {'Acil': 'Derhal müdahale: yükü azaltın, bağlantı/temas ve sık�
            'İzle': 'Acil işlem gerekmez; bir sonraki periyodik ölçümde tekrar kontrol edin.'}
 
 
+def sayilan(shots):
+    """Sayılan bulgular [(çekim, bulgu)]: aynı cihazın öteki çekimdeki tekrarı (ayni_cihaz) çekim sayfasında durur, sayıya ve listeye girmez."""
+    return [(s, f) for s in shots for f in s['findings'] if not f.get('tekrar')]
+
+
+def tekrar_isle(shots, analizler, kok):
+    """Aynı panonun peş peşe çekimlerinde aynı cihazın uyarısı bir kez sayılır; iki satıra da ötekinin adı yazılır."""
+    P = defaultdict(list); S = {s['sha']: s for s in shots}
+    for s, an in zip(shots, analizler):
+        b = {f['no']: (f['sev'], f['tmax']) for f in s['findings'] if f['no']}
+        if b and an['align'] != 'atlandi':
+            P[(s['group'], s['section'], s['panel'], s['title'] or '')].append({'sha': s['sha'], 'yol': pathlib.Path(kok) / s['source'], 'tarih': s['date'], 'W': an['W'], 'H': an['H'],
+                                                                               'dets': [(d['cls'], d['xyxy']) for d in an['dets']], 'bulgu': b})
+    F = lambda x: next(f for f in S[x[0]]['findings'] if f['no'] == x[1])  # noqa: E731
+    ad = lambda x: pathlib.Path(S[x[0]]['file']).stem; es = defaultdict(list)  # noqa: E731
+    for L in P.values():
+        for x, ana in (ayni_cihaz.pano_tekrar(L) if len(L) > 1 else {}).items():
+            F(x)['tekrar'] = S[ana[0]]['sha']; F(x)['aciklama'] += f' · aynı cihaz, {ad(ana)} çekiminde sayıldı'; es[ana].append(ad(x))
+    for ana, L in es.items():
+        F(ana)['aciklama'] += f" · aynı cihaz, {', '.join(sorted(L))} çekiminde de var"
+    for s, an in zip(shots, analizler):
+        if any('aynı cihaz, ' in f['aciklama'] for f in s['findings']):
+            s['satirlar'] = satir_topla(an, s['findings'])
+
+
 def panel_summary(shots):
     """Pano bazında özet: [(grup, alan, pano, ad, çekim, {sev: sayı}, en yüksek bulgu sıcaklığı, ilk çekim çapası)] — en kötü önce."""
     panels = defaultdict(list)
@@ -1275,7 +1301,7 @@ def panel_summary(shots):
         panels[(s['group'], s['section'], s['panel'], s['title'] or '')].append(s)   # aynı kodu taşıyan iki ayrı pano ayrı satır
     rows = []
     for (g, sec, pan, _), ss in panels.items():
-        c = Counter(f['sev'] for s in ss for f in s['findings'])
+        c = Counter(f['sev'] for _, f in sayilan(ss))
         tm = max((f['tmax'] for s in ss for f in s['findings']), default=None)
         rows.append((g, sec, pan, ss[0]['title'] or '', len(ss), c, tm, 'p' + ss[0]['stem'], ss))
     rows.sort(key=lambda r: (-r[5]['Acil'], -r[5]['Öncelikli'], -r[5]['İzle'], r[0], r[1], r[2]))
@@ -1295,7 +1321,7 @@ def pano_yorum(ss):
         return None, 'Sıcaklık doğrulanamadı; kamera ekran görüntüsüne bakılmalı.'
     amb = max(s.get('amb', s['med']) for s in ok); tmax = max(s['tmax'] for s in ok)
     ek = f' Pano içi sıcak (≈{amb:.0f} °C, normal en çok {PANO_ICI_SICAK} °C): havalandırma/fan kontrol edilmeli.' if amb >= PANO_ICI_SICAK else ''
-    fs = [f for s in ok for f in s['findings']]
+    fs = [f for _, f in sayilan(ok)]
     if not fs and len(ok) < len(ss):
         return None, f'{len(ss) - len(ok)} çekimin sıcaklığı doğrulanamadı; kamera ekran görüntüsüne bakılmalı. Öbür çekimlerde eşik üstü ısınma yok (en sıcak nokta {tmax:.0f} °C).' + ek
     if not fs:
@@ -1320,7 +1346,7 @@ def gerekce_html(t):
 def render_html(out, shots, meta, embed=True):
     """Rapor: 1. sayfa özet (acil bulgular + pano tablosu, bağlantılı), sonra pano sayfaları, en sonda ölçütler."""
     e = html.escape
-    allf = [(s, f) for s in shots for f in s['findings']]
+    allf = sayilan(shots)
     cnt = Counter(f['sev'] for _, f in allf)
     prow = panel_summary(shots)
     yorum = {r[7]: pano_yorum(r[8]) for r in prow}
@@ -1555,14 +1581,14 @@ def render_xlsx(out, shots, base, girmeyen=()):
     hdr = ['Kritiklik', 'Pano', 'Pano adı', 'Grup', 'Alan', 'Dosya', 'Tarih', 'Eleman / yer', 'Tmax °C', 'ΔT ortam °C', 'Gerekçe', 'Görsel']
     wf.append(hdr)
     for s in shots:
-        for f in sorted(s['findings'], key=lambda f: SEV_ORDER[f['sev']]):
+        for f in sorted((f for _, f in sayilan([s])), key=lambda f: SEV_ORDER[f['sev']]):
             wf.append([f['sev'], s['panel'], s['title'], s['group'], s['section'], s['file'], s['date'][:16], f['eleman'], f['tmax'], f['dt'], f['aciklama'], 'görsel →'])
             r = wf.max_row
             wf.cell(r, 1).fill = PatternFill('solid', fgColor=sev_color(f['sev'])[1:]); wf.cell(r, 1).font = Font(bold=True, color='FFFFFF')
             c = wf.cell(r, 12); git(c, grow[s['stem']]); c.font = link
     # Özet
     wo.append(['Termal pano raporu']); wo['A1'].font = Font(bold=True, size=14)
-    wo.append([' · '.join([f'{len(shots)} çekim'] + [f'{k}: {v}' for k, v in Counter(f['sev'] for s in shots for f in s['findings']).most_common()])])   # bulgusuzda sonda ayraç kalmasın
+    wo.append([' · '.join([f'{len(shots)} çekim'] + [f'{k}: {v}' for k, v in Counter(f['sev'] for _, f in sayilan(shots)).most_common()])])   # bulgusuzda sonda ayraç kalmasın
     if girmeyen:
         wo.append([girmeyen_yaz(girmeyen)])
     wo.append([]); wo.append(['Pano', 'Pano adı', 'Grup', 'Alan', 'Çekim', 'Acil', 'Öncelikli', 'İzle', 'Durum', 'Görseller', 'Değerlendirme'])
@@ -1710,7 +1736,7 @@ def build(out, items, meta, idx):
         (out / _ri.PARCA_ISARET).unlink(missing_ok=True)
     (out / 'rapor.json').unlink(missing_ok=True)   # yarıda kalan (duraklatılan) üretim "güncel" sayılmasın; sonda yeniden yazılır
     meta['esik'] = _ri.esik_ozeti(ESIK); shots, seen = [], set()
-    ilk, ayni = {}, []   # aynı dosya iki ayrı panoda: rapora ilk panoda girer, ikincisi sessizce kaybolmasın
+    analizler = []; ilk, ayni = {}, []   # aynı dosya iki ayrı panoda: rapora ilk panoda girer, ikincisi sessizce kaybolmasın
     E, H = elle.hepsi(), elle.hepsi(hizli=True); meta['elle'] = {}   # elle işaretler (not) → rapora hangi hâliyle girdi
     for row, an in items:
         duraklat_bak('rapor görselleri')
@@ -1729,8 +1755,14 @@ def build(out, items, meta, idx):
         ekran = draw(an, row['sha'], out / 'img', stem)
         if an['align'] != 'atlandi':   # hızlı tarama arama indeksindeki tam ölçümlerin yerini almaz
             idx.put_measurements(row['sha'], measurement_rows(an))
-        shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran
+        shots.append(shot_record(row, an, stem)); shots[-1]['ekran'] = ekran; analizler.append(an)
         shots[-1]['notes'] = ekran_notu(an, shots[-1]['notes'], ekran)
+    if analizler:
+        tekrar_isle(shots, analizler, meta.get('kok') or '.')
+        try:
+            ayni_cihaz.tazele(idx, meta.get('kok') or '.', [s['sha'] for s in shots])
+        except Exception as ex:  # noqa: BLE001   (arama indeksi raporu durdurmasın; açılışta yeniden yazılır)
+            print(f'UYARI tekrar tablosu yazılamadı: {ex!r}', flush=True)
     if ayni:
         meta['girmeyen'] = list(dict.fromkeys([*meta.get('girmeyen', ()), *ayni])); print(f'UYARI {len(ayni)} çekim iki ayrı panoda aynı: ' + ', '.join(ayni[:5]), flush=True)
     dates = sorted(s['date'] for s in shots if s['date']); dates = [d for d in dates if '2015' <= d[:4] and d[:10] <= time.strftime('%Y-%m-%d', time.localtime(time.time() + 86400))] or dates   # kamerasının saati yanlış çekim raporun adını ve tarih aralığını bozmasın
@@ -1760,7 +1792,7 @@ def build(out, items, meta, idx):
                                                ensure_ascii=False, default=str), encoding='utf-8')
     if meta['esik'] != _ri.esik_ozeti() or E != elle.hepsi():   # üretim sürerken eşik ya da işaret değişti: Özet/Bulgular'a yazılan satırlar eski, yeniden sayılsın
         (OUT / '_olcum_imza.txt').unlink(missing_ok=True)
-    idx.put_report(out.name, meta['kapsam'], [s['sha'] for s in shots], Counter(f['sev'] for s in shots for f in s['findings']))
+    idx.put_report(out.name, meta['kapsam'], [s['sha'] for s in shots], Counter(f['sev'] for _, f in sayilan(shots)))
     return shots
 
 

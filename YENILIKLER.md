@@ -3,6 +3,10 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.26.0 — 30.12.2026
+- Aynı cihaz, panonun peş peşe çekilmiş iki fotoğrafında da uyarı veriyorsa bir kez sayılıyor. En ağır olanı sayılır; çekim sayfalarında ikisi de durur ve öteki çekimin adı yanında yazar. Emin olunamayan cihazlar ayrı sayılmaya devam eder.
+- Raporlar yeniden üretilince sayılar güncellenir; çekimlerin yeniden taranması gerekmez.
+
 ## 1.25.0 — 30.12.2026
 - Tam tarama ve hızlı tarama: rapor motoru donarsa program bunu fark ediyor, motoru kapatıp klasörü iş sonunda yeniden deniyor. Yavaş ama ilerleyen iş kesilmez.
 - Tam tarama: bilgisayarın belleği azsa klasörler geçici olarak teker teker işleniyor; bellek açılınca eski düzene dönüyor.
