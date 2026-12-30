@@ -1478,7 +1478,8 @@ def main():
                 c = {'Acil': 0, 'Öncelikli': 0, 'İzle': 0}
                 for s_ in m['shots']:
                     for f in s_['findings']:
-                        c[f['sev']] = c.get(f['sev'], 0) + 1
+                        if not f.get('tekrar'):   # aynı cihazın öteki çekimdeki tekrarı sayılmaz
+                            c[f['sev']] = c.get(f['sev'], 0) + 1
                 bekleyen.append({'bicim': [f.suffix for f in kopya[-1]], 'bolum_dosyalari': [f.name for f in kopya[-1]], 'yol': (hd.relative_to(hedef) / pdf.name).as_posix(), 'birim': rel.as_posix(), 'grup': (rel.parts or (root.name,))[0], 'alan': (rel.parts or (root.name,))[-1], 'bolum': pi,
                                   'bolumler': len(parcalar), **({'klasorler': [d.relative_to(root).as_posix() for d, _ in parca]} if len(parcalar) > 1 else {}), 'pano': len({s_['panel'] for s_ in m['shots']}), 'cekim': len(m['shots']),
                                   'mb': round(mb, 1), 'max_mb': a.max_mb, 'oi': oi, 'im': im, 'elle': m['meta'].get('elle') or {}, 'zaman': time.time(), 'pc': kayit['pc'], 'kullanici': kayit['kullanici'], **dict(zip(('ki', 'n_is2'), kaynak_imza(root, uyeler))), **c})

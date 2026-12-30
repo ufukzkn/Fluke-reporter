@@ -189,12 +189,16 @@ def elle_uygula(idx, kok, an, sha, L):
     return elle.uygula(an, sha, L, yol)
 
 
+# aynı cihazın öteki çekimdeki tekrarı (ayni_cihaz.tazele yazar): çekimde görünür, sayılara ve listelere girmez
+TEKRAR = 'EXISTS(SELECT 1 FROM tekrar t WHERE t.sha=o.sha AND t.no=o.no)'
+
+
 def olcum_tazele(zorla=False):
     """Özet ve Bulgular'ın saydığı olcum tablosunu güncel eşik ve sınıflama koduyla yeniden yazar (21.12.2026).
     Tablo yalnız rapor üretilirken yazılıyordu: eşik ya da sınıflama kodu değişince sayılar eski kalıyor, aynı çekim pano
     görünümünde/PDF'te başka, Özet'te başka sayılıyordu (39 çekim). İmza değişmediyse hiçbir şey yapmaz; IS2 okunmaz."""
     import hashlib
-    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum3').hexdigest()[:16]
+    imza = hashlib.sha256(rapor_index.esik_baytlari() + rapor_index.SURUM_IMZASI + b'|olcum4').hexdigest()[:16]
     f = OUT / '_olcum_imza.txt'
     if not _OLCUM_KILIT.acquire(blocking=False):
         return None
@@ -226,6 +230,8 @@ def olcum_tazele(zorla=False):
                     continue
                 idx.db.execute('DELETE FROM olcum WHERE sha=?', (sha,))
                 idx.db.executemany('INSERT INTO olcum VALUES(?,?,?,?,?,?,?,?)', [(sha, *r) for r in rows])
+        import ayni_cihaz
+        ayni_cihaz.tazele(idx, kok)
         idx.db.close()
         f.write_text(imza, encoding='utf-8')
         yavas_kaydet(f'OLCUM {n} çekim güncel eşiklerle yeniden sınıflandı ({time.time() - t0:.0f} s)')
