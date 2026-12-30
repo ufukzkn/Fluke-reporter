@@ -18,7 +18,7 @@ import termal_pilot as tp
 YEREL = rapor_index.OUT / '_pano_secimleri.json'
 _KILIT = threading.RLock()
 _BELLEK = [None, {}]   # (dosya imzası, içerik)
-NOT_BASI = ('Excel adayları', 'Bu kod pano listesinde', 'Pano uygulamada seçildi', 'Kameranın okuduğu')   # bu modülün notları her seferinde yeniden yazılır; metinlerinde '; ' olmamalı (ayraç)
+NOT_BASI = ('Excel adayları', 'Bu kod pano listesinde', 'Pano uygulamada seçildi', 'Kameranın okuduğu', 'Klasör yeri')   # bu modülün notları her seferinde yeniden yazılır; metinlerinde '; ' olmamalı (ayraç)
 
 
 _pc = rapor_index.pc_adi
@@ -195,6 +195,23 @@ def adlandir(grup, klasor, kimlik, books, secim=None, notu=''):
     return {'pano': pano, 'ad': ad, 'eslesme': es, 'okuma_notu': '; '.join(notlar)}
 
 
+TESIS = {'03': ('U1',), '04': ('U2',), '05': ('U3',), '06': ('U4', 'OCT')}   # fabrika klasörü → oradaki pano kodlarının başı (dört listede de istisnasız)
+
+
+def yer_notu(yol, grup, klasor, kimlik=''):
+    """Pano klasörü yanlış fabrikaya ya da alana konmuş mu? Kodun başı fabrikayı, sonraki iki hanesi bölgeyi söyler; alan klasörünün adı bölge
+    numarasıyla başlar. Karşılaştırılamıyorsa boş. (Üretim 1'in kodlarında bölge ancak 0 ile başlıyorsa bellidir, bk. pano_klasorle.bolge.)"""
+    kod = tp.short_code(klasor, grup) or tp.short_code(kimlik or '', grup); t = tp.token(kod); bas = next((b for b in TESIS.get(grup, ()) if t.startswith(b)), None)
+    if grup not in TESIS or not kod:
+        return ''
+    if not bas:
+        return f'Klasör yeri: {kod} kodu {tp.GROUPS[grup]} fabrikasının değil, klasör yanlış yere konmuş olabilir'
+    p = yol.split('/'); m = re.match(r'\s*(\d{1,2})(?!\d)', p[-3]) if len(p) >= 4 else None; b = t[len(bas):][:2]
+    if m and b.isdigit() and (grup != '03' or b[0] == '0') and int(m[1]) != int(b):
+        return f'Klasör yeri: {kod} kodu {int(b)}. bölgenin panosu ama klasörü "{p[-3]}" altında, yanlış yere konmuş olabilir'
+    return ''
+
+
 def tazele(idx, cekimler, books):
     """İndeksteki pano kodu / adı / notu güncel liste ve seçimlerle eşitler. cekimler: [(yol, grup, klasör adı)]. Değişen satır sayısı."""
     S = etkin(); var = {r['yol']: r for r in idx.q('SELECT yol, sha, pano, ad, eslesme, okuma_notu, kimlik FROM dosya')}
@@ -204,6 +221,8 @@ def tazele(idx, cekimler, books):
         if not r:
             continue
         y = adlandir(g, kl, r['kimlik'], books, S.get(r['sha']), r['okuma_notu'])
+        if r['sha'] not in S and (n := yer_notu(yol, g, kl, r['kimlik']).replace(';', ',')):
+            y['okuma_notu'] = '; '.join(x for x in (y['okuma_notu'], n) if x)
         if any((r[k] or '') != y[k] for k in y):
             is_.append((y['pano'], y['ad'], y['eslesme'], y['okuma_notu'], yol))
     if is_:
