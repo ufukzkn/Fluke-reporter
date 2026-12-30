@@ -306,7 +306,8 @@ class Indeks(ortak.Gecici):
         self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZLER[-1], ri.ANALIZ_SURUM; an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[]); i = ri.Index(); self.addCleanup(i.db.close)
         T = {'aa': ('kabul', 0), 'bb': ('kabul', 30), 'cc': ('belirsiz', 29), 'dd': ('uyumsuz', 0)}
         for s, (h, n) in T.items():
-            i.put_analysis(s * 32, e + '|M', {**an, 'align': h, 'peaks': [{}] * n}, ortaga=False)
+            i.put_analysis(s * 32, e + '|M', {**an, 'align': h, 'align_reason': 'fotoğraf kamera ekranı üzerinden oturtuldu', 'peaks': [{}] * n}, ortaga=False)
+        i.put_analysis('ee' * 32, e + '|M', {**an, 'align': 'kabul', 'align_reason': 'doğrudan', 'peaks': []}, ortaga=False)   # ısıya oturmuş: yeri kaymış olabilir (a17)
         self.assertIsNone(i.analysis('aa' * 32, y + '|BaskaModel')); self.assertEqual(i.analysis('aa' * 32, y + '|M')['surum'], y)
         self.assertIsNone(i.analysis('bb' * 32, y + '|M')); self.assertEqual((i.tasi(), i.tasi()), (2, 0))
         self.assertEqual(i.anahtarli(y + '|M'), {'aa' * 32, 'cc' * 32, 'dd' * 32}); self.assertEqual(i.load_analysis('bb' * 32)['surum'], e)
@@ -315,8 +316,8 @@ class Indeks(ortak.Gecici):
 
     def test_ekranda_supheli_surucu_yeniden_analiz(self):
         self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZLER[0], ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close)
-        for s, sc, ek in (('aa', .44, True), ('bb', .5, True), ('cc', .44, False)):
-            i.put_analysis(s * 32, e + '|M', dict(surum=e, dets=[{'cls': 'vfd', 'score': sc}], suspect=False, tmin=1, tmax=2, notes=[], align='kabul', ekran_konum=ek, peaks=[{}] * 40), ortaga=False)
+        for s, sc, ek in (('aa', .44, True), ('bb', .5, True), ('cc', .44, None)):
+            i.put_analysis(s * 32, e + '|M', dict(surum=e, dets=[{'cls': 'vfd', 'score': sc}], suspect=False, tmin=1, tmax=2, notes=[], align='kabul' if ek else 'belirsiz', ekran_konum=ek, peaks=[{}] * 40), ortaga=False)
         self.assertEqual(i.tasi(), 2); self.assertEqual(i.anahtarli(y + '|M'), {'bb' * 32, 'cc' * 32})
 
     def test_tam_analiz_tasinmaz_hizli_tasinir(self):
@@ -327,7 +328,7 @@ class Indeks(ortak.Gecici):
 
     def test_o_an_acik_dosya_taramayi_durdurmaz(self):
         """Analiz dosyası o an yazılıyor ya da açık: kısa sürerse beklenir, sürerse yalnız o çekim atlanır, sonra tamamlanır."""
-        self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZLER[-1], ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close); an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[], align='kabul'); A, B = 'aa' * 32, 'bb' * 32
+        self.yama(ri, 'TAM_TASINIR', True); e, y = ri.ONCEKI_ANALIZLER[-1], ri.ANALIZ_SURUM; i = ri.Index(); self.addCleanup(i.db.close); an = dict(surum=e, dets=[], suspect=False, tmin=1, tmax=2, notes=[], align='belirsiz'); A, B = 'aa' * 32, 'bb' * 32
         for s in (A, B):
             i.put_analysis(s, e + '|M', an, ortaga=False)
         oku = pathlib.Path.read_text; sayac = []
@@ -358,7 +359,7 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a16-2026-12-29|r27-2026-12-30'
+SURUM = b'a17-2026-12-30|r28-2026-12-30'
 ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'T_final+sira', 'A_v12_tum+A_v13L+A_v15']

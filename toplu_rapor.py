@@ -15,6 +15,7 @@ toplu iş yeniden çalıştırılınca kaldığı yerden sürer. Kaynak arşive 
 from __future__ import annotations
 
 import argparse
+import collections
 import concurrent.futures as cf
 import json
 import math
@@ -765,6 +766,61 @@ def dokum_fark(hedef, birim, ki, simdiki):
             'degisen': sorted(y for y in set(e) & set(simdiki) if list(e[y]) != list(simdiki[y]))}
 
 
+def yazilamayan_dosyalar(hedef, es):
+    """Kayıtlardaki rapor dosyalarından şu an üzerine yazılamayanlar (birinde açık). İçeriğe ve zamana dokunmaz."""
+    out = []
+    for x in es:
+        for b in ('.pdf', '.xlsx'):
+            f = (hedef / x['yol']).with_suffix(b)
+            try:
+                with open(uzun(f), 'r+b'):
+                    pass
+            except PermissionError:
+                out.append(f.name)
+            except OSError:   # dosya yok ya da ağ kesik: açık olduğu söylenemez
+                pass
+    return out
+
+
+def eski_adli(root, hedef, by, bl):
+    """Raporu duran ama arşivde artık o adla bulunmayan klasörler [{birim, yeni, rapor}]. Raporun çekim listesindeki dosyalar (ad, boyut,
+    zaman) şimdi arşivin başka bir klasöründeyse klasör yeniden adlandırılmış ya da taşınmıştır. Eşleşmeyen sayılmaz: başka arşivin raporu olabilir."""
+    simdi = {b.relative_to(root).as_posix(): uy for b, uy in bl}; aday = {}
+    for b in by:
+        if b not in simdi:
+            try:
+                d = (json_oku(dokum_yolu(hedef, b)) or {}).get('d') or {}
+            except OSError:
+                continue
+            if d and not any(var_mi(root / y) for y in list(d)[:3]):
+                aday[b] = {(y.rsplit('/', 1)[-1], *v) for y, v in d.items()}
+    if not aday:
+        return []
+    yer = {}
+    for rel, uy in simdi.items():
+        for y, v in kaynak_dokum(root, uy).items():
+            yer.setdefault((y.rsplit('/', 1)[-1], *v), set()).add(rel)
+    out = []
+    for b, D in sorted(aday.items()):
+        say = collections.Counter(r for k in D for r in yer.get(k, ()))
+        if say and say.most_common(1)[0][1] * 2 >= len(D):   # çekimlerin en az yarısı
+            out.append({'birim': b, 'yeni': say.most_common(1)[0][0], 'rapor': len(by[b])})
+    return out
+
+
+def eski_adliyi_kaldir(hedef, birim):
+    """Klasörün eski adıyla duran raporunu listeden çıkarır, dosyalarını _eski/<zaman>/ altına taşır (silinmez). Döner: taşınan dosya sayısı."""
+    es = [x for x in dizin_oku(hedef) if birim_of(x) == birim]; ek = hedef / '_eski' / time.strftime('%Y%m%d-%H%M%S'); n = 0
+    F = [f for x in es for b in ('.pdf', '.xlsx') if (f := (hedef / x['yol']).with_suffix(b)).exists()]
+    if acik := yazilamayan_dosyalar(hedef, es):
+        raise PermissionError(f"{acik[0]} birinde açık; kapatıp yeniden deneyin")
+    if dizin_birlestir(hedef, [], cikar={birim}) is None:
+        raise DizinHatasi('Rapor listesi okunamadı; birazdan yeniden deneyin')
+    for f in F:
+        y = ek / f.relative_to(hedef); y.parent.mkdir(parents=True, exist_ok=True); os.replace(f, y); n += 1
+    return n
+
+
 def fark_yazi(f):
     return [t for n, t in ((len(f['yeni']), 'yeni çekim'), (len(f['degisen']), 'çekim dosyası değişti'), (len(f['silinen']), 'çekim kaldırıldı')) if n
             for t in [f'{n} {t}']]
@@ -807,10 +863,10 @@ def paylasilan_hazir(hedef, birim, oi, bicimler, en_erken=0, max_mb=None, dz=Non
 KISA_KILITLER = set()   # şu an tutulan kısa kilitler (dizin yazımı): İptal'de bunlar da silinir, sonraki üretim 15 dk beklemesin
 
 
-def dizin_birlestir(hedef, kayitlar):
+def dizin_birlestir(hedef, kayitlar, cikar=()):
     """Ortak _dizin.json'a bu kayıtların birimlerini işler (başka bilgisayar da yazıyor olabilir: kısa kilit, tazeden oku).
     Diğer birimlerin kayıtları korunur; dosyası gerçekten silinmiş kayıtlar atılır. Birleşmiş dizini döndürür; ortak dizin
-    okunamazsa hiçbir şey yazmaz ve None döndürür (sonraki birleştirmede yeniden denenir)."""
+    okunamazsa hiçbir şey yazmaz ve None döndürür (sonraki birleştirmede yeniden denenir). cikar: listeden kaldırılacak birimler."""
     dk = sis(hedef) / '_dizin.kilit'; aldim = False
     for _ in range(120):
         if kilit_al(dk) is None:
@@ -821,7 +877,7 @@ def dizin_birlestir(hedef, kayitlar):
             eski = dizin_oku(hedef)
         except OSError:
             return None
-        islenen = {birim_of(x) for x in kayitlar}
+        islenen = {birim_of(x) for x in kayitlar} | set(cikar)
         yeni = [x for x in eski if birim_of(x) not in islenen and var_mi(hedef / x['yol'])] + list(kayitlar)
         for ad in (DIZIN_YEDEK, '_dizin.json'):
             yaz_atomik(sis(hedef) / ad, json.dumps(yeni, ensure_ascii=False, indent=1))

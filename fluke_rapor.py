@@ -556,7 +556,7 @@ def analyze(path, det, hazir=None):
         # hakem: fotoğraf ↔ kamera ekranı eşleşmesi (kaymış yeri düzeltir ya da geri alır, oturmamışı oturtur)
         if hz.get('eslesme'):
             import hiza_ek
-            al = hiza_ek.kopru_denetimi(al, hz['eslesme'], thumb_b, T, hz.get('vl'))
+            al = hiza_ek.kopru_denetimi(al, hz['eslesme'], vis_b, thumb_b, T, hz.get('vl'))
             al = hiza_ek.kenar_denetimi(al, hz['eslesme'], vis_b, thumb_b, T, hz.get('vl'))
             if al['status'] == 'kabul' and not preds:
                 preds = det(vis)
@@ -1185,8 +1185,8 @@ details>summary{cursor:pointer;color:var(--mut);font-size:12.5px}
 @page{size:A4;margin:10mm 11mm}
 @media print{body{font-size:9.5pt}.wrap{padding:0;max-width:none}.noprint{display:none!important}h1{font-size:20pt}
  thead{display:table-header-group}tr{break-inside:avoid}
- .page{height:276mm;overflow:hidden;margin:0;break-after:page}.page.uzun{height:auto;min-height:276mm;overflow:visible}.page.uzun .shot{break-inside:auto}
- .im{height:70mm}.shot{margin:2mm 0 3mm;break-inside:avoid}
+ .page{min-height:276mm;margin:0;break-after:page}.page.uzun .shot{break-inside:auto}
+ .foot{padding-top:1px}.im{height:70mm}.shot{margin:2mm 0 3mm;break-inside:avoid}
  table.bt{font-size:8.5pt}table.bt th,table.bt td{padding:2px 5px}}
 """
 
@@ -1198,7 +1198,7 @@ SAYFA, SAYFA_ILK = 250, 228   # kullanılabilir yükseklik: bant + pano başlı�
 
 def satir_yuk(f):
     """Bulgu satırının PDF'teki yüksekliği (mm, üstten yuvarlanmış): gerekçe ya da eleman adı alt satıra kayarsa artar."""
-    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 56), math.ceil(len(f['eleman']) / 32), (2 if 'nolar' in f else 1) + bool(yan_derece(f)))   # derece aralığı iki satırdır, kablonun derecesi bir satır daha
+    return 1.6 + 4.6 * max(math.ceil(len(f['aciklama'].replace('; ' + DISARI_NOT, '')) / 54), math.ceil(len(f['eleman']) / 32), (2 if 'nolar' in f else 1) + bool(yan_derece(f)))   # derece aralığı iki satırdır, kablonun derecesi bir satır daha
 
 
 def gorunur_notlar(s):
@@ -1206,19 +1206,10 @@ def gorunur_notlar(s):
     return [nt for nt in s.get('notes') or [] if not (s.get('align') != 'kabul' and nt.startswith(('Fotoğraf termal', 'Görünür fotoğraf termal')))]
 
 
-ONEMLI_NOT = ('elle işaretlendi', 'DOĞRULANMADI', 'ölçüm üst sınırında', 'Kimlik/okuma')   # PDF'te sayısı ne olursa olsun yazılır
-
-
-def yazilan_notlar(s):
-    """PDF'te çekimin altına yazılan notlar: ilk ikisi ve önemliler."""
-    L = gorunur_notlar(s)
-    return L[:2] + [x for x in L[2:] if any(k in x for k in ONEMLI_NOT)]
-
-
 def shot_yuk(s, fs=None):
     """Çekimin sayfada tuttuğu yer. Yalnız Acil ve Öncelikli bulgular yer ayırır; İzle kalan boşluğa yazılır (kullanıcı kararı 24.12.2026)."""
     fs = [f for f in s['satirlar'] if f['sev'] != 'İzle'] if fs is None else fs
-    return 84 + 6 + sum(map(satir_yuk, fs)) + (6 if any(map(disarida, fs)) else 0) + (6 if any(f['sev'] == 'İzle' for f in s['findings']) else 0) + (5 * max(1, math.ceil(sum(len(x) + 4 for x in nt) / 125)) if len(nt := yazilan_notlar(s)) > 2 else 5 if nt else 0) \
+    return 84 + 6 + sum(map(satir_yuk, fs)) + (6 if any(map(disarida, fs)) else 0) + (6 if any(f['sev'] == 'İzle' for f in s['findings']) else 0) + (1 + 5 * math.ceil(sum(len(x) + 4 for x in nt) / 115) if (nt := gorunur_notlar(s)) else 0) \
         + (7 if s.get('hiza_yaklasik') or s.get('align', 'kabul') not in ('kabul', 'atlandi') and (len(s.get('file', '')) > 12 or s['tmax'] >= 100) else 0)   # uyarı, uzun dosya adında başlığı ikinci satıra taşırır
 
 
@@ -1397,7 +1388,7 @@ def render_html(out, shots, meta, embed=True):
         for s, f in acil[:15]:
             h.append(f'<tr><td><a href="#{s["anchor"]}"><b>{e(kod_okunur(s["panel"]))}</b></a><br><span class="sub">{e(s["title"] or "")}</span></td><td>{e(s["file"])}</td>'
                      f'<td>{e(f["eleman"])}</td><td class="c">{f["tmax"]} °C</td><td class="c">{f["dt"]:+}</td><td>{gerekce_html(f["aciklama"])}</td></tr>')
-        h.append('</table></div>' + (f'<p class="sub">… ve {len(acil) - 15} çekimde daha acil bulgu (pano sayfalarında ve Excel\'de).</p>' if len(acil) > 15 else ''))
+        h.append('</table></div>' + (f'<p class="sub">… ve {len(acil) - 15} çekimde daha acil bulgu (pano sayfalarında{" ve Excel'de" if EXCEL else ""}).</p>' if len(acil) > 15 else ''))
     tek_alan = len({(r[0], r[1]) for r in prow}) == 1   # tek alanlı raporda alan sütunu gereksiz (başlıkta yazıyor)
     def sv(k, v):
         return (f'<td class="c" style="background:{sev_color(k)}22;color:{sev_color(k) if k != "İzle" else "#8a6100"};font-weight:700">{v}</td>'
@@ -1419,10 +1410,10 @@ def render_html(out, shots, meta, embed=True):
         h.append('<p class="legend"><b>Hızlı tarama:</b> eleman tanıma ve fotoğraf–termal hizalaması yapılmadı. Termal karedeki sıcak noktalar '
                  '(S1, S2 …) genel sıcaklık kuralı ve faz komşularıyla karşılaştırma ile değerlendirildi; fotoğraftaki kesikli halka noktanın '
                  '<b>yaklaşık</b> yeridir (fotoğraf başka anda çekildiyse kayabilir). Eleman bazında ayrıntı için tam rapor üretin.'
-                 + (f' {nv} çekimde sıcaklık doğrulanamadı.' if nv else '') + ' Ayrıntılı ve süzülebilir liste Excel dosyasındadır.</p>')
+                 + (f' {nv} çekimde sıcaklık doğrulanamadı.' if nv else '') + (' Ayrıntılı ve süzülebilir liste Excel dosyasındadır.' if EXCEL else '') + '</p>')
     else:
       h.append(f'<p class="legend"><b>Görseller:</b> renkli çerçeve + numara = bulgu veren eleman; ince beyaz çerçeve = ölçülüp normal bulunan eleman; '
-             f'S1, S2 … = elemana bağlanamayan sıcak nokta. Ayrıntılı ve süzülebilir liste Excel dosyasındadır.</p>'
+             f'S1, S2 … = elemana bağlanamayan sıcak nokta.{" Ayrıntılı ve süzülebilir liste Excel dosyasındadır." if EXCEL else ""}</p>'
              f'<div style="break-inside:avoid"><p class="legend"><b>Veri kalitesi:</b> fotoğraf–termal hizalaması {al["kabul"]} çekimde güvenli, {al["belirsiz"]} belirsiz, '
              f'{al["uyumsuz"]} uyumsuz (bunlarda elemana sıcaklık yazılmaz, genel sıcaklık kuralı uygulanır)'
              + (f'; {nv} çekimde sıcaklık doğrulanamadı' if nv else '') + f'.</p><div class="bars">{bars}</div></div>')
@@ -1463,7 +1454,7 @@ def render_html(out, shots, meta, embed=True):
                          f'<span class="sub">{e(s["date"][:16])} · ortam ≈{s.get("amb", s["med"])} °C · en sıcak {s["tmax"]} °C{hz}</span></div>'
                          f'<div class="imgs"><div class="im"><img src="{_src(out, s["stem"] + "_v.jpg", embed)}" alt="{"kamera ekranı" if s.get("ekran") else "görünür fotoğraf"}"></div>'
                          f'<div class="im"><img src="{_src(out, s["stem"] + "_t.jpg", embed)}" alt="termal"></div></div>')
-                notlar = yazilan_notlar(s)
+                notlar = gorunur_notlar(s)
                 if notlar:
                     h.append('<div class="notes">' + ' '.join(f'<span class="note">{e(nt)}</span>' for nt in notlar) + '</div>')
                 fs = s['satirlar']

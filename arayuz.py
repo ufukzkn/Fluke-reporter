@@ -794,6 +794,8 @@ def make_handler(st):
                         st._tp_son = {**getattr(st, '_tp_son', {}), m: oz}; yavas_kaydet(f'TOPARLA planı {m}: {oz}'[:1500])
                     return self.js(P)
                 return self.js(st.toparla(m, body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto', bool(body.get('ensemble'))))
+            if self.path == '/api/toplu/eski-ad':   # {mod, birim}: adı değişen klasörün eski raporunu kenara al
+                return self.js(st.eski_adliyi_kaldir(str(body.get('mod', '')), str(body.get('birim', ''))))
             if self.path == '/api/toplu/uyari-gizle':   # bir uyarıyı kalıcı kapat (aynı durum için bir daha gösterilmez)
                 g = ayar_oku().get('gizli_uyari', []); k = str(body.get('anahtar', ''))[:400]
                 if k and k not in g:

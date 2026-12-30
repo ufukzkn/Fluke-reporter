@@ -1333,7 +1333,7 @@ function isGit(r){window._vurgu={id:r.is,son:Date.now()+5000,kay:true};toast(`�
  if(location.hash==='#uret')jobs();else go('uret')}
 /* arka planda iş izleme: menüde çalışan iş rozeti, bitince köşede bildirim */
 const IS_SON={};
-const TP_SON={},OTO_TP=new Set();
+const TP_SON={},OTO_TP=new Set(),OTO_TPS={};
 /* Üretim bitince (sırada iş kalmadıysa) Toparla'nın düzelteceği bir şey varsa sorar; dokunulmazsa 10 sn sonra kendiliğinden toparlar.
    Ayarlar › Üretim'den kapatılabilir (varsayılan açık). Tek basışta doğru sonuç: kullanıcı ayrıca Toparla'ya basmak zorunda kalmasın. */
 async function otoToparla(modlar){OTO_TP.clear();if(window._T&&window._T.oto_toparla===false||window._otoTpCalisiyor)return;window._otoTpCalisiyor=true;
@@ -1341,7 +1341,10 @@ async function otoToparla(modlar){OTO_TP.clear();if(window._T&&window._T.oto_top
   const say={};x.yeniden.forEach(b=>say[b.neden]=(say[b.neden]||0)+1);
   const L=[x.yeniden.length?[x.yeniden.length,'klasör yeniden üretilecek ('+Object.entries(say).map(([k,v])=>v+' '+TPN[k]).join(', ')+')']:null,
    x.artik.length?[x.artik.length,'artık rapor dosyası kenara alınacak (silinmez, _eski klasörüne)']:null,x.kayit.length?[x.kayit.length,'yarıda kalmış iş kaydı kapatılacak']:null].filter(Boolean);
-  if(!L.length)continue;
+  const AS=window._otoAS=window._otoAS||{},ak=x.yeniden.map(b=>b.birim+b.neden).join('|');clearTimeout(AS[mod]);
+  if((x.acik||[]).length){OTO_TPS[mod]='';AS[mod]=setTimeout(()=>otoToparla([mod]),60000)}   /* dosyası açık klasör: dakikada bir bakılır, kapanınca toparlanır */
+  if(!L.length||x.calisiyor)continue;
+  if(ak&&OTO_TPS[mod]===ak)continue;OTO_TPS[mod]=ak;   /* aynı klasörler aynı nedenle yine kaldıysa kendiliğinden bir daha denenmez */
   if(!await dlg({baslik:TPA[mod][0]+' bitti · düzeltilecekler var',metin:'Üretim sırasında aşağıdakiler oluştu. Toparla bunları düzeltecek; yeni çekim gelen klasörlere dokunmaz, hiçbir dosya silinmez.',
     ozet:L,notHtml:tpPlanAyrinti(mod,x),tamam:'Toparla',iptalYazi:'Şimdi değil',oto:otoOnay()}))continue;
   const r=await J('api/toplu/toparla',{mod,cihaz:TPS.tam.c||'oto',ensemble:mod==='tam'&&TPS.tam.e==='1'});
@@ -1522,7 +1525,7 @@ async function isyEylem(tur,mod,pc,pid){const j=(window._isy?.isler||[]).find(x=
  if(tur==='durdur'){window._isyBekle[pid]=Date.now();toast('Durdurma isteği gönderildi; 60 sn içinde durmazsa zorla kapatma seçeneği çıkar',6000)}else toast({zorla:'Süreç kapatıldı',kapat:'Kayıtlar kapatıldı (_kapanan klasörüne taşındı)',terk:'Terk edilmiş sayıldı'}[tur]);
  isyYukle();setTimeout(()=>toplu(),1500)}
 /* güncel olmayan klasörler: arşiv yenilenince neyin nereye kaç tane geldiği; yalnız onları üretme */
-const NDN={yeni:['klasörün raporu yok','var(--st-yazi)'],degisti:['klasörde çekimler değişti','var(--onc-yazi)'],ad:['klasörde pano adı ya da seçimi değişti','#3b7dd8'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],elle:['klasörde elle işaretler değişti','#3b7dd8'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
+const NDN={yeni:['klasörün raporu yok','var(--st-yazi)'],degisti:['klasörde çekimler değişti','var(--onc-yazi)'],ad:['klasörde pano adı ya da seçimi değişti','#3b7dd8'],bicim:['istenen biçim (PDF/Excel) eksik','#d9a400'],yazilamadi:['bir dosyası yazılamadı','#d9a400'],buyuk:['bölümü MB sınırını aşıyor, yeniden bölünecek','#e8590c'],elle:['klasörde elle işaretler değişti','#3b7dd8'],surum:['rapor sürümü ya da eşikler değişti','#8a919c']};
 let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsiv_var||_tpEU)return;const E={},H={};let hs=false;
  _tpEU=true;try{for(const m of T.modlar){const x=await J('api/toplu/eksik?mod='+m.mod).catch(()=>null);if(x&&(x.hesaplaniyor||x.hata))hs=true;E[m.mod]=x&&!((x.hesaplaniyor||x.hata)&&!x.birimler.length)?x:null;H[m.mod]=x&&x.hata}}finally{_tpEU=false}
  if(hs)(clearTimeout(window._tpEkT),window._tpEkT=setTimeout(()=>{if(tab==='toplu'&&window._T)tpEksik(window._T)},15000));   /* hesap arka planda sürüyor: sonra yeniden sorulur */
@@ -1530,9 +1533,10 @@ let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsi
   const h=m.rapor!=null&&n?`<span class="dot" style="background:${NDN.surum[1]};margin-right:6px"></span>${n} klasörün raporu eski sürümle ya da eski eşiklerle üretildi; <b>Güncelle</b> yeniden üretir.`:'';
   (window._tesHTML=window._tesHTML||{})[m.mod]=h;if(el&&el.innerHTML!==h)yamala(el,h)});const ks=T.modlar.filter(m=>m.rapor!=null&&E[m.mod]).map(m=>m.mod);
  const hata=T.modlar.filter(m=>H[m.mod]).map(m=>`<div class="tp-hata"><b>${TPA[m.mod][0]}: güncel olmayan klasörler belirlenemedi.</b><div class="sub">${esc(H[m.mod])}${E[m.mod]?' · aşağıda son bilinen liste':''} · kendiliğinden yeniden denenir</div></div>`).join('');
+ const eskiAd=ks.map(m=>(E[m].eski_ad||[]).length?`<div class="tp-hata"><b>${TPA[m][0]}: ${E[m].eski_ad.length} klasörün eski adıyla raporu duruyor.</b><div class="sub">Klasörün adı değişmiş; aynı çekimler listede ve sayılarda iki kez görünür.</div>${E[m].eski_ad.map(a=>`<div class="tp-hr"><span class="sub"><b>${esc(kodOku(a.birim))}</b> → şimdiki adı <b>${esc(kodOku(a.yeni))}</b> · ${a.rapor} rapor</span><button class="btn sm" data-b="${esc(a.birim)}" data-y="${esc(a.yeni)}" onclick="eskiAdKaldir('${m}',this)">Eski raporu kenara al</button></div>`).join('')}</div>`:'').join('');
  if(!ks.length){window._tpEkHTML=hata;el.innerHTML=hata;return}
  const acik=window._tpEA||{};
- window._tpEkHTML=hata+`<div class="card tp-ek">${ks.map(mod=>{const B=E[mod].birimler,ad=TPA[mod][0];const mesgul=_TM[mod]&&_TM[mod].calisiyor;
+ window._tpEkHTML=hata+eskiAd+`<div class="card tp-ek">${ks.map(mod=>{const B=E[mod].birimler,ad=TPA[mod][0];const mesgul=_TM[mod]&&_TM[mod].calisiyor;
   if(!B.length)return `<div class="tp-ekr"><b>${ad}</b><span class="sub">bütün klasörler güncel</span></div>`;
   const say=k=>B.filter(b=>b.neden===k),yc=B.reduce((t,b)=>t+(b.neden==='degisti'||b.neden==='yeni'?b.yeni||0:0),0),oz=Object.keys(NDN).filter(k=>say(k).length);
   const hedef=B.filter(b=>b.neden!=='surum'),yd=say('yeni').length+say('degisti').length;   /* yd: üstteki uyarının saydığı klasörler */
@@ -1541,8 +1545,8 @@ let _tpEU=false;async function tpEksik(T){const el=$('#tpeksik');if(!el||!T.arsi
    ${!mesgul&&hedef.length&&hedef.length<B.length?`<div class="eylem" style="margin-top:6px"><button class="btn sm rl" onclick="tpYalniz('${mod}')" title="Yalnız rapor sürümü / eşik değişikliği yüzünden eskiyenler atlanır">${IC.oynat}Yalnız yeni ve değişen ${hedef.length} klasörü üret</button><span class="sub">“Güncelle” hepsini (${B.length}) üretir.</span></div>`:''}</details>`}).join('')}</div>`;
  yamala(el,window._tpEkHTML);window._tpE=E}
 /* Toparla: üretim kararı gerektirmeyen bozuklukları tek seferde düzeltir (yalnız gerektiğinde görünür) */
-const TPN={buyuk:'bölüm sınırı',bicim:'eksik PDF/Excel',hata:'hata',elle:'elle işaret'};
-const TPN_UZUN={buyuk:'PDF, e-posta sınırından büyük çıkmış: bölümlere ayrılarak yeniden üretilir',bicim:'PDF ya da Excel dosyası eksik: yeniden üretilir',hata:'son üretimde hata vermiş: yeniden denenir',elle:'elle işaret kondu ya da geri alındı (pano dışı, yanlış alarm, eklenen eleman…): rapor yeni hâliyle üretilir'};
+const TPN={yazilamadi:'yazılamamış dosya',buyuk:'bölüm sınırı',bicim:'eksik PDF/Excel',hata:'hata',elle:'elle işaret'};
+const TPN_UZUN={yazilamadi:'son üretimde bir dosyası açık olduğu için yazılamamış, artık kapalı: yeniden üretilir',buyuk:'PDF, e-posta sınırından büyük çıkmış: bölümlere ayrılarak yeniden üretilir',bicim:'PDF ya da Excel dosyası eksik: yeniden üretilir',hata:'son üretimde hata vermiş: yeniden denenir',elle:'elle işaret kondu ya da geri alındı (pano dışı, yanlış alarm, eklenen eleman…): rapor yeni hâliyle üretilir'};
 /* "Toparla ne yapacak?": düğmeye basmadan, yapılacak her işi tek tek gösterir (kapalı gelir; açık kalması hatırlanır) */
 function tpPlanAyrinti(mod,x){const li=a=>a.map(t=>`<li>${t}</li>`).join('');const UL='<ul style="margin:4px 0 0;padding-left:20px">';const B=[];
  if(x.yeniden.length)B.push(`<b>Yeniden üretilecek klasörler (${x.yeniden.length})</b>${UL}${li(x.yeniden.map(b=>`${esc(b.birim)} — ${TPN_UZUN[b.neden]||esc(b.neden)}`))}</ul>`);
@@ -1555,8 +1559,9 @@ async function tpPlan(mod,zorla){const P=window._tpP=window._tpP||{},Y=window._t
  if(Y[mod]){if(!zorla)return P[mod]&&tpPlanCiz(mod);await Y[mod]}   // yanıt gelmeden yenisi gönderilmez (ağda istekler üst üste birikiyordu)
  const q=Y[mod]=J('api/toplu/toparla',{mod,plan:true}).catch(()=>null);const x=await q;delete Y[mod];if(!x)return;P[mod]={t:Date.now(),c,x};tpPlanCiz(mod)}
 const tpSuren=x=>x.suren&&x.suren.length?`<span class="cip" title="${esc(x.suren.map(b=>b.birim).join('\n'))}">${x.suren.some(b=>b.durum==='calisiyor')?'Toparlanıyor':'Toparlama sırada'}: ${x.suren.length} klasör</span>`:'';
+const tpAcik=x=>(x.acik||[]).length?`<div class="sub" style="flex-basis:100%"><span class="dot" style="background:#d9a400;margin-right:6px"></span><b>${x.acik.length} klasörün raporu yazılamadı, dosyası açık:</b> ${x.acik.slice(0,3).map(a=>`${esc(kodOku(a.birim))} (${a.dosya.map(esc).join(', ')})`).join(' · ')}${x.acik.length>3?` ve ${x.acik.length-3} klasör daha`:''}. ${window._T&&window._T.oto_toparla===false?'Kapatınca Toparla’ya basın.':'Kapatınca program kendiliğinden yeniler.'}</div>`:'';
 function tpPlanCiz(mod){const x=window._tpP[mod].x,n=x.yeniden.length+x.artik.length+x.kayit.length;
- const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x);
+ const h=(n?`<button class="btn" onclick="toparla('${mod}')" title="Bölüm sınırı, eksik dosya, hata ve yarım kalmış klasörleri düzeltir">${IC.kaydet}Toparla <span class="tp-kc">${n}</span></button>${tpPlanAyrinti(mod,x)}`:'')+tpSuren(x)+tpAcik(x);
  (window._tptHTML=window._tptHTML||{})[mod]=h;const el=$('#tpt_'+mod);if(el&&el.innerHTML!==h){yamala(el,h);tpHizala()}}
 async function toparla(...modlar){const L=[],is=[];let suren=0;
  for(const mod of modlar){await tpPlan(mod,true);const p=(window._tpP||{})[mod];
@@ -1577,6 +1582,9 @@ async function elleSerit(id,kod){let L=[];try{L=(await J('api/toplu/elle')).ceki
 async function elleIncele(p){const L=(window._EL||[]).filter(c=>!p||c.grup===window._P.grup&&c.pano===window._P.kod),n=new Set(L.map(c=>c.birim)).size;
  if(await dlg({baslik:'Raporlara yansımamış işaretler',metin:`${L.length} çekim, ${n} rapor klasörü. Toparla bu klasörlerin raporlarını yeniler.`,notHtml:`<div class="tbl" style="max-height:40vh"><table><tr><th>Pano</th><th>Çekim</th><th>İşaret</th></tr>${L.map(c=>`<tr><td><b>${esc(c.pano)}</b></td><td>${esc(c.dosya)}</td><td>${esc(c.ne.join(', '))}</td></tr>`).join('')}</table></div>`,tamam:p?'Arşiv raporu’na git':'Toparla',iptalYazi:'Kapat'}))p?go('toplu'):elleTopla()}
 const elleTopla=()=>toparla(...Object.keys(TPA).filter(m=>(window._EL||[]).some(c=>c.mod.includes(m))));
+async function eskiAdKaldir(mod,d){const b=d.dataset.b;
+ if(!await dlg({baslik:'Eski adlı rapor kenara alınsın mı?',metin:`${kodOku(b)} klasörünün adı arşivde ${kodOku(d.dataset.y)} olmuş. Eski adla duran rapor listeden ve sayılardan çıkar.`,not:'Dosyalar silinmez, rapor klasöründeki _eski klasörüne taşınır. Yeni adla rapor yoksa Güncelle üretir.',tamam:'Kenara al'}))return;
+ const r=await J('api/toplu/eski-ad',{mod,birim:b});toast(r.hata||`Eski rapor kenara alındı (${r.dosya} dosya)`,7000);toplu()}
 async function uyariGizle(k){await J('api/toplu/uyari-gizle',{anahtar:k});toast('Uyarı kapatıldı; aynı durum için bir daha gösterilmez');toplu()}
 async function tpYalniz(mod){const B=(window._tpE[mod]?.birimler||[]).filter(b=>b.neden!=='surum').map(b=>b.birim);if(!B.length)return;
  const x=await topluBaslat({mod,kapsam:B,zorla:false,cihaz:TPS.tam.c,ensemble:mod==='tam'&&TPS.tam.e==='1'});

@@ -151,10 +151,11 @@ class Bulgular(Tablolu):
             an = self.b([eleman('contactor', [100, 100, 200, 200], 95)], [nokta(150, 150, 95, owner=0), nokta(500, 500, 95)], **k)[0]
             self.assertEqual({x.get('sev') for x in (*an['dets'], *an['spots'])}, {s})
 
-    def test_onemli_notlar_pdfte_kesilmez(self):
+    def test_notlar_pdfte_kesilmez(self):
         n = ['Bir', 'İki', 'Üç', 'Kamera iç sıcaklığı aralık dışında: sıcaklıklar DOĞRULANMADI.', 'En sıcak nokta kameranın ölçüm üst sınırında (155 °C); gerçek sıcaklık daha yüksek olabilir.', 'Kimlik/okuma: P9']
         Y = lambda L: fr.shot_yuk({'notes': L, 'align': 'kabul', 'satirlar': [], 'findings': []})  # noqa: E731
-        self.assertEqual(fr.yazilan_notlar({'notes': n, 'align': 'kabul'}), n[:2] + n[3:]); self.assertEqual(Y(n[:1]) - Y([]), 5); self.assertGreater(Y(n), Y(n[:2]))   # uzayan notun yeri sayfada ayrılır
+        self.assertEqual(fr.gorunur_notlar({'notes': n, 'align': 'kabul'}), n); self.assertEqual(Y(n[:1]) - Y([]), 6); self.assertGreater(Y(['x' * 200]), Y(['x'])); self.assertGreater(Y(n), Y(n[:2]))   # uzayan notun yeri sayfada ayrılır
+        self.assertNotIn('overflow:hidden;margin:0;break-after', fr.CSS)   # tahminden uzun sayfa kesilmez, sonraki kâğıda akar
 
     def test_normal_eleman_da_olculur(self):
         an, B = self.b([eleman('mcb', [0, 0, 50, 50], 35)]); self.assertEqual(B, []); self.assertEqual([r[5] for r in fr.measurement_rows(an)], ['Normal'])

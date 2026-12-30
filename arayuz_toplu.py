@@ -291,12 +291,12 @@ class TopluUretim:
         by = {}
         for x in dz:
             by.setdefault(tr.birim_of(x), []).append(x)
-        out, sha_of, tum = [], None, {}
+        out, sha_of, tum, bl = [], None, {}, list(tr.birimler(self.root, [''], haric=[hedef.parent, hedef]))
         try:
             dokum = {f.name for f in (tr.sis(hedef) / '_kaynak').iterdir()}
         except OSError:
             dokum = set()
-        for b, uy in tr.birimler(self.root, [''], haric=[hedef.parent, hedef]):
+        for b, uy in bl:
             rel = b.relative_to(self.root).as_posix(); es = by.get(rel); ki, n = tr.kaynak_imza(self.root, uy); tum[rel] = n
             if not es:
                 out.append({'birim': rel, 'neden': 'yeni', 'cekim': n, 'yeni': n, 'ne': ['hiç üretilmemiş']}); continue
@@ -332,9 +332,9 @@ class TopluUretim:
             if fark:
                 yeni = len(fark['yeni'])
             out.append({'ne': ne, 'fark': {k: [y[len(rel) + 1:] if y.startswith(rel + '/') else y for y in v[:40]] for k, v in fark.items() if v} if fark else None,
-                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'elle' if rel in elle_e else 'bicim',
+                        'birim': rel, 'neden': 'degisti' if degisti else 'ad' if ad else 'yazilamadi' if yarim and all(e_im.get(k) == im[k] for k in ('esik', 'surum')) else 'surum' if not oi_ok else 'bicim' if eksik else 'buyuk' if buyuk else 'elle' if rel in elle_e else 'bicim',
                         'cekim': n, 'yeni': yeni, 'anahtar': f"{mod}|{rel}|buyuk|{a.get('max_mb', 15)}"})
-        r = {'birimler': out, 'toplam': len(by), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
+        r = {'birimler': out, 'toplam': len(by), 'eski_ad': tr.eski_adli(self.root, hedef, by, bl), 'tum': tum}   # tum: bütün klasörlerin çekim sayısı (tahmini süre için)
         self._eks[mod] = (anahtar, r)
         return r
 
@@ -344,10 +344,10 @@ class TopluUretim:
         kayıtları, eskimiş Dizin.html. Hiçbir şey silinmez: artık dosyalar _eski/, kayıtlar _kapanan/ altına taşınır."""
         import is_yonetimi
         if mod not in self.TOPLU or not self.root.is_dir():
-            return {'yeniden': [], 'suren': [], 'artik': [], 'kayit': [], 'dizin': False}
+            return {'yeniden': [], 'suren': [], 'acik': [], 'artik': [], 'kayit': [], 'dizin': False}
         hedef = self.cikti_kok() / self.TOPLU[mod]
         E = self.toplu_eksik(mod)['birimler']
-        yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim')}
+        yeniden = {b['birim']: b['neden'] for b in E if b['neden'] in ('buyuk', 'bicim', 'yazilamadi')}
         # son bilinen toplu durum yeter (yalnız hata listesi okunur); her seferinde baştan hesap ağda dakikalar sürüyordu (19.12.2026)
         m = next((x for x in (self._toplu_son if self._toplu_son and 'modlar' in self._toplu_son else self.toplu_durum())['modlar']
                   if x['mod'] == mod), {})
@@ -362,11 +362,14 @@ class TopluUretim:
         iste = self._iste(mod); suren = [{'birim': b, 'durum': d} for b in sorted(yeniden) if (d := iste(b))]
         for x in suren:
             yeniden.pop(x['birim'])
-        artik = []
+        artik, acik = [], []
         try:
             dz = tr.dizin_oku(hedef)
         except OSError:
             dz = None
+        for b in [b for b, n in sorted(yeniden.items()) if n in ('yazilamadi', 'hata')]:   # dosyası hâlâ açık: yeniden üretmek yine yazamaz; kapanınca toparlanır
+            if F := tr.yazilamayan_dosyalar(hedef, [x for x in dz or [] if tr.birim_of(x) == b]):
+                yeniden.pop(b); acik.append({'birim': b, 'dosya': F})
         if dz is not None:   # dizindeki her klasörde, dizinde adı geçmeyen rapor dosyaları (yarım kalmış / eski bölümler)
             beklenen = {}
             for x in dz:
@@ -387,7 +390,7 @@ class TopluUretim:
         kayit = [j for j in is_yonetimi.listele(self.cikti_kok(), self.TOPLU)['isler'] if j['mod'] == mod and j['bende'] and j['durum'] == 'sahipsiz']
         dizin = (tr.sis(hedef) / '_dizin.json').exists() and (not (hedef / 'Dizin.html').exists()
                                                        or (hedef / 'Dizin.html').stat().st_mtime < (tr.sis(hedef) / '_dizin.json').stat().st_mtime)
-        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'suren': suren, 'artik': artik,
+        return {'yeniden': [{'birim': k, 'neden': v} for k, v in sorted(yeniden.items())], 'suren': suren, 'acik': acik, 'artik': artik,
                 'kayit': [{'pid': j['pid'], 'pc': j['pc']} for j in kayit], 'dizin': dizin, 'calisiyor': bool(m.get('calisiyor') or ((p := self.toplu_p.get(mod)) and p.poll() is None))}   # yeni başlayan iş son bilinen durumda henüz yok
 
     def toparla(self, mod, cihaz='oto', ensemble=False):
@@ -418,6 +421,20 @@ class TopluUretim:
         yavas_kaydet(f"TOPARLA uygulandı {mod}: yeniden={[(x['birim'], x['neden']) for x in P['yeniden']]} artik={P['artik']} "
                      f"kayit={P['kayit']} → {' · '.join(yap) or 'yalnız rapor listesi yenilendi'}"[:2000])   # teşhis
         return {'ok': True, 'yapilan': yap}
+
+    def eski_adliyi_kaldir(self, mod, birim):
+        """Adı değişen klasörün eski adla duran raporu: listeden çıkar, dosyaları _eski klasörüne (kullanıcı onaylayınca)."""
+        if mod not in self.TOPLU or self._mod_calisiyor(mod):
+            return {'hata': 'Üretim sürüyor; bitince yeniden deneyin'}
+        hedef = self.cikti_kok() / self.TOPLU[mod]
+        if birim not in {x['birim'] for x in self._toplu_eksik_hesap(mod).get('eski_ad', [])}:   # arada klasör geri gelmiş olabilir
+            return {'hata': 'Bu klasör artık eski adlı görünmüyor; sayfayı yenileyin'}
+        try:
+            n = tr.eski_adliyi_kaldir(hedef, birim)
+        except OSError as e:
+            return {'hata': str(e)}
+        tr.dizin_tazele(hedef, mod, zorla=True); yavas_kaydet(f'ESKİ AD {mod}: {birim} raporu kenara alındı ({n} dosya)')
+        return {'ok': True, 'dosya': n}
 
     def gunluk_paketi(self):
         """Teşhis için tek metin dosyası: toplu üretim günlükleri, hata veren klasörlerin günlükleri, yavaş istekler.

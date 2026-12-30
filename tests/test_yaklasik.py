@@ -75,7 +75,7 @@ class Kopru(unittest.TestCase):
 
     def test_denetim(self):
         from unittest import mock
-        B, d = self.dogru(); b = io.BytesIO(); Image.new('RGB', (640, 480)).save(b, 'PNG'); den = lambda al, es, vl=self.VL: hiza_ek.kopru_denetimi(al, es, b.getvalue(), None, vl)
+        B, d = self.dogru(); b = io.BytesIO(); Image.new('RGB', (640, 480)).save(b, 'PNG'); den = lambda al, es, vl=self.VL: hiza_ek.kopru_denetimi(al, es, b.getvalue(), b.getvalue(), np.zeros((576, 768), np.float32), vl)
         iyi, kotu, yok = ({'status': s, 'affine': a, 'reason': 'x'} for s, a in (('kabul', d), ('kabul', (d[0], d[1], d[2], d[3] - 150)), ('belirsiz', None)))
         with mock.patch.object(hiza_ek, 'ekran_konumu', return_value=B):
             for al, es, vl in ((iyi, (self.A, 90), self.VL), (kotu, None, self.VL), (kotu, (self.A, 90), {}), (yok, (self.A, 17), self.VL)):
@@ -84,6 +84,17 @@ class Kopru(unittest.TestCase):
                 r = den(al, (self.A, 90)); self.assertEqual(r['status'], 'kabul'); np.testing.assert_allclose(r['affine'], d, atol=.01)
         with mock.patch.object(hiza_ek, 'ekran_konumu', return_value=None):
             self.assertEqual(den(kotu, (self.A, 90))['status'], 'belirsiz'); self.assertIs(den(yok, (self.A, 90)), yok)
+
+    def test_kaymis_yer_iki_kanitla_duzelir(self):   # ekran 28 pikselden uzağı gösterecek VE kenarlar orada daha iyi uyacak (30.12.2026)
+        from unittest import mock
+        B, d = self.dogru(); b = io.BytesIO(); Image.new('RGB', (640, 480)).save(b, 'PNG'); T = np.zeros((576, 768), np.float32)
+        for kay, u, duzelir in ((40, (.21, .2), True), (40, (.202, .2), False), (20, (.3, .2), False)):
+            al = {'status': 'kabul', 'affine': (d[0], d[1] + kay, d[2], d[3]), 'yaklasik': True, 'reason': 'x'}
+            with mock.patch.object(hiza_ek, 'ekran_konumu', return_value=B), mock.patch.object(hiza_ek, '_kenar_uyumu', side_effect=u):
+                r = hiza_ek.kopru_denetimi(al, (self.A, 40), b.getvalue(), b.getvalue(), T, self.VL)
+            self.assertEqual(r is not al, duzelir)
+            if duzelir:
+                np.testing.assert_allclose(r['affine'], d, atol=.01); self.assertEqual((r['kopru'], r['yaklasik']), (True, False))   # iki kanıtla bulunan yer artık yaklaşık değil
 
     def test_eslesme(self):   # aynı desenin büyütülmüş, kaydırılmış ve renklendirilmiş hâli bulunur; düz görüntüde None
         import cv2
