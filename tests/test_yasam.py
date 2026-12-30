@@ -47,6 +47,10 @@ class Cekim(ortak.Gecici):
         self.assertEqual(self.durum(), (3, {'Ü2-90001': 1, 'Ü2-90002': 1, 'Ü3-91001': 1}, 'Ü2-90001', True)); e = self.s.not_liste()[0]['sha']; self.assertEqual(self.s.eski_yeri([e])[e]['yol'], Y1)
         f.write_bytes(b); os.utime(f, (z, z)); self.tara(); self.assertEqual(self.durum()[2:], ('Ü2-90001', False)); self.assertEqual(self.durum()[0], 4)   # geri gelince her şey yerinde
 
+    def test_sayilan_cekim_silinince_kardesi_sayilir(self):   # 1.26.0: aynı cihaz iki çekimde bir kez sayılır; sayılanı silinince uyarı büsbütün kaybolmasın
+        S = self.sha(); self.s.idx.db.execute('INSERT INTO tekrar VALUES(?,1,?,1)', (S[f'{P1}/IR_90002.IS2'], S[Y1])); self.s.idx.db.commit(); say = lambda: self.s.ozet()['say']['Acil']['bulgu']  # noqa: E731
+        self.assertEqual(say(), 3); (self.a / Y1).unlink(); self.tara(); self.assertEqual(say(), 3)
+
     def test_adi_degisen_ve_tasinan(self):
         (self.a / P1).rename(self.a / ortak.A_BOLGE / 'Ü2-90009'); self.tara(); self.assertEqual(self.durum(), (4, {'Ü2-90009': 2, 'Ü2-90002': 1, 'Ü3-91001': 1}, 'Ü2-90009', False))
         shutil.move(self.a / ortak.A_BOLGE / 'Ü2-90009/IR_90001.IS2', self.a / P2 / 'IR_90001.IS2'); self.tara(); self.assertEqual(self.durum(), (4, {'Ü2-90009': 1, 'Ü2-90002': 2, 'Ü3-91001': 1}, 'Ü2-90002', False))

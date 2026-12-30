@@ -92,6 +92,15 @@ def olmayanlari_ayir(idx, kok, yollar):
         return 0
     with idx.db.islem():
         idx.db.executemany(f"REPLACE INTO dosya_diger SELECT {','.join(ALAN)} FROM dosya WHERE yol=?", yok); idx.db.executemany('DELETE FROM dosya WHERE yol=?', yok)
+        # "aynı cihaz, öteki çekimde sayıldı" denen bulgu, sayılan çekim gidince hiç sayılmaz olurdu: bağı kalkar, kalan çekimler arasında yeniden bakılır
+        kardes = [s for s, in idx.db.execute('SELECT DISTINCT sha FROM tekrar WHERE ana_sha NOT IN (SELECT sha FROM dosya)')]
+        idx.db.execute('DELETE FROM tekrar WHERE ana_sha NOT IN (SELECT sha FROM dosya)')
+    if kardes:
+        import ayni_cihaz
+        try:
+            ayni_cihaz.tazele(idx, kok, kardes)
+        except Exception as ex:  # noqa: BLE001   (bağ kurulamazsa cihazlar ayrı sayılır, uyarı kaybolmaz)
+            rapor_index._kayit(f'TEKRAR yeniden bakılamadı: {ex!r}')
     return len(yok)
 
 

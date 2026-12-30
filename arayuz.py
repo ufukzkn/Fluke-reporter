@@ -290,6 +290,9 @@ class State(PanoListeleri, VeriSorgu, RaporIsleri, TopluUretim, EsikIslemleri):
                 return fr.measurement_rows(an)
             with _OLCUM_KILIT:
                 n = ortak_kayit.analizleri_al(self.idx, self._sis(), rapor_index.ANALIZ_SURUM, {sha[y] for y in yollar if y in sha}, isle, dur=self._is_suruyor)
+                if n:
+                    import ayni_cihaz
+                    ayni_cihaz.tazele(self.idx, self.root)
             ortak_kayit.paylas(self.idx, self._sis(), NotOrtak.pc(), yollar)
             if n:
                 yavas_kaydet(f'ORTAK ANALİZ {n} çekim öteki bilgisayarlardan alındı ({time.time() - t0:.0f} s)'); self.tara_sonra()

@@ -474,6 +474,18 @@ class BastanSona(Ortak):
         self.calistir(sonra=tr.durdur_yolu(self.h, platform.node()).touch); self.assertIn('DURDURULDU 1 rapor', self.y); self.assertEqual(len(self.raporlar()), 1); self.temiz()
         self.assertEqual(self.calistir(), [B]); self.assertEqual(len(tr.dizin_oku(self.h)), 2)
 
+    def test_ag_yokken_basilan_duraklat_gorulur(self):   # 29.12.2026: bayrak yalnız ortak klasördeyken bağlantı kopunca istek kayboluyordu
+        d = tr.durdur_yolu(self.h, platform.node()); dokun = pathlib.Path.touch
+
+        def kopuk(p, *a, **k):
+            if p == d:
+                raise OSError(59, 'ağ yok')
+            return dokun(p, *a, **k)
+        with mock.patch.object(pathlib.Path, 'touch', kopuk):
+            self.calistir(sonra=lambda: tr.durdur_koy(d))
+        self.assertIn('DURDURULDU 1 rapor', self.y); self.assertFalse(tr.durdur_var(d))
+        tr.durdur_koy(d); y = tr.durdur_yerel(d); os.utime(y, (1e9, 1e9)); os.utime(d, (1e9, 1e9)); self.assertEqual(self.calistir(), [B])   # eski istek yok sayılır
+
     def test_yarida_duraklatilan_klasor_yazilmaz(self):
         self.calistir(once=lambda b, wd: (wd / '_duraklat').touch() if b == A else None); self.assertIn(f'DURDU {pathlib.Path(A)}', self.y); self.assertNotIn('HATA', self.y); self.assertEqual([x['birim'] for x in tr.dizin_oku(self.h)], [B])
 
