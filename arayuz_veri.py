@@ -175,7 +175,7 @@ class VeriSorgu:
                          f"WHERE o.sev!='Normal' AND NOT {TEKRAR} GROUP BY d.grup ORDER BY d.grup")
         # en sıcak Acil'ler: çekim başına bir satır (en sıcak bulgusu)
         top = self.idx.q(f"SELECT o.sha, MAX(o.tmax) tmax, o.eleman, o.aciklama, d.grup, d.pano, d.ad, d.yol, "
-                         f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil') n FROM olcum o {J} "
+                         f"(SELECT COUNT(*) FROM olcum x WHERE x.sha=o.sha AND x.sev='Acil' AND NOT {TEKRAR.replace('o.', 'x.')}) n FROM olcum o {J} "
                          f"WHERE o.sev='Acil' AND NOT {TEKRAR} AND NOT {PANO_DISI} GROUP BY o.sha ORDER BY tmax DESC LIMIT 5")   # pano dışı olabilecekler kartta ayrıca sayılır
         for sv, x in say.items():
             x['disi'] = self.idx.q(f"SELECT COUNT(*) n FROM olcum o {J} WHERE o.sev=? AND {PANO_DISI}", (sv,))[0]['n']
