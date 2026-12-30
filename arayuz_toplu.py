@@ -398,12 +398,16 @@ class TopluUretim:
         P = self.toparla_plan(mod); hedef = self.cikti_kok() / self.TOPLU[mod]; yap = []
         if P['artik']:   # silinmez: <tür>/_eski/<zaman>/<aynı yol>
             ek = hedef / '_eski' / time.strftime('%Y%m%d-%H%M%S')
+            kalan = []
             for r in P['artik']:
                 try:
                     (ek / r).parent.mkdir(parents=True, exist_ok=True); os.replace(hedef / r, ek / r)
                 except OSError:
-                    pass
-            yap.append(f"{len(P['artik'])} artık dosya _eski klasörüne taşındı")
+                    kalan.append(r.rsplit('/', 1)[-1])
+            if n := len(P['artik']) - len(kalan):
+                yap.append(f'{n} artık dosya _eski klasörüne taşındı')
+            if kalan:
+                yap.append(f"{len(kalan)} artık dosya taşınamadı, birinde açık olabilir: {', '.join(kalan[:3])}")
         for k in P['kayit']:
             if not is_yonetimi.eylem(self.cikti_kok(), self.TOPLU, 'kapat', mod, k['pc'], k['pid']).get('hata'):
                 yap.append(f"sahipsiz kayıt kapatıldı (pid {k['pid']})")
@@ -639,6 +643,8 @@ class TopluUretim:
             + (['--yerel-kopya'] if self.yerel_kopya_acik() else [])
         if '--excelsiz' in cmd and '--pdfsiz' in cmd:
             return {'hata': 'PDF ve Excel ikisi birden kapalı; Çıktılar\'dan en az birini seçin.'}
+        if engel := tr.yazma_engeli(self.cikti_kok()):
+            return {'hata': f'Üretim başlatılmadı: {engel}.'}
         self._kapsam_yaz(mod, kapsam, (ilk or time.time()) if zorla else 0)
         lf = open(OUT / f'_toplu_{mod}.log', 'w', encoding='utf-8')
         self.toplu_t0[mod] = time.time()   # bu çalıştırmanın başlangıcı: günlükte henüz kendi satırı yokken eskisi gösterilmesin

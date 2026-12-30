@@ -864,6 +864,8 @@ class Index:
 
     def put_file(self, yol, boyut, mtime, info):
         with self.db.islem():
+            # aynı adla üstüne yazılmış çekim: eskisinin kaydı kenarda kalır, ona konmuş notların panosu bilinsin
+            self.db.execute('REPLACE INTO dosya_diger SELECT * FROM dosya WHERE yol=? AND sha!=?', (yol, info['digest']))
             self.db.execute('REPLACE INTO dosya VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
                             (yol, boyut, mtime, info['digest'], info['group'], info['section'], info['panel'], info['title'],
                              str(info['date'] or ''), info['asset'], info['match'], info['note']))

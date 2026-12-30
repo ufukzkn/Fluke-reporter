@@ -201,7 +201,8 @@ class Toplu(Ekran):
         self.assertFalse((self.h / A / 'r.pdf').exists()); self.assertEqual(len(list((self.h / '_eski').rglob('r.pdf'))), 1); self.s._eks = {}; self.assertEqual(self.s._toplu_eksik_hesap('hizli')['eski_ad'], [])
 
     def test_baska_arsivin_raporu_eski_ad_sayilmaz(self):
-        k = self.kayit(B); self.dizin(self.kayit(A), {**k, 'yol': 'X/Y/r.pdf', 'birim': 'X/Y'}); tr.dokum_yaz(self.h, 'X/Y', 'ki', {'X/Y/P/IR_1.IS2': [5, 5]}); self.assertEqual(self.s._toplu_eksik_hesap('hizli')['eski_ad'], [])
+        k = self.kayit(B); self.dizin(self.kayit(A), {**k, 'yol': 'X/Y/r.pdf', 'birim': 'X/Y'}); tr.dokum_yaz(self.h, 'X/Y', 'ki', {'X/Y/P/IR_1.IS2': [5, 5]}); self.assertEqual(self.s._toplu_eksik_hesap('hizli')['eski_ad'], [{'birim': 'X/Y', 'yeni': '', 'rapor': 1}])   # arşivin kendi RAPORLAR'ı: klasör silinmiş
+        h = self.t / 'ayri' / 'Hızlı tarama'; tr.dokum_yaz(h, 'X/Y', 'ki', {'X/Y/P/IR_1.IS2': [5, 5]}); self.assertEqual(tr.eski_adli(self.a, h, {'X/Y': [1]}, tr.birimler(self.a, [''])), [])   # ayrı klasör: başka arşivin raporu olabilir
 
     def test_toparla_oteki_arsivin_raporunu_tasimaz(self):   # ortak rapor klasörü iki arşivle
         self.dizin(self.kayit(A), self.kayit(B)); eskit(yaz(self.h / A / 'oteki - Part 1.pdf'), yaz(self.h / A / 'artik - Part 1.pdf')); u = self.birim(A); tr.dokum_yaz(self.h, A, 'ki', tr.kaynak_dokum(self.a, u), {'oteki - Part 1'})

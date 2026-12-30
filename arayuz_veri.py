@@ -8,7 +8,7 @@ import subprocess
 import termal_pilot as tp
 import threading
 from arayuz_ortak import (ALANQ, ALAN_KANON, ALTQ, BAGLANAMADI, ELLE_DISI, ETIKETLER, PANO_DISI, PY, ROOT, SATIR_SINIR, SEVQ, YAKLASIK, _fr,
-    elle_uygula, cihaz_sec, sira_secenegi, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
+    cekim_yolu, elle_uygula, cihaz_sec, sira_secenegi, coklu_kosul, not_basi, metin_kosulu, tarih_kosulu, yavas_kaydet)
 from rapor_index import OUT, cache_dir
 
 
@@ -254,7 +254,7 @@ class VeriSorgu:
             an['bright_merkez'] = round(sum(g.crop((w // 4, h // 4, 3 * w // 4, 3 * h // 4)).getdata()) / (w * h / 4))
         except Exception:  # noqa: BLE001
             pass
-        d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,))
+        d = self.idx.q('SELECT * FROM dosya WHERE sha=? ORDER BY yol', (sha,)) or [{**r, 'okuma_notu': 'Bu çekim arşivde artık yok: silinmiş, taşınmış ya da aynı adla üstüne yenisi yazılmış'} for r in self.eski_yeri([sha]).values()]
         self.notort.esitle_bekle(.7, zorla=False)   # başka bilgisayarlarda alınan notlar da görünsün
         return {'an': an, 'dosya': d, 'turler': {k: v for k, v in fr.TR.items() if not k.endswith('_row') and k != 'unknown'}, 'notlar': self.idx.q('SELECT * FROM notlar WHERE sha=? ORDER BY id DESC', (sha,)),
                 'raporlar': [r['rapor'] for r in self.idx.q('SELECT DISTINCT rapor FROM rapor_oge WHERE sha=?', (sha,)) if (OUT / r['rapor']).is_dir()],
@@ -323,12 +323,12 @@ class VeriSorgu:
         """Çekimin sıcaklık matrisi (sensör çözünürlüğü, °C×10, int16, base64): canlı °C okuma ve palet için. Bellekte önbelleklenir."""
         if sha in self._tg:
             return self._tg[sha]
-        d = next((r for r in self.idx.q('SELECT yol FROM dosya WHERE sha=? ORDER BY yol', (sha,)) if os.path.exists(self.root / r['yol'])), None)
+        d = cekim_yolu(self.idx, self.root, sha)
         if not d:
             return None
         import base64
         import numpy as np
-        T, _ = _fr().is2_temp.temperature(str(self.root / d['yol']))
+        T, _ = _fr().is2_temp.temperature(str(d))
         h, w = T.shape[0] // 2 * 2, T.shape[1] // 2 * 2
         T = T[:h, :w].reshape(h // 2, 2, w // 2, 2).mean((1, 3))
         q = np.clip(np.round(T * 10), -32768, 32767).astype('<i2')
@@ -339,6 +339,18 @@ class VeriSorgu:
         self._tg[sha] = r
         return r
 
+    def eski_yeri(self, shalar):
+        """Arşivde artık olmayan çekimlerin son bilinen kaydı {sha: satır}: notlarının hangi panoya ait olduğu kaybolmasın."""
+        return {s: r[0] for s in shalar if (r := self.idx.q('SELECT * FROM dosya_diger WHERE sha=? ORDER BY mtime DESC, yol LIMIT 1', (s,)))}
+
+    def not_liste(self):
+        N = self.idx.q(f"SELECT n.*, d.pano, d.yol, d.grup, {ALANQ} alan, {ALTQ} alt FROM notlar n LEFT JOIN dosya d ON d.yol=(SELECT MIN(yol) FROM dosya WHERE sha=n.sha) ORDER BY n.id DESC")
+        E = self.eski_yeri({n['sha'] for n in N if not n['yol']})
+        for n in N:
+            if e := E.get(n['sha']):
+                n.update({k: e[k] for k in ('pano', 'yol', 'grup', 'alan')}, yok=1)
+        return N
+
     def _gorsel_hazir(self, sha):
         """Önbellek bakımı görüntüleri silmiş olabilir (yalnız JSON kalır): eksikse IS2'den (modelsiz, ~0,5 s) yeniden çıkarır."""
         if not sha or all((cache_dir(sha) / f'{t}.jpg').exists() for t in 'vkt'):
@@ -348,7 +360,7 @@ class VeriSorgu:
         with kl, self._gorsel_sira:   # sayfa aynı çekimin iki görselini birlikte ister: ikinci istek yarım dosya okumasın; en çok 4 çekim birden
             try:
                 yol = None if all((cache_dir(sha) / f'{t}.jpg').exists() for t in 'vkt') else \
-                    next((self.root / x['yol'] for x in self.idx.q('SELECT yol FROM dosya WHERE sha=?', (sha,)) if (self.root / x['yol']).exists()), None)
+                    cekim_yolu(self.idx, self.root, sha)
                 if yol:
                     _fr().gorsel_tamamla(sha, yol)
             except Exception as ex:  # noqa: BLE001

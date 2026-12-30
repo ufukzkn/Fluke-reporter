@@ -60,6 +60,41 @@ def geri_al(idx, yerel):
     return len(ekle)
 
 
+def tasinanlari_al(idx, yerel, cek):
+    """Klasörünün adı değişmiş ya da başka klasöre taşınmış çekimler: kaydı yeni yoluna geçer, bulguları ve notları yeniden okumayı beklemez.
+    Aynı çekim sayılması için dosya adı, boyutu ve değişme zamanı tutmalı ve tek bir içeriğe karşılık gelmeli. yerel: okunmamışlar
+    {yol: (boyut, zaman)}; cek: [(yol, grup kodu, klasör adı)]. Pano adını ve notunu çağıran tazeler (pano_secim.tazele)."""
+    import termal_pilot as tp
+    var = {r['yol'] for r in idx.q('SELECT yol FROM dosya')}; K = {}; ekle = []
+    yeni = [(y, g, k) for y, g, k in cek if y in yerel and y not in var]
+    for r in idx.q('SELECT * FROM dosya UNION ALL SELECT * FROM dosya_diger') if yeni else ():
+        K.setdefault((r['yol'].rsplit('/', 1)[-1], r['boyut']), []).append(r)
+    for y, g, k in yeni:
+        b, z = yerel[y]; p = y.split('/'); A = [r for r in K.get((p[-1], b), ()) if abs(r['mtime'] - z) <= 2]
+        if len({r['sha'] for r in A}) == 1:
+            ekle.append(tuple({**A[0], 'yol': y, 'mtime': z, 'grup': tp.GROUPS.get(g, g), 'alan': p[-3] if len(p) >= 4 else '—', 'pano': tp.short_code(k, g) or k}[a] for a in ALAN))
+    if ekle:
+        with idx.db.islem():
+            idx.db.executemany(f"REPLACE INTO dosya({','.join(ALAN)}) VALUES({','.join('?' * len(ALAN))})", ekle)
+    return len(ekle)
+
+
+def olmayanlari_ayir(idx, kok, yollar):
+    """Arşivden silinmiş, taşınmış ya da klasörünün adı değişmiş çekimlerin kaydı kenara geçer (geri gelirse geri_al getirir): Özet, Bulgular ve
+    Çekimler onları eski yerleriyle saymasın. yollar: taramada bulunanlar. Dosyanın gerçekten yok olduğuna ayrıca bakılır; ağ koptuysa dokunulmaz."""
+    import toplu_rapor
+    Y = set(yollar); aday = [r['yol'] for r in idx.q('SELECT yol FROM dosya') if r['yol'] not in Y] if Y else []
+    if not aday:
+        return 0
+    with cf.ThreadPoolExecutor(8) as ex:
+        yok = [(y,) for y, v in zip(aday, ex.map(lambda y: toplu_rapor.var_mi(pathlib.Path(kok) / y), aday)) if not v]
+    if not yok or not pathlib.Path(kok).is_dir():
+        return 0
+    with idx.db.islem():
+        idx.db.executemany(f"REPLACE INTO dosya_diger SELECT {','.join(ALAN)} FROM dosya WHERE yol=?", yok); idx.db.executemany('DELETE FROM dosya WHERE yol=?', yok)
+    return len(yok)
+
+
 def dosyalari_al(idx, sis, pc, yerel):
     """Bu bilgisayarın hiç okumadığı çekimlerin kaydını öteki bilgisayarların listelerinden alır.
     yerel: {arşive göre yol: (boyut, zaman)}. Alınan satır sayısı."""
