@@ -1,0 +1,1146 @@
+ThermalReporter günlük paketi · 30.12.2026 15:18:22 · sürüm 1.24.1
+arşiv ağda: True · çıktı ayrı klasör: False
+
+===== Hızlı tarama: rapor 50 · hata 0 · çalışıyor False =====
+--- üretim günlüğü (ortak, son 300 satır)
+20.12.2026 14:50:01 KOPYA sürüyor: 1540/2948 çekim, 730/1411 MB yerelde · 129 sn
+20.12.2026 14:50:20 KOPYA sürüyor: 1746/2948 çekim, 832/1411 MB yerelde · 147 sn
+20.12.2026 14:50:36 KOPYA sürüyor: 1881/2948 çekim, 902/1411 MB yerelde · 164 sn
+20.12.2026 14:50:53 KOPYA sürüyor: 1996/2948 çekim, 961/1411 MB yerelde · 181 sn
+20.12.2026 14:51:11 KOPYA sürüyor: 2143/2948 çekim, 1033/1411 MB yerelde · 200 sn
+20.12.2026 14:51:31 KOPYA sürüyor: 2291/2948 çekim, 1106/1411 MB yerelde · 217 sn
+20.12.2026 14:51:48 KOPYA sürüyor: 2440/2948 çekim, 1183/1411 MB yerelde · 236 sn
+20.12.2026 14:52:06 KOPYA sürüyor: 2598/2948 çekim, 1253/1411 MB yerelde · 254 sn
+20.12.2026 14:52:21 KOPYA sürüyor: 2799/2948 çekim, 1345/1411 MB yerelde · 268 sn
+20.12.2026 14:52:39 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 287 sn
+20.12.2026 14:52:55 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 304 sn
+20.12.2026 14:53:11 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 320 sn
+20.12.2026 14:53:28 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 336 sn
+20.12.2026 14:53:44 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 352 sn
+20.12.2026 14:53:59 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 368 sn
+20.12.2026 14:54:16 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 385 sn
+20.12.2026 14:54:32 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 401 sn
+20.12.2026 14:54:48 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 417 sn
+20.12.2026 14:54:55 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 424 sn
+20.12.2026 14:54:57 BASLA mod=hizli birim=32 çekim=2948 paralel=2 yeniden_uret=evet hedef=<ÇIKTI>\Hızlı tarama
+20.12.2026 14:55:11 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.1 MB · 13 s · 20 yeni analiz
+20.12.2026 14:55:31 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.5 MB · 33 s · 110 yeni analiz
+20.12.2026 14:56:14 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.4 MB · 47 s · 91 yeni analiz
+20.12.2026 14:56:24 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 120 çekim · 6.1 MB · 53 s · 120 yeni analiz
+20.12.2026 14:57:05 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.1 MB · 51 s · 95 yeni analiz
+20.12.2026 14:57:10 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 118 çekim · 6.5 MB · 46 s · 118 yeni analiz
+20.12.2026 14:57:43 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.5 MB · 38 s · 69 yeni analiz
+20.12.2026 14:57:59 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 120 çekim · 6.0 MB · 49 s · 120 yeni analiz
+20.12.2026 14:58:50 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.3 MB · 48 s · 88 yeni analiz
+20.12.2026 14:58:52 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 120 çekim · 6.3 MB · 52 s · 120 yeni analiz
+20.12.2026 14:59:43 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.5 MB · 53 s · 87 yeni analiz
+20.12.2026 14:59:48 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 116 çekim · 5.4 MB · 56 s · 116 yeni analiz
+20.12.2026 15:00:10 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 27 s · 54 yeni analiz
+20.12.2026 15:00:31 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 4.9 MB · 42 s · 106 yeni analiz
+20.12.2026 15:01:00 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.1 MB · 32 s · 65 yeni analiz
+20.12.2026 15:01:26 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 116 çekim · 5.8 MB · 54 s · 116 yeni analiz
+20.12.2026 15:01:26 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.7 MB · 26 s · 51 yeni analiz
+20.12.2026 15:02:10 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.6 MB · 28 s · 53 yeni analiz
+20.12.2026 15:02:16 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 119 çekim · 10.5 MB · 49 s · 119 yeni analiz
+20.12.2026 15:02:22 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 11 çekim · 1.4 MB · 6 s · 11 yeni analiz
+20.12.2026 15:02:59 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 8.7 MB · 30 s · 80 yeni analiz
+20.12.2026 15:03:06 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.7 MB · 15 s · 31 yeni analiz
+20.12.2026 15:03:18 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 3 s · 5 yeni analiz
+20.12.2026 15:03:30 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 7 s · 16 yeni analiz
+20.12.2026 15:03:39 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 4 s · 7 yeni analiz
+20.12.2026 15:03:52 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 2.9 MB · 9 s · 24 yeni analiz
+20.12.2026 15:03:58 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 5 s · 6 yeni analiz
+20.12.2026 15:04:23 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 4.8 MB · 15 s · 41 yeni analiz
+20.12.2026 15:04:26 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 6 s · 8 yeni analiz
+20.12.2026 15:04:54 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.5 MB · 17 s · 33 yeni analiz
+20.12.2026 15:05:10 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 6.8 MB · 24 s · 58 yeni analiz
+20.12.2026 15:05:14 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.8 MB · 8 s · 15 yeni analiz
+20.12.2026 15:06:01 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 8.7 MB · 37 s · 89 yeni analiz
+20.12.2026 15:06:13 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.6 MB · 39 s · 85 yeni analiz
+20.12.2026 15:06:47 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.6 MB · 34 s · 63 yeni analiz
+20.12.2026 15:06:52 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.0 MB · 37 s · 73 yeni analiz
+20.12.2026 15:07:14 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.5 MB · 10 s · 13 yeni analiz
+20.12.2026 15:07:18 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 6.9 MB · 26 s · 63 yeni analiz
+20.12.2026 15:07:32 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 3 s · 7 yeni analiz
+20.12.2026 15:07:40 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 3 s · 5 yeni analiz
+20.12.2026 15:07:54 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.7 MB · 6 s · 16 yeni analiz
+20.12.2026 15:08:03 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 6 s · 12 yeni analiz
+20.12.2026 15:08:23 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 7 s · 9 yeni analiz
+20.12.2026 15:08:54 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ · 104 çekim · 8.7 MB · 46 s · 103 yeni analiz
+20.12.2026 15:09:05 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.1 MB · 30 s · 66 yeni analiz
+20.12.2026 15:09:30 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.5 MB · 24 s · 52 yeni analiz
+20.12.2026 15:09:42 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.7 MB · 31 s · 68 yeni analiz
+20.12.2026 15:10:09 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.1 MB · 24 s · 69 yeni analiz
+20.12.2026 15:10:19 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.7 MB · 23 s · 42 yeni analiz
+20.12.2026 15:10:32 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.2 MB · 23 s · 54 yeni analiz
+20.12.2026 15:10:50 BITTI 50 rapor · 27 dk (kopyalama dahil; üretim 16 dk)
+28.12.2026 15:50:55 KOPYA 230 çekim, 112 MB; kopyalanacak (yeni/değişen) 112 MB; gereken boş alan ≈0.4 GB, boş 135.0 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+28.12.2026 15:50:59 KOPYA sürüyor: 95/230 çekim, 47/112 MB yerelde · 3 sn
+28.12.2026 15:51:03 KOPYA tamam: 230 çekim yerelde, doğrulandı (boyut ve zaman) · 8 sn
+28.12.2026 15:51:03 BASLA mod=hizli birim=1 çekim=230 paralel=1 yeniden_uret=hayır hedef=<ÇIKTI>\Hızlı tarama
+28.12.2026 15:51:37 TAMAM [1/1] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.3 MB · 33 s · 88 yeni analiz (17 s)
+28.12.2026 15:52:12 TAMAM [1/1] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.5 MB · 34 s · 87 yeni analiz (23 s) · 1 bozuk çekim rapora girmedi
+28.12.2026 15:52:31 TAMAM [1/1] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 19 s · 54 yeni analiz (13 s)
+28.12.2026 15:52:37 BITTI 50 rapor · 2 dk
+29.12.2026 11:30:48 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 1411 MB; gereken boş alan ≈2.3 GB, boş 135.4 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+29.12.2026 11:30:52 KOPYA sürüyor: 81/2948 çekim, 37/1411 MB yerelde · 3 sn
+29.12.2026 11:31:10 KOPYA sürüyor: 774/2948 çekim, 361/1411 MB yerelde · 21 sn
+29.12.2026 11:31:28 KOPYA sürüyor: 1298/2948 çekim, 613/1411 MB yerelde · 39 sn
+29.12.2026 11:31:46 KOPYA sürüyor: 1810/2948 çekim, 865/1411 MB yerelde · 57 sn
+29.12.2026 11:32:03 KOPYA sürüyor: 2125/2948 çekim, 1025/1411 MB yerelde · 74 sn
+29.12.2026 11:32:18 KOPYA sürüyor: 2445/2948 çekim, 1185/1411 MB yerelde · 90 sn
+29.12.2026 11:32:33 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 105 sn
+29.12.2026 11:32:51 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 123 sn
+29.12.2026 11:33:02 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 134 sn
+29.12.2026 11:33:03 BASLA mod=hizli birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Hızlı tarama
+29.12.2026 11:33:14 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.1 MB · 11 s · 20 yeni analiz (5 s)
+29.12.2026 11:33:37 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.5 MB · 33 s · 110 yeni analiz (25 s)
+29.12.2026 11:33:48 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.4 MB · 30 s · 91 yeni analiz (22 s)
+29.12.2026 11:34:10 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 120 çekim · 6.0 MB · 32 s · 120 yeni analiz (25 s)
+29.12.2026 11:34:17 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.1 MB · 29 s · 95 yeni analiz (20 s)
+29.12.2026 11:34:39 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.5 MB · 22 s · 69 yeni analiz (15 s)
+29.12.2026 11:34:39 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 118 çekim · 6.7 MB · 30 s · 118 yeni analiz (24 s)
+29.12.2026 11:35:08 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 120 çekim · 6.0 MB · 28 s · 120 yeni analiz (23 s)
+29.12.2026 11:35:13 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.3 MB · 29 s · 88 yeni analiz (18 s)
+29.12.2026 11:35:38 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 120 çekim · 6.3 MB · 29 s · 120 yeni analiz (24 s)
+29.12.2026 11:35:41 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.5 MB · 29 s · 87 yeni analiz (18 s) · 1 bozuk çekim rapora girmedi
+29.12.2026 11:36:01 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 19 s · 54 yeni analiz (13 s)
+29.12.2026 11:36:06 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 116 çekim · 5.4 MB · 28 s · 116 yeni analiz (23 s)
+29.12.2026 11:36:27 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.1 MB · 22 s · 65 yeni analiz (17 s)
+29.12.2026 11:36:35 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 4.9 MB · 29 s · 106 yeni analiz (24 s)
+29.12.2026 11:36:44 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.7 MB · 17 s · 51 yeni analiz (12 s)
+29.12.2026 11:37:03 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 116 çekim · 5.8 MB · 27 s · 116 yeni analiz (22 s)
+29.12.2026 11:37:04 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.6 MB · 17 s · 53 yeni analiz (12 s)
+29.12.2026 11:37:35 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 8.7 MB · 28 s · 80 yeni analiz (22 s)
+29.12.2026 11:37:40 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 119 çekim · 10.5 MB · 37 s · 119 yeni analiz (27 s)
+29.12.2026 11:37:48 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 11 çekim · 1.4 MB · 8 s · 11 yeni analiz (6 s)
+29.12.2026 11:37:51 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.7 MB · 13 s · 31 yeni analiz (10 s)
+29.12.2026 11:37:59 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 3 s · 5 yeni analiz (2 s)
+29.12.2026 11:38:04 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 7 s · 16 yeni analiz (4 s)
+29.12.2026 11:38:05 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 5 s · 7 yeni analiz (3 s)
+29.12.2026 11:38:12 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 4 s · 6 yeni analiz (3 s)
+29.12.2026 11:38:14 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 2.9 MB · 8 s · 24 yeni analiz (6 s)
+29.12.2026 11:38:22 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 5 s · 8 yeni analiz (4 s)
+29.12.2026 11:38:27 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 4.8 MB · 13 s · 41 yeni analiz (9 s)
+29.12.2026 11:38:35 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.5 MB · 11 s · 33 yeni analiz (7 s)
+29.12.2026 11:38:44 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.8 MB · 7 s · 15 yeni analiz (5 s)
+29.12.2026 11:38:47 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 6.8 MB · 18 s · 58 yeni analiz (12 s)
+29.12.2026 11:39:17 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 8.6 MB · 31 s · 89 yeni analiz (21 s)
+29.12.2026 11:39:21 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.6 MB · 30 s · 85 yeni analiz (18 s)
+29.12.2026 11:39:42 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.0 MB · 21 s · 73 yeni analiz (16 s)
+29.12.2026 11:39:42 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.6 MB · 21 s · 63 yeni analiz (14 s)
+29.12.2026 11:39:53 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.8 MB · 7 s · 16 yeni analiz (5 s)
+29.12.2026 11:39:59 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 4 s · 7 yeni analiz (3 s)
+29.12.2026 11:40:00 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.0 MB · 18 s · 63 yeni analiz (13 s)
+29.12.2026 11:40:05 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 3 s · 5 yeni analiz (2 s)
+29.12.2026 11:40:11 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.7 MB · 6 s · 16 yeni analiz (4 s)
+29.12.2026 11:40:13 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 6 s · 12 yeni analiz (4 s)
+29.12.2026 11:40:20 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 5 s · 9 yeni analiz (3 s)
+29.12.2026 11:40:43 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.1 MB · 20 s · 66 yeni analiz (14 s)
+29.12.2026 11:40:45 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ · 104 çekim · 8.8 MB · 31 s · 104 yeni analiz (20 s)
+29.12.2026 11:41:00 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.5 MB · 18 s · 52 yeni analiz (12 s)
+29.12.2026 11:41:08 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.7 MB · 20 s · 68 yeni analiz (14 s)
+29.12.2026 11:41:24 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.2 MB · 21 s · 70 yeni analiz (14 s)
+29.12.2026 11:41:25 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.7 MB · 13 s · 42 yeni analiz (9 s)
+29.12.2026 11:41:37 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.2 MB · 13 s · 54 yeni analiz (9 s)
+29.12.2026 11:41:42 BITTI 50 rapor · 12 dk (kopyalama dahil; üretim 9 dk)
+29.12.2026 17:03:04 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 1411 MB; gereken boş alan ≈2.3 GB, boş 130.8 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+29.12.2026 17:03:08 KOPYA sürüyor: 78/2948 çekim, 36/1411 MB yerelde · 3 sn
+29.12.2026 17:03:26 KOPYA sürüyor: 753/2948 çekim, 355/1411 MB yerelde · 21 sn
+29.12.2026 17:03:43 KOPYA sürüyor: 1331/2948 çekim, 629/1411 MB yerelde · 39 sn
+29.12.2026 17:04:01 KOPYA sürüyor: 1862/2948 çekim, 892/1411 MB yerelde · 56 sn
+29.12.2026 17:04:19 KOPYA sürüyor: 2199/2948 çekim, 1061/1411 MB yerelde · 74 sn
+29.12.2026 17:04:34 KOPYA sürüyor: 2651/2948 çekim, 1276/1411 MB yerelde · 90 sn
+29.12.2026 17:04:50 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 105 sn
+29.12.2026 17:05:08 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 124 sn
+29.12.2026 17:05:09 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 125 sn
+29.12.2026 17:05:10 BASLA mod=hizli birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Hızlı tarama
+29.12.2026 17:05:18 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.1 MB · 8 s · analiz zaten vardı, atlandı (20 önbellekten)
+29.12.2026 17:05:32 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.5 MB · 21 s · 32 yeni analiz (10 s), kalanı 78 önbellekten
+29.12.2026 17:05:43 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.3 MB · 20 s · 18 yeni analiz (10 s), kalanı 73 önbellekten
+29.12.2026 17:05:52 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 120 çekim · 6.0 MB · 20 s · 46 yeni analiz (13 s), kalanı 74 önbellekten
+29.12.2026 17:05:56 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.1 MB · 13 s · 3 yeni analiz (4 s), kalanı 92 önbellekten
+29.12.2026 17:06:08 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.4 MB · 12 s · analiz zaten vardı, atlandı (69 önbellekten)
+29.12.2026 17:06:13 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 118 çekim · 7.0 MB · 20 s · 54 yeni analiz (13 s), kalanı 64 önbellekten
+29.12.2026 17:06:24 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 120 çekim · 6.0 MB · 11 s · 8 yeni analiz (5 s), kalanı 112 önbellekten
+29.12.2026 17:06:28 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.3 MB · 15 s · analiz zaten vardı, atlandı (88 önbellekten)
+29.12.2026 17:06:41 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 120 çekim · 6.3 MB · 17 s · 40 yeni analiz (10 s), kalanı 80 önbellekten
+29.12.2026 17:06:44 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.4 MB · 16 s · analiz zaten vardı, atlandı (87 önbellekten) · 1 bozuk çekim rapora girmedi
+29.12.2026 17:06:49 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 116 çekim · 5.4 MB · 7 s · analiz zaten vardı, atlandı (116 önbellekten)
+29.12.2026 17:06:52 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 8 s · analiz zaten vardı, atlandı (54 önbellekten)
+29.12.2026 17:06:55 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 4.9 MB · 6 s · analiz zaten vardı, atlandı (106 önbellekten)
+29.12.2026 17:07:03 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 116 çekim · 5.8 MB · 7 s · analiz zaten vardı, atlandı (116 önbellekten)
+29.12.2026 17:07:05 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.1 MB · 8 s · analiz zaten vardı, atlandı (65 önbellekten)
+29.12.2026 17:07:14 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.7 MB · 8 s · analiz zaten vardı, atlandı (51 önbellekten)
+29.12.2026 17:07:27 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.6 MB · 9 s · 1 yeni analiz (2 s), kalanı 52 önbellekten
+29.12.2026 17:07:28 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 119 çekim · 10.5 MB · 25 s · 42 yeni analiz (12 s), kalanı 77 önbellekten
+29.12.2026 17:07:31 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 11 çekim · 1.4 MB · 3 s · analiz zaten vardı, atlandı (11 önbellekten)
+29.12.2026 17:07:45 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 8.7 MB · 14 s · 1 yeni analiz (6 s), kalanı 79 önbellekten
+29.12.2026 17:07:45 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.7 MB · 6 s · analiz zaten vardı, atlandı (31 önbellekten)
+29.12.2026 17:07:51 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 3 s · analiz zaten vardı, atlandı (5 önbellekten)
+29.12.2026 17:07:54 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 4 s · analiz zaten vardı, atlandı (16 önbellekten)
+29.12.2026 17:07:58 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 3 s · analiz zaten vardı, atlandı (7 önbellekten)
+29.12.2026 17:08:03 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (6 önbellekten)
+29.12.2026 17:08:06 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 2.9 MB · 8 s · 9 yeni analiz (5 s), kalanı 15 önbellekten
+29.12.2026 17:08:12 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 3 s · 2 yeni analiz (1 s), kalanı 6 önbellekten
+29.12.2026 17:08:16 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 4.8 MB · 10 s · 9 yeni analiz (5 s), kalanı 32 önbellekten
+29.12.2026 17:08:25 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.5 MB · 11 s · 5 yeni analiz (6 s), kalanı 28 önbellekten
+29.12.2026 17:08:36 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 6.7 MB · 15 s · 14 yeni analiz (6 s), kalanı 44 önbellekten
+29.12.2026 17:08:37 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.8 MB · 8 s · 6 yeni analiz (6 s), kalanı 9 önbellekten
+29.12.2026 17:09:01 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 8.6 MB · 22 s · 22 yeni analiz (9 s), kalanı 67 önbellekten
+29.12.2026 17:09:08 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.6 MB · 26 s · 21 yeni analiz (9 s), kalanı 64 önbellekten
+29.12.2026 17:09:24 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.0 MB · 20 s · 13 yeni analiz (10 s), kalanı 60 önbellekten
+29.12.2026 17:09:28 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.6 MB · 20 s · 12 yeni analiz (7 s), kalanı 51 önbellekten
+29.12.2026 17:09:39 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 6.9 MB · 14 s · 15 yeni analiz (7 s), kalanı 48 önbellekten
+29.12.2026 17:09:39 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.8 MB · 7 s · 5 yeni analiz (4 s), kalanı 11 önbellekten
+29.12.2026 17:09:44 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (7 önbellekten)
+29.12.2026 17:09:46 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 2 s · analiz zaten vardı, atlandı (5 önbellekten)
+29.12.2026 17:09:53 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.7 MB · 6 s · 5 yeni analiz (3 s), kalanı 11 önbellekten
+29.12.2026 17:09:54 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 4 s · analiz zaten vardı, atlandı (12 önbellekten)
+29.12.2026 17:10:01 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 3 s · 2 yeni analiz (1 s), kalanı 7 önbellekten
+29.12.2026 17:10:19 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.1 MB · 15 s · 4 yeni analiz (5 s), kalanı 62 önbellekten
+29.12.2026 17:10:20 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ · 104 çekim · 8.8 MB · 23 s · 10 yeni analiz (7 s), kalanı 94 önbellekten
+29.12.2026 17:10:32 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.5 MB · 13 s · 11 yeni analiz (6 s), kalanı 41 önbellekten
+29.12.2026 17:10:37 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.7 MB · 13 s · 4 yeni analiz (5 s), kalanı 64 önbellekten
+29.12.2026 17:10:46 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.7 MB · 7 s · 1 yeni analiz (2 s), kalanı 41 önbellekten
+29.12.2026 17:10:46 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.2 MB · 11 s · analiz zaten vardı, atlandı (70 önbellekten)
+29.12.2026 17:10:55 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.2 MB · 8 s · 2 yeni analiz (2 s), kalanı 52 önbellekten
+29.12.2026 17:11:00 BITTI 50 rapor · 9 dk (kopyalama dahil; üretim 6 dk)
+30.12.2026 08:06:46 KOPYA gerekmedi: 32 klasörün hepsi ortak klasörde güncel
+30.12.2026 08:07:22 BASLA mod=hizli birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Hızlı tarama
+30.12.2026 08:07:26 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:28 TAMAM [1/32] 02-ADP-KOMPANZASYON · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:30 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:31 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:32 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:33 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:34 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:34 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:35 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:35 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:36 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:36 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:36 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:37 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:37 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:37 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:38 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:38 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:40 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:42 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:42 TAMAM [22/32] 06-ÜRETİM 4 · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:42 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:43 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:43 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:44 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:44 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:45 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:47 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:49 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:49 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:50 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:53 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ · güncel, ortak klasörde hazır (yeniden üretilmedi)
+30.12.2026 08:07:56 BITTI 50 rapor · 2 dk (kopyalama dahil; üretim 1 dk)
+30.12.2026 14:00:57 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 1411 MB; gereken boş alan ≈2.3 GB, boş 130.5 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+30.12.2026 14:01:01 KOPYA sürüyor: 65/2948 çekim, 30/1411 MB yerelde · 3 sn
+30.12.2026 14:01:19 KOPYA sürüyor: 651/2948 çekim, 306/1411 MB yerelde · 21 sn
+30.12.2026 14:01:37 KOPYA sürüyor: 1156/2948 çekim, 545/1411 MB yerelde · 39 sn
+30.12.2026 14:01:55 KOPYA sürüyor: 1709/2948 çekim, 814/1411 MB yerelde · 57 sn
+30.12.2026 14:02:13 KOPYA sürüyor: 2089/2948 çekim, 1008/1411 MB yerelde · 75 sn
+30.12.2026 14:02:32 KOPYA sürüyor: 2541/2948 çekim, 1229/1411 MB yerelde · 94 sn
+30.12.2026 14:02:47 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 110 sn
+30.12.2026 14:03:06 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 128 sn
+30.12.2026 14:03:07 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 129 sn
+30.12.2026 14:03:08 BASLA mod=hizli birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Hızlı tarama
+30.12.2026 14:03:16 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.1 MB · 7 s · analiz zaten vardı, atlandı (20 önbellekten)
+30.12.2026 14:03:24 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.5 MB · 15 s · analiz zaten vardı, atlandı (110 önbellekten)
+30.12.2026 14:03:37 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 120 çekim · 6.0 MB · 13 s · analiz zaten vardı, atlandı (120 önbellekten)
+30.12.2026 14:03:38 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.3 MB · 16 s · analiz zaten vardı, atlandı (91 önbellekten)
+30.12.2026 14:03:50 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 118 çekim · 7.0 MB · 12 s · analiz zaten vardı, atlandı (118 önbellekten)
+30.12.2026 14:03:52 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.1 MB · 14 s · analiz zaten vardı, atlandı (95 önbellekten)
+30.12.2026 14:03:59 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 120 çekim · 6.0 MB · 9 s · analiz zaten vardı, atlandı (120 önbellekten)
+30.12.2026 14:04:03 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.4 MB · 11 s · analiz zaten vardı, atlandı (69 önbellekten)
+30.12.2026 14:04:08 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 120 çekim · 6.3 MB · 8 s · analiz zaten vardı, atlandı (120 önbellekten)
+30.12.2026 14:04:16 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 116 çekim · 5.4 MB · 8 s · analiz zaten vardı, atlandı (116 önbellekten)
+30.12.2026 14:04:24 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 4.9 MB · 8 s · analiz zaten vardı, atlandı (106 önbellekten)
+30.12.2026 14:04:27 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.3 MB · 17 s · analiz zaten vardı, atlandı (88 önbellekten)
+30.12.2026 14:04:33 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 116 çekim · 5.8 MB · 9 s · analiz zaten vardı, atlandı (116 önbellekten)
+30.12.2026 14:04:45 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.4 MB · 18 s · analiz zaten vardı, atlandı (87 önbellekten) · 1 bozuk çekim rapora girmedi
+30.12.2026 14:04:50 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 119 çekim · 10.5 MB · 17 s · analiz zaten vardı, atlandı (119 önbellekten)
+30.12.2026 14:04:54 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 11 çekim · 1.4 MB · 3 s · analiz zaten vardı, atlandı (11 önbellekten)
+30.12.2026 14:04:55 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 10 s · analiz zaten vardı, atlandı (54 önbellekten)
+30.12.2026 14:05:13 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.1 MB · 9 s · analiz zaten vardı, atlandı (65 önbellekten)
+30.12.2026 14:05:14 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.6 MB · 9 s · analiz zaten vardı, atlandı (53 önbellekten)
+30.12.2026 14:05:22 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.7 MB · 9 s · analiz zaten vardı, atlandı (51 önbellekten)
+30.12.2026 14:05:30 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 8.7 MB · 13 s · analiz zaten vardı, atlandı (80 önbellekten)
+30.12.2026 14:05:31 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.7 MB · 5 s · analiz zaten vardı, atlandı (31 önbellekten)
+30.12.2026 14:05:36 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 2 s · analiz zaten vardı, atlandı (5 önbellekten)
+30.12.2026 14:05:40 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 4 s · analiz zaten vardı, atlandı (16 önbellekten)
+30.12.2026 14:05:41 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 3 s · analiz zaten vardı, atlandı (7 önbellekten)
+30.12.2026 14:05:46 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (6 önbellekten)
+30.12.2026 14:05:46 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 2.9 MB · 5 s · analiz zaten vardı, atlandı (24 önbellekten)
+30.12.2026 14:05:53 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 3 s · analiz zaten vardı, atlandı (8 önbellekten)
+30.12.2026 14:05:55 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 4.8 MB · 7 s · analiz zaten vardı, atlandı (41 önbellekten)
+30.12.2026 14:06:02 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.5 MB · 6 s · analiz zaten vardı, atlandı (33 önbellekten)
+30.12.2026 14:06:08 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 6.7 MB · 10 s · analiz zaten vardı, atlandı (58 önbellekten)
+30.12.2026 14:06:08 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.8 MB · 4 s · analiz zaten vardı, atlandı (15 önbellekten)
+30.12.2026 14:06:27 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 8.6 MB · 16 s · analiz zaten vardı, atlandı (89 önbellekten)
+30.12.2026 14:06:31 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.6 MB · 17 s · analiz zaten vardı, atlandı (85 önbellekten)
+30.12.2026 14:06:41 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.0 MB · 11 s · analiz zaten vardı, atlandı (73 önbellekten)
+30.12.2026 14:06:42 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.6 MB · 12 s · analiz zaten vardı, atlandı (63 önbellekten)
+30.12.2026 14:06:50 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.8 MB · 4 s · analiz zaten vardı, atlandı (16 önbellekten)
+30.12.2026 14:06:51 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 6.9 MB · 10 s · analiz zaten vardı, atlandı (63 önbellekten)
+30.12.2026 14:06:55 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (7 önbellekten)
+30.12.2026 14:06:58 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 2 s · analiz zaten vardı, atlandı (5 önbellekten)
+30.12.2026 14:07:02 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.7 MB · 3 s · analiz zaten vardı, atlandı (16 önbellekten)
+30.12.2026 14:07:04 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 3 s · analiz zaten vardı, atlandı (12 önbellekten)
+30.12.2026 14:07:10 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 3 s · analiz zaten vardı, atlandı (9 önbellekten)
+30.12.2026 14:07:25 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.1 MB · 11 s · analiz zaten vardı, atlandı (66 önbellekten)
+30.12.2026 14:07:26 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ · 104 çekim · 8.8 MB · 21 s · analiz zaten vardı, atlandı (104 önbellekten)
+30.12.2026 14:07:33 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.5 MB · 9 s · analiz zaten vardı, atlandı (52 önbellekten)
+30.12.2026 14:07:43 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.7 MB · 13 s · analiz zaten vardı, atlandı (68 önbellekten)
+30.12.2026 14:07:51 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.2 MB · 13 s · analiz zaten vardı, atlandı (70 önbellekten)
+30.12.2026 14:07:54 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.7 MB · 7 s · analiz zaten vardı, atlandı (42 önbellekten)
+30.12.2026 14:08:01 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.2 MB · 10 s · analiz zaten vardı, atlandı (54 önbellekten)
+30.12.2026 14:08:07 BITTI 50 rapor · 8 dk (kopyalama dahil; üretim 5 dk)
+--- bu bilgisayardaki çalıştırma çıktısı (son 200 satır)
+30.12.2026 14:00:57 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 1411 MB; gereken boş alan ≈2.3 GB, boş 130.5 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+30.12.2026 14:01:01 KOPYA sürüyor: 65/2948 çekim, 30/1411 MB yerelde · 3 sn
+30.12.2026 14:01:19 KOPYA sürüyor: 651/2948 çekim, 306/1411 MB yerelde · 21 sn
+30.12.2026 14:01:37 KOPYA sürüyor: 1156/2948 çekim, 545/1411 MB yerelde · 39 sn
+30.12.2026 14:01:55 KOPYA sürüyor: 1709/2948 çekim, 814/1411 MB yerelde · 57 sn
+30.12.2026 14:02:13 KOPYA sürüyor: 2089/2948 çekim, 1008/1411 MB yerelde · 75 sn
+30.12.2026 14:02:32 KOPYA sürüyor: 2541/2948 çekim, 1229/1411 MB yerelde · 94 sn
+30.12.2026 14:02:47 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 110 sn
+30.12.2026 14:03:06 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 128 sn
+30.12.2026 14:03:07 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 129 sn
+30.12.2026 14:03:08 BASLA mod=hizli birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Hızlı tarama
+30.12.2026 14:03:16 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.1 MB · 7 s · analiz zaten vardı, atlandı (20 önbellekten)
+30.12.2026 14:03:24 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.5 MB · 15 s · analiz zaten vardı, atlandı (110 önbellekten)
+30.12.2026 14:03:37 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 120 çekim · 6.0 MB · 13 s · analiz zaten vardı, atlandı (120 önbellekten)
+30.12.2026 14:03:38 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.3 MB · 16 s · analiz zaten vardı, atlandı (91 önbellekten)
+30.12.2026 14:03:50 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 118 çekim · 7.0 MB · 12 s · analiz zaten vardı, atlandı (118 önbellekten)
+30.12.2026 14:03:52 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.1 MB · 14 s · analiz zaten vardı, atlandı (95 önbellekten)
+30.12.2026 14:03:59 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 120 çekim · 6.0 MB · 9 s · analiz zaten vardı, atlandı (120 önbellekten)
+30.12.2026 14:04:03 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.4 MB · 11 s · analiz zaten vardı, atlandı (69 önbellekten)
+30.12.2026 14:04:08 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 120 çekim · 6.3 MB · 8 s · analiz zaten vardı, atlandı (120 önbellekten)
+30.12.2026 14:04:16 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 116 çekim · 5.4 MB · 8 s · analiz zaten vardı, atlandı (116 önbellekten)
+30.12.2026 14:04:24 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 4.9 MB · 8 s · analiz zaten vardı, atlandı (106 önbellekten)
+30.12.2026 14:04:27 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.3 MB · 17 s · analiz zaten vardı, atlandı (88 önbellekten)
+30.12.2026 14:04:33 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 116 çekim · 5.8 MB · 9 s · analiz zaten vardı, atlandı (116 önbellekten)
+30.12.2026 14:04:45 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.4 MB · 18 s · analiz zaten vardı, atlandı (87 önbellekten) · 1 bozuk çekim rapora girmedi
+30.12.2026 14:04:50 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 119 çekim · 10.5 MB · 17 s · analiz zaten vardı, atlandı (119 önbellekten)
+30.12.2026 14:04:54 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 11 çekim · 1.4 MB · 3 s · analiz zaten vardı, atlandı (11 önbellekten)
+30.12.2026 14:04:55 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 10 s · analiz zaten vardı, atlandı (54 önbellekten)
+30.12.2026 14:05:13 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.1 MB · 9 s · analiz zaten vardı, atlandı (65 önbellekten)
+30.12.2026 14:05:14 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.6 MB · 9 s · analiz zaten vardı, atlandı (53 önbellekten)
+30.12.2026 14:05:22 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.7 MB · 9 s · analiz zaten vardı, atlandı (51 önbellekten)
+30.12.2026 14:05:30 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 8.7 MB · 13 s · analiz zaten vardı, atlandı (80 önbellekten)
+30.12.2026 14:05:31 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.7 MB · 5 s · analiz zaten vardı, atlandı (31 önbellekten)
+30.12.2026 14:05:36 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 2 s · analiz zaten vardı, atlandı (5 önbellekten)
+30.12.2026 14:05:40 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 4 s · analiz zaten vardı, atlandı (16 önbellekten)
+30.12.2026 14:05:41 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 3 s · analiz zaten vardı, atlandı (7 önbellekten)
+30.12.2026 14:05:46 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (6 önbellekten)
+30.12.2026 14:05:46 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 2.9 MB · 5 s · analiz zaten vardı, atlandı (24 önbellekten)
+30.12.2026 14:05:53 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 3 s · analiz zaten vardı, atlandı (8 önbellekten)
+30.12.2026 14:05:55 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 4.8 MB · 7 s · analiz zaten vardı, atlandı (41 önbellekten)
+30.12.2026 14:06:02 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.5 MB · 6 s · analiz zaten vardı, atlandı (33 önbellekten)
+30.12.2026 14:06:08 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 6.7 MB · 10 s · analiz zaten vardı, atlandı (58 önbellekten)
+30.12.2026 14:06:08 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.8 MB · 4 s · analiz zaten vardı, atlandı (15 önbellekten)
+30.12.2026 14:06:27 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 8.6 MB · 16 s · analiz zaten vardı, atlandı (89 önbellekten)
+30.12.2026 14:06:31 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.6 MB · 17 s · analiz zaten vardı, atlandı (85 önbellekten)
+30.12.2026 14:06:41 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.0 MB · 11 s · analiz zaten vardı, atlandı (73 önbellekten)
+30.12.2026 14:06:42 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.6 MB · 12 s · analiz zaten vardı, atlandı (63 önbellekten)
+30.12.2026 14:06:50 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.8 MB · 4 s · analiz zaten vardı, atlandı (16 önbellekten)
+30.12.2026 14:06:51 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 6.9 MB · 10 s · analiz zaten vardı, atlandı (63 önbellekten)
+30.12.2026 14:06:55 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (7 önbellekten)
+30.12.2026 14:06:58 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 2 s · analiz zaten vardı, atlandı (5 önbellekten)
+30.12.2026 14:07:02 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.7 MB · 3 s · analiz zaten vardı, atlandı (16 önbellekten)
+30.12.2026 14:07:04 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 3 s · analiz zaten vardı, atlandı (12 önbellekten)
+30.12.2026 14:07:10 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 3 s · analiz zaten vardı, atlandı (9 önbellekten)
+30.12.2026 14:07:25 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.1 MB · 11 s · analiz zaten vardı, atlandı (66 önbellekten)
+30.12.2026 14:07:26 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ · 104 çekim · 8.8 MB · 21 s · analiz zaten vardı, atlandı (104 önbellekten)
+30.12.2026 14:07:33 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.5 MB · 9 s · analiz zaten vardı, atlandı (52 önbellekten)
+30.12.2026 14:07:43 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.7 MB · 13 s · analiz zaten vardı, atlandı (68 önbellekten)
+30.12.2026 14:07:51 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.2 MB · 13 s · analiz zaten vardı, atlandı (70 önbellekten)
+30.12.2026 14:07:54 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.7 MB · 7 s · analiz zaten vardı, atlandı (42 önbellekten)
+30.12.2026 14:08:01 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.2 MB · 10 s · analiz zaten vardı, atlandı (54 önbellekten)
+30.12.2026 14:08:07 BITTI 50 rapor · 8 dk (kopyalama dahil; üretim 5 dk)
+
+===== Tam tarama: rapor 51 · hata 0 · çalışıyor False =====
+--- üretim günlüğü (ortak, son 300 satır)
+20.12.2026 13:46:32 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 1 s · 0 yeni analiz
+20.12.2026 13:46:45 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 5.0 MB · 3 s · 0 yeni analiz
+20.12.2026 13:46:55 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 1 s · 0 yeni analiz
+20.12.2026 13:47:10 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.7 MB · 2 s · 0 yeni analiz
+20.12.2026 13:47:23 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 7.0 MB · 4 s · 0 yeni analiz
+20.12.2026 13:47:30 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.9 MB · 1 s · 0 yeni analiz
+20.12.2026 13:47:50 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 9.0 MB · 6 s · 0 yeni analiz
+20.12.2026 13:48:01 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.8 MB · 7 s · 0 yeni analiz
+20.12.2026 13:48:06 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.8 MB · 5 s · 0 yeni analiz
+20.12.2026 13:48:08 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.2 MB · 5 s · 0 yeni analiz
+20.12.2026 13:48:13 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.1 MB · 4 s · 0 yeni analiz
+20.12.2026 13:48:23 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.5 MB · 1 s · 0 yeni analiz
+20.12.2026 13:48:33 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 1 s · 0 yeni analiz
+20.12.2026 13:48:44 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 1 s · 0 yeni analiz
+20.12.2026 13:48:57 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.8 MB · 1 s · 0 yeni analiz
+20.12.2026 13:49:09 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 1 s · 0 yeni analiz
+20.12.2026 13:49:22 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 1/2 · 59 çekim · 5.6 MB · 4 s · 0 yeni analiz
+20.12.2026 13:49:25 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 2/2 · 45 çekim · 3.8 MB · 3 s · 0 yeni analiz
+20.12.2026 13:49:29 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.1 MB · 1 s · 0 yeni analiz
+20.12.2026 13:49:45 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.4 MB · 4 s · 0 yeni analiz
+20.12.2026 13:49:48 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.8 MB · 3 s · 0 yeni analiz
+20.12.2026 13:49:58 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.9 MB · 5 s · 0 yeni analiz
+20.12.2026 13:50:11 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.4 MB · 4 s · 0 yeni analiz
+20.12.2026 13:50:15 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.4 MB · 4 s · 0 yeni analiz
+20.12.2026 13:50:19 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.9 MB · 3 s · 0 yeni analiz
+20.12.2026 13:50:41 BITTI 51 rapor · 15 dk (kopyalama dahil; üretim 7 dk)
+20.12.2026 15:15:15 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 0 MB; gereken boş alan ≈0.8 GB, boş 140.2 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+20.12.2026 15:15:20 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 4 sn
+20.12.2026 15:15:35 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 20 sn
+20.12.2026 15:15:52 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 37 sn
+20.12.2026 15:16:08 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 53 sn
+20.12.2026 15:16:24 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 69 sn
+20.12.2026 15:16:41 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 85 sn
+20.12.2026 15:16:57 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 101 sn
+20.12.2026 15:17:12 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 117 sn
+20.12.2026 15:17:28 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 133 sn
+20.12.2026 15:17:44 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 149 sn
+20.12.2026 15:18:00 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 165 sn
+20.12.2026 15:18:16 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 181 sn
+20.12.2026 15:18:30 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 195 sn
+20.12.2026 15:18:32 BASLA mod=tam birim=32 çekim=2948 paralel=2 yeniden_uret=evet hedef=<ÇIKTI>\Tam tarama
+20.12.2026 15:18:38 CIHAZ CPU
+20.12.2026 15:19:32 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.2 MB · 59 s · 20 yeni analiz
+20.12.2026 15:22:04 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.6 MB · 210 s · 110 yeni analiz
+20.12.2026 15:22:36 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.4 MB · 167 s · 91 yeni analiz
+20.12.2026 15:25:47 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.1 MB · 191 s · 95 yeni analiz
+20.12.2026 15:26:29 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 110 çekim · 5.8 MB · 266 s · 110 yeni analiz
+20.12.2026 15:29:04 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.6 MB · 197 s · 69 yeni analiz
+20.12.2026 15:29:16 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 102 çekim · 5.8 MB · 166 s · 102 yeni analiz
+20.12.2026 15:32:09 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 104 çekim · 5.5 MB · 173 s · 104 yeni analiz
+20.12.2026 15:32:54 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.2 MB · 209 s · 88 yeni analiz
+20.12.2026 15:35:28 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 110 çekim · 5.8 MB · 198 s · 110 yeni analiz
+20.12.2026 15:35:58 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.3 MB · 184 s · 87 yeni analiz
+20.12.2026 15:37:29 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.7 MB · 91 s · 54 yeni analiz
+20.12.2026 15:40:11 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 110 çekim · 5.8 MB · 283 s · 110 yeni analiz
+20.12.2026 15:40:23 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.1 MB · 154 s · 65 yeni analiz
+20.12.2026 15:42:21 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.8 MB · 117 s · 51 yeni analiz
+20.12.2026 15:44:58 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.7 MB · 142 s · 53 yeni analiz
+20.12.2026 15:45:05 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 5.0 MB · 294 s · 106 yeni analiz
+20.12.2026 15:48:19 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 9.0 MB · 184 s · 80 yeni analiz
+20.12.2026 15:49:48 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.8 MB · 72 s · 31 yeni analiz
+20.12.2026 15:50:02 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 108 çekim · 5.4 MB · 297 s · 108 yeni analiz
+20.12.2026 15:50:17 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 15 s · 5 yeni analiz
+20.12.2026 15:51:03 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 33 s · 16 yeni analiz
+20.12.2026 15:51:45 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 28 s · 7 yeni analiz
+20.12.2026 15:52:34 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 3.0 MB · 34 s · 24 yeni analiz
+20.12.2026 15:53:05 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 15 s · 6 yeni analiz
+20.12.2026 15:54:18 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 5.0 MB · 60 s · 41 yeni analiz
+20.12.2026 15:54:52 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 16 s · 8 yeni analiz
+20.12.2026 15:55:00 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 110 çekim · 6.7 MB · 298 s · 110 yeni analiz
+20.12.2026 15:56:00 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.7 MB · 56 s · 33 yeni analiz
+20.12.2026 15:57:50 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 7.0 MB · 94 s · 58 yeni analiz
+20.12.2026 15:58:32 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.9 MB · 27 s · 15 yeni analiz
+20.12.2026 15:58:45 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 86 çekim · 8.8 MB · 224 s · 86 yeni analiz
+20.12.2026 16:01:45 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 9.0 MB · 177 s · 89 yeni analiz
+20.12.2026 16:02:08 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.8 MB · 177 s · 85 yeni analiz
+20.12.2026 16:04:14 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.8 MB · 126 s · 63 yeni analiz
+20.12.2026 16:04:23 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.2 MB · 143 s · 73 yeni analiz
+20.12.2026 16:05:12 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.5 MB · 39 s · 13 yeni analiz
+20.12.2026 16:05:46 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 18 s · 7 yeni analiz
+20.12.2026 16:05:57 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.1 MB · 94 s · 63 yeni analiz
+20.12.2026 16:06:09 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 7 s · 5 yeni analiz
+20.12.2026 16:06:35 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.8 MB · 22 s · 16 yeni analiz
+20.12.2026 16:06:42 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 19 s · 12 yeni analiz
+20.12.2026 16:07:32 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.1 MB · 32 s · 9 yeni analiz
+20.12.2026 16:08:28 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 1/2 · 59 çekim · 5.6 MB · 98 s · 58 yeni analiz
+20.12.2026 16:10:03 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 2/2 · 45 çekim · 3.8 MB · 95 s · 45 yeni analiz
+20.12.2026 16:10:08 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.4 MB · 138 s · 66 yeni analiz
+20.12.2026 16:11:38 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.8 MB · 90 s · 52 yeni analiz
+20.12.2026 16:12:52 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 6.9 MB · 154 s · 68 yeni analiz
+20.12.2026 16:13:57 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.4 MB · 121 s · 69 yeni analiz
+20.12.2026 16:15:00 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 3.9 MB · 113 s · 42 yeni analiz
+20.12.2026 16:15:29 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.4 MB · 91 s · 54 yeni analiz
+20.12.2026 16:15:46 BITTI 51 rapor · 65 dk (kopyalama dahil; üretim 57 dk)
+28.12.2026 15:51:09 KOPYA 230 çekim, 112 MB; kopyalanacak (yeni/değişen) 0 MB; gereken boş alan ≈0.2 GB, boş 134.9 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+28.12.2026 15:51:11 KOPYA tamam: 230 çekim yerelde, doğrulandı (boyut ve zaman) · 2 sn
+28.12.2026 15:51:12 BASLA mod=tam birim=1 çekim=230 paralel=1 yeniden_uret=hayır hedef=<ÇIKTI>\Tam tarama
+28.12.2026 15:51:14 CIHAZ CPU
+28.12.2026 15:51:30 TAMAM [1/1] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.2 MB · 17 s · analiz zaten vardı, atlandı (88 önbellekten)
+28.12.2026 15:51:49 TAMAM [1/1] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.3 MB · 18 s · analiz zaten vardı, atlandı (87 önbellekten) · 1 bozuk çekim rapora girmedi
+28.12.2026 15:51:58 TAMAM [1/1] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 9 s · analiz zaten vardı, atlandı (54 önbellekten)
+28.12.2026 15:52:06 BITTI 51 rapor · 1 dk
+29.12.2026 11:42:56 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 0 MB; gereken boş alan ≈0.8 GB, boş 133.1 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+29.12.2026 11:43:00 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 4 sn
+29.12.2026 11:43:18 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 22 sn
+29.12.2026 11:43:37 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 41 sn
+29.12.2026 11:43:54 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 58 sn
+29.12.2026 11:43:55 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 59 sn
+29.12.2026 11:43:57 BASLA mod=tam birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Tam tarama
+29.12.2026 11:43:59 CIHAZ CPU
+29.12.2026 11:44:55 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.2 MB · 58 s · 20 yeni analiz (51 s)
+29.12.2026 11:47:29 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.5 MB · 151 s · 91 yeni analiz (142 s)
+29.12.2026 11:49:36 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.7 MB · 338 s · 110 yeni analiz (327 s)
+29.12.2026 11:50:43 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.2 MB · 194 s · 95 yeni analiz (185 s)
+29.12.2026 11:53:47 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.7 MB · 184 s · 69 yeni analiz (172 s)
+29.12.2026 11:54:00 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 110 çekim · 5.8 MB · 263 s · 110 yeni analiz (257 s)
+29.12.2026 11:57:06 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 102 çekim · 5.9 MB · 186 s · 102 yeni analiz (177 s)
+29.12.2026 11:57:38 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.2 MB · 226 s · 88 yeni analiz (211 s)
+29.12.2026 12:00:34 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 104 çekim · 5.5 MB · 207 s · 104 yeni analiz (200 s)
+29.12.2026 12:00:36 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.3 MB · 178 s · 87 yeni analiz (163 s) · 1 bozuk çekim rapora girmedi
+29.12.2026 12:02:21 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.8 MB · 105 s · 54 yeni analiz (94 s)
+29.12.2026 12:04:23 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 110 çekim · 5.8 MB · 229 s · 110 yeni analiz (222 s)
+29.12.2026 12:05:43 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.3 MB · 195 s · 65 yeni analiz (188 s)
+29.12.2026 12:07:31 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 6.0 MB · 107 s · 51 yeni analiz (101 s)
+29.12.2026 12:09:42 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.7 MB · 128 s · 53 yeni analiz (121 s)
+29.12.2026 12:10:21 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 110 çekim · 5.9 MB · 358 s · 110 yeni analiz (350 s)
+29.12.2026 12:13:00 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 9.0 MB · 195 s · 80 yeni analiz (186 s)
+29.12.2026 12:14:41 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.9 MB · 96 s · 31 yeni analiz (90 s)
+29.12.2026 12:15:00 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 16 s · 5 yeni analiz (14 s)
+29.12.2026 12:15:41 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 39 s · 16 yeni analiz (37 s)
+29.12.2026 12:16:20 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 35 s · 7 yeni analiz (32 s)
+29.12.2026 12:16:58 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 3.1 MB · 34 s · 24 yeni analiz (30 s)
+29.12.2026 12:16:58 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 5.1 MB · 396 s · 106 yeni analiz (389 s)
+29.12.2026 12:17:20 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 20 s · 6 yeni analiz (18 s)
+29.12.2026 12:18:21 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 5.0 MB · 58 s · 41 yeni analiz (53 s)
+29.12.2026 12:18:41 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 17 s · 8 yeni analiz (15 s)
+29.12.2026 12:19:32 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.7 MB · 48 s · 33 yeni analiz (44 s)
+29.12.2026 12:20:57 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 7.2 MB · 83 s · 58 yeni analiz (74 s)
+29.12.2026 12:21:30 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.9 MB · 30 s · 15 yeni analiz (27 s)
+29.12.2026 12:23:44 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 108 çekim · 5.4 MB · 406 s · 108 yeni analiz (398 s)
+29.12.2026 12:24:34 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 9.1 MB · 181 s · 89 yeni analiz (164 s)
+29.12.2026 12:27:02 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.8 MB · 144 s · 85 yeni analiz (127 s)
+29.12.2026 12:28:39 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.8 MB · 97 s · 63 yeni analiz (84 s)
+29.12.2026 12:30:36 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.3 MB · 113 s · 73 yeni analiz (103 s)
+29.12.2026 12:32:19 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.2 MB · 103 s · 63 yeni analiz (94 s)
+29.12.2026 12:33:05 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 110 çekim · 6.9 MB · 561 s · 110 yeni analiz (551 s)
+29.12.2026 12:33:06 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.9 MB · 43 s · 16 yeni analiz (39 s)
+29.12.2026 12:33:38 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 29 s · 7 yeni analiz (27 s)
+29.12.2026 12:33:54 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 14 s · 5 yeni analiz (12 s)
+29.12.2026 12:34:38 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.8 MB · 42 s · 16 yeni analiz (39 s)
+29.12.2026 12:35:06 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 25 s · 12 yeni analiz (22 s)
+29.12.2026 12:39:08 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 1/2 · 59 çekim · 5.8 MB · 239 s · 59 yeni analiz (232 s)
+29.12.2026 12:39:34 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 86 çekim · 8.8 MB · 389 s · 86 yeni analiz (377 s)
+29.12.2026 12:40:25 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.1 MB · 43 s · 9 yeni analiz (41 s)
+29.12.2026 12:42:12 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 2/2 · 45 çekim · 3.9 MB · 183 s · 45 yeni analiz (177 s)
+29.12.2026 12:44:15 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.6 MB · 228 s · 66 yeni analiz (219 s)
+29.12.2026 12:45:17 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 7.0 MB · 182 s · 68 yeni analiz (171 s)
+29.12.2026 12:45:33 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.9 MB · 77 s · 52 yeni analiz (69 s)
+29.12.2026 12:47:16 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 4.0 MB · 100 s · 42 yeni analiz (94 s)
+29.12.2026 12:48:25 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.6 MB · 185 s · 70 yeni analiz (179 s)
+29.12.2026 12:49:51 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.5 MB · 86 s · 54 yeni analiz (82 s)
+29.12.2026 12:49:57 BITTI 51 rapor · 68 dk (kopyalama dahil; üretim 66 dk)
+29.12.2026 17:11:57 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 0 MB; gereken boş alan ≈0.8 GB, boş 128.4 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+29.12.2026 17:12:01 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 4 sn
+29.12.2026 17:12:20 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 23 sn
+29.12.2026 17:12:35 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 38 sn
+29.12.2026 17:12:54 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 57 sn
+29.12.2026 17:12:54 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 57 sn
+29.12.2026 17:12:55 BASLA mod=tam birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Tam tarama
+29.12.2026 17:12:59 CIHAZ CPU
+29.12.2026 17:13:04 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.2 MB · 9 s · analiz zaten vardı, atlandı (20 önbellekten)
+29.12.2026 17:13:57 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.6 MB · 48 s · 18 yeni analiz (31 s), kalanı 73 önbellekten
+29.12.2026 17:14:36 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.2 MB · 38 s · 5 yeni analiz (24 s), kalanı 90 önbellekten
+29.12.2026 17:14:54 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.7 MB · 18 s · 1 yeni analiz (5 s), kalanı 68 önbellekten
+29.12.2026 17:15:04 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.8 MB · 128 s · 34 yeni analiz (119 s), kalanı 76 önbellekten
+29.12.2026 17:15:26 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.2 MB · 27 s · 1 yeni analiz (7 s), kalanı 87 önbellekten
+29.12.2026 17:15:46 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.3 MB · 20 s · 1 yeni analiz (6 s), kalanı 86 önbellekten · 1 bozuk çekim rapora girmedi
+29.12.2026 17:15:59 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.7 MB · 12 s · analiz zaten vardı, atlandı (54 önbellekten)
+29.12.2026 17:16:39 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.3 MB · 32 s · 2 yeni analiz (23 s), kalanı 63 önbellekten
+29.12.2026 17:17:07 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.9 MB · 28 s · 2 yeni analiz (21 s), kalanı 49 önbellekten
+29.12.2026 17:17:07 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 110 çekim · 5.8 MB · 123 s · 52 yeni analiz (117 s), kalanı 58 önbellekten
+29.12.2026 17:18:09 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.7 MB · 58 s · 2 yeni analiz (43 s), kalanı 51 önbellekten
+29.12.2026 17:18:38 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 9.0 MB · 24 s · 1 yeni analiz (6 s), kalanı 79 önbellekten
+29.12.2026 17:18:48 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.9 MB · 7 s · analiz zaten vardı, atlandı (31 önbellekten)
+29.12.2026 17:18:53 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 2 s · analiz zaten vardı, atlandı (5 önbellekten)
+29.12.2026 17:19:01 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 5 s · analiz zaten vardı, atlandı (16 önbellekten)
+29.12.2026 17:19:06 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 2 s · analiz zaten vardı, atlandı (7 önbellekten)
+29.12.2026 17:19:13 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 102 çekim · 6.0 MB · 125 s · 52 yeni analiz (118 s), kalanı 50 önbellekten
+29.12.2026 17:19:32 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 3.0 MB · 23 s · 9 yeni analiz (17 s), kalanı 15 önbellekten
+29.12.2026 17:19:37 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 2 s · analiz zaten vardı, atlandı (6 önbellekten)
+29.12.2026 17:19:38 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 104 çekim · 5.5 MB · 25 s · 6 yeni analiz (17 s), kalanı 98 önbellekten
+29.12.2026 17:20:07 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 5.0 MB · 27 s · 9 yeni analiz (20 s), kalanı 32 önbellekten
+29.12.2026 17:20:22 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 12 s · 2 yeni analiz (9 s), kalanı 6 önbellekten
+29.12.2026 17:20:45 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.7 MB · 19 s · 5 yeni analiz (14 s), kalanı 28 önbellekten
+29.12.2026 17:20:48 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 110 çekim · 5.8 MB · 69 s · 22 yeni analiz (61 s), kalanı 88 önbellekten
+30.12.2026 08:04:26 DURDU 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ bölüm 1 (analizler önbellekte; yeniden başlatınca sürer)
+30.12.2026 08:04:33 DURDU 02-ADP-KOMPANZASYON bölüm 6 (analizler önbellekte; yeniden başlatınca sürer)
+30.12.2026 08:04:33 HATA 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI: OSError(22, 'Invalid argument')
+30.12.2026 08:04:41 DURDURULDU 51 rapor · 894 dk (kopyalama dahil; üretim 892 dk)
+30.12.2026 08:08:45 KOPYA yalnız üretilecek 17 klasör (güncel olan 15 klasör kopyalanmaz)
+30.12.2026 08:08:56 KOPYA 2023 çekim, 952 MB; kopyalanacak (yeni/değişen) 952 MB; gereken boş alan ≈1.6 GB, boş 130.8 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+30.12.2026 08:09:00 KOPYA sürüyor: 76/2023 çekim, 35/952 MB yerelde · 3 sn
+30.12.2026 08:09:18 KOPYA sürüyor: 729/2023 çekim, 342/952 MB yerelde · 21 sn
+30.12.2026 08:09:35 KOPYA sürüyor: 1241/2023 çekim, 585/952 MB yerelde · 39 sn
+30.12.2026 08:09:50 KOPYA sürüyor: 1639/2023 çekim, 779/952 MB yerelde · 54 sn
+30.12.2026 08:10:07 KOPYA sürüyor: 2023/2023 çekim, 952/952 MB yerelde · 71 sn
+30.12.2026 08:10:23 KOPYA tamam: 2023 çekim yerelde, doğrulandı (boyut ve zaman) · 86 sn
+30.12.2026 08:10:25 BASLA mod=tam birim=17 çekim=2023 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Tam tarama
+30.12.2026 08:10:27 CIHAZ CPU
+30.12.2026 08:10:51 TAMAM [2/17] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 7.2 MB · 25 s · analiz zaten vardı, atlandı (58 önbellekten)
+30.12.2026 08:10:51 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.8 MB · 25 s · analiz zaten vardı, atlandı (110 önbellekten)
+30.12.2026 08:11:01 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 2/10 · 110 çekim · 5.8 MB · 10 s · analiz zaten vardı, atlandı (110 önbellekten)
+30.12.2026 08:11:12 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 3/10 · 102 çekim · 6.0 MB · 11 s · analiz zaten vardı, atlandı (102 önbellekten)
+30.12.2026 08:11:13 TAMAM [3/17] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.9 MB · 17 s · 6 yeni analiz (14 s), kalanı 9 önbellekten
+30.12.2026 08:11:21 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 4/10 · 104 çekim · 5.5 MB · 9 s · analiz zaten vardı, atlandı (104 önbellekten)
+30.12.2026 08:11:33 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 5/10 · 110 çekim · 5.8 MB · 11 s · analiz zaten vardı, atlandı (110 önbellekten)
+30.12.2026 08:11:46 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 6/10 · 110 çekim · 5.9 MB · 12 s · analiz zaten vardı, atlandı (110 önbellekten)
+30.12.2026 08:12:20 TAMAM [4/17] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 9.1 MB · 65 s · 22 yeni analiz (48 s), kalanı 67 önbellekten
+30.12.2026 08:12:40 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 5.1 MB · 53 s · 4 yeni analiz (44 s), kalanı 102 önbellekten
+30.12.2026 08:13:20 TAMAM [5/17] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.9 MB · 55 s · 21 yeni analiz (35 s), kalanı 64 önbellekten
+30.12.2026 08:13:55 TAMAM [5/17] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.8 MB · 34 s · 12 yeni analiz (22 s), kalanı 51 önbellekten
+30.12.2026 08:13:57 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 8/10 · 108 çekim · 5.4 MB · 76 s · 6 yeni analiz (69 s), kalanı 102 önbellekten
+30.12.2026 08:14:48 TAMAM [6/17] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.3 MB · 49 s · 13 yeni analiz (38 s), kalanı 60 önbellekten
+30.12.2026 08:15:23 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 9/10 · 110 çekim · 6.9 MB · 86 s · 20 yeni analiz (75 s), kalanı 90 önbellekten
+30.12.2026 08:15:25 TAMAM [6/17] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.2 MB · 37 s · 15 yeni analiz (27 s), kalanı 48 önbellekten
+30.12.2026 08:15:48 TAMAM [7/17] 06-ÜRETİM 4 · 16 çekim · 1.9 MB · 19 s · 5 yeni analiz (15 s), kalanı 11 önbellekten
+30.12.2026 08:16:02 TAMAM [8/17] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 11 s · 1 yeni analiz (9 s), kalanı 6 önbellekten
+30.12.2026 08:16:07 TAMAM [9/17] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 3 s · analiz zaten vardı, atlandı (5 önbellekten)
+30.12.2026 08:16:29 TAMAM [10/17] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.8 MB · 20 s · 5 yeni analiz (16 s), kalanı 11 önbellekten
+30.12.2026 08:16:37 TAMAM [11/17] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 5 s · analiz zaten vardı, atlandı (12 önbellekten)
+30.12.2026 08:17:44 TAMAM [1/17] 02-ADP-KOMPANZASYON bölüm 10/10 · 86 çekim · 8.8 MB · 141 s · 25 yeni analiz (127 s), kalanı 61 önbellekten
+30.12.2026 08:17:54 TAMAM [12/17] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 1/2 · 59 çekim · 5.8 MB · 74 s · 12 yeni analiz (62 s), kalanı 47 önbellekten
+30.12.2026 08:18:18 TAMAM [13/17] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.1 MB · 27 s · 3 yeni analiz (25 s), kalanı 6 önbellekten
+30.12.2026 08:18:23 TAMAM [12/17] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 2/2 · 45 çekim · 3.9 MB · 29 s · 4 yeni analiz (21 s), kalanı 41 önbellekten
+30.12.2026 08:18:49 TAMAM [14/17] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.5 MB · 29 s · 5 yeni analiz (17 s), kalanı 61 önbellekten
+30.12.2026 08:18:55 TAMAM [15/17] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 7.0 MB · 29 s · 5 yeni analiz (16 s), kalanı 63 önbellekten
+30.12.2026 08:19:18 TAMAM [14/17] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 6.0 MB · 30 s · 11 yeni analiz (20 s), kalanı 41 önbellekten
+30.12.2026 08:19:35 TAMAM [16/17] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.6 MB · 35 s · 2 yeni analiz (22 s), kalanı 68 önbellekten
+30.12.2026 08:19:46 TAMAM [17/17] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 4.0 MB · 24 s · 2 yeni analiz (16 s), kalanı 40 önbellekten
+30.12.2026 08:20:02 TAMAM [16/17] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.5 MB · 27 s · 3 yeni analiz (18 s), kalanı 51 önbellekten
+30.12.2026 08:20:08 BITTI 51 rapor · 12 dk (kopyalama dahil; üretim 10 dk)
+30.12.2026 14:09:31 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 0 MB; gereken boş alan ≈0.8 GB, boş 128.2 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+30.12.2026 14:09:36 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 5 sn
+30.12.2026 14:09:54 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 23 sn
+30.12.2026 14:10:11 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 40 sn
+30.12.2026 14:10:29 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 58 sn
+30.12.2026 14:10:32 BASLA mod=tam birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Tam tarama
+30.12.2026 14:10:36 CIHAZ CPU
+30.12.2026 14:11:24 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.2 MB · 51 s · 17 yeni analiz (44 s), kalanı 3 önbellekten
+30.12.2026 14:12:00 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.8 MB · 86 s · 35 yeni analiz (74 s), kalanı 75 önbellekten
+30.12.2026 14:13:34 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 110 çekim · 5.8 MB · 94 s · 38 yeni analiz (82 s), kalanı 72 önbellekten
+30.12.2026 14:14:44 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.6 MB · 196 s · 87 yeni analiz (180 s), kalanı 4 önbellekten
+30.12.2026 14:15:21 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 102 çekim · 6.0 MB · 106 s · 48 yeni analiz (95 s), kalanı 54 önbellekten
+30.12.2026 14:16:52 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 104 çekim · 5.5 MB · 91 s · 48 yeni analiz (82 s), kalanı 56 önbellekten
+30.12.2026 14:18:10 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.2 MB · 206 s · 82 yeni analiz (190 s), kalanı 13 önbellekten
+30.12.2026 14:18:13 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 110 çekim · 5.8 MB · 80 s · 49 yeni analiz (73 s), kalanı 61 önbellekten
+30.12.2026 14:20:34 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 110 çekim · 5.9 MB · 141 s · 44 yeni analiz (131 s), kalanı 66 önbellekten
+30.12.2026 14:21:19 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.7 MB · 188 s · 64 yeni analiz (175 s), kalanı 5 önbellekten
+30.12.2026 14:22:56 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 5.1 MB · 142 s · 46 yeni analiz (133 s), kalanı 60 önbellekten
+30.12.2026 14:24:53 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.2 MB · 209 s · 75 yeni analiz (189 s), kalanı 13 önbellekten
+30.12.2026 14:25:02 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 108 çekim · 5.4 MB · 125 s · 40 yeni analiz (117 s), kalanı 68 önbellekten
+30.12.2026 14:28:05 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.3 MB · 191 s · 83 yeni analiz (171 s), kalanı 4 önbellekten · 1 bozuk çekim rapora girmedi
+30.12.2026 14:28:32 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 110 çekim · 6.9 MB · 210 s · 52 yeni analiz (198 s), kalanı 58 önbellekten
+30.12.2026 14:29:57 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 86 çekim · 8.8 MB · 84 s · 32 yeni analiz (70 s), kalanı 54 önbellekten
+30.12.2026 14:29:59 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.7 MB · 114 s · 53 yeni analiz (104 s), kalanı 1 önbellekten
+30.12.2026 14:32:39 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.3 MB · 153 s · 54 yeni analiz (143 s), kalanı 11 önbellekten
+30.12.2026 14:32:40 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.7 MB · 153 s · 49 yeni analiz (144 s), kalanı 4 önbellekten
+30.12.2026 14:34:47 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.9 MB · 129 s · 45 yeni analiz (118 s), kalanı 6 önbellekten
+30.12.2026 14:36:07 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 9.0 MB · 202 s · 73 yeni analiz (187 s), kalanı 7 önbellekten
+30.12.2026 14:36:24 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 14 s · 5 yeni analiz (12 s)
+30.12.2026 14:36:26 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.9 MB · 94 s · 31 yeni analiz (88 s)
+30.12.2026 14:37:04 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 38 s · 13 yeni analiz (34 s), kalanı 3 önbellekten
+30.12.2026 14:37:05 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 37 s · 7 yeni analiz (34 s)
+30.12.2026 14:37:29 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 20 s · 5 yeni analiz (18 s), kalanı 1 önbellekten
+30.12.2026 14:38:04 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 3.1 MB · 57 s · 24 yeni analiz (52 s)
+30.12.2026 14:38:27 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 21 s · 7 yeni analiz (18 s), kalanı 1 önbellekten
+30.12.2026 14:39:01 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 5.0 MB · 89 s · 41 yeni analiz (81 s)
+30.12.2026 14:39:45 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.7 MB · 75 s · 33 yeni analiz (68 s)
+30.12.2026 14:40:25 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.9 MB · 37 s · 14 yeni analiz (33 s), kalanı 1 önbellekten
+30.12.2026 14:41:13 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 7.2 MB · 130 s · 58 yeni analiz (118 s)
+30.12.2026 14:43:25 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 9.1 MB · 177 s · 78 yeni analiz (154 s), kalanı 11 önbellekten
+30.12.2026 14:44:27 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.8 MB · 190 s · 82 yeni analiz (169 s), kalanı 3 önbellekten
+30.12.2026 14:46:11 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.3 MB · 163 s · 72 yeni analiz (151 s), kalanı 1 önbellekten
+30.12.2026 14:46:54 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.8 MB · 146 s · 63 yeni analiz (131 s)
+30.12.2026 14:47:36 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.9 MB · 37 s · 13 yeni analiz (33 s), kalanı 3 önbellekten
+30.12.2026 14:47:55 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 14 s · 3 yeni analiz (12 s), kalanı 4 önbellekten
+30.12.2026 14:48:15 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 15 s · 5 yeni analiz (13 s)
+30.12.2026 14:48:25 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.2 MB · 134 s · 63 yeni analiz (123 s)
+30.12.2026 14:48:45 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.8 MB · 25 s · 10 yeni analiz (21 s), kalanı 6 önbellekten
+30.12.2026 14:49:01 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 30 s · 12 yeni analiz (27 s)
+30.12.2026 14:49:17 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 13 s · 3 yeni analiz (10 s), kalanı 6 önbellekten
+30.12.2026 14:49:41 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 1/2 · 59 çekim · 5.8 MB · 53 s · 17 yeni analiz (41 s), kalanı 42 önbellekten
+30.12.2026 14:50:07 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 2/2 · 45 çekim · 3.9 MB · 25 s · 5 yeni analiz (17 s), kalanı 40 önbellekten
+30.12.2026 14:50:33 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.5 MB · 70 s · 27 yeni analiz (57 s), kalanı 39 önbellekten
+30.12.2026 14:52:17 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 7.0 MB · 126 s · 49 yeni analiz (113 s), kalanı 19 önbellekten
+30.12.2026 14:52:26 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.9 MB · 113 s · 51 yeni analiz (103 s), kalanı 1 önbellekten
+30.12.2026 14:53:35 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.6 MB · 75 s · 29 yeni analiz (63 s), kalanı 41 önbellekten
+30.12.2026 14:53:57 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 4.0 MB · 87 s · 36 yeni analiz (78 s), kalanı 6 önbellekten
+30.12.2026 14:54:51 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.5 MB · 76 s · 38 yeni analiz (66 s), kalanı 16 önbellekten
+30.12.2026 14:54:57 BITTI 51 rapor · 47 dk (kopyalama dahil; üretim 44 dk)
+--- bu bilgisayardaki çalıştırma çıktısı (son 200 satır)
+30.12.2026 14:09:31 KOPYA 2948 çekim, 1411 MB; kopyalanacak (yeni/değişen) 0 MB; gereken boş alan ≈0.8 GB, boş 128.2 GB · <YEREL>\_arsiv_kopya\2026 KAYITLARI_fe815c
+30.12.2026 14:09:36 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 5 sn
+30.12.2026 14:09:54 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 23 sn
+30.12.2026 14:10:11 KOPYA sürüyor: 2948/2948 çekim, 1411/1411 MB yerelde · 40 sn
+30.12.2026 14:10:29 KOPYA tamam: 2948 çekim yerelde, doğrulandı (boyut ve zaman) · 58 sn
+30.12.2026 14:10:32 BASLA mod=tam birim=32 çekim=2948 paralel=2 yeniden_uret=hayır hedef=<ÇIKTI>\Tam tarama
+30.12.2026 14:10:36 CIHAZ CPU
+30.12.2026 14:11:24 TAMAM [2/32] 04-ÜRETIM 2\06- PRES ARKASI YÜKLEME BANTLARI BÖLGESİ · 20 çekim · 2.2 MB · 51 s · 17 yeni analiz (44 s), kalanı 3 önbellekten
+30.12.2026 14:12:00 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 1/10 · 110 çekim · 5.8 MB · 86 s · 35 yeni analiz (74 s), kalanı 75 önbellekten
+30.12.2026 14:13:34 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 2/10 · 110 çekim · 5.8 MB · 94 s · 38 yeni analiz (82 s), kalanı 72 önbellekten
+30.12.2026 14:14:44 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 1/3 · 91 çekim · 9.6 MB · 196 s · 87 yeni analiz (180 s), kalanı 4 önbellekten
+30.12.2026 14:15:21 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 3/10 · 102 çekim · 6.0 MB · 106 s · 48 yeni analiz (95 s), kalanı 54 önbellekten
+30.12.2026 14:16:52 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 4/10 · 104 çekim · 5.5 MB · 91 s · 48 yeni analiz (82 s), kalanı 56 önbellekten
+30.12.2026 14:18:10 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 2/3 · 95 çekim · 10.2 MB · 206 s · 82 yeni analiz (190 s), kalanı 13 önbellekten
+30.12.2026 14:18:13 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 5/10 · 110 çekim · 5.8 MB · 80 s · 49 yeni analiz (73 s), kalanı 61 önbellekten
+30.12.2026 14:20:34 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 6/10 · 110 çekim · 5.9 MB · 141 s · 44 yeni analiz (131 s), kalanı 66 önbellekten
+30.12.2026 14:21:19 TAMAM [3/32] 04-ÜRETIM 2\07- PRES VE KURUTMALAR BÖLGESİ bölüm 3/3 · 69 çekim · 7.7 MB · 188 s · 64 yeni analiz (175 s), kalanı 5 önbellekten
+30.12.2026 14:22:56 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 7/10 · 106 çekim · 5.1 MB · 142 s · 46 yeni analiz (133 s), kalanı 60 önbellekten
+30.12.2026 14:24:53 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 1/3 · 88 çekim · 9.2 MB · 209 s · 75 yeni analiz (189 s), kalanı 13 önbellekten
+30.12.2026 14:25:02 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 8/10 · 108 çekim · 5.4 MB · 125 s · 40 yeni analiz (117 s), kalanı 68 önbellekten
+30.12.2026 14:28:05 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 2/3 · 88 çekim · 9.3 MB · 191 s · 83 yeni analiz (171 s), kalanı 4 önbellekten · 1 bozuk çekim rapora girmedi
+30.12.2026 14:28:32 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 9/10 · 110 çekim · 6.9 MB · 210 s · 52 yeni analiz (198 s), kalanı 58 önbellekten
+30.12.2026 14:29:57 TAMAM [1/32] 02-ADP-KOMPANZASYON bölüm 10/10 · 86 çekim · 8.8 MB · 84 s · 32 yeni analiz (70 s), kalanı 54 önbellekten
+30.12.2026 14:29:59 TAMAM [4/32] 04-ÜRETIM 2\08- SIRLAMA BANTLARI BÖLGESİ bölüm 3/3 · 54 çekim · 5.7 MB · 114 s · 53 yeni analiz (104 s), kalanı 1 önbellekten
+30.12.2026 14:32:39 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 1/2 · 65 çekim · 6.3 MB · 153 s · 54 yeni analiz (143 s), kalanı 11 önbellekten
+30.12.2026 14:32:40 TAMAM [6/32] 04-ÜRETIM 2\10- PAKETLEMELER BÖLGESİ · 53 çekim · 5.7 MB · 153 s · 49 yeni analiz (144 s), kalanı 4 önbellekten
+30.12.2026 14:34:47 TAMAM [5/32] 04-ÜRETIM 2\09- FIRINLAR BÖLGESİ bölüm 2/2 · 51 çekim · 5.9 MB · 129 s · 45 yeni analiz (118 s), kalanı 6 önbellekten
+30.12.2026 14:36:07 TAMAM [7/32] 04-ÜRETIM 2\12- TAŞLAMA BÖLGESİ · 80 çekim · 9.0 MB · 202 s · 73 yeni analiz (187 s), kalanı 7 önbellekten
+30.12.2026 14:36:24 TAMAM [9/32] 04-ÜRETIM 2\15- ARITMA BÖLGESİ · 5 çekim · 0.7 MB · 14 s · 5 yeni analiz (12 s)
+30.12.2026 14:36:26 TAMAM [8/32] 04-ÜRETIM 2\13- TAŞLAMA PAKETLEME MAKİNALARI BÖLGESİ · 31 çekim · 3.9 MB · 94 s · 31 yeni analiz (88 s)
+30.12.2026 14:37:04 TAMAM [10/32] 04-ÜRETIM 2\16- TRAFO ODALARI VE DAĞITIM PANOLARI BÖLGESİ · 16 çekim · 1.9 MB · 38 s · 13 yeni analiz (34 s), kalanı 3 önbellekten
+30.12.2026 14:37:05 TAMAM [11/32] 04-ÜRETIM 2\17- BİNALAR BÖLGESİ · 7 çekim · 0.9 MB · 37 s · 7 yeni analiz (34 s)
+30.12.2026 14:37:29 TAMAM [13/32] 05-ÜRETİM 3\11- SHRİNK MAKİNESİ BÖLGESİ · 6 çekim · 0.8 MB · 20 s · 5 yeni analiz (18 s), kalanı 1 önbellekten
+30.12.2026 14:38:04 TAMAM [12/32] 05-ÜRETİM 3\10- PAKETLEME BÖLGESİ · 24 çekim · 3.1 MB · 57 s · 24 yeni analiz (52 s)
+30.12.2026 14:38:27 TAMAM [15/32] 05-ÜRETİM 3\15- ARITMA BÖLGESİ · 8 çekim · 1.1 MB · 21 s · 7 yeni analiz (18 s), kalanı 1 önbellekten
+30.12.2026 14:39:01 TAMAM [14/32] 05-ÜRETİM 3\12- TAŞLAMA BÖLGESİ · 41 çekim · 5.0 MB · 89 s · 41 yeni analiz (81 s)
+30.12.2026 14:39:45 TAMAM [16/32] 05-ÜRETİM 3\2- DEĞİRMENLER BÖLGESİ · 33 çekim · 3.7 MB · 75 s · 33 yeni analiz (68 s)
+30.12.2026 14:40:25 TAMAM [18/32] 05-ÜRETİM 3\6- PRES ARKASI YÜKLEME BANTLARI · 15 çekim · 1.9 MB · 37 s · 14 yeni analiz (33 s), kalanı 1 önbellekten
+30.12.2026 14:41:13 TAMAM [17/32] 05-ÜRETİM 3\4- SPREYLER BÖLGESİ · 58 çekim · 7.2 MB · 130 s · 58 yeni analiz (118 s)
+30.12.2026 14:43:25 TAMAM [19/32] 05-ÜRETİM 3\7- PRES VE KURUTMALAR BÖLGESİ · 89 çekim · 9.1 MB · 177 s · 78 yeni analiz (154 s), kalanı 11 önbellekten
+30.12.2026 14:44:27 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 85 çekim · 9.8 MB · 190 s · 82 yeni analiz (169 s), kalanı 3 önbellekten
+30.12.2026 14:46:11 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 1/2 · 73 çekim · 8.3 MB · 163 s · 72 yeni analiz (151 s), kalanı 1 önbellekten
+30.12.2026 14:46:54 TAMAM [20/32] 05-ÜRETİM 3\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 63 çekim · 6.8 MB · 146 s · 63 yeni analiz (131 s)
+30.12.2026 14:47:36 TAMAM [22/32] 06-ÜRETİM 4 · 16 çekim · 1.9 MB · 37 s · 13 yeni analiz (33 s), kalanı 3 önbellekten
+30.12.2026 14:47:55 TAMAM [23/32] 06-ÜRETİM 4\1- HAMMADDE SAHASI · 7 çekim · 0.8 MB · 14 s · 3 yeni analiz (12 s), kalanı 4 önbellekten
+30.12.2026 14:48:15 TAMAM [24/32] 06-ÜRETİM 4\10- PAKETLEME BÖLGESİ · 5 çekim · 0.6 MB · 15 s · 5 yeni analiz (13 s)
+30.12.2026 14:48:25 TAMAM [21/32] 05-ÜRETİM 3\9- FIRINLAR BÖLGESİ bölüm 2/2 · 63 çekim · 7.2 MB · 134 s · 63 yeni analiz (123 s)
+30.12.2026 14:48:45 TAMAM [25/32] 06-ÜRETİM 4\15- ARITMA BÖLGESİ · 16 çekim · 1.8 MB · 25 s · 10 yeni analiz (21 s), kalanı 6 önbellekten
+30.12.2026 14:49:01 TAMAM [26/32] 06-ÜRETİM 4\17- BİNALAR BÖLGESİ · 12 çekim · 1.4 MB · 30 s · 12 yeni analiz (27 s)
+30.12.2026 14:49:17 TAMAM [28/32] 06-ÜRETİM 4\3- HAVUZLAR BÖLGESİ · 9 çekim · 1.0 MB · 13 s · 3 yeni analiz (10 s), kalanı 6 önbellekten
+30.12.2026 14:49:41 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 1/2 · 59 çekim · 5.8 MB · 53 s · 17 yeni analiz (41 s), kalanı 42 önbellekten
+30.12.2026 14:50:07 TAMAM [27/32] 06-ÜRETİM 4\2- DEĞİRMENLER BÖLGESİ bölüm 2/2 · 45 çekim · 3.9 MB · 25 s · 5 yeni analiz (17 s), kalanı 40 önbellekten
+30.12.2026 14:50:33 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 1/2 · 66 çekim · 6.5 MB · 70 s · 27 yeni analiz (57 s), kalanı 39 önbellekten
+30.12.2026 14:52:17 TAMAM [30/32] 06-ÜRETİM 4\7- PRES VE KURUTMALAR BÖLGESİ · 68 çekim · 7.0 MB · 126 s · 49 yeni analiz (113 s), kalanı 19 önbellekten
+30.12.2026 14:52:26 TAMAM [29/32] 06-ÜRETİM 4\4- SPREYLER BÖLGESİ bölüm 2/2 · 52 çekim · 5.9 MB · 113 s · 51 yeni analiz (103 s), kalanı 1 önbellekten
+30.12.2026 14:53:35 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 1/2 · 70 çekim · 6.6 MB · 75 s · 29 yeni analiz (63 s), kalanı 41 önbellekten
+30.12.2026 14:53:57 TAMAM [32/32] 06-ÜRETİM 4\9- FIRINLAR BÖLGESİ · 42 çekim · 4.0 MB · 87 s · 36 yeni analiz (78 s), kalanı 6 önbellekten
+30.12.2026 14:54:51 TAMAM [31/32] 06-ÜRETİM 4\8- SIRLAMA BANTLARI BÖLGESİ bölüm 2/2 · 54 çekim · 5.5 MB · 76 s · 38 yeni analiz (66 s), kalanı 16 önbellekten
+30.12.2026 14:54:57 BITTI 51 rapor · 47 dk (kopyalama dahil; üretim 44 dk)
+
+===== yavaş istekler (son 400 satır) =====
+2026-12-29 15:57:14 SUNUCU GET /api/guncelleme?getir=1 6.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 15:57:24 SUNUCU POST /api/guncelle 7.7 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 15:57:44 ANALİZ 2152 çekim a14-2026-12-29 sürümüne taşındı, yeniden hesaplanmadı
+2026-12-29 15:57:48 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama var
+2026-12-29 15:57:51 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama var
+2026-12-29 15:58:04 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 15:58:07 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 15:58:40 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 15:58:43 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:05:43 SUNUCU POST /api/sistem/denetle 3.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:18:57 SUNUCU GET /api/guncelleme?getir=1 4.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:41:14 SUNUCU GET /api/onbellek 4.3 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:41:15 SUNUCU GET /api/guncelleme 5.4 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:41:22 SUNUCU GET /api/guncelleme?getir=1 5.7 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:41:33 SUNUCU POST /api/guncelle 7.8 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:41:52 ANALİZ 2132 çekim a15-2026-12-29 sürümüne taşındı, yeniden hesaplanmadı
+2026-12-29 16:41:55 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama var
+2026-12-29 16:41:58 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama var
+2026-12-29 16:42:16 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:42:18 OLCUM 2473 çekim güncel eşiklerle yeniden sınıflandı (6 s)
+2026-12-29 16:42:19 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:42:52 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:43:28 SUNUCU GET /api/toplu/eksik?mod=hizli 3.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 16:43:31 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:47:27 SUNUCU POST /api/sistem/denetle 4.6 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:53:42 SUNUCU GET /api/guncelleme?getir=1 5.4 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:53:53 SUNUCU POST /api/guncelle 7.8 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 16:54:12 ANALİZ 2111 çekim a16-2026-12-29 sürümüne taşındı, yeniden hesaplanmadı
+2026-12-29 16:54:15 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 14 · arka tarama var
+2026-12-29 16:54:18 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama var
+2026-12-29 16:54:32 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:54:33 OLCUM 2473 çekim güncel eşiklerle yeniden sınıflandı (6 s)
+2026-12-29 16:54:35 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:55:03 OLCUM 2473 çekim güncel eşiklerle yeniden sınıflandı (3 s)
+2026-12-29 16:55:09 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:55:12 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:55:18 SUNUCU POST /api/esik 18.3 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:55:22 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:55:25 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:55:45 OLCUM 2473 çekim güncel eşiklerle yeniden sınıflandı (3 s)
+2026-12-29 16:55:58 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:56:01 SUNUCU POST /api/esik/tablo 18.7 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 16:56:01 SUNUCU POST /api/esik/tablo 14.5 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 16:56:01 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 16:56:04 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:56:07 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 16:56:10 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:56:40 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 16:56:43 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 16:58:51 TOPARLA planı hizli: yeniden=[('04-ÜRETIM 2/07- PRES VE KURUTMALAR BÖLGESİ', 'elle'), ('04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ', 'elle'), ('05-ÜRETİM 3/10- PAKETLEME BÖLGESİ', 'elle'), ('05-ÜRETİM 3/4- SPREYLER BÖLGESİ', 'elle'), ('05-ÜRETİM 3/8- SIRLAMA BANTLARI BÖLGESİ', 'elle'), ('05-ÜRETİM 3/9- FIRINLAR BÖLGESİ', 'elle')] artik=[] kayit=[] dizin=False
+2026-12-29 16:58:52 TOPARLA planı tam: yeniden=[('04-ÜRETIM 2/07- PRES VE KURUTMALAR BÖLGESİ', 'elle'), ('04-ÜRETIM 2/08- SIRLAMA BANTLARI BÖLGESİ', 'elle'), ('05-ÜRETİM 3/10- PAKETLEME BÖLGESİ', 'elle'), ('05-ÜRETİM 3/4- SPREYLER BÖLGESİ', 'elle'), ('05-ÜRETİM 3/8- SIRLAMA BANTLARI BÖLGESİ', 'elle'), ('05-ÜRETİM 3/9- FIRINLAR BÖLGESİ', 'elle')] artik=[] kayit=[] dizin=False
+2026-12-29 16:59:38 SUNUCU GET /api/guncelleme?getir=1 3.3 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:01:08 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:01:51 ARAYÜZ meşgul 22 sn · bekleyen: api/toplu/kopya-kontrol 22 sn (düğme)
+  [Thread-406 (process_request_thread)] arayuz_ortak.py:178 is_parcaciklari ← arayuz.py:904 _do_POST ← arayuz.py:490 _zamanla ← arayuz.py:482 do_POST ← server.py:439 handle_one_request ← server.py:451 handle
+  [Thread-396 (process_request_thread)] elle.py:167 _sorgu ← elle.py:195 yollar ← toplu_rapor.py:895 elle_fark ← toplu_rapor.py:875 elle_eskiyen ← toplu_rapor.py:814 uretilecekler ← arayuz_toplu.py:700 kopya_kontrol_ikisi
+  [Dummy-18] winforms.py:808 create
+  [Thread-13 (izle)] arayuz.py:1023 izle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-7 (serve_forever)] selectors.py:305 _select ← selectors.py:314 select ← socketserver.py:235 serve_forever ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [edge] arayuz_ortak.py:288 edge_bekci ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [notlar] arayuz_notlar.py:91 surekli ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-5 (kurulum_kaydi)] arayuz_guncelle.py:166 kurulum_kaydi ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-2 (_kuyruk_isle)] arayuz_toplu.py:774 _kuyruk_isle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [MainThread] winforms.py:834 create_window ← __init__.py:303 start ← arayuz.py:1038 webview_pencere ← arayuz.py:1110 main ← arayuz.py:1120 <module>
+2026-12-29 17:02:00 BAŞLATMA kontrolü hızlı+tam yeniden_uret=False → kopya=True güncel=None birim hızlı/tam=32/32 uyarı= · 31 sn
+2026-12-29 17:02:00 SUNUCU POST /api/toplu/kopya-kontrol 30.9 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:02:10 ARAYÜZ ONAY kendiliğinden (10 sn dokunulmadı) onaylandı: Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak
+2026-12-29 17:02:10 SIRA isteği {"mod": "hizli", "kapsam": [], "zorla": false}
+2026-12-29 17:02:10 SIRA isteği {"mod": "tam", "kapsam": [], "zorla": false, "cihaz": "oto", "ensemble": false}
+2026-12-29 17:02:14 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:02:14 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:03:33 SUNUCU POST /api/toplu/toparla 11.1 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:03:55 SUNUCU POST /api/toplu/toparla 5.9 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:03:57 SUNUCU POST /api/toplu/toparla 7.5 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 17:04:16 SUNUCU POST /api/toplu/toparla 5.7 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:04:43 SUNUCU POST /api/toplu/toparla 9.5 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:04:43 SUNUCU POST /api/toplu/toparla 10.3 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:05:13 ORTAK ANALİZ karşılaştırma (hızlı): 12 çekim, 0 farklı
+2026-12-29 17:06:15 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-29 17:06:35 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:07:19 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-29 17:07:19 SUNUCU POST /api/toplu/toparla 5.5 sn · iş parçacığı 13 · arka tarama yok
+2026-12-29 17:07:38 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:07:38 SUNUCU POST /api/toplu/toparla 4.4 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:07:39 SUNUCU POST /api/toplu/toparla 4.9 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:07:58 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-29 17:07:58 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:08:19 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 13 · arka tarama yok
+2026-12-29 17:08:19 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:08:19 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:09:22 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:10:59 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-29 17:11:08 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:11 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:11:13 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:11:13 SUNUCU POST /api/toplu/toparla 5.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:11:16 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:23 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:29 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:11:33 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:11:33 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:37 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:11:40 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:44 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:47 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:52 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:11:56 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:12:58 ORTAK ANALİZ karşılaştırma (tam): 14 çekim, 0 farklı
+2026-12-29 17:13:58 SUNUCU GET /api/guncelleme?getir=1 13.7 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:14:11 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 15 · arka tarama yok
+2026-12-29 17:14:11 SUNUCU POST /api/toplu/toparla 3.8 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 17:14:19 SUNUCU GET /api/guncelleme?getir=1 13.2 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:14:49 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:15:26 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:16:05 SUNUCU POST /api/toplu/toparla 4.0 sn · iş parçacığı 13 · arka tarama yok
+2026-12-29 17:16:06 SUNUCU POST /api/toplu/toparla 5.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:16:27 SUNUCU POST /api/toplu/toparla 4.6 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:16:43 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:16:48 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:17:28 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:17:56 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:18:10 SUNUCU POST /api/toplu/toparla 5.7 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:18:16 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:18:31 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:18:36 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:19:06 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-29 17:19:26 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:19:26 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:19:44 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-29 17:19:55 SUNUCU POST /api/toplu/toparla 4.9 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:20:03 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-29 17:20:36 SUNUCU POST /api/toplu/toparla 5.3 sn · iş parçacığı 10 · arka tarama yok
+2026-12-29 17:20:43 SUNUCU GET /api/onbellek 4.7 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:20:45 SUNUCU GET /api/guncelleme 6.8 sn · iş parçacığı 9 · arka tarama yok
+2026-12-29 17:20:55 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 15 · arka tarama yok
+2026-12-29 17:20:56 SUNUCU POST /api/toplu/toparla 3.7 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 17:21:04 SUNUCU GET /api/guncelleme?getir=1 15.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-29 17:21:15 SUNUCU POST /api/toplu/toparla 3.8 sn · iş parçacığı 12 · arka tarama yok
+2026-12-29 17:21:16 SUNUCU POST /api/toplu/toparla 4.7 sn · iş parçacığı 13 · arka tarama yok
+2026-12-29 17:21:27 SUNUCU GET /api/onbellek 5.8 sn · iş parçacığı 14 · arka tarama yok
+2026-12-29 17:21:32 SUNUCU GET /api/guncelleme 10.6 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 08:04:36 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 08:04:48 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 08:04:52 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 14 · arka tarama yok
+2026-12-30 08:04:55 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 08:04:58 TOPARLA planı tam: yeniden=[('05-ÜRETİM 3/4- SPREYLER BÖLGESİ', 'elle'), ('05-ÜRETİM 3/6- PRES ARKASI YÜKLEME BANTLARI', 'hata'), ('05-ÜRETİM 3/8- SIRLAMA BANTLARI BÖLGESİ', 'elle'), ('05-ÜRETİM 3/9- FIRINLAR BÖLGESİ', 'elle')] artik=[] kayit=[{'pid': 16144, 'pc': '<GİZLİ>'}] dizin=False
+2026-12-30 08:04:58 SUNUCU POST /api/toplu/toparla 6.8 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:05:05 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:05:07 ARAYÜZ meşgul 24 sn · bekleyen: api/toplu/kopya-kontrol 24 sn (düğme)
+  [Thread-3070 (process_request_thread)] arayuz_ortak.py:178 is_parcaciklari ← arayuz.py:904 _do_POST ← arayuz.py:490 _zamanla ← arayuz.py:482 do_POST ← server.py:439 handle_one_request ← server.py:451 handle
+  [eksik_tam] _local.py:515 stat ← _abc.py:482 is_file ← rapor_index.py:156 is2_bilgi ← rapor_index.py:233 kaynak_ozetle ← toplu_rapor.py:636 kaynak_imza ← arayuz_toplu.py:300 _toplu_eksik_hesap
+  [Thread-3032 (process_request_thread)] _local.py:515 stat ← _abc.py:482 is_file ← rapor_index.py:156 is2_bilgi ← rapor_index.py:233 kaynak_ozetle ← toplu_rapor.py:623 ortak_imzalar ← toplu_rapor.py:814 uretilecekler
+  [Dummy-18] winforms.py:808 create
+  [Thread-13 (izle)] arayuz.py:1023 izle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-7 (serve_forever)] threading.py:369 wait ← threading.py:657 wait ← threading.py:982 start ← socketserver.py:711 process_request ← socketserver.py:318 _handle_request_noblock ← socketserver.py:235 serve_forever
+  [edge] arayuz_ortak.py:288 edge_bekci ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [notlar] arayuz_notlar.py:91 surekli ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-5 (kurulum_kaydi)] arayuz_guncelle.py:166 kurulum_kaydi ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-2 (_kuyruk_isle)] shutil.py:625 _rmtree_unsafe ← shutil.py:790 rmtree ← arayuz_toplu.py:682 kopya_temizle ← arayuz_toplu.py:796 _kuyruk_isle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner
+  [MainThread] winforms.py:834 create_window ← __init__.py:303 start ← arayuz.py:1038 webview_pencere ← arayuz.py:1110 main ← arayuz.py:1120 <module>
+2026-12-30 08:05:22 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:05:25 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:05:29 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:05:45 BAŞLATMA kontrolü hızlı+tam yeniden_uret=False → kopya=True güncel=None birim hızlı/tam=0/17 uyarı= · 62 sn
+2026-12-30 08:05:45 SUNUCU POST /api/toplu/kopya-kontrol 62.4 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 08:05:55 ARAYÜZ ONAY kendiliğinden (10 sn dokunulmadı) onaylandı: Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak
+2026-12-30 08:05:55 SIRA isteği {"mod": "hizli", "kapsam": [], "zorla": false}
+2026-12-30 08:05:56 SIRA isteği {"mod": "tam", "kapsam": [], "zorla": false, "cihaz": "oto", "ensemble": false}
+2026-12-30 08:05:59 TOPARLA planı tam: yeniden=[] artik=[] kayit=[{'pid': 16144, 'pc': '<GİZLİ>'}] dizin=False
+2026-12-30 08:08:03 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:08:06 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 08:08:08 SUNUCU POST /api/toplu/toparla 4.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:08:09 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:08:16 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:08:22 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 08:08:26 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 08:08:31 SUNUCU POST /api/toplu/toparla 4.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:08:32 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:08:40 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 08:08:43 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 08:08:46 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 08:09:08 SUNUCU POST /api/toplu/toparla 9.7 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 08:09:14 SUNUCU POST /api/toplu/toparla 9.0 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 08:09:53 SUNUCU POST /api/toplu/toparla 5.9 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 08:09:58 SUNUCU POST /api/toplu/toparla 6.5 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:10:31 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 08:10:40 ORTAK ANALİZ karşılaştırma (tam): 1355 çekim, 0 farklı
+2026-12-30 08:10:41 ORTAK ANALİZ karşılaştırma (tam): 1355 çekim, 0 farklı
+2026-12-30 08:12:28 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 08:12:50 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 08:12:50 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 14 · arka tarama yok
+2026-12-30 08:12:54 SUNUCU POST /api/toplu/toparla 4.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:14:08 SUNUCU POST /api/toplu/toparla 3.7 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 08:14:11 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:14:27 SUNUCU POST /api/toplu/toparla 3.8 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 08:15:42 SUNUCU POST /api/toplu/toparla 4.4 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 08:15:44 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:16:02 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 08:16:05 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:16:43 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 08:17:03 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 08:17:58 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 08:19:01 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 08:19:21 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 12:26:15 SUNUCU GET /api/isyon 3.4 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 12:26:20 SUNUCU POST /api/toplu/toparla 4.5 sn · iş parçacığı 16 · arka tarama yok
+2026-12-30 12:26:21 SUNUCU POST /api/toplu/toparla 5.8 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 12:26:23 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 12:26:26 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 12:26:28 SUNUCU POST /api/toplu/toparla 7.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 12:26:29 SUNUCU POST /api/toplu/toparla 6.8 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 12:26:33 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:26:51 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:27:00 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 12:27:03 SUNUCU POST /api/toplu/toparla 11.8 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:27:10 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:27:28 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:27:32 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 12:27:34 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:41:12 SUNUCU POST /api/toplu/toparla 6.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:41:12 SUNUCU POST /api/toplu/toparla 6.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:41:41 SUNUCU POST /api/toplu/toparla 6.5 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 12:41:41 SUNUCU POST /api/toplu/toparla 6.5 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 12:49:27 SUNUCU GET /api/guncelleme 3.3 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 12:50:30 SUNUCU POST /api/toplu/toparla 6.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:50:30 SUNUCU POST /api/toplu/toparla 6.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:57:07 SUNUCU POST /api/toplu/toparla 5.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 12:57:07 SUNUCU POST /api/toplu/toparla 5.3 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 12:57:14 SUNUCU POST /api/arsiv 9.9 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 12:58:05 SUNUCU POST /api/klasorle 10.9 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 13:53:31 SUNUCU GET /api/torch 3.2 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 13:53:40 SUNUCU POST /api/gunluk_gonder 10.5 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 13:53:43 SUNUCU POST /api/guncelle 10.0 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 13:53:59 ANALİZ 465 çekim a17-2026-12-30 sürümüne taşındı, yeniden hesaplanmadı
+2026-12-30 13:54:04 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 15 · arka tarama var
+2026-12-30 13:54:07 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama var
+2026-12-30 13:54:22 OLCUM 2473 çekim güncel eşiklerle yeniden sınıflandı (4 s)
+2026-12-30 13:54:23 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 13:54:26 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 13:54:59 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 13:55:02 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 13:58:40 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 13:58:41 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 13:58:41 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 13:59:05 ARAYÜZ meşgul 25 sn · bekleyen: api/toplu/kopya-kontrol 25 sn (düğme)
+  [Thread-141 (process_request_thread)] arayuz_ortak.py:178 is_parcaciklari ← arayuz.py:928 _do_POST ← arayuz.py:512 _zamanla ← arayuz.py:504 do_POST ← server.py:439 handle_one_request ← server.py:451 handle
+  [Thread-133 (process_request_thread)] _local.py:515 stat ← _abc.py:482 is_file ← rapor_index.py:157 is2_bilgi ← rapor_index.py:242 kaynak_ozetle ← toplu_rapor.py:640 ortak_imzalar ← toplu_rapor.py:902 uretilecekler
+  [Dummy-20] winforms.py:808 create
+  [Thread-13 (izle)] arayuz.py:1047 izle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-7 (serve_forever)] selectors.py:305 _select ← selectors.py:314 select ← socketserver.py:235 serve_forever ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [edge] arayuz_ortak.py:288 edge_bekci ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [notlar] arayuz_notlar.py:122 surekli ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-5 (kurulum_kaydi)] arayuz_guncelle.py:166 kurulum_kaydi ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-2 (_kuyruk_isle)] arayuz_toplu.py:804 _kuyruk_isle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [MainThread] winforms.py:834 create_window ← __init__.py:303 start ← arayuz.py:1062 webview_pencere ← arayuz.py:1134 main ← arayuz.py:1144 <module>
+2026-12-30 13:59:38 BAŞLATMA kontrolü hızlı+tam yeniden_uret=False → kopya=True güncel=None birim hızlı/tam=32/32 uyarı= · 58 sn
+2026-12-30 13:59:38 SUNUCU POST /api/toplu/kopya-kontrol 57.7 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 13:59:48 ARAYÜZ ONAY kendiliğinden (10 sn dokunulmadı) onaylandı: Hızlı + tam tarama: çekimler önce bu bilgisayara kopyalanacak
+2026-12-30 13:59:48 SIRA isteği {"mod": "hizli", "kapsam": [], "zorla": false}
+2026-12-30 13:59:49 SIRA isteği {"mod": "tam", "kapsam": [], "zorla": false, "cihaz": "oto", "ensemble": false}
+2026-12-30 13:59:55 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:00:19 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:00:32 SUNUCU POST /api/toplu/toparla 4.3 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:01:20 SUNUCU POST /api/toplu/toparla 14.2 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:01:25 SUNUCU POST /api/toplu/toparla 14.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:01:42 SUNUCU POST /api/toplu/toparla 5.2 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:02:04 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:02:26 SUNUCU POST /api/toplu/toparla 5.9 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:02:27 SUNUCU POST /api/toplu/toparla 6.9 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:03:11 ORTAK ANALİZ karşılaştırma (hızlı): 17 çekim, 0 farklı
+2026-12-30 14:03:27 SUNUCU POST /api/toplu/toparla 6.2 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:03:27 SUNUCU POST /api/toplu/toparla 6.5 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:03:47 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:03:47 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:04:07 SUNUCU POST /api/toplu/toparla 4.3 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:04:07 SUNUCU POST /api/toplu/toparla 4.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:05:20 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:05:40 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:06:15 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:06:35 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:06:54 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:07:16 TOPARLA planı hizli: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:08:16 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:08:19 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:08:22 SUNUCU POST /api/toplu/toparla 5.5 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:08:24 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:08:31 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:08:37 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:08:43 SUNUCU POST /api/toplu/toparla 5.7 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:08:44 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:08:51 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:08:54 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:08:57 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:09:03 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:09:08 SUNUCU POST /api/toplu/toparla 5.7 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:09:10 SUNUCU GET /api/toplu/eksik?mod=hizli 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:10:36 ORTAK ANALİZ karşılaştırma (tam): 3 çekim, 0 farklı
+2026-12-30 14:10:47 SUNUCU POST /api/toplu/toparla 6.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:10:56 SUNUCU POST /api/toplu/toparla 4.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:11:07 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:11:48 SUNUCU POST /api/toplu/toparla 3.5 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:12:07 SUNUCU POST /api/toplu/toparla 4.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:12:10 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:12:48 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:12:48 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:13:10 SUNUCU POST /api/toplu/toparla 4.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:13:52 SUNUCU POST /api/toplu/toparla 5.7 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:13:52 SUNUCU POST /api/toplu/toparla 5.8 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:14:13 SUNUCU POST /api/toplu/toparla 4.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:14:13 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:14:53 SUNUCU POST /api/toplu/toparla 4.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:15:29 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:15:47 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:15:50 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:16:06 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:16:11 SUNUCU POST /api/toplu/toparla 5.5 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:16:24 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:16:34 SUNUCU POST /api/toplu/toparla 6.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:17:05 SUNUCU POST /api/toplu/toparla 5.1 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:17:12 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:17:26 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:17:34 SUNUCU POST /api/toplu/toparla 6.4 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:17:45 SUNUCU POST /api/toplu/toparla 3.5 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:18:28 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:18:33 SUNUCU POST /api/toplu/toparla 5.5 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:18:51 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:19:12 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:19:12 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:20:49 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:21:41 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:21:44 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:23:16 SUNUCU POST /api/toplu/toparla 6.7 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:23:18 SUNUCU POST /api/toplu/toparla 5.2 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:23:57 SUNUCU POST /api/toplu/toparla 4.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:24:15 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:25:11 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:25:16 SUNUCU POST /api/toplu/toparla 5.0 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:28:55 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 14 · arka tarama yok
+2026-12-30 14:28:58 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:30:11 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:30:32 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:30:32 SUNUCU POST /api/toplu/toparla 4.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:30:33 SUNUCU POST /api/toplu/toparla 4.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:30:54 SUNUCU POST /api/toplu/toparla 3.7 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:30:54 SUNUCU POST /api/toplu/toparla 3.8 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:31:17 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:31:48 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:31:56 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:33:04 SUNUCU POST /api/toplu/toparla 4.5 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:34:01 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:34:23 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:35:01 SUNUCU POST /api/toplu/toparla 5.2 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:35:06 SUNUCU POST /api/toplu/toparla 4.8 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:35:23 SUNUCU POST /api/toplu/toparla 4.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:35:27 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:36:41 SUNUCU POST /api/toplu/toparla 3.5 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:36:45 SUNUCU POST /api/toplu/toparla 4.9 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:37:42 SUNUCU POST /api/toplu/toparla 3.2 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:39:17 SUNUCU POST /api/toplu/toparla 6.7 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:39:19 SUNUCU POST /api/toplu/toparla 5.2 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:40:32 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:40:49 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:40:52 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:41:44 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:42:05 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:42:42 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:43:01 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:43:38 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:43:39 SUNUCU POST /api/toplu/toparla 3.8 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:45:14 SUNUCU POST /api/toplu/toparla 3.7 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:45:35 SUNUCU POST /api/toplu/toparla 5.0 sn · iş parçacığı 13 · arka tarama yok
+2026-12-30 14:46:10 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:47:07 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 14 · arka tarama yok
+2026-12-30 14:47:10 SUNUCU POST /api/toplu/toparla 3.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:47:26 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:47:47 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 14:48:08 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 14:48:09 SUNUCU POST /api/toplu/toparla 3.6 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:48:28 SUNUCU POST /api/toplu/toparla 4.8 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:49:07 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:49:44 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:50:25 SUNUCU POST /api/toplu/toparla 3.5 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:50:48 SUNUCU POST /api/toplu/toparla 3.1 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:51:45 SUNUCU POST /api/toplu/toparla 3.7 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:52:39 SUNUCU POST /api/toplu/toparla 3.0 sn · iş parçacığı 14 · arka tarama yok
+2026-12-30 14:52:42 SUNUCU POST /api/toplu/toparla 3.4 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 14:53:02 SUNUCU POST /api/toplu/toparla 5.1 sn · iş parçacığı 9 · arka tarama yok
+2026-12-30 14:54:00 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 14:54:19 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 14:54:55 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=True
+2026-12-30 15:17:41 TOPARLA planı tam: yeniden=[] artik=[] kayit=[] dizin=False
+2026-12-30 15:17:41 SUNUCU POST /api/toplu/toparla 3.8 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 15:17:45 SUNUCU POST /api/toplu/toparla 7.5 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 15:17:48 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 15:17:51 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 12 · arka tarama yok
+2026-12-30 15:17:52 SUNUCU POST /api/toplu/toparla 4.3 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 15:17:52 SUNUCU POST /api/toplu/toparla 4.1 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 15:17:57 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 10 · arka tarama yok
+2026-12-30 15:18:15 SUNUCU GET /api/toplu/eksik?mod=tam 3.0 sn · iş parçacığı 11 · arka tarama yok
+2026-12-30 15:18:22 SUNUCU GET /api/guncelleme?getir=1 4.6 sn · iş parçacığı 11 · arka tarama yok
+
+===== şu anki iş parçacıkları =====
+  [Thread-7289 (process_request_thread)] arayuz_ortak.py:178 is_parcaciklari ← arayuz_toplu.py:463 gunluk_paketi ← arayuz_toplu.py:558 gunluk_gonder ← arayuz.py:924 _do_POST ← arayuz.py:512 _zamanla ← arayuz.py:504 do_POST
+  [Thread-7286 (process_request_thread)] threading.py:1095 join ← arayuz_toplu.py:233 toplu_eksik ← arayuz.py:627 _do_GET ← arayuz.py:512 _zamanla ← arayuz.py:501 do_GET ← server.py:439 handle_one_request
+  [eksik_tam] _local.py:515 stat ← _abc.py:482 is_file ← rapor_index.py:157 is2_bilgi ← rapor_index.py:242 kaynak_ozetle ← toplu_rapor.py:653 kaynak_imza ← arayuz_toplu.py:300 _toplu_eksik_hesap
+  [Dummy-20] winforms.py:808 create
+  [Thread-13 (izle)] arayuz.py:1047 izle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-7 (serve_forever)] selectors.py:305 _select ← selectors.py:314 select ← socketserver.py:235 serve_forever ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [edge] arayuz_ortak.py:288 edge_bekci ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [notlar] arayuz_notlar.py:122 surekli ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-5 (kurulum_kaydi)] arayuz_guncelle.py:166 kurulum_kaydi ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [Thread-2 (_kuyruk_isle)] arayuz_toplu.py:804 _kuyruk_isle ← threading.py:995 run ← threading.py:1044 _bootstrap_inner ← threading.py:1015 _bootstrap
+  [MainThread] winforms.py:834 create_window ← __init__.py:303 start ← arayuz.py:1062 webview_pencere ← arayuz.py:1134 main ← arayuz.py:1144 <module>
