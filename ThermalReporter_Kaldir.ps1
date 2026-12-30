@@ -77,7 +77,7 @@ if (-not $Sessiz) {
 }
 
 Adim 1 'Açık program ve süren işler' 'anında'
-$calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Hedef) }
+$calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -match '(arayuz|toplu_rapor|fluke_rapor|konsolsuz)\.py' -and $_.CommandLine.IndexOf($Hedef.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0 }
 if ($calisan | Where-Object { $_.CommandLine -match 'toplu_rapor\.py|--isci-modu' }) { Mesaj "Toplu rapor üretimi sürüyor; yarıda kesilmesin diye kaldırılmadı. Üretim bitince yeniden deneyin." 'Warning'; Bitir 1 }
 if ($calisan) {
     if (-not $Sessiz -and [System.Windows.Forms.MessageBox]::Show($sahip, "ThermalReporter şu an açık. Kapatılıp kaldırılsın mı?", $B, 'YesNo', 'Question') -ne 'Yes') { Bilgi "Vazgeçildi."; exit 1 }

@@ -3,6 +3,19 @@
 Her sürümde kullanıcının fark edeceği değişiklikler. Program, güncelleme sonrasında yeni maddeleri Ayarlar › Program'da gösterir.
 Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlayan kısa maddeler.
 
+## 1.23.1 — 30.12.2026
+
+- Sıcak nokta artık üstünde durduğu cihaza yazılıyor; bazı satırlarda yandaki cihaza yazılıyordu.
+- Aynı sırada seviyesi elle verilen bir nokta, öteki sıcak noktayı artık gizlemiyor.
+- PDF'te "sıcaklık doğrulanmadı" gibi önemli notlar yer kalmayınca düşmüyor.
+- Açık kaldığı için yazılamayan PDF ya da Excel sonraki üretimde kendiliğinden tamamlanıyor.
+- Yarım kalan toplu üretime devam edince biten birimler baştan üretilmiyor.
+- "Panoya göre grupla" açıkken "Sonuçlardan rapor" bütün çekimleri alıyor.
+- Eşikler iki pencerede birden değiştirilirse biri öbürünü sessizce silmiyor.
+- Panolara yerleştirme yarıda kesilirse taşınanlar geri alınabiliyor; aynı adlı klasörler karışmıyor.
+- Kamera ekranında çizilen kutu fotoğrafta doğru yere düşüyor.
+- Raporlar bir kez yeniden üretilir; çekimler yeniden taranmaz.
+
 ## 1.23.0 — 30.12.2026
 - Arşiv raporu başlarken açılan onay penceresinde kaç PDF üretileceği ve PDF’lerin toplam boyutu da (tahmini) yazar.
 

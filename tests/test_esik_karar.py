@@ -1,7 +1,9 @@
 """Hangi sıcaklık hangi seviyeyi alır: sınır değerlerinde, tür tür. Eşik tablosu elle verilir ki tablo değişince değil,
 kural bozulunca kalsın."""
 import copy
+import cv2
 import json
+import numpy as np
 import tempfile
 import unittest
 from unittest import mock
@@ -9,6 +11,7 @@ from unittest import mock
 import ortak
 import arayuz_esik as ae
 import fluke_rapor as fr
+import elle
 import ortak_esik as oe
 import rapor_index as ri
 
@@ -125,6 +128,33 @@ class Bulgular(Tablolu):
         an, B = self.b([eleman('contactor', [100, 100, 200, 200], 80)], [nokta(150, 150, 80, owner=0), nokta(160, 190, 65, owner=0)])
         self.assertEqual(B, [('Öncelikli', 'Kontaktör #1', 1, 80)])
         self.assertEqual([r[:6] for r in fr.measurement_rows(an)], [(1, 'contactor', 'Kontaktör', 80, 50, 'Öncelikli')])
+
+    def test_nokta_icinde_durdugu_cihaza_yazilir(self):   # yandaki kutunun güveni yüksek diye ona yazılıyordu (30.12.2026)
+        K = [eleman('mcb', [100, 100, 200, 300], 88, score=.6), eleman('mcb', [202, 100, 300, 300], 49, score=.9)]
+        self.assertEqual([fr.kutu_sahibi(K, x, 200) for x in (150, 198, 201, 207, 306, 320)], [0, 0, 1, 1, 1, None])
+        an, B = self.b(K, [nokta(198, 200, 88, owner=1, alt=0)]); self.assertEqual(B, [('Acil', 'Otomat (MCB) #1', 1, 88)]); self.assertEqual(an['peaks'][0]['alt'], 1)   # eski analiz de düzelir
+
+    def test_sirada_elle_seviye_oteki_noktayi_gizlemez(self):
+        K = [eleman('mcb_row', [100, 300, 500, 400])]; N = [nokta(150, 350, 95, sira=0), nokta(300, 350, 92, sira=0), nokta(400, 350, 50, sira=0)]
+        S = lambda *k: [x[:2] + x[3:] for x in self.b(K, copy.deepcopy(N), kararlar=[elle.karar(elle.SEVIYE, m) for m in k])[1]]; ad = 'Otomat sırası #1 içinde'  # noqa: E731
+        self.assertEqual(S(), [('Acil', f'S1 · {ad}', 95)])
+        self.assertEqual(S(f'S1 · {ad} (95 °C) · nokta [150, 350] · seviye İzle'), [('Acil', f'S2 · {ad}', 92), ('İzle', f'S1 · {ad}', 95)])
+        self.assertEqual(S(f'S3 · {ad} (50 °C) · nokta [400, 350] · seviye Acil'), [('Acil', f'S1 · {ad}', 95), ('Acil', f'S3 · {ad}', 50)])
+
+    def test_karenin_disindaki_sira_kenardaki_noktayi_almaz(self):
+        for q, ad in (([0, 204, 1, 500], 'eleman tanınamadı'), ([0, 204, 40, 500], 'Otomat sırası #1 içinde')):
+            K = [eleman('mcb_row', q)]; T = np.full((576, 768), 30, np.float32); cv2.circle(T, (3, 300), 9, 95, -1)
+            self.assertEqual({p['sira'] for p in fr.tepeler(T, 30, K, True)}, {None if q[2] == 1 else 0}); self.assertEqual(self.b(K, [nokta(3, 300, 95, sira=0)])[1][0][1], f'S1 · {ad}')
+
+    def test_dogrulanmayan_sicaklikta_renkler_de_kuralda(self):
+        for k, s in (({'suspect': True}, None), ({'extrap': True}, 'Öncelikli')):
+            an = self.b([eleman('contactor', [100, 100, 200, 200], 95)], [nokta(150, 150, 95, owner=0), nokta(500, 500, 95)], **k)[0]
+            self.assertEqual({x.get('sev') for x in (*an['dets'], *an['spots'])}, {s})
+
+    def test_onemli_notlar_pdfte_kesilmez(self):
+        n = ['Bir', 'İki', 'Üç', 'Kamera iç sıcaklığı aralık dışında: sıcaklıklar DOĞRULANMADI.', 'En sıcak nokta kameranın ölçüm üst sınırında (155 °C); gerçek sıcaklık daha yüksek olabilir.', 'Kimlik/okuma: P9']
+        Y = lambda L: fr.shot_yuk({'notes': L, 'align': 'kabul', 'satirlar': [], 'findings': []})  # noqa: E731
+        self.assertEqual(fr.yazilan_notlar({'notes': n, 'align': 'kabul'}), n[:2] + n[3:]); self.assertEqual(Y(n[:1]) - Y([]), 5); self.assertGreater(Y(n), Y(n[:2]))   # uzayan notun yeri sayfada ayrılır
 
     def test_normal_eleman_da_olculur(self):
         an, B = self.b([eleman('mcb', [0, 0, 50, 50], 35)]); self.assertEqual(B, []); self.assertEqual([r[5] for r in fr.measurement_rows(an)], ['Normal'])

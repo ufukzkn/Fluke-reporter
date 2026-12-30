@@ -199,7 +199,7 @@ class VeriSorgu:
         fr.classify(an); self.idx.put_measurements(sha, fr.measurement_rows(an)); elle.yer_sakla({sha: an})
         with self._elle_kilit:
             s = self._elle_oku(); s.pop(sha, None)
-            if L:
+            if L and an.get('_elle'):   # IS2'ye ulaşılamadıysa yazılmaz: arka plan yeniden dener
                 s[sha] = elle.anahtar(L)
             rapor_index.yaz_atomik(self._elle_f(), json.dumps(s), 5)
         if not L:

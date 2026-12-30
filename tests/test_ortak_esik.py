@@ -56,6 +56,15 @@ class Islem(Esik):
             E['siniflar'][k]['mutlak'] = v
         return E
 
+    def test_iki_pencere_birbirini_ezmez(self):
+        ilk = oe.imza(oe.yerel()); a, b = {**self._tablo(fan=[41, 51, 61]), '_yerel': ilk}, {**self._tablo(plc=[42, 52, 62]), '_yerel': ilk}
+        self.assertNotIn('hata', self.st.esik_kaydet(a)); self.assertIn('başka bir pencerede', self.st.esik_kaydet(b)['hata']); self.assertEqual(oe.yerel()['siniflar']['fan']['mutlak'], [41, 51, 61])
+
+    def test_geri_alinan_esik_uyarisi_kapanir(self):
+        k = self.sis.parents[1]; f = k / 'R' / 'rapor.json'; f.parent.mkdir(); p = mock.patch.object(self.ae, 'OUT', k); p.start(); self.addCleanup(p.stop); self.st.idx.q.return_value = [{'ad': 'R'}]; self.ayar['esik_degisti'] = {'zaman': time.time() + 60}
+        B = lambda **m: (f.write_text(json.dumps({'meta': m}), encoding='utf-8'), self.st._rapor_esik.clear(), self.st.esik_bekleyen()['rapor'])[-1]  # noqa: E731
+        self.assertEqual((B(esik=ri.esik_ozeti()), B(esik='baska'), B()), (0, 1, 1))   # eşiği yazmayan eski rapor: zamanına bakılır
+
     def test_yalniz_bu_bilgisayar_ortaga_yazmaz(self):
         r = self.st.esik_kaydet({**self._tablo(fan=[41, 51, 61]), '_kendi': True}); self.assertNotIn('hata', r)
         self.assertEqual(oe.yerel()['siniflar']['fan']['mutlak'], [41, 51, 61]); self.assertEqual(self.st.esik_durum()['durum'], 'yok')

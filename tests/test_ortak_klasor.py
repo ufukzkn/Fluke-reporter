@@ -70,8 +70,8 @@ class ProgramAdi(unittest.TestCase):
 class NotSaati(ortak.Gecici):
     def pc(self, ad):
         class S:
-            idx = ri.Index(self.t / f'{ad}.sqlite')
-            cikti_kok = staticmethod(lambda: self.t / 'arsiv' / 'RAPORLAR')
+            idx = ri.Index(self.t / f'{ad}.sqlite'); kok = self.t / 'arsiv' / 'RAPORLAR'
+            cikti_kok = classmethod(lambda c: c.kok)
         self.addCleanup(S.idx.db.close); n = type('N', (nt.NotOrtak,), {'pc': staticmethod(lambda: ad)})(S()); return n
 
     def durum(self, n):
@@ -84,6 +84,25 @@ class NotSaati(ortak.Gecici):
         with mock.patch.object(tr, 'simdi', lambda d: time.time() - 600):
             b.esitle(True)
         a.esitle(True); self.assertEqual(self.durum(a), ['çözüldü']); a.durum(1, 'açık'); a.esitle(True); b.esitle(True); self.assertEqual((self.durum(a), self.durum(b)), (['açık'], ['açık']))
+
+    def test_rapor_klasoru_degisip_donunce(self):   # arada verilen karar ve eklenen not eski klasöre de yazılır (30.12.2026)
+        k1, k2 = self.t / 'arsiv' / 'RAPORLAR', self.t / 'arsiv2' / 'RAPORLAR'; k1.mkdir(parents=True); k2.mkdir(parents=True); a, b = self.pc('A'), self.pc('B'); f = k1 / '_sistem' / 'notlar' / 'A.jsonl'
+        a.ekle('a' * 64, 'Diğer', 'x'); a.durum(1, 'çözüldü'); a.esitle(True); type(a.st).kok = k2; a.esitle(True); a.durum(1, 'açık'); a.ekle('b' * 64, 'Diğer', 'y'); a.esitle(True)
+        type(a.st).kok = k1; a.esitle(True); a2 = self.pc('A'); a2.esitle(True); b.esitle(True); self.assertEqual((self.durum(a2), self.durum(b)), (['açık', 'açık'],) * 2)
+        n = f.stat().st_size; type(a.st).kok = k2; a.esitle(True); type(a.st).kok = k1; a.esitle(True); self.assertEqual(f.stat().st_size, n)   # değişiklik yoksa dosya büyümez
+
+
+class Bakim(ortak.Gecici):
+    def test_yedegi_olmayan_analiz_silinmez(self):   # ortakta yalnız eski sürümün sonucu varken yereldeki güncel analiz siliniyordu (30.12.2026)
+        import ortak_kayit
+        i = ri.Index(); self.addCleanup(i.db.close); sis = self.t / 'R' / '_sistem'; o = ri.OrtakAnaliz(sis / 'analiz_ortak'); s = 'a' * 64; M = '|T_final+sira'; an = dict(align='kabul', dets=[], peaks=[], notes=[], suspect=False, tmin=1, tmax=2)
+
+        def bakim(surum):
+            i.put_analysis(s, ri.ANALIZ_SURUM + M, {**an, 'surum': ri.ANALIZ_SURUM}, ortaga=False); o.yaz(s, surum + M, {**an, 'surum': surum}); o.bekle(); d = ri.cache_dir(s); os.utime(d, (1e9, 1e9))
+            ao.onbellek_bakim({'b' * 64}, sis / 'analiz_ortak', zorla=True); return d.exists()
+        self.assertTrue(bakim('a12-2026-12-28')); self.assertFalse(bakim(ri.ANALIZ_SURUM))
+        self.assertEqual(ortak_kayit.analizleri_al(i, sis, ri.ANALIZ_SURUM, {s}, lambda s, a: []), 1); self.assertIsNotNone(i.load_analysis(s))   # silinen, ortaktan geri gelir
+
 
 class HazirIsaret(NotSaati):
     def test_iki_kez_calistirilir_ve_karar_ezilmez(self):

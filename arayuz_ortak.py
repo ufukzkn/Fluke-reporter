@@ -312,6 +312,8 @@ def onbellek_bakim(guncel, ortak=None, gun=30, sinir=None, zorla=False):
                     anahtar = (pathlib.Path(k.path) / '_anahtar.txt').read_text(encoding='utf-8').strip()
                 except OSError:
                     continue   # anahtarı bilinmeyen klasör sayılmaz (silme yönünde hata yapılmasın)
+                if anahtar.split('|')[0] != rapor_index.ANALIZ_SURUM:   # ortaktaki eski sürüm, yereldeki güncel analizin yedeği değil
+                    continue
                 tur = 'analiz_hizli.json' if anahtar.endswith('|hizli') else 'analiz.json'
                 ortakta[tur] |= {e.name[:-5] for e in os.scandir(k.path) if e.name.endswith('.json') and not e.name.startswith('_')}
     except OSError:

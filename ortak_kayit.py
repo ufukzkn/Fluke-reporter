@@ -93,7 +93,9 @@ def dosyalari_al(idx, sis, pc, yerel):
 def analizleri_al(idx, sis, surum, shalar, isle, dur=lambda: False):
     """Bu bilgisayarda olmayan (ya da eski analiz sürümüyle duran) tam analizleri ortak klasörden alır. isle(sha, analiz) → ölçüm satırları. Alınan çekim sayısı."""
     kok = pathlib.Path(sis) / 'analiz_ortak'
-    var = {r['sha'] for r in idx.q('SELECT sha, anahtar FROM analiz') if r['anahtar'].split('|')[0] == surum}; eksik = {s for s in shalar if s and s not in var}
+    var = {r['sha'] for r in idx.q('SELECT sha, anahtar FROM analiz') if r['anahtar'].split('|')[0] == surum}
+    var = {s for s in shalar if s in var and (rapor_index.cache_dir(s) / 'analiz.json').exists()}   # önbellek bakımı dosyayı silmiş olabilir
+    eksik = {s for s in shalar if s and s not in var}
     if not eksik or not kok.is_dir():
         return 0
     depo = []

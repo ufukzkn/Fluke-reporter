@@ -179,7 +179,7 @@ if ($yerinde -and -not $paket -and -not (Test-Path (Join-Path $Hedef '.venv-ml')
 if (AgYolu $Hedef) { Uyari "Seçilen yer bir ağ klasörü; program yavaş açılır." }
 $var = Test-Path (Join-Path $Hedef 'arayuz.py')
 if ($var) {   # açık program / süren toplu üretim: güncellemeden önce
-    $calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($Hedef, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+    $calisan = Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($Hedef.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0 }
     if ($calisan | Where-Object { $_.CommandLine -match 'toplu_rapor\.py|fluke_rapor\.py' }) {
         Mesaj "Bu bilgisayarda rapor üretimi sürüyor.`n`nÜretim bitince bu dosyayı yeniden çalıştırın (yarıda kesilmesin diye güncelleme yapılmadı)." 'Warning'; exit 1
     }
@@ -235,7 +235,7 @@ if (-not $yontem) {
     $s = Get-Date
     robocopy $kopyaKaynagi $Hedef /E /R:2 /W:2 /NFL /NDL /NP /NJH /NJS `
         /XD .venv .venv-ml .venv-ls venv ciktilar teshis models __pycache__ labelstudio_data data captures outputs RAPORLAR upload prelabels labels tests _klon .git `
-        /XF *.lnk kurulum_bilgisi.json *.log SURUM PAKET.txt | Out-Null
+        /XF *.lnk kurulum_bilgisi.json *.log SURUM PAKET.txt esik_kullanici.json esik_tablolari.json | Out-Null
     $kod = $LASTEXITCODE
     if ($kod -lt 8) { foreach ($f in 'SURUM', 'PAKET.txt') { $k = Join-Path $kopyaKaynagi $f; if (Test-Path -LiteralPath $k) { Copy-Item -LiteralPath $k (Join-Path $Hedef $f) -Force } } }   # en son: kopyalama yarım kalırsa sürüm yeni görünmesin
     $boy = (Get-ChildItem $Hedef -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum)

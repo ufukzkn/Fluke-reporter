@@ -137,6 +137,11 @@ class Hazir(Ortak):
         ortak.is2_yap(a / B / 'Ü3-91001' / 'IR_99.IS2', ek='y'); self.assertEqual(U(), ['91- ÖRNEK BÖLGESİ']); yaz(tr.sis(self.h) / '_dizin.json', '[{'); self.assertEqual(len(U()), 2)   # dizin okunamazsa güvenli taraf
 
 
+    def test_yazilmamis_bicim_guncel_sayilmaz(self):   # PDF/Excel'den biri kapalıyken yenilenen klasörde ötekinin eski dosyası "güncel" görünüyordu (30.12.2026)
+        x = self.kayit('G/B'); p, e = [(self.h / x['yol']).with_suffix(s) for s in ('.pdf', '.xlsx')]; self.assertTrue(self.h_(x)); self.assertFalse(self.h_({**x, 'bicim': ['.pdf']})); self.assertTrue(self.h_({**x, 'bicim': ['.pdf']}, bicim=('.pdf',)))
+        self.assertTrue(self.h_({**x, 'bicim': ['.pdf', '.xlsx']})); os.utime(e, (1e9, 1e9)); os.utime(p, (1e9 + 9000, 1e9 + 9000)); self.assertFalse(self.h_(x)); self.assertTrue(self.h_(x, bicim=('.pdf',)))   # kaydı eski: dosya zamanları
+
+
 class Dizin(Ortak):
     def test_birlestir(self):
         a, b, c = self.kayit('G/A'), self.kayit('G/B'), self.kayit('G/C', dosya=False); self.dizin(a, b, c); y = self.kayit('G/B', 'yeni', zaman=200)
@@ -319,6 +324,46 @@ class BastanSona(Ortak):
         self.calistir(); ortak.is2_yap(self.a / B / 'Ü3-91001/IR_90011.IS2', 30, ((99, 99, 92),), ek='y'); self.assertEqual(self.calistir(), [B]); x = next(x for x in tr.dizin_oku(self.h) if x['birim'] == B)
         self.assertEqual((x['cekim'], x['Acil'], x['degisim']['neden'], x['degisim']['once']['cekim']), (2, 1, '1 yeni çekim', 1)); w = load_workbook(self.h / x['yol']); self.assertEqual(len(list(w['Çekimler'].values)), 3)
         ri.ESIK_KULLANICI.write_text(json.dumps({'siniflar': {'_genel': {'mutlak': [60, 96, 99]}}}), encoding='utf-8'); self.assertEqual(self.calistir(), [A, B]); self.assertEqual([(x['Acil'], x['degisim']['neden']) for x in tr.dizin_oku(self.h)], [(0, 'eşikler değişti')] * 2)
+
+    def bolumlu(self):
+        self.yama(tr, 'bolum_siniri', lambda m, mb: 2); self.calistir(A); self.assertEqual([(x['bolum'], x['Acil']) for x in tr.dizin_oku(self.h)], [(1, 1), (2, 0)]); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z')
+
+    def test_acik_bolum_listeden_dusmez(self):   # bir bölümü açıkken yenilenen raporda o bölümün Acil'i sayılardan düşüyordu (30.12.2026)
+        self.bolumlu(); asil = os.replace
+
+        def degistir(a, b):
+            if 'Part 1' in str(b) and str(self.h) in str(b):
+                raise PermissionError(13, 'açık')
+            return asil(a, b)
+        with mock.patch.object(os, 'replace', degistir):
+            self.calistir(A)
+        self.assertEqual([(x['bolum'], x['Acil'], bool(x['oi'])) for x in sorted(tr.dizin_oku(self.h), key=lambda x: x['bolum'])], [(1, 1, False), (2, 0, True)]); self.assertIn('açık olduğu için', self.y)
+        s = ortak.durum_kur(self, self.a, True); import arayuz_ortak as ao; ao.ayar_yaz(pdf=False, excel=True); s._eks = {}; self.assertIn('bir dosyası son üretimde yazılamadı (açık olabilir)', next(x['ne'] for x in s._toplu_eksik_hesap('hizli')['birimler'] if x['birim'] == A))
+        self.assertEqual(set(self.calistir(A)), {A}); self.assertEqual([(x['bolum'], x['Acil'], bool(x['oi'])) for x in tr.dizin_oku(self.h)], [(1, 1, True), (2, 0, True)])
+
+    def test_silinemeyen_eski_dosya_listeyi_engellemez(self):
+        self.calistir(A); f, = (self.h / A).glob('*.xlsx'); asil = pathlib.Path.unlink; self.yama(tr, 'bolum_siniri', lambda m, mb: 2); ortak.is2_yap(self.a / A / 'Ü2-90002/IR_90012.IS2', ek='z')
+
+        def sil(p, *a, **k):
+            if p == f:
+                raise PermissionError(13, 'açık')
+            return asil(p, *a, **k)
+        with mock.patch.object(pathlib.Path, 'unlink', sil):
+            self.calistir(A)
+        self.assertEqual(len(tr.dizin_oku(self.h)), 2); self.assertIn('silinemedi', self.y); self.assertNotIn('HATA', self.y)
+
+    def test_duraklatilan_yeniden_uretim_surdurulunce_kalanlar_da_yenilenir(self):
+        self.calistir(); d = tr.durdur_yolu(self.h, tr.platform.node()); time.sleep(.05); t = time.time(); time.sleep(.05); L = self.calistir('--zorla', sonra=d.touch); self.assertEqual(len(L), 1)
+        self.assertEqual(self.calistir('--zorla', '--en-erken', str(t)), [b for b in (A, B) if b not in L]); self.assertEqual(self.calistir('--zorla', '--en-erken', str(t)), [])
+
+    def test_acilirken_basilan_duraklat_kaybolmaz(self):
+        import pano_secim; d = tr.durdur_yolu(self.h, tr.platform.node()); self.yama(pano_secim, 'esitle', lambda k: (d.parent.mkdir(parents=True, exist_ok=True), d.touch())); self.assertEqual(self.calistir(), []); self.assertIn('DURDURULDU', self.y)
+        self.yama(pano_secim, 'esitle', lambda k: None); d.touch(); os.utime(d, (1e9, 1e9)); self.assertEqual(self.calistir(), [A, B])   # önceki çalıştırmadan kalan istek yok sayılır
+
+    def test_kokteki_cekimde_elle_isaret(self):
+        a = self.a = self.t / 'duz'; self.h = a / 'RAPORLAR' / 'Hızlı tarama'; f = ortak.is2_yap(a / 'IR_1.IS2', 30, ((200, 200, 95),), ek='1'); e = os.getcwd(); os.chdir(a); self.addCleanup(os.chdir, e); self.assertEqual(self.calistir(), ['.'])
+        i = ri.Index(); self.addCleanup(i.db.close); i.db.execute("INSERT INTO notlar(sha, etiket, metin, olusma) VALUES(?,'Yanlış alarm','S1 · sıcak bölge (95.0 °C, Acil): x','x')", (hashlib.sha256(f.read_bytes()).hexdigest(),)); i.db.commit()
+        self.assertEqual((self.calistir(), tr.dizin_oku(self.h)[0]['Acil']), (['.'], 0))
 
     def test_elle_isaret_hizli_raporu_da_yeniler(self):
         """Yanlış alarm işareti hızlı arşiv raporunda da Acil'i düşürür, geri alınınca Acil döner; eleman ekleme notu hızlı raporu eskitmez."""

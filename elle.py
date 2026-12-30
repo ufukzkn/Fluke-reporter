@@ -248,7 +248,11 @@ def uygula(an, sha, L, is2):
         else:
             if 'ekran' in e:   # kamera ekranında çizilmiş, ama analiz artık fotoğrafı kullanıyor
                 import hiza_ek
-                a = hiza_ek.ekran_affine(); b = e['ekran']; q = kirp([a[0] * b[0] * 2 + a[1], a[2] * b[1] * 2 + a[3], a[0] * b[2] * 2 + a[1], a[2] * b[3] * 2 + a[3]])
+                try:   # fotoğraf katmanı ekranda dikey kayık durur; kayma çekimin kendi kaydında yazar (yok sayılınca kutu 90 piksele kadar şaşıyordu, 30.12.2026)
+                    kay = hiza_ek.EKRAN_X, hiza_ek.EKRAN_Y[0] + hiza_ek.EKRAN_Y[1] * fr.vl_bilgisi(is2)[16]
+                except Exception:  # noqa: BLE001   (kayıt yok ya da okunamıyor)
+                    kay = 0, 0
+                a = hiza_ek.ekran_affine(*kay); b = e['ekran']; q = kirp([a[0] * b[0] * 2 + a[1], a[2] * b[1] * 2 + a[3], a[0] * b[2] * 2 + a[1], a[2] * b[3] * 2 + a[3]])
             else:
                 x, y = e['nokta']; q = kirp([x - NOKTA_PAY, y - NOKTA_PAY, x + NOKTA_PAY, y + NOKTA_PAY]); bagla.append((len(dets), q))
             if ok:

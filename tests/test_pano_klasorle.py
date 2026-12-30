@@ -3,7 +3,9 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
+import zlib
 from pathlib import Path
 from urllib.parse import quote_plus
 
@@ -43,6 +45,37 @@ class Test(unittest.TestCase):
         for m in ('', 'https://drive.google.com/x', '{"EQUNR": "109617"}', 'Ü2-09002 / OCT-15001'):
             self.assertEqual(self.L.coz(m), (None, None), m)
         self.assertEqual([self.L.bolge(t) for t in ('U209002', 'U180159', 'U1180001', 'U1110020', 'U1TR11ADP1')], [9, 8, 18, None, 0])
+
+    def test_klasor_adindaki_yil_kod_sayilmaz(self):
+        for m in ('Ü2 2026', 'Ü1 2026 OCAK', 'Ü3-2026', 'OCT 2026'):
+            self.assertEqual(self.L.coz(m), (None, None), m)
+        self.assertIsNotNone(pk.KOD.search('U2-20261')); self.assertIsNotNone(pk.KOD.search('U2 15 001'))
+
+    def test_bozuk_dosya_otekileri_durdurmaz(self):
+        is2(self.k / 'IR_1.IS2', 'Ü2-09002'); (self.k / 'IR_2.IS2').write_bytes((self.k / 'IR_1.IS2').read_bytes())
+        for h in (zlib.error('x'), EOFError(), NotImplementedError()):
+            with mock.patch.object(pk.zipfile.ZipFile, 'read', side_effect=h):
+                self.assertEqual(pk.qr_oku(self.k / 'IR_2.IS2'), ('', 'Dosya bozuk ya da yarım kopyalanmış'))
+
+    def test_adlari_ayni_iki_klasor_birlesmez(self):
+        for b in 'AB':
+            is2(self.k / f'BÖLGE {b}' / 'PANO 1' / 'IR' / 'IR_1.IS2', '', b.encode())
+        P = self.plan(); self.assertEqual([o['yer'].split('/', 1)[1] for o in P['oge']], ['kart/PANO 1/IR', 'kart/PANO 1/IR (2)']); pk.uygula(P, self.h)
+        n = (self.h / pk.KARAR / 'NEDEN.txt').read_text(encoding='utf-8-sig'); self.assertTrue('BÖLGE A' in n and 'BÖLGE B' in n)
+
+    def test_yerlestirirken_ag_koparsa_tasinanlar_geri_alinabilir(self):
+        for j in range(4):
+            is2(self.k / 'a' / f'IR_{j}.IS2', '', bytes([j]))
+        pk.uygula(self.plan(), self.h); asil = Path.iterdir; say = [0]
+
+        def kopuk(s):
+            say[0] += s.name == 'Ü2-09002'
+            if say[0] > 2:
+                raise OSError(64, 'ağ yok')
+            return asil(s)
+        with mock.patch.object(Path, 'iterdir', kopuk):
+            r = pk.yerlestir(pk.bekleyen([self.h], self.L), 'Ü2-09002', self.L)
+        self.assertEqual((len(r['tasinan']), len(r['hata'])), (2, 2)); self.assertEqual(pk.geri_al(r['tasinan']), 2)
 
     def test_karar(self):
         K = lambda qr, *kl: pk.karar(self.L, qr, kl)[:2]

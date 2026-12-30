@@ -105,6 +105,33 @@ return [false,true].map(dt=>bulguTablo('s',a,[{durum:'açık',etiket:'Seviye',me
         r = "{kod:'Ü2-1',t:'T1',ad:'Ad'}"; b = "{kod:'',t:'T9',ad:'Ad'}"; self.assertEqual(self.js(*[f"plUy({q!r},{c!r})({x})" for x, q, c in ((r, 'firin', ''), (r, 'u2-1', 'var'), (r, '', 'yok'), (r, '', 'cift'), (b, '', 'yok'), (b, '', 'eksik'), (b, 'zzz', ''))]), [True, True, False, True, True, True, False])
 
 
+class Liste(Node):
+    ON = "const _s={};const sessionStorage={getItem:k=>_s[k]??null,setItem:(k,v)=>{_s[k]=String(v)}},localStorage=sessionStorage,window={};\n"
+
+    def test_sonraki_pano_ekrandaki_sirayi_izler(self):
+        self.assertEqual(self.calistir(self.ON + '\n'.join(map(tanim, ('panoSira', 'panoYan'))) + """
+panoSira(['Ü2-9','Ü2-1','Ü2-9',"P'5"].map(pano=>({grup:'G',pano})));return ['Ü2-9','Ü2-1'].map(kod=>{const y=panoYan({grup:'G',kod});return [y.i,y.n,y.ad,y.son.includes("'")]})"""), [[0, 3, 'Ü2-1', False], [1, 3, "P'5", False]])
+
+    def test_gruplama_rapordan_cekim_dusurmez(self):   # "Panoya göre grupla" açıkken panonun yalnız bir çekimi rapora giriyordu (30.12.2026)
+        for g in ('#agr', '#apg'):
+            kod = self.ON + '\n'.join(map(tanim, ('uniq', 'SEVR', 'SEVB', 'ckAyir', 'panoSira', 'sonucYaz'))) + """
+const PG={},SINIR=9,KESIK={},CKS=[0,0],AD={};let AR=[],govde;const el={'#GR':{checked:true}};const $=s=>el[s]??={value:'',checked:false};const bos=()=>{};const tamYok=bos,cipCiz=bos,suzVar=bos,suzKaydet=bos,tarAra=bos,qs=bos,pgBas=bos,paged=k=>PG[k]={},cpuSec=bos,isGit=bos;
+const V=[['P1','a','Acil'],['P1','b','Acil'],['P2','d','İzle']].map(([pano,sha,sev])=>({grup:'G',pano,sha,sev,tmax:9,yol:pano+sha}));const al_=async()=>V;
+""".replace('#GR', g) + tanim('al').replace('async function', 'function').replace("await J('api/ara?'+qs(p))", 'V.map(r=>({...r}))') + '\n' + tanim('aramaUret').replace('async function', 'function').replace("await dlg(", '(').replace('await istek(', '(govde=') + '\nal();const n=AR.length;aramaUret();return [n,govde.yollar]'
+            self.assertEqual(self.calistir(kod), [3 if g == '#agr' else 2, ['P1a', 'P1b', 'P2d']])
+
+    def test_not_turu_ve_aciklamasi(self):
+        kod = "const OPT={};" + next(x for x in HTML.splitlines() if 'const notTur=' in x) + '\n' + tanim('turYaz') + """
+const el={'#nt':{value:'mcb',selectedIndex:0,options:[{text:'Otomat (MCB)'}]},'#nm':{value:'kutu [1, 2, 3, 4] —'},'#nsv':{value:''}};const $=s=>el[s],o=[];
+turYaz();o.push(notTur({metin:el['#nm'].value}));el['#nm'].value+=' vidası gevşek';el['#nsv'].value='Acil';turYaz();o.push(el['#nm'].value,notTur({metin:el['#nm'].value}));el['#nt'].value='';turYaz();o.push(el['#nm'].value);return o"""
+        self.assertEqual(self.calistir(kod), ['Otomat (MCB)', 'kutu [1, 2, 3, 4] — vidası gevşek · tür: Otomat (MCB) (mcb) · seviye Acil', 'Otomat (MCB)', 'kutu [1, 2, 3, 4] — vidası gevşek'])
+
+    def test_adinda_kesme_isareti_olan_cekim_secilir(self):
+        d = re.search(r'onchange="(sepC\(.*?\))"></td>', HTML)[1]; self.assertNotIn("replace(/'/g,\"\\\\'\")", HTML)
+        self.assertEqual(self.calistir(tanim('esc') + f"""
+const r={{sha:'s',yol:"F'3/1.IS2",pano:"P'3"}},a=`{d}`.replace(/&#39;/g,"'").replace(/&quot;/g,'"');let c;new Function('sepC',a.replace('this.checked','1'))((...x)=>c=x);return c"""), ['s', "F'3/1.IS2", "P'3", 1])
+
+
 class Sozlesme(Node):
     def test_derece_okuma_olcegi(self):   # kutular kamera ekranındaysa W=640'tır, dönüşüm yine 1280×960'a göredir (fluke_rapor.to_ir)
         kod = """let ok=[];const bos=()=>{},rd={style:{}},st={getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})},f={dataset:{},addEventListener:bos,querySelector:s=>s==='.st'?st:rd,parentNode:{querySelector:()=>null},getBoundingClientRect:()=>({left:0,top:0})};

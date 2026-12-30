@@ -52,9 +52,17 @@ class Imza(ortak.Gecici):
         self.assertEqual((tr.ortak_imza(self.a, u, 'hizli'), tr.kaynak_imza(self.a, u), ri.OrtakAnaliz(self.t).klasor('a1|A').name), TOPLU)
 
     def test_esik_verilmezse_dosyadan(self):
-        V = ri.ESIK_VARSAYILAN.read_bytes(); self.assertEqual(ri.esik_baytlari(), V); self.assertEqual(self.imza(esik=None), self.imza(esik=V))
-        ri.ESIK_KULLANICI.write_bytes(b'{"ortam": {"izle": 12}}'); self.assertEqual(ri.esik_baytlari(), V + b'{"ortam": {"izle": 12}}')
+        V = ri.ESIK_VARSAYILAN.read_bytes().replace(b'\r\n', b'\n'); self.assertEqual(ri.esik_baytlari(), V); self.assertEqual(self.imza(esik=None), self.imza(esik=V))
+        ri.ESIK_KULLANICI.write_bytes(b'{"ortam": {"izle": 12}}'); self.assertEqual(ri.esik_baytlari(), V + ri.esik_ozeti().encode())
         self.assertNotEqual(self.imza(esik=None), self.imza(esik=V))
+
+    def test_ayni_esik_ayni_imza(self):   # yazılışı farklı, değerleri aynı eşik iki bilgisayarı ayırmasın (30.12.2026)
+        def baytlar(E, sonu='\n'):
+            ri.ESIK_KULLANICI.write_bytes(json.dumps(E, indent=1).replace('\n', sonu).encode()); return ri.esik_baytlari()
+        V = ri.esik_baytlari(); E = ri.esik_degerleri(ri.esik_yukle()); self.assertEqual((baytlar(E), baytlar({})), (V, V))
+        E['siniflar']['capacitor']['mutlak'] = E['siniflar']['capacitor_ucu']['mutlak'] = [51, 61, 71]; a = baytlar(E); self.assertNotEqual(a, V); self.assertEqual(baytlar(E, '\r\n'), a)
+        del E['siniflar']['capacitor_ucu']; self.assertEqual(baytlar(E), a); ri.ESIK_KULLANICI.write_bytes(b'{'); self.assertEqual(ri.esik_baytlari(), V + b'{')
+        f = self.t / 'v.json'; f.write_bytes(V.replace(b'\n', b'\r\n')); ri.ESIK_KULLANICI.unlink(); self.yama(ri, 'ESIK_VARSAYILAN', f); self.assertEqual(ri.esik_baytlari(), V)
 
     def test_eski_rapor_imzasinin_bilesenleri(self):   # formül bağımsız olarak yeniden kurulur
         h = hashlib.sha256(b'M'); h.update(b'E'); h.update(b'a1|r1'); h.update(b'G/B/P1/IR_1.IS2|3|1000;')
@@ -98,7 +106,7 @@ class Guncel(ortak.Gecici):
         (self.r / 'rapor.json').unlink(); self.assertFalse(self.g())
 
     def test_kaynak_esik_ve_adlar(self):
-        ri.ESIK_KULLANICI.write_text('{}', encoding='utf-8'); self.assertFalse(self.g()); ri.ESIK_KULLANICI.unlink(); self.assertTrue(self.g())
+        ri.ESIK_KULLANICI.write_text('{"ortam": {"izle": 12}}', encoding='utf-8'); self.assertFalse(self.g()); ri.ESIK_KULLANICI.unlink(); self.assertTrue(self.g())
         self.yaz(adlar={'liste': 'x', 'secim': 'baska'}); self.assertFalse(self.g()); self.yaz()
         (self.a / 'G/P/IR_2.IS2').write_bytes(b'2'); self.assertFalse(self.g())
 
@@ -350,7 +358,7 @@ class Indeks(ortak.Gecici):
         self.assertEqual([x['sha'] for x in self.i.q('SELECT * FROM rapor_oge')], ['c'])
 
 
-SURUM = b'a16-2026-12-29|r26-2026-12-29'
+SURUM = b'a16-2026-12-29|r27-2026-12-30'
 ESIK_DOSYASI = '551975bae505'
 IMZA = {'hepsi': '258cd0fc4405b04926e1', 'tek pano': 'f5da1011b57c05a3aa07', 'tek dosya': '1982befc6cebeadd8b93', 'tam': 'ebe15ba3bdf002478ad2', 'bos': '8507167faded3f93c16e'}
 MODEL = ['hizli', 'hizli', 'T_final+sira', 'A_v12_tum+A_v13L+A_v15']

@@ -19,6 +19,7 @@ import cpu_sinir
 import elle
 import io
 import json
+import ortak_esik
 import ortak_kayit
 import os
 import pano_secim
@@ -631,7 +632,7 @@ def make_handler(st):
             if p == '/api/sistem':
                 return self.js({**st.sistem, 'acik': ekran_karti()})
             if p == '/api/esik':   # + gösterim için Türkçe sınıf adları (kayıtta geri yazılmaz)
-                return self.js({**rapor_index.esik_yukle(), '_tr': _fr().ESIK_AD})
+                return self.js({**rapor_index.esik_yukle(), '_yerel': ortak_esik.imza(ortak_esik.yerel()), '_tr': _fr().ESIK_AD})
             if p.startswith('/zip/'):
                 b = st.zip(p[5:], a.get('tur', ''))
                 return self.send(200, b, 'application/zip', {'Content-Disposition': f"attachment; filename*=UTF-8''{quote(p[5:] + '.zip')}"}) if b else self.dosya_yok()
@@ -699,14 +700,14 @@ def make_handler(st):
                 return self.js(k)
             if self.path == '/api/toplu/kopya-kontrol':   # başlatmadan önce: yerel kopya gerekli mi, ne kadar yer
                 k = st.kopya_kontrol(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
-                                     bool(body.get('zorla')), bool(body.get('ensemble')))
+                                     bool(body.get('zorla')), bool(body.get('ensemble')), ilk=float(body.get('ilk') or 0))
                 yavas_kaydet(f"BAŞLATMA kontrolü {body.get('mod')} yeniden_uret={bool(body.get('zorla'))} kapsam={len(body.get('kapsam') or [])} → "
                              f"kopya={k.get('kopya')} güncel={k.get('guncel')} birim={k.get('birim')} uyarı={k.get('uyari', '')}")   # teşhis
                 return self.js(k)
             if self.path == '/api/toplu/baslat':
                 return self.js(st.toplu_baslat(str(body.get('mod', '')), [str(x) for x in body.get('kapsam') or []],
                                                bool(body.get('zorla')), body.get('cihaz') if body.get('cihaz') in ('oto', 'gpu', 'cpu') else 'oto',
-                                               bool(body.get('ensemble'))))
+                                               bool(body.get('ensemble')), ilk=float(body.get('ilk') or 0)))
             if self.path == '/api/toplu/sira':   # sıraya ekle; {sil: i} sıradan çıkarır
                 yavas_kaydet(f"SIRA isteği {json.dumps(body, ensure_ascii=False)[:300]}")   # teşhis
                 if body.get('sil') or body.get('tasi'):
