@@ -177,7 +177,7 @@ def eylem(kok, turler, tur, mod=None, pc=None, pid=None, neden=''):
         c = ' '.join(p.cmdline())
         if tur == 'durdur':
             if 'toplu_rapor.py' in c:   # mevcut duraklatma sinyali: yeni klasör başlamaz, süren motorlar birkaç saniyede durur
-                tr.durdur_yolu(kok / (j['ad'] if j else turler['tam' if '--tam' in c.split() else 'hizli']), ben).touch()
+                tr.durdur_koy(tr.durdur_yolu(kok / (j['ad'] if j else turler['tam' if '--tam' in c.split() else 'hizli']), ben))
             elif '--cikti' in c and '--isci-modu' not in c:   # Raporlar sekmesindeki rapor işi: kendi duraklatma bayrağı
                 cd = c.split('--cikti', 1)[1].split(' --', 1)[0].strip().strip('"')
                 (pathlib.Path(cd) / '_duraklat').write_text('1', encoding='utf-8')

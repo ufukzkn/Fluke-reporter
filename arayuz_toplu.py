@@ -109,7 +109,7 @@ class TopluUretim:
                 kk = [x for x in cl if x.get('pc') == ben and x.get('kopya')]
                 if r['calisiyor'] and kk:   # yerel kopya aşaması (rapor üretimi başlamadan): çubukta gösterilir
                     r['kopya'] = max(kk, key=lambda x: x.get('basla_ts', 0))['kopya']
-                r['durduruluyor'] = r['calisiyor'] and tr.durdur_yolu(d, platform.node()).exists()
+                r['durduruluyor'] = r['calisiyor'] and tr.durdur_var(tr.durdur_yolu(d, platform.node()))
                 diger = [x for x in cl if x.get('pc') != ben]
                 kl = kilit_bilgi(d)
                 if kl and not kl.get('bende'):
@@ -889,9 +889,7 @@ class TopluUretim:
     def toplu_durdur(self, mod):
         if mod not in self.TOPLU:
             return {'hata': 'bilinmeyen tür'}
-        d = self.cikti_kok() / self.TOPLU[mod]
-        if d.is_dir():
-            tr.durdur_yolu(d, platform.node()).parent.mkdir(parents=True, exist_ok=True); tr.durdur_yolu(d, platform.node()).touch()   # yalnız bu bilgisayarın üretimi duraklar
+        tr.durdur_koy(tr.durdur_yolu(self.cikti_kok() / self.TOPLU[mod], platform.node()))   # yalnız bu bilgisayarın üretimi duraklar
         return {'ok': True}
 
     def tek_kok(self):   # Raporlar sekmesindeki (toplu olmayan) raporların kökü: ayarda seçilmişse o, yoksa bu bilgisayardaki ciktilar

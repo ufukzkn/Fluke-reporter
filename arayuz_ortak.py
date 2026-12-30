@@ -417,7 +417,9 @@ def ayar_oku(kesin=False):
                     raise OSError('Ayar dosyası başka bir programda açık, kaydedilemedi. Biraz sonra yeniden deneyin.')
                 return {}
         try:
-            return json.loads(t)
+            if isinstance(d := json.loads(t), dict):
+                return d
+            raise ValueError('ayar dosyası beklenen biçimde değil')
         except ValueError:
             try:
                 yedek = AYAR_F.with_name(AYAR_F.name + time.strftime('.bozuk_%Y%m%d_%H%M%S'))
