@@ -15,6 +15,7 @@ toplu iş yeniden çalıştırılınca kaldığı yerden sürer. Kaynak arşive 
 from __future__ import annotations
 
 import argparse
+import zlib
 import collections
 import concurrent.futures as cf
 import json
@@ -553,6 +554,32 @@ def surec_dogumu(t_bas):
 
 def durdur_yolu(hedef, pc):
     return sis(hedef) / f'_durdur_{pc}'
+
+
+def durdur_yerel(durdur):
+    """Duraklat isteğinin bu bilgisayardaki eşi: ortak klasöre o an ulaşılamasa da istek kaybolmaz, üretim onu görür (29.12.2026'da
+    basılan Duraklat, bayrak yalnız ağda durduğu için sabaha kadar görülmedi)."""
+    return OUT / f'_durdur_{zlib.crc32(os.path.abspath(durdur).lower().encode()):08x}'
+
+
+def durdur_koy(durdur):   # önce yerel: ağ takılsa bile istek o an yazılmış olur
+    y = durdur_yerel(durdur); y.parent.mkdir(parents=True, exist_ok=True); y.touch()
+    try:
+        durdur.parent.mkdir(parents=True, exist_ok=True); durdur.touch()
+    except OSError:
+        pass
+
+
+def durdur_var(durdur):
+    return os.path.exists(durdur_yerel(durdur)) or os.path.exists(durdur)
+
+
+def durdur_kaldir(durdur):
+    for f in (durdur_yerel(durdur), durdur):
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def sil(f):   # kayıt / kilit dosyası: o an başka süreç (arayüz, başka bilgisayar) okuyorsa Windows silmeyi reddeder; kısa aralıkla yeniden dener
@@ -1162,10 +1189,7 @@ def main():
         while not nabiz_dur.wait(60):
             if os.path.exists(terk_f) and not terk.is_set():
                 terk.set()
-                try:
-                    durdur.touch()
-                except OSError:
-                    pass
+                durdur_koy(durdur)
                 yaz('DEVRALINDI bu iş başka bilgisayarda "terk edilmiş" sayıldı; ortak klasöre yazmadan duruyor (biten klasörler yerinde)')
             kayit_yaz()
             for f in list(tutulan):
@@ -1181,6 +1205,11 @@ def main():
     # arayüzün "Duraklat" isteği: yeni birim başlamaz, sürenler önbelleğe yazıp çıkar. Bilgisayara özel: ortak klasörde
     # başka bilgisayarın üretimini durdurmaz (15.12.2026'ya dek tek _durdur dosyası herkesi durduruyordu).
     durdur = durdur_yolu(hedef, platform.node())
+    try:
+        if durdur_yerel(durdur).stat().st_mtime < surec_dogumu(t_bas):
+            durdur_yerel(durdur).unlink(missing_ok=True)
+    except OSError:
+        pass
     try:   # önceki çalıştırmadan kalan istek silinir; bu süreç açılırken basılan Duraklat kalır (dosya zamanı sunucunun saatidir)
         if durdur.stat().st_mtime - (simdi(sis(hedef)) - time.time()) < surec_dogumu(t_bas):
             durdur.unlink(missing_ok=True)
@@ -1225,7 +1254,7 @@ def main():
     def iptal_izle():
         while not iptal_f.exists():
             time.sleep(1)
-        durdur.touch(); iptal_oldu.set()
+        iptal_oldu.set(); durdur_koy(durdur)
         try:
             n = len(dizin)
         except NameError:   # henüz kopyalama/hazırlık aşamasında
@@ -1237,7 +1266,7 @@ def main():
                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             except OSError:
                 pass
-        for f in [kf, *tutulan, *list(KISA_KILITLER), durdur, iptal_f]:
+        for f in [kf, *tutulan, *list(KISA_KILITLER), durdur, durdur_yerel(durdur), iptal_f]:
             sil(f)
         try:
             gun[0] and gun[0].close()
@@ -1305,7 +1334,7 @@ def main():
     bekci = motor_bekcisi.Bekci(yaz, motor_kapat, par, bellek=a.tam and not a.paralel)   # --paralel elle verildiyse düzene dokunulmaz
 
     def isci_calistir(argv, log, ad):
-        if not bekci.sira(lambda: os.path.exists(durdur), motor_bosalt):
+        if not bekci.sira(lambda: durdur_var(durdur), motor_bosalt):
             return subprocess.CompletedProcess(argv, 3)
         p = getattr(yerel, 'p', None)
         if p is None or p.poll() is not None:
@@ -1338,7 +1367,7 @@ def main():
         return sis(hedef) / '_kilit' / (birim_ozeti(b.relative_to(root).as_posix()) + '.json')
 
     def birim_isle(bi, b, uyeler):
-        if os.path.exists(durdur):
+        if durdur_var(durdur):
             return
         rel = b.relative_to(root)
         oi = ortak_imza(root, uyeler, anahtar); kabul = oi if a.zorla else ortak_imzalar(root, uyeler, kabul_anahtarlari(anahtar)); im = parca_imza(root, uyeler)
@@ -1407,7 +1436,7 @@ def main():
         hd = hedef / rel; os.makedirs(uzun(hd), exist_ok=True)
         uretilen, eksik, kopya, bekleyen = [], False, [], []   # bölümler klasör bütün bitince birlikte ortak klasöre yazılır
         for pi, parca in enumerate(parcalar, 1):
-            if os.path.exists(durdur):
+            if durdur_var(durdur):
                 return
             # ara klasör kısa ve sabit ad: derin klasör ağaçlarında Windows'un 260 karakter yol sınırına takılmasın
             wd = is_kok / birim_ozeti(rel.as_posix()) / (f'b{pi}' if len(parcalar) > 1 else '_')
@@ -1501,8 +1530,11 @@ def main():
                     yaz(f'UYARI {rel}: eski {f.name} silinemedi (birinde açık olabilir); yeni raporlar yazıldı')
 
     def gozcu():   # durdurma istenince çalışan fluke_rapor süreçlerine duraklatma bayrağı bırakır
+        goruldu = False
         while not biten.is_set():
-            if os.path.exists(durdur):
+            if durdur_var(durdur):
+                if not goruldu:
+                    goruldu = True; yaz('DURAKLAT isteği alındı; süren çekimler bitince durulur')
                 with kilit:
                     for wd in calisan:
                         (wd / '_duraklat').touch()
@@ -1526,7 +1558,7 @@ def main():
                 fu.result()
             except Exception as e:  # noqa: BLE001  (klasör adıyla: arayüz hatalı klasörü gösterip yeniden deneyebilsin)
                 yaz(f'HATA {bk.relative_to(root)}: {e!r}'[:300]); hatali.add(bk.relative_to(root))
-        while ertelenen and not os.path.exists(durdur):   # başka bilgisayarın üretmekte olduğu klasörler: bitince ortak sonuç kullanılır
+        while ertelenen and not durdur_var(durdur):   # başka bilgisayarın üretmekte olduğu klasörler: bitince ortak sonuç kullanılır
             sira, ertelenen[:] = list(ertelenen), []
             bos = [x for x in sira if kilit_oku(birim_kilidi(x[1])) is None]
             for x in sira:
@@ -1541,13 +1573,13 @@ def main():
                 time.sleep(15)
         # Kendiliğinden toparlama: hata veren klasörler (çoğu geçici: dosya o an açık, ağ kısa koptu, motor çöktü)
         # sırayla bir kez daha denenir; kullanıcının ayrıca Toparla'ya basması gerekmesin. Düzelen "DUZELDI" ile yazılır.
-        if hatali and not os.path.exists(durdur) and not iptal_oldu.is_set():
+        if hatali and not durdur_var(durdur) and not iptal_oldu.is_set():
             tekrar = [(bi, b, uy) for bi, (b, uy) in enumerate(bl, 1) if b.relative_to(root) in hatali]
             hatali.clear()
             yaz(f'YENIDEN {len(tekrar)} hatalı klasör kendiliğinden bir kez daha deneniyor')
             time.sleep(5)
             for bi, b, uy in tekrar:
-                if os.path.exists(durdur):
+                if durdur_var(durdur):
                     break
                 with kilit:   # ilk denemeden kalan (ortak dizine yazılamamış) kayıtlar çift sayılmasın
                     dizin[:] = [x for x in dizin if birim_of(x) != b.relative_to(root).as_posix()]
@@ -1563,8 +1595,8 @@ def main():
             p.stdin.close(); p.wait(15)
         except Exception:  # noqa: BLE001
             p.kill()
-    durduruldu = os.path.exists(durdur)
-    durdur.unlink(missing_ok=True)
+    durduruldu = durdur_var(durdur)
+    durdur_kaldir(durdur)
     if terk.is_set() or os.path.exists(terk_f):
         yaz(f'DURDURULDU (başka bilgisayar devraldı) {len(dizin)} rapor · {(time.time() - t_bas) / 60:.0f} dk'); return
     # yalnız yazılamamış olanlar: hepsi yeniden yazılınca, bu arada başka bilgisayarda yenilenen raporun kaydı eskisine dönüyordu (28.12.2026)

@@ -187,7 +187,7 @@ class RaporIsleri:
     def duraklat(self, jid):
         j = self.jobs[jid]
         if j.get('durum') == 'calisiyor' and j.get('tur') == 'bol':
-            d = tr.durdur_yolu(pathlib.Path(j['hedef']), platform.node()); d.parent.mkdir(parents=True, exist_ok=True); d.touch()
+            tr.durdur_koy(tr.durdur_yolu(pathlib.Path(j['hedef']), platform.node()))
             j['durum'] = 'duraklatiliyor'; self._isler_yaz(); return
         if j.get('durum') == 'calisiyor':
             (pathlib.Path(j['log']).parent / '_duraklat').write_text('1', encoding='utf-8')

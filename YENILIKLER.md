@@ -9,6 +9,7 @@ Biçim: `## <sürüm> — <gg.aa.yyyy>` başlığı ve altında `- ` ile başlay
 - İç içe pano klasörlerinde aynı çekim birden çok raporda sayılmıyor. Adı boşlukla biten klasör rapordan düşmüyor.
 - Dosya denetimi: bozuk sıcaklık verisi, yanlış tarih, farklı kamera ayarı ve yanlış yere konmuş pano klasörü için uyarı yazılıyor.
 - Pano listesi okunamıyorsa nedeni ekranda yazıyor; rapora giremeyen çekimin nesi eksik olduğu raporda yazıyor.
+- Duraklat, ortak klasöre o an ulaşılamasa da çalışıyor: istek artık bu bilgisayarda da tutuluyor ve alındığı günlüğe yazılıyor.
 
 ## 1.24.1 — 30.12.2026
 - Tam tarama hızlandı: aynı hesaplar daha az işlemle yapılıyor. Bulgular, sıcaklıklar ve cihazlar aynı kalıyor; yeniden üretmek gerekmiyor.
